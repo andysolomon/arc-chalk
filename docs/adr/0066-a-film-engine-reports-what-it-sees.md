@@ -48,7 +48,7 @@ as it was.
 
 **Stills are private.** A still goes to the engine for one reading and is not kept by
 Chalk unless the Coach attaches it as an image (ADR 0031). Stills and observations never
-enter telemetry (ADR 0020). The provider's retention terms must be stated in the product
+enter telemetry. The provider's retention terms must be stated in the product
 before this ships.
 
 **Accuracy comes before product work.** A throwaway spike outside this repository

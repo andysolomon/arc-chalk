@@ -15,5 +15,5 @@ Chalk persists every completed editing transaction to the device-local database 
 - Undo and redo commit new current states and never rewrite immutable revision history.
 - Background synchronization may coalesce nearby unsynchronized transactions into one immutable cloud revision without weakening local durability.
 - Coaches may create immutable named versions such as `Game Plan Final`; automatic processes cannot rename or overwrite them.
-- The editor communicates `Saved on this device` and `Synced to cloud` states. It offers explicit `Sync now` and `Create version` actions instead of an ambiguous durability-oriented Save button.
+- The editor communicates local-save and cloud-sync states. It offers explicit sync and version actions instead of an ambiguous durability-oriented Save button.
 

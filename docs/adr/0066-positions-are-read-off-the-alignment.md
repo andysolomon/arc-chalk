@@ -1,9 +1,8 @@
 ---
 status: accepted
-amends: 0058-assignments-only-inspector-and-play-sidebar
 ---
 
-# Positions are read off the alignment, and personnel off the men (parity exception to ADR 0039)
+# Positions are read off the alignment, and personnel off the men
 
 The roster, the Player panel and the printed pages said what a man plays by his letter
 alone. A coach auditing a 72-play library found where that mislabels the football
@@ -88,20 +87,13 @@ install table already did.
 
 - The roster of the seeded Stick — Thunder lists the F among the skill men and the H among
   the backs, and its install page still prints 11P: the F split wide and the H at back
-  are one back between them. Measured against `main` on one Linux machine, those words
-  move the parity states by 0 to 215 px of 1,382,400: Editor 35,254 to 35,316, Print
-  unchanged at
-  35,697, More menu 36,750 to 36,965, Export 37,110 to 37,172, Save 35,394 to 35,456,
-  Palette 36,053 to 36,096, Formations 36,770 to 36,815, Defenses 29,679 to 29,724,
-  Shortcuts 59,679 to 59,721. Every state passes with the CI rasterization delta, as on
-  `main`, and no ratchet is raised.
+  are one back between them.
 - `tests/e2e/man-coverage.spec.ts` matches the Bear's F and \$ to receivers as safeties
   rather than a nickel and a safety.
 - Formation recognition, realignment pairing and concept propagation still work by
   `assignRoles`, where the H stays the H: what a man is called is a different question
   from which man he is when a set changes.
 - Every stored Play loads, renders and exports unchanged; only its words change.
-- `docs/original-prototype-parity-matrix.md` records the exception.
 
 ## Evidence
 

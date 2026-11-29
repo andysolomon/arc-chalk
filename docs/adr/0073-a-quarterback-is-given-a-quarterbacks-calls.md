@@ -31,12 +31,6 @@ same reading that makes the roster say _Quarterback_: a man lettered Q or QB.
 else who runs routes. The Player panel, its line's _Quick call_ menu, and the phone's
 quick tray (for him or for his line) all ask it.
 
-**What the panel shows him.** It is headed _Assignments_ and has _Quick pass calls_
-and _Quick run calls_ in two columns. The route tree and the folded _Quick blocks_ are
-gone. _Flip his assignments_ and _+ Alternate call_ replace the route wording. With
-nothing on him, the panel and the roster say _No assignment yet_. He can still draw a
-Route, Motion, Block or Ball by hand (ADR 0056 is unchanged).
-
 **How each call is drawn.**
 
 - **Drops** go straight back. A man more than 4½ yards off the ball took the snap in

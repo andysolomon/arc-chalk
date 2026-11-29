@@ -12,7 +12,7 @@ screen.
 ## Decision
 
 **Under a dark shell, the field on screen goes dark by default.** That covers the
-editor's field and minimap (`.field-wrap`) and the game-day reader (`.reader-field`).
+editor's field and minimap (`.field-wrap`).
 The print preview (`.print-sheet`), exports, the share page and Present are
 unchanged: what prints stays on paper. Under a light shell the field is paper, as before.
 

@@ -16,7 +16,7 @@ has Done in reach of the pointer.
 
 ## Decision
 
-**Free draw is a switch, not a tool.** The inspector's Draw row gains a _Free draw_
+**Free draw is a switch, not a tool.** Chalk gains a _Free draw_
 switch, the command palette reaches it as _Free draw on / off_, and it is remembered per
 device with the rest of the chrome. On, every line by hand — the Draw buttons, the
 R M B Z keys, the blue dot and the palette — is traced: a press on the field takes hold
@@ -33,12 +33,10 @@ animated, exported and hashed like any other. While tracing, snap and typed dept
 not apply; Backspace takes the whole stroke back; Escape abandons it. The overlay draws
 the stroke as solid ink under the pointer with no aim line ahead of it.
 
-**Done over the field.** While a line is in hand on a desk or a tablet, a bar sits at
-the top of the field — under the scope bar when one is up — naming the line, offering
-_Breaks_ / _Free draw_, _Done_ and _Cancel_. Done is the same finish as Enter and a
-double click; Cancel is Escape. A phone keeps Done in its tool row (ADR 0052) and does
-not show the bar. The status bar names Done beside Enter, and says how a free-drawn line
-ends.
+**Done over the field.** While a line is in hand on a desk or a tablet, a bar over the
+field names the line and lets the Coach switch the mode, finish or cancel. Done is the
+same finish as Enter and a double click; Cancel is Escape. A phone has its own Done and
+does not show the bar.
 
 ## Consequences
 
@@ -49,5 +47,4 @@ ends.
   a change of mode reaches the shell, as a new break did before.
 - `ChromeState` gains an optional `freeDraw`; every existing chrome record reads as
   breaks, which is what every Coach has had until now.
-- The parity exception recorded in ADR 0052 stands: free drawing still starts from a
-  man and never from a rail tool.
+- Free drawing still starts from a man and never from a rail tool (ADR 0052).

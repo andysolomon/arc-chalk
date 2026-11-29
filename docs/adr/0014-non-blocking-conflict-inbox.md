@@ -9,10 +9,9 @@ When synchronization detects divergent revisions of one Play, Chalk preserves bo
 ## Consequences
 
 - Synchronization never replaces the currently open Play with a remote branch.
-- The current device continues editing its local branch, and affected Plays receive a visible unresolved-conflict badge.
+- The current device continues editing its local branch.
 - A Conflict Inbox compares branches with diagram previews, timestamps, device labels, and revision notes.
-- An optional overlay highlights added, removed, moved, and changed diagram elements.
-- Resolution actions are `Use this version`, `Keep both as separate Plays`, and `Combine manually`.
+- A Coach resolves a conflict by using one version, keeping both as separate Plays, or combining them manually.
 - Manual combination starts from a selected branch and allows the Coach to copy Players, MovementPaths, Assignments, and annotations from the other branch.
 - Source revisions remain recoverable after resolution.
 - An unresolved conflict does not block editing or synchronization of unrelated Plays.

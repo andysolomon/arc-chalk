@@ -3,7 +3,7 @@ status: accepted
 amended_by: 0061-the-scheme-decides-whether-man-lines-up
 ---
 
-# Man coverage lines up on receivers (parity exception to ADR 0039)
+# Man coverage lines up on receivers
 
 The original draws a man call as a fixed shape. The Quick assignments _Man_ button draws
 a short dotted arrow straight back off the defender's stance, and a catalogue call's man

@@ -20,20 +20,18 @@ book's card said how many of its Plays were offense and how many defense.
 4 defense` for every book, open or not; the counts come with the book's
 summary (`offenseCount`, `defenseCount` on `PlaybookSummary`).
 
-**The shelf sorts, and each book has actions.** A Sort select beside the new
-book's name field lists the books by Recently edited (the default) or by
-Name, and the choice is remembered on the device. The `⋯` on a card opens a
-sheet (from the bottom on a phone) with:
+**The shelf sorts, and each book has actions.** The shelf lists the books by
+Recently edited (the default) or by Name, and the choice is remembered on the
+device. Each book has these actions:
 
-- **Rename…**: the same name field as the book's bar. A name another book
-  already has is refused, as in ADR 0062.
+- **Rename…**: a name another book already has is refused, as in ADR 0062.
 - **Duplicate**: copies the whole book under "<name> copy" ("copy 2" and on
   when that name is taken). The copy gets new ids for its Plays, Concepts,
   saved sets and fronts, install order and Game plans, all linked to each
   other the way the original's are. A Game plan's prepared packets stay with
   the original, so the copy is prepared again when it is used.
-- **Archive** / **Restore to the shelf**: puts the book under a collapsed
-  **Archived** section at the foot of the shelf. Nothing is removed. An
+- **Archive** / **Restore to the shelf**: puts the book under an
+  **Archived** section of the shelf. Nothing is removed. An
   archived card offers Restore where a live one offers Open.
 - **Delete…**: asks again, saying how many Plays go to the Trash and that
   the book's Game plans and saved sets go with it. The Plays keep their
@@ -44,8 +42,7 @@ The only book left on the shelf cannot be archived or deleted, because a
 Coach always has a book open. Archiving or deleting the open book first
 opens the next most recently edited one, and the Coach stays on the shelf.
 
-**A Play is copied or moved into another book.** A Play's Actions sheet,
-on a book's page and on the cross-book Plays page, adds **Copy to…** and
+**A Play is copied or moved into another book.** A Play has **Copy to…** and
 **Move to…**, each listing the other books on the shelf. The copy keeps
 what the Play was linked to (`copyPlayInto`):
 
@@ -68,8 +65,8 @@ already did (issue #97). The book's page says "No plays yet" and offers
 **New offensive play** and **New defensive play**. Deleting a book's last
 Play does the same, rather than writing a new "Untitled play".
 
-**Defenses has Mine.** The Defenses picker gains a **Mine** tab and a
-**Save the defense on the field as…** field, the offense picker's pair.
+**Defenses has Mine.** A Coach can save the defense on the field as a front,
+the way he saves a set.
 Saving keeps each defender's position, symbol and letter, but not his
 lines, the same way a saved set leaves out its routes. The front is starred
 as it is saved. It is stored as a Formation of the defense in the book
@@ -80,8 +77,8 @@ second set under a set's name. The Formations page lists the saved fronts
 under Defense, with the × to remove them.
 
 **Install order.** A book's own page adds **Install order** to Sort. In that
-order a card drags onto another to land before or after it, and a Play's
-sheet offers **Move earlier** and **Move later** for a finger or a keyboard.
+order a card drags onto another to land before or after it, and a Play
+offers **Move earlier** and **Move later** for a finger or a keyboard.
 The order is stored on the Playbook record as `playOrder`. Plays not yet
 placed come after the placed ones, by name. The full-playbook export reads
 in that order once one is set, and it says so ("in install order"). Before
@@ -95,15 +92,6 @@ Saved fronts are Formations with `unit: "defense"` and `family: "custom"`,
 in the same store as saved sets. Like ADR 0062, this ADR does not change
 how Playbook records reach the cloud replica. Copied Plays and saved fronts
 are queued for sync the way a Play the Coach draws is.
-
-## Parity
-
-The Defenses dialog now has a tab and a footer row that the original's does
-not. The Defenses ratchet is raised under this product request, the way ADR
-0058's sidebar raised it. On one Linux machine, measuring this branch
-against main, Defenses went from 28,542 to 29,609 px (+1,067) and
-Formations did not move (34,547 to 34,548). The ratchet moves from 0.019
-(26,118 px) to 0.0197 (27,185 px, 1.9665%).
 
 ## Evidence
 

@@ -84,13 +84,3 @@ last, none past the paper's edge, none across the Go, in light and dark; then th
 page's SVG the same way, with the table carrying every word; then Notes off on the field
 and Coaching detail on the sheet. It saves the field in both appearances, the install
 page's HTML with and without notes, and the sheet as printed (PNG, and PDF on Chromium).
-
-Parity: `tests/parity/production-shell.spec.ts` against the original's goldens on the
-same Linux machine, branch against `main`. Editor 35,242 px from 35,254; More / Export /
-Save / Palette 36,738 / 37,098 / 35,385 / 36,039 from 36,750 / 37,110 / 35,394 / 36,053;
-Print 35,695 from 35,697; Formations, Defenses and Shortcuts unchanged at 36,770 /
-29,679 / 59,679; Present and Demo under ratchet and unchanged. The seeded Play's routes
-all end across the field, where the words do not move, so every state holds or narrows by
-a few pixels. Every editor state is above its macOS-captured ratchet on this machine on
-`main` as well, by rasterization, and passes with the CI delta; no ratchet moves. Recorded
-in `docs/parity/README.md`.

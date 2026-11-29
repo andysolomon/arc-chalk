@@ -3,7 +3,7 @@ status: accepted
 amends: 0059-zones-lay-out-as-a-shell
 ---
 
-# A defender's calls aim at the field, and the front has its own (parity exception to ADR 0039)
+# A defender's calls aim at the field, and the front has its own
 
 The original draws every quick assignment as a fixed shape off the defender's stance, and
 its defensive catalogue as fixed art. A defensive coach building 32 plays found where that

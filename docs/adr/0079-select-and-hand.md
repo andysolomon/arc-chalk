@@ -40,35 +40,9 @@ on Select once its note is down.
   out, a finger moves the field and the tip draws (ADR 0016). The wheel and
   ⌘+ / ⌘− / ⌘0 zoom.
 
-**Where they live.** On a desktop and a tablet the pair is the head of the
-rail, above Formation, in a well of its own with a rule under it. A phone's
-tool row is already six 44 px buttons and eight do not fit on a 360 px
-glass, so on a phone the pair floats by the field's lower left, opposite
-the map: when the phone is upright, in the letterbox just under the field
-and above the sheet's peek; in the corner when it is held sideways. It is
-the pair's one home on each layout (ADR 0074); the phone's row is
-unchanged.
-
-_Amended:_ the pair first stood a fixed 130 px above the bottom of the
-field's box, with the map. On an iPhone in Safari, whose bars take their
-share of the height, that sat both on the field's lower edge — the pair
-over the corner man, the map over the backfield once zoomed. Both now take
-their place from the field's own edge, which the letterbox fixes from the
-box's size (`min(31cqw, 50cqh)` either side of the middle), and never drop
-behind the peek. The count on the line keeps its place above the peek; while
-it is up the pair and the map stand above it, over the field's edge on a
-short glass until it goes.
-
-_Superseded on a phone by ADR 0085:_ the pair now leads the phone's tool
-row, whose buttons narrow to make room, and nothing of it floats over the
-field.
-
 **Keys.** V is Select, as it was. Hand has no letter of its own — H is the
 shadow's (ADR 0053), and held space is already the keyboard's Hand. The
 palette lists _Hand tool_ beside _Select tool_ and _Text tool_.
-
-**The status bar** under the Hand reads _drag anywhere to move the view —
-nothing on the field moves · ⌘+ / ⌘−: zoom · v: back to select_.
 
 **The selection's bar is a group's.** Now that a phone can pick several
 men, the bar over the field goes back to appearing for two men or more. The
@@ -81,38 +55,10 @@ opens the dialog on him; with nobody picked the same row opens it on the
 whole defense, and the dialog widens from one to the other. Two defenders
 or more keep _Adjust defense_ on the bar.
 
-## Preserved
-
-Select's every press, drag, Shift-click and box under a mouse; the route
-dot; the handles under Select; Text and T; V; space-drag, alt-drag and
-middle-drag; two-finger pan and pinch; the Pencil's split between the tip
-and the hand; the phone's tool row, its six buttons and Done; the Demo's
-rail, which replays the original's tools as filmed.
-
 ## Consequences
 
 - A phone Coach who used to pan with one finger on the grass now boxes in
   what is under it. Two fingers still pan, and the Hand is one press away.
-- The desktop rail is two buttons and a rule taller. The parity ratchets of
-  every state that draws the rail rise by what that costs; the measurements
-  are below.
-
-## Parity evidence
-
-Measured against the original's goldens at 1440 × 960 in
-`tests/parity/production-shell.spec.ts`, on one Linux machine, this branch
-against `main` with the rail's concept button (ADR 0078) on both (pixels
-differing out of 1,382,400): Editor 31,622 → 33,129; More menu 32,609 →
-34,116; Export menu 32,895 → 34,407; Save menu 31,890 → 33,397; command
-palette 32,842 → 34,368; Formations 33,271 → 34,552; Defenses 26,975 →
-28,256; shortcut reference 51,887 → 53,388; Demo 29,042 → 29,032; Present
-and Print unchanged at 107,153 and 31,499. The rail is two buttons and a
-rule taller and every glyph below them moves down, about 1,300 to 1,500 px
-in each state that draws it. Seven states leave their ratchets, and each is
-raised to its branch measurement by this decision (ADR 0039); the shortcut
-reference stays inside its own. Print and Demo sit over their
-macOS-captured ratchets on this machine on `main` as well, and pass with
-the CI rasterization delta.
 
 ## Evidence
 
@@ -123,9 +69,7 @@ without adding a break, and finds the route still picked with its panel
 open and Undo still disabled; V puts Select back and a drag on the grass
 boxes in the line. It ends on screenshots of the field and the rail.
 `tests/e2e/phone-select-and-hand.spec.ts`, at 360, 390 and 430 px and at
-390 × 664 — the height Safari leaves a 390 px iPhone — checks the pair is
-two 44 px buttons under the field, above the sheet's peek and clear of the
-map, with the tool row's trash still on the glass; boxes in the
+390 × 664 — the height Safari leaves a 390 px iPhone — boxes in the
 five linemen with one finger without moving the view; takes the Hand and
 moves the field from a man with every man where he stood and the five still
 picked; finds a tap under the Hand picks nothing; and, back on Select, drags

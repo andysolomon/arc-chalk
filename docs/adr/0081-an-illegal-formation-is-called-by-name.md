@@ -48,11 +48,11 @@ eleven on offense), too many backs (ADR 0073's call, unchanged), and the covered
 `legal` is true when the list is empty. Fewer than eleven men is still an unfinished
 drawing, not a fault.
 
-**The call names the man.** The count in the field's lower left (ADR 0073) now carries
+**The call names the man.** The count (ADR 0073) now carries
 one line per fault, in the error colours, and stays while any of them holds: _Y is
 covered by Z — only the end man on the line can catch a pass_; _X is over the line of
 scrimmage_; _Too many men — 12 on offense, 11 at most_; and the four-back call as
-before. An unlettered lineman is named for his spot. The status bar's _LINE 8 · BACKS 3_
+before. An unlettered lineman is named for his spot. The _LINE 8 · BACKS 3_ readout
 turns to the error colour on any fault and lists them in its title. The chip carries
 `data-line-faults` so a test can ask which fault is showing. It is still a call, never a
 block: a Coach mid-edit or drawing a scout look can stand any formation he likes.
@@ -79,7 +79,7 @@ fourteen of the original's pixels, and the slots moved eight.
 
 - Nothing new is stored in a Play; a Play already drawn with a covered receiver opens
   with the call showing and is the Coach's to fix or keep.
-- The parity goldens (ADR 0039) were captured from the original's sets. Z in the
+- The parity goldens were captured from the original's sets. Z in the
   starter stands eight pixels lower than the original drew him, and each formation card
   draws its slots a row under the line; what moves is the men, not the chrome.
 - The regressions are `tests/e2e/line-alignment.spec.ts` (Z brought up on the line

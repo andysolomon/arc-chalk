@@ -35,11 +35,10 @@ the window's scroll less the list's start.
 **Each page opens at its top.** Changing destination, page or book tab scrolls the
 window to the top before the Plays list restores its own place.
 
-**The editor and the Game Day reader keep their pinned shells.** The editor's field
-takes the drag, so there is nothing to scroll. The reader's contract is that the call,
-its code and Previous / Next stay on the screen, held upright or sideways (issue #95).
-Neither folds the bar. On a phone that should show no bar at all, Chalk is added to
-the Home Screen, where it opens standalone (its manifest asks for `display: standalone`).
+**The editor keeps its pinned shell.** The editor's field
+takes the drag, so there is nothing to scroll and the bar does not fold. On a phone
+that should show no bar at all, Chalk is added to the Home Screen, where it opens
+standalone (its manifest asks for `display: standalone`).
 
 ## Evidence
 

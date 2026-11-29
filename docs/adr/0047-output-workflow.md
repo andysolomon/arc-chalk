@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# Print & export as one workflow: source, format, preview, then print or save (parity exception to ADR 0039)
+# Print & export as one workflow: source, format, preview, then print or save
 
 The original prototype's Export menu lists thirteen outputs, Print is a workspace tab
 showing one letter-landscape sheet, and Page, Type and layer controls sit in the
@@ -12,9 +12,8 @@ scout cards prefer the defense, the wristband takes eight cells, and every print
 a pop-up window whose blocking `printOrSay` ignored. GitHub #69 asked for one workflow
 with the source stated first and a preview before paper.
 
-Product decision (GitHub #69, 2026-09-13): the Print tab becomes **Print & export**, a
-workspace of four steps. Recorded here as a standing parity exception; the thirteen
-generators and their menu entries are unchanged and still run from the menu.
+Product decision (GitHub #69, 2026-09-13): **Print & export** is a workspace of four
+steps.
 
 ## Decision
 
@@ -42,23 +41,6 @@ here, starting from the editor's.
 is needed. Save as PDF… is the same dialog and is labeled as the browser's Save as PDF
 choice. Open in a new tab is the pop-up path; when the browser blocks it the workspace
 says so and offers Print from here. Images download. Each output that runs is kept as
-a preset under **Recent** in the Print & export menu, one click from running again;
-the quick PNG, SVG and Print the field entries stay in the menu.
-
-## Preserved
-
-Every generator in `@chalk/exports` and every menu entry from the original's Export
-list; the menu's labels, order and groups; the field sheet's letter-landscape sheet and
-caption; the palette's "Print preview" row. Prepared revisions still fix their own
-presentation (ADR 0042). The `printOrSay` path from the menu now reports a blocked
-pop-up instead of ignoring it.
-
-## Parity evidence
-
-The Print state is the one that changes: the original shows a sheet alone, production
-shows the sheet beside the choices that produce it. Measured on the same Linux machine:
-Print 11,937 → 30,549 px (2.21% of the frame); Export menu unchanged at 17,877; no
-other state moves. The Print ratchet in `tests/parity/production-shell.spec.ts` is
-raised from 0.0081 to 0.0225 under this decision — the one approved raise since the
-grass-true correction — and recorded in `docs/parity/README.md` and
-`docs/original-prototype-parity-matrix.md`.
+a preset under **Recent** in the Print & export menu, one click from running again.
+Prepared revisions still fix their own presentation (ADR 0042). The `printOrSay` path
+from the menu now reports a blocked pop-up instead of ignoring it.

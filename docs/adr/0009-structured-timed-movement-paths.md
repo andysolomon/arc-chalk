@@ -8,8 +8,8 @@ Chalk represents player movement with a domain-level `MovementPath` rather than 
 
 ## Consequences
 
-- A MovementPath contains ordered nodes in canonical yard coordinates with explicit timing.
-- Segments are explicitly straight or cubic Bézier. Joins are sharp by default; control handles create intentional curves.
+- A MovementPath contains ordered nodes in canonical yard coordinates. The path stores its timing in `delayMs` and `holdMs`, with an optional `durationMs` and `speedMultiplier`.
+- Segments are explicitly straight or quadratic Bézier with one control point. Joins are sharp by default; control handles create intentional curves.
 - Pre-snap motion uses negative time and terminates at snap time `0`; post-snap movement begins at `0`.
 - Holds and pauses are explicit timeline intervals rather than duplicate or nearly duplicate geometry.
 - Stroke style, route family, arrowhead, and other visual semantics are metadata separate from path geometry.

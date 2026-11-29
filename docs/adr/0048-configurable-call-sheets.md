@@ -16,7 +16,7 @@ A plan's **coordinator call sheet** is the Print & export format for a Game plan
 (ADR 0047), built from the plan's Prepared Revision and laid out by a `CallSheetConfig`
 kept per plan on the device (`callSheet.v1`):
 
-- **Template** — Offensive coordinator, Defensive coordinator, Special teams — chosen by
+- **Template** — Offensive coordinator, Defensive coordinator — chosen by
   the plan's unit and changeable. A template is a starting set of columns, not a rule
   about every team.
 - **Sections** — which of the plan's sections print, in what order, each with an
@@ -29,7 +29,7 @@ kept per plan on the device (`callSheet.v1`):
 - **Density** (normal, compact), **one side or two** (each side its own landscape
   sheet, "Side 1 of 2"), optional **small diagrams**, and the ruled notes column.
 
-Every call prints the same code the wristband and Game Day use; a call listed in two
+Every call prints the same code the wristband uses; a call listed in two
 sections prints twice with one code, and reordering never renumbers. Long names wrap
 and are never cut. An accent is a colour, a letter and a rule together, so it survives
 a copier. The header carries plan, opponent, game label, unit, and the prepared date

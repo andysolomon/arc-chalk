@@ -54,7 +54,8 @@ it.
 **In the tackle box a break finds the gaps.** The box is the offensive line and anyone
 attached to it (a man on the line within 3.5 yards of the end man), with its gaps named
 out from the ball: A, B, C and one more outside the end man. A break on an offensive
-block, route or motion that lands in the box is not held to 45°. It snaps across the
+block, route or motion that lands in the box is not held to the angle step, which
+was 45° at the time and is 10° now. It snaps across the
 field to a gap within 12 screen pixels, which is less than half a split at the default
 zoom, so a gap never reaches past the man beside it. A dragged break there does not
 line up with the men in the box or with the ball. A press that a snap moves off the
