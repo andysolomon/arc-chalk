@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "canvas": {
+      "type": "stdio",
+      "command": "bun",
+      "args": [
+        "run",
+        "${HOME}/canvas-mcp/src/index.ts"
+      ],
+      "env": {
+        "CANVAS_WORKSPACE": "docs/design/paper-chrome-overhaul/artboards"
+      }
+    }
+  }
+}
