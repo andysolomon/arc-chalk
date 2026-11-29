@@ -6,7 +6,7 @@ import { checkCopy, type CopyFinding } from "./copy-rules";
 /**
  * Checks copy against the unslop rules a script can check.
  *
- *   bun scripts/check-copy.ts README.md docs/parity/README.md
+ *   bun scripts/check-copy.ts README.md docs/adr/0084-example.md
  *   gh pr view 251 --json body -q .body | bun scripts/check-copy.ts -
  *
  * A `.json` file is checked one string value at a time.

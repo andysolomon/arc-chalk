@@ -27,7 +27,7 @@ Playwright specs in `tests/e2e`, `tests/parity`, and `tests/pwa` are the tests t
 
 ## Diagrams and charts
 
-- When asked for a diagram or a chart of the app or of a feature, draw it with the Diagram Design skill. This holds in docs, pull requests, chat and demo kits. Do not write Mermaid, ASCII art or a one-off SVG in its place.
+- When asked for a diagram or a chart of the app or of a feature, draw it with the Diagram Design skill. This holds in docs, ADRs, pull requests, chat and demo kits. Do not write Mermaid, ASCII art or a one-off SVG in its place.
 - The `.diagram-design` file at the repo root selects the `chalk` profile, so diagrams use Chalk's colors. If the skill reports that profile missing, copy `docs/design/diagram-design-chalk-profile.md` to `~/.diagram-design/profiles/chalk.md`.
 
 ## Design document
@@ -36,7 +36,7 @@ Playwright specs in `tests/e2e`, `tests/parity`, and `tests/pwa` are the tests t
 
 ## Copy
 
-- Hold every sentence you write for a person to the rules in `.agents/skills/unslop/SKILL.md`. That covers UI text, docs, commit messages, pull request bodies, skill files and demo kits.
+- Hold every sentence you write for a person to the rules in `.agents/skills/unslop/SKILL.md`. That covers UI text, docs, ADRs, commit messages, pull request bodies, skill files and demo kits.
 - Run `bun scripts/check-copy.ts <files>` for the rules a script can check. Pipe a pull request body in with `-` as the file. Then read the copy against the skill for the rules a script cannot check.
 - Write names and UI text exactly as the app shows them, in double quotes or backticks. The check skips quoted text, so the Play named "Stick — Thunder" keeps its dash.
 - Leave existing UI text alone. Parity governs it, and these rules are not a reason to rewrite it. New UI text follows these rules and keeps a pattern the app already uses, such as the toast "Goal Line Right — 11 added".
