@@ -29,11 +29,16 @@ import { fileURLToPath } from "node:url";
  * TLC runs from the jar pinned below. Set TLA_TOOLS_JAR to a copy already on
  * disk, or the jar is downloaded once into node_modules/.cache. Java 11 or
  * later comes from JAVA, then JAVA_HOME, then the PATH.
+ *
+ * Upstream rebuilds the v1.8.0 jar while 1.8.0 is a prerelease. When the
+ * download stops matching the hash below, run every config against the new
+ * jar and pin its hash. TLC 1.7.4 does not print the name of a temporal
+ * property it finds violated, so it cannot stand in.
  */
 const TLA_TOOLS = {
   version: "1.8.0",
   url: "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar",
-  sha256: "fdffef247f563ef6edbfd44958d2a82db79e7564e07cb673262d896353fa6713",
+  sha256: "df7cef5d37bcca879817424c001696e07fd094d68a72690449af3045fd972469",
 } as const;
 
 const root = fileURLToPath(new URL("../", import.meta.url));
