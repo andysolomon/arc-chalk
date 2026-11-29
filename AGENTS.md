@@ -2,7 +2,7 @@
 
 ## Testing
 
-These rules supersede the unit and component test layers in ADR 0021 and any skill in `.agents/skills` or `.claude/skills` that says otherwise.
+These rules supersede any skill in `.agents/skills` or `.claude/skills` that says otherwise.
 
 - Never write unit tests after you write code.
 - Highly prefer E2E tests as the sole testing mechanism. Use them to verify complex features work. At the end of E2E tests, produce a verifiable and repeatable artifact.
@@ -27,12 +27,16 @@ Playwright specs in `tests/e2e`, `tests/parity`, and `tests/pwa` are the tests t
 
 ## Diagrams and charts
 
-- When asked for a diagram or a chart of the app or of a feature, draw it with the Diagram Design skill. This holds in docs, ADRs, pull requests, chat and demo kits. Do not write Mermaid, ASCII art or a one-off SVG in its place.
+- When asked for a diagram or a chart of the app or of a feature, draw it with the Diagram Design skill. This holds in docs, pull requests, chat and demo kits. Do not write Mermaid, ASCII art or a one-off SVG in its place.
 - The `.diagram-design` file at the repo root selects the `chalk` profile, so diagrams use Chalk's colors. If the skill reports that profile missing, copy `docs/design/diagram-design-chalk-profile.md` to `~/.diagram-design/profiles/chalk.md`.
+
+## Design document
+
+- Chalk's design document is a Paper file. `docs/design/paper-design.md` holds its link and says how to open it and how to read it over Paper's MCP server.
 
 ## Copy
 
-- Hold every sentence you write for a person to the rules in `.agents/skills/unslop/SKILL.md`. That covers UI text, docs, ADRs, commit messages, pull request bodies, skill files and demo kits.
+- Hold every sentence you write for a person to the rules in `.agents/skills/unslop/SKILL.md`. That covers UI text, docs, commit messages, pull request bodies, skill files and demo kits.
 - Run `bun scripts/check-copy.ts <files>` for the rules a script can check. Pipe a pull request body in with `-` as the file. Then read the copy against the skill for the rules a script cannot check.
 - Write names and UI text exactly as the app shows them, in double quotes or backticks. The check skips quoted text, so the Play named "Stick — Thunder" keeps its dash.
 - Leave existing UI text alone. Parity governs it, and these rules are not a reason to rewrite it. New UI text follows these rules and keeps a pattern the app already uses, such as the toast "Goal Line Right — 11 added".
