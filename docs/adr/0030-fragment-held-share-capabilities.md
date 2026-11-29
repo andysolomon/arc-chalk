@@ -14,7 +14,7 @@ Each Share Link separates a non-secret public identifier in the route from a cry
 - Browsers do not send the fragment in HTTP requests or referrer headers, so Vercel request logs and static hosting never receive it.
 - The Share application reads the fragment and sends the secret directly to a narrowly scoped Convex validation function over TLS.
 - Convex stores only a keyed cryptographic hash of the secret and uses constant-time comparison.
-- The secret is excluded from route parameters, server-rendered HTML, Sentry, analytics, console output, and application logs.
+- The secret is excluded from route parameters, server-rendered HTML, error reports, analytics, console output, and application logs.
 - The public Share shell loads no third-party scripts and sends `Referrer-Policy: no-referrer` with a restrictive Content Security Policy.
 - Revocation and expiration invalidate validation immediately.
 - Rotating a compromised Share Link generates a new secret while preserving the underlying Share Publication.

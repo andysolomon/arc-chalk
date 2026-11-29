@@ -323,9 +323,9 @@ Goal: operate the beta without collecting sensitive football content or relying 
 
 Deliverables:
 
-- Separate development, PR preview, staging, and production Clerk/Convex/R2/Sentry configuration.
+- Separate development, PR preview, staging, and production Clerk/Convex/R2 configuration.
 - Authorization tests for every Convex function and asset path; rate limits and abuse controls for authentication and sharing.
-- Privacy-scrubbed Sentry errors and native operational metrics with no session replay or product analytics.
+- Content-free operational metrics, with no error-reporting service, session replay or product analytics.
 - Secret scanning, dependency and supply-chain review, CSP and security-header tests, and a documented incident runbook.
 - Daily Convex backups, weekly off-platform backups retained 90 days, content-addressed R2 retention/lock policy, and restore tooling.
 - Monthly restore drill procedure proving 24-hour RPO and four-hour RTO targets.

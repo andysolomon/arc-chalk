@@ -128,7 +128,7 @@ On completion, move this file and the plan to docs/archive/.
 [ ] 11.0 - Phase 11 - Security, observability, backup, and environment operations
     [ ] 11.1 - Isolate development, PR preview, staging, and production service configuration
     [ ] 11.2 - Complete authorization, rate-limit, abuse, CSP, headers, secret, dependency, and supply-chain checks
-    [ ] 11.3 - Implement privacy-scrubbed Sentry reporting and content-free operational metrics
+    [ ] 11.3 - Implement content-free operational metrics (Sentry dropped on 2026-11-29)
     [ ] 11.4 - Implement daily Convex, weekly off-platform, R2 retention, and restore tooling
     [ ] 11.5 - Run and document a timed restore drill against the 24-hour RPO and four-hour RTO
     [x] 11.6 - Configure local main, Conventional Commits, private-package semantic-release, and a non-publishing dry run
