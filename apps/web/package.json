@@ -24,6 +24,7 @@
     "convex": "*",
     "effect": "4.1.7",
     "react": "*",
+    "react-aria-components": "1.22.1",
     "react-dom": "*",
     "zustand": "*"
   },

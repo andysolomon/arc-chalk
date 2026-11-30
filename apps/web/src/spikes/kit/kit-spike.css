@@ -1,0 +1,603 @@
+/* The headless kit spike (#282). Dark tokens and the two densities from
+   docs/design/paper-chrome-overhaul/tokens.css. They sit on the root while
+   the spike is mounted, because React Aria portals popups to body. */
+:root:has(.kit-spike) {
+  --kit-desk: #0f0f10;
+  --kit-chrome: #181819;
+  --kit-chrome-alt: #141415;
+  --kit-well: #232326;
+  --kit-well-hover: #2b2b2f;
+  --kit-active: #303035;
+  --kit-popover: #1f1f22;
+  --kit-border: rgba(255, 255, 255, 0.08);
+  --kit-border-strong: rgba(255, 255, 255, 0.14);
+  --kit-edge: #76767e;
+  --kit-ink: #ececef;
+  --kit-ink-soft: #b8b8bf;
+  --kit-muted: #9c9ca4;
+  --kit-accent: #2563eb;
+  --kit-accent-text: #60a5fa;
+  --kit-on-accent: #ffffff;
+  --kit-error: #f87171;
+  --kit-scrim: rgba(0, 0, 0, 0.5);
+  --kit-popover-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  --kit-radius-control: 6px;
+  --kit-radius-panel: 8px;
+
+  /* POINTER */
+  --kit-ctl: 28px;
+  --kit-row: 40px;
+  --kit-body: 12px;
+  --kit-small: 11px;
+  --kit-icon: 14px;
+  --kit-menu-width: 240px;
+  --kit-avatar: 22px;
+}
+
+/* TOUCH: every target is 44 px. */
+:root:has(.kit-spike[data-density="touch"]) {
+  --kit-ctl: 44px;
+  --kit-row: 52px;
+  --kit-body: 13px;
+  --kit-small: 12px;
+  --kit-icon: 18px;
+  --kit-menu-width: 280px;
+  --kit-avatar: 28px;
+}
+
+.kit-spike {
+  height: 100%;
+  overflow: auto;
+  padding: 28px;
+  background: var(--kit-desk);
+  color: var(--kit-ink);
+  color-scheme: dark;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.kit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.kit-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kit-title h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.kit-title p,
+.kit-where,
+.kit-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--kit-muted);
+}
+
+.kit-switch {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--kit-radius-panel);
+  background: var(--kit-well);
+}
+
+.kit-switch a {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--kit-ctl) - 4px);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--kit-radius-control);
+  font-size: var(--kit-body);
+  color: var(--kit-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.kit-switch a[aria-current="page"] {
+  background: var(--kit-active);
+  border-color: var(--kit-edge);
+  color: var(--kit-ink);
+  font-weight: 500;
+}
+
+.kit-columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px;
+}
+
+@media (max-width: 667px) {
+  .kit-spike {
+    padding: 16px;
+  }
+  .kit-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kit-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.kit-column h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.kit-where {
+  font-size: 11px;
+}
+
+.kit-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--kit-row);
+  padding: 0 8px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-panel);
+  background: var(--kit-chrome-alt);
+  font-size: var(--kit-body);
+  color: var(--kit-ink-soft);
+}
+
+.kit-bar .kit-quiet {
+  color: var(--kit-muted);
+}
+
+.kit-icon {
+  display: block;
+  flex-shrink: 0;
+  width: var(--kit-icon);
+  height: var(--kit-icon);
+}
+
+/* Triggers. Under a finger each is a 44 px target even where the mark
+   inside it, such as the avatar, is smaller. */
+.kit-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  height: var(--kit-ctl);
+  min-width: var(--kit-ctl);
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--kit-radius-control);
+  background: transparent;
+  color: var(--kit-ink-soft);
+  font-size: var(--kit-body);
+  cursor: default;
+}
+
+.kit-trigger.is-tile {
+  background: var(--kit-active);
+  border-color: var(--kit-edge);
+  color: var(--kit-ink);
+}
+
+.kit-trigger.is-zoom {
+  padding: 0 8px;
+  background: var(--kit-well);
+}
+
+.kit-trigger.is-avatar {
+  margin-left: auto;
+}
+
+.kit-avatar {
+  display: grid;
+  place-items: center;
+  width: var(--kit-avatar);
+  height: var(--kit-avatar);
+  border-radius: 999px;
+  background: var(--kit-accent);
+  color: var(--kit-on-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.kit-trigger[aria-expanded="true"],
+.kit-trigger[data-popup-open] {
+  background: var(--kit-well-hover);
+}
+
+/* Keyboard focus: a 2 px blue ring outside a 2 px gap (boards 01 and 09). */
+.kit-spike :focus-visible,
+.kit-menu :focus-visible,
+.kit-dialog :focus-visible,
+.kit-trigger[data-focus-visible] {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--kit-chrome),
+    0 0 0 4px var(--kit-accent-text);
+}
+
+/* A pointer opens the menu with focus on the menu itself. The rows show
+   focus, so the menu draws no ring of its own. */
+.kit-menu:focus-visible {
+  outline: none;
+  box-shadow: var(--kit-popover-shadow);
+}
+
+/* Menus: 240 px wide under a mouse, rows the height of a control. */
+.kit-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: var(--kit-menu-width);
+  max-width: calc(100vw - 32px);
+  max-height: var(--available-height, none);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--kit-border-strong);
+  border-radius: var(--kit-radius-panel);
+  background: var(--kit-popover);
+  box-shadow: var(--kit-popover-shadow);
+  color: var(--kit-ink-soft);
+  outline: none;
+}
+
+.kit-menu-head {
+  padding: 6px 8px 2px;
+  font-size: var(--kit-small);
+  font-weight: 500;
+  color: var(--kit-muted);
+}
+
+.kit-menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kit-menu-sep {
+  height: 1px;
+  margin: 3px 4px;
+  border: 0;
+  background: var(--kit-border);
+  flex-shrink: 0;
+}
+
+.kit-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--kit-ctl);
+  min-height: var(--kit-ctl);
+  padding: 0 8px;
+  border-radius: var(--kit-radius-control);
+  font-size: var(--kit-body);
+  color: var(--kit-ink-soft);
+  outline: none;
+  cursor: default;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.kit-menu-item .kit-icon {
+  color: var(--kit-muted);
+}
+
+.kit-menu-item.is-on {
+  background: var(--kit-well);
+  color: var(--kit-ink);
+}
+
+.kit-menu-item[data-focused] {
+  background: var(--kit-active);
+  color: var(--kit-ink);
+}
+
+.kit-menu-item.is-danger,
+.kit-menu-item.is-danger .kit-icon {
+  color: var(--kit-error);
+}
+
+.kit-menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-menu-keys {
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--kit-small);
+  color: var(--kit-muted);
+  white-space: nowrap;
+}
+
+.kit-menu-item.is-accent .kit-menu-keys {
+  color: var(--kit-accent-text);
+}
+
+/* The Settings dialog: 760 × 490 over a scrim (board 09). */
+.kit-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: var(--kit-scrim);
+}
+
+.kit-dialog {
+  display: flex;
+  width: 760px;
+  max-width: calc(100vw - 32px);
+  height: 490px;
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  border: 1px solid var(--kit-border-strong);
+  border-radius: var(--kit-radius-panel);
+  background: var(--kit-chrome);
+  box-shadow: var(--kit-popover-shadow);
+  color: var(--kit-ink);
+  outline: none;
+}
+
+.kit-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 210px;
+  flex-shrink: 0;
+  padding: 14px 10px;
+  border-right: 1px solid var(--kit-border);
+  background: var(--kit-chrome-alt);
+}
+
+.kit-settings-title {
+  margin: 0;
+  padding: 2px 8px 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.kit-settings-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--kit-ctl);
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--kit-radius-control);
+  background: transparent;
+  color: var(--kit-ink-soft);
+  font-size: var(--kit-body);
+  text-align: left;
+}
+
+.kit-settings-tab .kit-icon {
+  color: var(--kit-muted);
+}
+
+.kit-settings-tab[aria-current="true"] {
+  background: var(--kit-active);
+  border-color: var(--kit-edge);
+  color: var(--kit-ink);
+  font-weight: 500;
+}
+
+.kit-settings-tab[aria-current="true"] .kit-icon {
+  color: var(--kit-ink);
+}
+
+.kit-settings-tab > span:first-of-type {
+  flex: 1;
+}
+
+.kit-settings-tab .kit-value {
+  font-size: var(--kit-small);
+  font-weight: 400;
+  color: var(--kit-muted);
+}
+
+.kit-settings-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.kit-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  flex-shrink: 0;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.kit-settings-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.kit-settings-head p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--kit-muted);
+}
+
+.kit-close {
+  display: grid;
+  place-items: center;
+  width: var(--kit-ctl);
+  height: var(--kit-ctl);
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--kit-radius-control);
+  background: transparent;
+  color: var(--kit-ink-soft);
+}
+
+.kit-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 22px;
+}
+
+.kit-settings-body fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kit-settings-body legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: var(--kit-body);
+  font-weight: 500;
+}
+
+.kit-segmented {
+  display: flex;
+  gap: 2px;
+  height: var(--kit-ctl);
+  padding: 2px;
+  border-radius: var(--kit-radius-panel);
+  background: var(--kit-well);
+}
+
+.kit-segmented label {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  border: 1px solid transparent;
+  border-radius: var(--kit-radius-control);
+  font-size: var(--kit-body);
+  color: var(--kit-muted);
+}
+
+.kit-segmented label:has(:checked) {
+  background: var(--kit-active);
+  border-color: var(--kit-edge);
+  color: var(--kit-ink);
+  font-weight: 500;
+}
+
+.kit-cards {
+  display: flex;
+  gap: 12px;
+}
+
+.kit-cards label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  padding: 12px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-panel);
+  background: var(--kit-well);
+}
+
+.kit-cards label:has(:checked) {
+  border: 2px solid var(--kit-accent-text);
+  padding: 11px;
+}
+
+.kit-cards .kit-ground {
+  height: 64px;
+  border-radius: var(--kit-radius-control);
+  border: 1px solid var(--kit-border-strong);
+  background: #141415;
+}
+
+.kit-cards .kit-ground.is-paper {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.13);
+}
+
+.kit-cards strong {
+  font-size: var(--kit-body);
+  font-weight: 500;
+}
+
+.kit-cards small {
+  font-size: var(--kit-small);
+  color: var(--kit-muted);
+}
+
+/* The radio is hidden; its label shows the choice and the focus ring. */
+.kit-settings-body input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.kit-settings-body label:has(:focus-visible) {
+  box-shadow:
+    0 0 0 2px var(--kit-chrome),
+    0 0 0 4px var(--kit-accent-text);
+}
+
+/* Under 668 px the dialog fills the screen and the tabs follow the page,
+   as board 23 lists them under "More settings". */
+@media (max-width: 667px) {
+  .kit-dialog {
+    flex-direction: column;
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .kit-settings-nav {
+    order: 2;
+    width: auto;
+    border-right: 0;
+    border-top: 1px solid var(--kit-border);
+  }
+  .kit-settings-main {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  .kit-dialog {
+    overflow: auto;
+  }
+  .kit-cards {
+    flex-direction: column;
+  }
+}

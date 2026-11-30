@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-router";
 
 import { ChalkApp } from "../components/chalk-app";
+import { kitSpikeRoute } from "../spikes/kit/route";
 import { spikeFromLocation } from "../spikes/spike-flag";
 import { AtomSpike } from "../spikes/spike-route";
 import { createBrowserLifecycle } from "./browser-lifecycle";
@@ -17,7 +18,7 @@ const runtime = await createBrowserRuntime();
 
 const spike = spikeFromLocation(window.location);
 
-const rootRoute = createRootRoute();
+const rootRoute = createRootRoute(kitSpikeRoute());
 const editorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
