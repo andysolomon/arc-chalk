@@ -248,22 +248,24 @@ test("a man call reads Man in the inspector and names its man in the roster", as
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
   await putOnDefense(page, "Nickel Cover 1", 22);
 
-  // Each man defender's row names his man, as the field does.
+  // Each man defender's row names his man, as the field does. The slot
+  // stands on the Will's side of the ball, so the Will has him and the
+  // nickel, with nobody left on his side, is free (#196).
   await expect
     .poll(() => groupRows(page, "Secondary"))
     .toEqual([
       "C: Man on X — Corner",
       "F: Middle 1/3 — Free safety",
       "$: Man on Y — Strong safety",
-      "N: Man on H — Nickel",
+      "N: Man — Nickel",
       "C: Man on Z — Corner",
     ]);
   await expect
     .poll(() => groupRows(page, "Linebackers"))
-    .toEqual(["W: Man — Will", "M: Man on F — Mike"]);
+    .toEqual(["W: Man on H — Will", "M: Man on F — Mike"]);
 
   // The picked line is a man call, and the inspector says so.
-  await clickLine(page, "N man on H");
+  await clickLine(page, "W man on H");
   const inspector = page.getByRole("complementary", {
     name: "Play inspector",
   });
