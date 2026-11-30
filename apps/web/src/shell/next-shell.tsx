@@ -1,4 +1,4 @@
-import { RegistryProvider, useAtomSet } from "@effect/atom-react";
+import { RegistryProvider, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useMemo, useState, type ComponentProps } from "react";
 
 import type { ChalkRuntime } from "../app/editor-runtime";
@@ -6,16 +6,19 @@ import { ChalkApp } from "../components/chalk-app";
 import { connectivityAtom, syncAtom } from "../state/cloud-atoms";
 import { editorAtoms, type EditorAtoms } from "../state/editor-atoms";
 import { ConflictInbox } from "./conflict-inbox";
-import { NextTabBar } from "./next-tab-bar";
 import { PrintExport } from "./print/print-export";
 import { NextPresent } from "./present/next-present";
+import { NextSidebar } from "./next-sidebar";
+import { NextTabBar, NoPlayOpen } from "./next-tab-bar";
+import { allTabsClosedAtom } from "./open-tabs";
 import { NextSettings } from "./settings/next-settings";
 import "./kit/tokens.css";
 import "./kit/controls.css";
+import "./next-editor.css";
 
 type NextShellProps = Omit<
   ComponentProps<typeof ChalkApp>,
-  "tabBar" | "present" | "conflictInbox"
+  "tabBar" | "present" | "conflictInbox" | "nextChrome"
 >;
 
 /**
@@ -35,6 +38,7 @@ function NextShellBody(props: NextShellProps) {
   const runtime = useEditsThroughAtoms(props.runtime, atoms);
   const { sync } = props;
   const [inboxOpen, setInboxOpen] = useState(false);
+  const allClosed = useAtomValue(allTabsClosedAtom);
   return (
     <>
       <ChalkApp
@@ -48,18 +52,31 @@ function NextShellBody(props: NextShellProps) {
             ? (close) => <ConflictInbox onClose={close} sync={sync} />
             : undefined
         }
+        nextChrome={{
+          tabBar: (parts) => (
+            <NextTabBar
+              atoms={atoms}
+              connectivity={connectivityAtom(props.lifecycle)}
+              onOpenConflicts={() => setInboxOpen(true)}
+              parts={parts}
+              runtime={runtime}
+              sync={syncAtom(sync)}
+            />
+          ),
+          sidebar: (parts) => <NextSidebar parts={parts} />,
+          rail: (tools) => (
+            <nav aria-label="Drawing tools" className="tool-rail next-rail">
+              {tools}
+            </nav>
+          ),
+          ...(allClosed
+            ? { empty: (parts) => <NoPlayOpen parts={parts} /> }
+            : {}),
+        }}
         runtime={runtime}
         settingsDialog={(settings) => (
           <NextSettings {...settings} atoms={atoms} />
         )}
-        tabBar={
-          <NextTabBar
-            atoms={atoms}
-            connectivity={connectivityAtom(props.lifecycle)}
-            onOpenConflicts={() => setInboxOpen(true)}
-            sync={syncAtom(sync)}
-          />
-        }
       />
       {inboxOpen && sync ? (
         <ConflictInbox onClose={() => setInboxOpen(false)} sync={sync} />

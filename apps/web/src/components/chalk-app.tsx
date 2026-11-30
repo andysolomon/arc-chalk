@@ -265,6 +265,7 @@ import {
 } from "react";
 
 import type { AppLifecycle } from "../app/app-lifecycle";
+import type { NextChrome, TabBarParts } from "../shell/chrome";
 import {
   defaultChromeState,
   SHELF_SORT_KEY,
@@ -3183,6 +3184,17 @@ export interface PresentView {
   readonly onLeave: () => void;
 }
 
+/** One part of the new shell's chrome, drawn from what the editor hands it. */
+function ChromeSlot<P>({
+  draw,
+  parts,
+}: {
+  draw: (parts: P) => ReactNode;
+  parts: P;
+}) {
+  return draw(parts);
+}
+
 export function ChalkApp({
   runtime,
   identity = unsignedIdentity,
@@ -3193,6 +3205,7 @@ export function ChalkApp({
   printExport,
   present,
   conflictInbox,
+  nextChrome,
 }: {
   runtime: ChalkRuntime;
   identity?: IdentityPort;
@@ -3209,8 +3222,11 @@ export function ChalkApp({
   conflictInbox?: (close: () => void) => ReactNode;
   /** The new shell's Settings, drawn in place of today's dialog (#280). */
   settingsDialog?: (settings: SettingsDialogProps) => ReactNode;
+  /** The new shell's tab bar, sidebar and rail (#280, W-000014). */
+  nextChrome?: NextChrome;
 }) {
   const { editorStore } = runtime;
+  const hasChrome = nextChrome !== undefined;
   const identitySession = useSyncExternalStore(
     (listener) => identity.subscribe(listener),
     () => identity.getSession(),
@@ -6496,6 +6512,19 @@ export function ChalkApp({
         else setSidebarOpen((shown) => !shown);
         return;
       }
+      if (
+        hasChrome &&
+        event.shiftKey &&
+        event.code === "Period" &&
+        !meta &&
+        !event.altKey &&
+        !typing
+      ) {
+        // ⇧. folds the new shell's sidebar to the rail and back (#280).
+        event.preventDefault();
+        setSidebarOpen((shown) => !shown);
+        return;
+      }
       if (typing || meta || event.altKey) return;
       if (event.key === " " && !activating) {
         // Held space turns a drag into a pan. A tap with no drag plays and
@@ -6599,6 +6628,7 @@ export function ChalkApp({
     contextMenu,
     editorStore,
     goToView,
+    hasChrome,
     openMenu,
     overlay,
     playbook,
@@ -7149,7 +7179,67 @@ export function ChalkApp({
       ) : null}
     </>
   );
-  const header = (
+  const tabBarParts: TabBarParts = {
+    page:
+      // Print & export is the open Play's, so its tab stays open (board 35).
+      activeView === "Editor" || activeView === "Print"
+        ? "editor"
+        : activeView === "Playbooks"
+          ? playbooksPage === "playbooks" && bookOpen && bookTab === "plans"
+            ? "game-plans"
+            : "playbooks"
+          : "elsewhere",
+    play: {
+      id: editor.document.id,
+      name: editor.document.name,
+      unit: editor.document.unit,
+    },
+    plays: playbook.snapshot.members.map(({ playId, name, unit }) => ({
+      id: playId,
+      name,
+      unit,
+    })),
+    openPlay: (playId) => {
+      if (interactionRef.current.drawing) {
+        dispatchFieldRef.current({ type: "escape" });
+      }
+      if (playId !== editor.document.id) void playbook.loadPlay(playId);
+      goToView("Editor");
+    },
+    actions,
+    undo: { ...editor.undo, run: undo, runRedo: redo },
+    rename: {
+      draft: editor.draftPlayName,
+      set: editorStore.setPlayNameDraft,
+      commit: commitPlayName,
+      reset: editorStore.resetPlayNameDraft,
+    },
+    newPlayMenu: (icon) => (
+      <NewPlayMenu
+        actions={actions}
+        icon={icon}
+        onDismiss={() => setOpenMenu(null)}
+        onToggle={() => toggleMenu("new")}
+        open={openMenu === "new"}
+      />
+    ),
+    zoom: {
+      percent: zoomPercentage,
+      zoomIn: () =>
+        setCamera((current) => zoomCamera(current, 1 / 1.25, EDITOR_FRAME)),
+      zoomOut: () =>
+        setCamera((current) => zoomCamera(current, 1.25, EDITOR_FRAME)),
+      fit: () => setCamera(fitCamera(EDITOR_FRAME)),
+      fitSelection: showSelection,
+      centerBall: showTheBall,
+      snapping: snapEnabled,
+      toggleSnapping: () => setSnapEnabled((enabled) => !enabled),
+    },
+    session: identitySession,
+  };
+  const header = nextChrome ? (
+    <ChromeSlot draw={nextChrome.tabBar} parts={tabBarParts} />
+  ) : (
     <Header
       actions={actions}
       activeView={activeView}
@@ -7877,7 +7967,8 @@ export function ChalkApp({
 
   if (activeView === "Print" && printExport) {
     return printExport({
-      tabBar,
+      // The new shell's tab bar stays over Print & export (board 35).
+      tabBar: nextChrome ? header : tabBar,
       currentPlay: editor.document,
       formations: allFormations,
       onClose: () => goToView("Editor"),
@@ -8551,6 +8642,32 @@ export function ChalkApp({
   );
   /** Folded (⌥3) with the tools out: the rail of tools and sidebar icons. */
   const sidebarFolded = toolsInSidebar && !sidebarOpen && railOpen;
+  /** A desktop in the new shell draws its own sidebar and rail (#280). */
+  const nextDesktop = nextChrome !== undefined && !sidebarFloats;
+  const [formationRow, ballRow, shadowRow] = sidebarThisPlay;
+  const nextSidebar =
+    nextDesktop && sidebarOpen && formationRow && ballRow && shadowRow ? (
+      <ChromeSlot
+        draw={nextChrome.sidebar}
+        parts={{
+          playbookName: playbook.snapshot.playbook.name,
+          onField: [formationRow, shadowRow, ballRow],
+          library: sidebarFoldRows.find(({ id }) => id === "library")!,
+          layers: fieldLayers,
+          toggleLayer: toggleFieldLayer,
+          fieldProfile: editor.document.fieldProfile.name,
+          open: sidebarPopover,
+          onOpen: setSidebarPopover,
+          fold: () => setSidebarOpen(false),
+          settings: (tab) => {
+            setSidebarPopover(null);
+            if (tab) setSettingsTab(tab);
+            setOverlay("settings");
+          },
+          actions,
+        }}
+      />
+    ) : null;
   const railTools = (
     <>
       {/* How the pointer meets the field (ADR 0079), then what goes on
@@ -8671,802 +8788,860 @@ export function ChalkApp({
 
   return (
     <div
-      className={`chalk-shell${phoneWorkspace ? " phone-workspace" : ""}${tabBar ? " next-shell" : ""}`}
+      className={`chalk-shell${phoneWorkspace ? " phone-workspace" : ""}${tabBar || nextChrome ? " next-shell" : ""}${nextDesktop ? " next-desktop" : ""}`}
     >
       {tabBar ?? header}
-      <div className="workspace">
-        {quickTray}
-        {sidebarOpen && sidebarFloats ? (
-          <button
-            aria-label="Close the sidebar"
-            className="sidebar-scrim"
-            onClick={() => setSidebarOpen(false)}
-            type="button"
-          />
-        ) : null}
-        {sidebarOpen || sidebarFolded ? (
-          // Folded on a desktop, it stays one narrow rail of the tools and
-          // the sidebar's own icons, each still one press from its control.
-          <>
-            {sidebar(
-              toolsInSidebar && railOpen ? (
-                <nav
-                  aria-label="Drawing tools"
-                  className={`tool-rail${sidebarFolded ? "" : " sidebar-tools"}`}
+      {nextDesktop && nextChrome.empty ? (
+        <ChromeSlot draw={nextChrome.empty} parts={tabBarParts} />
+      ) : (
+        <div className="workspace">
+          {quickTray}
+          {nextDesktop ? (
+            <>
+              {nextSidebar}
+              <ChromeSlot draw={nextChrome.rail} parts={railTools} />
+            </>
+          ) : (
+            <>
+              {sidebarOpen && sidebarFloats ? (
+                <button
+                  aria-label="Close the sidebar"
+                  className="sidebar-scrim"
+                  onClick={() => setSidebarOpen(false)}
+                  type="button"
+                />
+              ) : null}
+              {sidebarOpen || sidebarFolded ? (
+                // Folded on a desktop, it stays one narrow rail of the tools and
+                // the sidebar's own icons, each still one press from its control.
+                <>
+                  {sidebar(
+                    toolsInSidebar && railOpen ? (
+                      <nav
+                        aria-label="Drawing tools"
+                        className={`tool-rail${sidebarFolded ? "" : " sidebar-tools"}`}
+                      >
+                        {railTools}
+                      </nav>
+                    ) : undefined,
+                    sidebarFolded,
+                  )}
+                </>
+              ) : phoneWorkspace ? null : (
+                <button
+                  className="sidebar-stub"
+                  onClick={() => setSidebarOpen(true)}
+                  title="Show the sidebar — ⌥3"
+                  type="button"
                 >
+                  Sidebar
+                </button>
+              )}
+              {toolsInSidebar ? null : railOpen ? (
+                <nav className="tool-rail" aria-label="Drawing tools">
                   {railTools}
+                  <button
+                    aria-label="Hide the tools"
+                    className="rail-collapse"
+                    onClick={() => setRailOpen(false)}
+                    title="Hide the tools — ⌥2"
+                    type="button"
+                  >
+                    ‹
+                  </button>
                 </nav>
-              ) : undefined,
-              sidebarFolded,
-            )}
-          </>
-        ) : phoneWorkspace ? null : (
-          <button
-            className="sidebar-stub"
-            onClick={() => setSidebarOpen(true)}
-            title="Show the sidebar — ⌥3"
-            type="button"
-          >
-            Sidebar
-          </button>
-        )}
-        {toolsInSidebar ? null : railOpen ? (
-          <nav className="tool-rail" aria-label="Drawing tools">
-            {railTools}
-            <button
-              aria-label="Hide the tools"
-              className="rail-collapse"
-              onClick={() => setRailOpen(false)}
-              title="Hide the tools — ⌥2"
-              type="button"
-            >
-              ‹
-            </button>
-          </nav>
-        ) : (
-          <button
-            className="rail-stub"
-            onClick={() => setRailOpen(true)}
-            title="Show the tools — ⌥2"
-            type="button"
-          >
-            Tools
-          </button>
-        )}
-        <main className="editor-stage">
-          {lifecycle ? (
-            <LifecycleNotices
-              lifecycle={lifecycle}
-              saving={editor.localSave.phase === "saving"}
-            />
-          ) : null}
-          <DeviceNotices
-            onDismissRecovery={() => setRecoveryDismissed(true)}
-            onReleaseStorage={releaseStorage}
-            recovery={recoveryDismissed ? undefined : runtime.recovery}
-            storage={storage}
-          />
-          <div
-            className="field-wrap"
-            data-busy={playbook.busy ? "true" : undefined}
-            data-drawing={interaction.drawing ? "true" : undefined}
-            data-tool={activeTool}
-          >
-            <ScopeBar
-              badge={playbook.scopeBadge}
-              busy={playbook.busy}
-              conceptName={playbook.conceptName}
-              offer={playbook.offer}
-              onAccept={playbook.acceptOffer}
-              onDismiss={playbook.dropOffer}
-              onJustThis={() => playbook.setScope("play")}
-            />
-            {!picking && !interaction.drawing ? (
-              <SelectionToolbar
-                onAdjustDefense={(ids) => setDefenseAdjustmentScope(ids)}
-                document={editor.document}
-                selection={selection}
-                onEdit={(build) => runPanelEdit(build, {})}
+              ) : (
+                <button
+                  className="rail-stub"
+                  onClick={() => setRailOpen(true)}
+                  title="Show the tools — ⌥2"
+                  type="button"
+                >
+                  Tools
+                </button>
+              )}
+            </>
+          )}
+          <main className="editor-stage">
+            {lifecycle ? (
+              <LifecycleNotices
+                lifecycle={lifecycle}
+                saving={editor.localSave.phase === "saving"}
               />
             ) : null}
-            {picking ? (
-              // The pick is over the field, where the Coach is looking for
-              // the man: what it is waiting for, and the way out of it.
-              <div
-                aria-label="Picking his man"
-                className="drawing-bar cover-pick-bar"
-                role="group"
-              >
-                <span>
-                  Cover who? Tap the receiver {picking.label.trim() || "he"}{" "}
-                  should cover
-                </span>
-                <button
-                  aria-label="Stop picking — esc"
-                  onClick={() => setCoverPick(undefined)}
-                  title="Stop picking — esc"
-                  type="button"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : null}
-            {interaction.drawing && !phoneWorkspace ? (
-              // A line in hand has its controls over the field, where the
-              // pointer already is: Done ends it without a double click or a
-              // reach for the keyboard, and the way it is drawn can change
-              // mid-line. A phone keeps Done in its tool row instead.
-              <div
-                aria-label={`${drawingNoun(interaction.drawing.kind, true)} in hand`}
-                className="drawing-bar"
-                role="group"
-              >
-                <span>Drawing his {drawingNoun(interaction.drawing.kind)}</span>
+            <DeviceNotices
+              onDismissRecovery={() => setRecoveryDismissed(true)}
+              onReleaseStorage={releaseStorage}
+              recovery={recoveryDismissed ? undefined : runtime.recovery}
+              storage={storage}
+            />
+            <div
+              className="field-wrap"
+              data-busy={playbook.busy ? "true" : undefined}
+              data-drawing={interaction.drawing ? "true" : undefined}
+              data-tool={activeTool}
+            >
+              {nextDesktop && formationStatus ? (
+                // The new shell's line chip (board 02): the set on the
+                // field and the count on the line, in the field's corner.
                 <div
-                  aria-label="How the line is drawn"
-                  className="drawing-bar-mode"
+                  className="next-line-chip"
+                  data-illegal={lineCount?.legal === false ? "true" : undefined}
+                  data-unit={editor.document.unit}
+                >
+                  <span aria-hidden="true" className="next-line-chip-dot" />
+                  <span data-formation-status>{formationStatus}</span>
+                  {lineStatus ? <span>· {lineStatus}</span> : null}
+                </div>
+              ) : null}
+              <ScopeBar
+                badge={playbook.scopeBadge}
+                busy={playbook.busy}
+                conceptName={playbook.conceptName}
+                offer={playbook.offer}
+                onAccept={playbook.acceptOffer}
+                onDismiss={playbook.dropOffer}
+                onJustThis={() => playbook.setScope("play")}
+              />
+              {!picking && !interaction.drawing ? (
+                <SelectionToolbar
+                  onAdjustDefense={(ids) => setDefenseAdjustmentScope(ids)}
+                  document={editor.document}
+                  selection={selection}
+                  onEdit={(build) => runPanelEdit(build, {})}
+                />
+              ) : null}
+              {picking ? (
+                // The pick is over the field, where the Coach is looking for
+                // the man: what it is waiting for, and the way out of it.
+                <div
+                  aria-label="Picking his man"
+                  className="drawing-bar cover-pick-bar"
                   role="group"
                 >
+                  <span>
+                    Cover who? Tap the receiver {picking.label.trim() || "he"}{" "}
+                    should cover
+                  </span>
                   <button
-                    aria-pressed={interaction.drawing.mode === "breaks"}
-                    onClick={() => setFreeDrawing(false)}
-                    title="Click each break; hold a press to bend the line behind it"
+                    aria-label="Stop picking — esc"
+                    onClick={() => setCoverPick(undefined)}
+                    title="Stop picking — esc"
                     type="button"
                   >
-                    Breaks
-                  </button>
-                  <button
-                    aria-pressed={interaction.drawing.mode === "free"}
-                    onClick={() => setFreeDrawing(true)}
-                    title="Trace the line with the pointer held down; lifting finishes it"
-                    type="button"
-                  >
-                    Free draw
+                    Cancel
                   </button>
                 </div>
-                <button
-                  aria-label="Finish the route — ⏎"
-                  className="primary"
-                  onClick={() => dispatchField({ type: "finish-drawing" })}
-                  title="Finish the route — ⏎"
-                  type="button"
+              ) : null}
+              {interaction.drawing && !phoneWorkspace ? (
+                // A line in hand has its controls over the field, where the
+                // pointer already is: Done ends it without a double click or a
+                // reach for the keyboard, and the way it is drawn can change
+                // mid-line. A phone keeps Done in its tool row instead.
+                <div
+                  aria-label={`${drawingNoun(interaction.drawing.kind, true)} in hand`}
+                  className="drawing-bar"
+                  role="group"
                 >
-                  Done
-                </button>
-                <button
-                  aria-label="Cancel the route — esc"
-                  onClick={() => dispatchField({ type: "escape" })}
-                  title="Cancel the route — esc"
-                  type="button"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : null}
-            <FieldDiagram
-              camera={camera}
-              livePreviewRef={livePreviewRef}
-              onWheel={onFieldWheel}
-              onContextMenu={onFieldContextMenu}
-              onPointerCancel={onFieldPointerCancel}
-              onPointerDown={onFieldPointerDown}
-              onPointerMove={onFieldPointerMove}
-              onPointerUp={onFieldPointerUp}
-              onDoubleClick={onFieldDoubleClick}
-              onHoverPlayer={setHoveredPlayerId}
-              onStartRoute={(playerId, event) => {
-                // The dot goes as the route starts, and the leave its man
-                // would have had goes with it. Without this he keeps
-                // offering it after the Coach has tapped away.
-                setHoveredPlayerId(undefined);
-                dispatchField({
-                  type: "start-route",
-                  playerId,
-                  input: fieldPointerInput(event),
-                  mode: drawingMode,
-                });
-                flushLivePaint();
-              }}
-              overlay={
-                <FieldLiveOverlay
-                  document={editor.document}
-                  formations={previewFormations}
-                  getZoom={() => fieldWidthPx / cameraRef.current.width}
-                  onHandleDown={onHandleDown}
-                  precise={precisePointer}
-                  previewFormationId={previewFormationId}
-                  projection={scene.viewport}
-                  store={liveStore}
-                />
-              }
-              highlightedPathId={hoveredLineId}
-              routeDotPlayerId={routeDotPlayerId}
-              routeDotPrecise={precisePointer}
-              routeDotZoom={camera.width > 0 ? fieldWidthPx / camera.width : 1}
-              scene={scene}
-              selection={selectionKeys}
-              svgRef={fieldSvgRef}
-            />
-            {/*
+                  <span>
+                    Drawing his {drawingNoun(interaction.drawing.kind)}
+                  </span>
+                  <div
+                    aria-label="How the line is drawn"
+                    className="drawing-bar-mode"
+                    role="group"
+                  >
+                    <button
+                      aria-pressed={interaction.drawing.mode === "breaks"}
+                      onClick={() => setFreeDrawing(false)}
+                      title="Click each break; hold a press to bend the line behind it"
+                      type="button"
+                    >
+                      Breaks
+                    </button>
+                    <button
+                      aria-pressed={interaction.drawing.mode === "free"}
+                      onClick={() => setFreeDrawing(true)}
+                      title="Trace the line with the pointer held down; lifting finishes it"
+                      type="button"
+                    >
+                      Free draw
+                    </button>
+                  </div>
+                  <button
+                    aria-label="Finish the route — ⏎"
+                    className="primary"
+                    onClick={() => dispatchField({ type: "finish-drawing" })}
+                    title="Finish the route — ⏎"
+                    type="button"
+                  >
+                    Done
+                  </button>
+                  <button
+                    aria-label="Cancel the route — esc"
+                    onClick={() => dispatchField({ type: "escape" })}
+                    title="Cancel the route — esc"
+                    type="button"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : null}
+              <FieldDiagram
+                camera={camera}
+                livePreviewRef={livePreviewRef}
+                onWheel={onFieldWheel}
+                onContextMenu={onFieldContextMenu}
+                onPointerCancel={onFieldPointerCancel}
+                onPointerDown={onFieldPointerDown}
+                onPointerMove={onFieldPointerMove}
+                onPointerUp={onFieldPointerUp}
+                onDoubleClick={onFieldDoubleClick}
+                onHoverPlayer={setHoveredPlayerId}
+                onStartRoute={(playerId, event) => {
+                  // The dot goes as the route starts, and the leave its man
+                  // would have had goes with it. Without this he keeps
+                  // offering it after the Coach has tapped away.
+                  setHoveredPlayerId(undefined);
+                  dispatchField({
+                    type: "start-route",
+                    playerId,
+                    input: fieldPointerInput(event),
+                    mode: drawingMode,
+                  });
+                  flushLivePaint();
+                }}
+                overlay={
+                  <FieldLiveOverlay
+                    document={editor.document}
+                    formations={previewFormations}
+                    getZoom={() => fieldWidthPx / cameraRef.current.width}
+                    onHandleDown={onHandleDown}
+                    precise={precisePointer}
+                    previewFormationId={previewFormationId}
+                    projection={scene.viewport}
+                    store={liveStore}
+                  />
+                }
+                highlightedPathId={hoveredLineId}
+                routeDotPlayerId={routeDotPlayerId}
+                routeDotPrecise={precisePointer}
+                routeDotZoom={
+                  camera.width > 0 ? fieldWidthPx / camera.width : 1
+                }
+                scene={scene}
+                selection={selectionKeys}
+                svgRef={fieldSvgRef}
+              />
+              {/*
               The picture is a picture; this is the same field as something to
               work through without a pointer. Ordinary buttons rather than a
               focus trap over the drawing, so the tab order a screen reader
               already gives him is the order he reads the Play in, and every
               one of them picks what it names (ADR 0016).
             */}
-            <ul aria-label="Everything on the field" className="field-outline">
-              {fieldItems.map((item) => (
-                <li key={`${item.kind}:${item.id}`}>
+              <ul
+                aria-label="Everything on the field"
+                className="field-outline"
+              >
+                {fieldItems.map((item) => (
+                  <li key={`${item.kind}:${item.id}`}>
+                    <button
+                      aria-pressed={
+                        activeItem?.kind === item.kind &&
+                        activeItem.id === item.id
+                      }
+                      onClick={() => pickFieldItem(item)}
+                      type="button"
+                    >
+                      {fieldItemName(item)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p aria-live="polite" className="visually-hidden">
+                {activeItemName}
+              </p>
+              <FieldMinimap
+                camera={camera}
+                frame={EDITOR_FRAME}
+                onCamera={setCamera}
+                players={editor.document.players}
+              />
+              <LineCountChip
+                document={editor.document}
+                fix={lineFix}
+                offenseShown={
+                  editor.document.unit !== "defense" || shadowOnField
+                }
+                store={liveStore}
+              />
+              {toast ? (
+                <div className="toast" role="status">
+                  <span>
+                    <strong>{toast.name}</strong> {toast.text}
+                  </span>
                   <button
-                    aria-pressed={
-                      activeItem?.kind === item.kind &&
-                      activeItem.id === item.id
-                    }
-                    onClick={() => pickFieldItem(item)}
+                    onClick={() => {
+                      setToast(undefined);
+                      undo();
+                    }}
+                    title="Undo — ⌘Z"
                     type="button"
                   >
-                    {fieldItemName(item)}
+                    Undo
                   </button>
-                </li>
-              ))}
-            </ul>
-            <p aria-live="polite" className="visually-hidden">
-              {activeItemName}
-            </p>
-            <FieldMinimap
-              camera={camera}
-              frame={EDITOR_FRAME}
-              onCamera={setCamera}
-              players={editor.document.players}
-            />
-            <LineCountChip
-              document={editor.document}
-              fix={lineFix}
-              offenseShown={editor.document.unit !== "defense" || shadowOnField}
-              store={liveStore}
-            />
-            {toast ? (
-              <div className="toast" role="status">
-                <span>
-                  <strong>{toast.name}</strong> {toast.text}
-                </span>
-                <button
-                  onClick={() => {
-                    setToast(undefined);
-                    undo();
-                  }}
-                  title="Undo — ⌘Z"
-                  type="button"
-                >
-                  Undo
-                </button>
-              </div>
-            ) : null}
-          </div>
-          {phoneWorkspace ? null : playbackBar}
-        </main>
-        {inspectorOpen || phoneWorkspace ? (
-          <Inspector
-            ref={inspectorRef}
-            labelEditor={
-              selectedPath?.kind === "motion" ? (
-                <MotionInspector
-                  assignment={routeCoaching(selectedPath).assignment}
-                  atSnap={motionAtSnap(selectedPath)}
-                  bare={phoneWorkspace}
-                  note={routeCoaching(selectedPath).coachingNote}
-                  onAssignment={(value) =>
-                    editRouteCoaching(selectedPath.id, "assignment", value)
-                  }
-                  onAssignmentCommitted={() => {
-                    editorStore.endCoalescing();
-                    setCoachingDraft((draft) =>
-                      draft?.field === "assignment" ? undefined : draft,
-                    );
-                  }}
-                  onAtSnap={(atSnap) => {
-                    putInspectorAway();
-                    queueEdit((document) =>
-                      setMotionAtSnapCommand(document, selectedPath.id, atSnap),
-                    );
-                  }}
-                  onDelete={() =>
-                    dispatchField({ type: "delete", whole: true })
-                  }
-                  backLabel={backLabel}
-                  onDeselect={stepBack}
-                  onNote={(value) =>
-                    editRouteCoaching(selectedPath.id, "coachingNote", value)
-                  }
-                  onNoteCommitted={() => {
-                    editorStore.endCoalescing();
-                    setCoachingDraft((draft) =>
-                      draft?.field === "coachingNote" ? undefined : draft,
-                    );
-                  }}
-                  onType={(key) => {
-                    putInspectorAway();
-                    queueEdit((document, createId) =>
-                      applyMotionCallCommand(
-                        document,
-                        selectedPath.playerId,
-                        key,
-                        () => createId("path"),
-                      ),
-                    );
-                  }}
-                  ownerLetter={
-                    selectedLineOwner?.label.trim() || selectedLineMark
-                  }
-                  scopeBadge={playbook.scopeBadge}
-                  type={selectedPath.preset}
-                />
-              ) : selectedPath ? (
-                <RouteInspector
-                  bare={phoneWorkspace}
-                  forks={
-                    !selectedLineOwner ||
-                    !isQuarterback(editor.document, selectedLineOwner)
-                  }
-                  lineTitle={selectedLineTitle}
-                  ownerLetter={
-                    selectedLineOwner?.label.trim() || selectedLineMark
-                  }
-                  onToggle={toggleDisclosure}
-                  open={chrome.open}
-                  branchIndex={pickedPart.branch}
-                  coaching={routeCoaching(selectedPath)}
-                  scopeBadge={playbook.scopeBadge}
-                  nodeIndex={pickedPart.node}
-                  onAddChoice={() =>
-                    runPanelEdit(
-                      (document) =>
-                        addRouteChoiceCommand(
+                </div>
+              ) : null}
+            </div>
+            {phoneWorkspace ? null : playbackBar}
+          </main>
+          {inspectorOpen || phoneWorkspace ? (
+            <Inspector
+              ref={inspectorRef}
+              labelEditor={
+                selectedPath?.kind === "motion" ? (
+                  <MotionInspector
+                    assignment={routeCoaching(selectedPath).assignment}
+                    atSnap={motionAtSnap(selectedPath)}
+                    bare={phoneWorkspace}
+                    note={routeCoaching(selectedPath).coachingNote}
+                    onAssignment={(value) =>
+                      editRouteCoaching(selectedPath.id, "assignment", value)
+                    }
+                    onAssignmentCommitted={() => {
+                      editorStore.endCoalescing();
+                      setCoachingDraft((draft) =>
+                        draft?.field === "assignment" ? undefined : draft,
+                      );
+                    }}
+                    onAtSnap={(atSnap) => {
+                      putInspectorAway();
+                      queueEdit((document) =>
+                        setMotionAtSnapCommand(
                           document,
                           selectedPath.id,
-                          pickedPart.node,
-                          fieldDepthWindow(scene.viewport),
+                          atSnap,
                         ),
-                      {
-                        // The Coach lands on the fork he just made, the way
-                        // the original narrows to it.
-                        pick: {
-                          kind: "choice",
-                          pathId: selectedPath.id,
-                          branch: selectedPath.branches.length,
-                        },
-                      },
-                    )
-                  }
-                  onCoaching={(field, value) =>
-                    editRouteCoaching(selectedPath.id, field, value)
-                  }
-                  onCoachingCommitted={(field) => {
-                    editorStore.endCoalescing();
-                    // Only the field being left lets go of the draft. A blur
-                    // can arrive after the Coach has already moved on and
-                    // typed into the next field — and clearing it then would
-                    // wipe what he has just written out from under him.
-                    setCoachingDraft((draft) =>
-                      draft?.field === field ? undefined : draft,
-                    );
-                  }}
-                  onDelete={() =>
-                    dispatchField({ type: "delete", whole: true })
-                  }
-                  backLabel={backLabel}
-                  onDeselect={stepBack}
-                  onFlip={() =>
-                    queueEdit((document) =>
-                      flipRouteCommand(document, selectedPath.id),
-                    )
-                  }
-                  onRemoveChoice={() => {
-                    const branch = pickedPart.branch;
-                    if (branch === undefined) return;
-                    runPanelEdit(
-                      (document) =>
-                        removeRouteChoiceCommand(
-                          document,
-                          selectedPath.id,
-                          branch,
-                        ),
-                      {
-                        pick: {
-                          kind: "items",
-                          items: [{ kind: "path", id: selectedPath.id }],
-                        },
-                      },
-                    );
-                  }}
-                  onKind={(kind) => {
-                    putInspectorAway();
-                    queueEdit((document) =>
-                      setRouteKindCommand(document, selectedPath.id, kind),
-                    );
-                  }}
-                  onStraighten={() =>
-                    queueEdit((document) =>
-                      straightenRouteCommand(document, selectedPath.id, {
-                        branchIndex: pickedPart.branch,
-                      }),
-                    )
-                  }
-                  onStyle={(style) => {
-                    putInspectorAway();
-                    queueEdit((document) =>
-                      setRouteStyleCommand(
-                        document,
-                        selectedPath.id,
-                        {
-                          branchIndex: pickedPart.branch,
-                          segmentIndex: pickedPart.segment,
-                        },
-                        style,
-                      ),
-                    );
-                  }}
-                  onTiming={(field, value) =>
-                    editRouteTiming(selectedPath.id, field, value)
-                  }
-                  onTimingCommitted={(field) => {
-                    editorStore.endCoalescing();
-                    setTimingDraft((draft) =>
-                      draft?.field === field ? undefined : draft,
-                    );
-                  }}
-                  path={selectedPath}
-                  segmentIndex={pickedPart.segment}
-                  timing={routeTiming(selectedPath)}
-                  kinds={lineKindChoices(editor.document, selectedPath)}
-                  quickCalls={
-                    selectedPath.kind === "route" && selectedLineOwner
-                      ? {
-                          // The quarterback is given his throws and runs, as
-                          // in his own panel; anyone else the route tree.
-                          groups: isQuarterback(
-                            editor.document,
-                            selectedLineOwner,
-                          )
-                            ? [
-                                {
-                                  heading: "Quick pass calls",
-                                  calls: quarterbackPassCalls,
-                                },
-                                {
-                                  heading: "Quick run calls",
-                                  calls: quarterbackRunCalls,
-                                },
-                              ]
-                            : [
-                                {
-                                  heading: "Quick routes",
-                                  calls: routePresetNames,
-                                  columns: 3,
-                                },
-                              ],
-                          onApply: (key) => runLinePreset(selectedPath.id, key),
-                        }
-                      : undefined
-                  }
-                />
-              ) : selectedPlayer ? (
-                <PlayerInspector
-                  bare={phoneWorkspace}
-                  coverage={playerCoverage(selectedPlayer)}
-                  onCover={(receiverId) => {
-                    setCoverPick(undefined);
-                    putInspectorAway();
-                    queueEdit((document) =>
-                      coverReceiverCommand(
-                        document,
-                        selectedPlayer.id,
-                        receiverId,
-                      ),
-                    );
-                  }}
-                  onPickCover={() => startCoverPick(selectedPlayer.id)}
-                  pickingCover={coverPick === selectedPlayer.id}
-                  quarterback={isQuarterback(editor.document, selectedPlayer)}
-                  role={selectedRosterRow?.role ?? ""}
-                  mark={selectedRosterRow?.mark}
-                  onToggle={toggleDisclosure}
-                  open={chrome.open}
-                  activePresets={playerPresets(selectedPlayer)}
-                  assignmentCalls={selectedAssignmentOffer?.own ?? []}
-                  otherAssignmentCalls={selectedAssignmentOffer?.other ?? []}
-                  scopeBadge={playbook.scopeBadge}
-                  lines={playerLines(selectedPlayer)}
-                  onApplyPreset={runLinePreset}
-                  onHoverLine={hoverLine}
-                  onAddMotion={(key) => {
-                    putInspectorAway();
-                    runPanelEdit(
-                      (document, createId) =>
+                      );
+                    }}
+                    onDelete={() =>
+                      dispatchField({ type: "delete", whole: true })
+                    }
+                    backLabel={backLabel}
+                    onDeselect={stepBack}
+                    onNote={(value) =>
+                      editRouteCoaching(selectedPath.id, "coachingNote", value)
+                    }
+                    onNoteCommitted={() => {
+                      editorStore.endCoalescing();
+                      setCoachingDraft((draft) =>
+                        draft?.field === "coachingNote" ? undefined : draft,
+                      );
+                    }}
+                    onType={(key) => {
+                      putInspectorAway();
+                      queueEdit((document, createId) =>
                         applyMotionCallCommand(
                           document,
-                          selectedPlayer.id,
+                          selectedPath.playerId,
                           key,
                           () => createId("path"),
                         ),
-                      // He stays picked, the way a quick route leaves him:
-                      // the row that names his motion takes the buttons'
-                      // place, and his route is still his to give.
-                      {},
-                    );
-                  }}
-                  onAddAlternate={() => {
-                    const id = createStableId("path");
-                    runPanelEdit(
-                      (document) =>
-                        addAlternateRouteCommand(
-                          document,
-                          selectedPlayer.id,
-                          () => id,
-                        ),
-                      // The new stem is his to shape, so he lands on it.
-                      {
-                        pick: { kind: "items", items: [{ kind: "path", id }] },
-                      },
-                    );
-                  }}
-                  onAppearance={(appearance) => {
-                    putInspectorAway();
-                    queueEdit((document) =>
-                      setPlayerCommand(document, selectedPlayer.id, appearance),
-                    );
-                  }}
-                  freeDraw={freeDraw}
-                  backLabel={backLabel}
-                  onDeselect={stepBack}
-                  onDraw={(kind) => startDrawingFrom(selectedPlayer.id, kind)}
-                  onFreeDraw={setFreeDrawing}
-                  onFlip={() =>
-                    queueEdit((document) =>
-                      flipPlayerLinesCommand(document, selectedPlayer.id),
-                    )
-                  }
-                  onQuickCall={runQuickCall}
-                  onRemoveLine={(pathId) =>
-                    queueEdit((document) =>
-                      // A motion taken off him puts his routes back on his
-                      // stance, the way deleting it on the field does.
-                      document.paths.find(({ id }) => id === pathId)?.kind ===
-                      "motion"
-                        ? buildDeleteCommand(document, [
-                            { kind: "path", id: pathId },
-                          ])
-                        : deletePathsCommand(document, [pathId]),
-                    )
-                  }
-                  onSelectLine={(pathId) =>
-                    focusInteraction({
-                      pick: {
-                        kind: "items",
-                        items: [{ kind: "path", id: pathId }],
-                      },
-                    })
-                  }
-                  onText={(field, value) => {
-                    setPlayerDraft({
-                      playerId: selectedPlayer.id,
-                      field,
-                      value,
-                    });
-                    void editorStore
-                      .applyEdit(
-                        (current) =>
-                          setPlayerCommand(current, selectedPlayer.id, {
-                            [field]: value,
-                          }),
-                        // Keystrokes merge into one undo entry until he leaves
-                        // the field, the way a note's text does (ADR 0012).
-                        { coalesce: true },
-                      )
-                      .catch(() => undefined);
-                  }}
-                  onTextCommitted={(field) => {
-                    editorStore.endCoalescing();
-                    // As with the coaching fields: a blur that arrives after
-                    // he has moved on must not clear the draft of the field
-                    // he moved on to.
-                    setPlayerDraft((draft) =>
-                      draft?.field === field ? undefined : draft,
-                    );
-                  }}
-                  player={selectedPlayer}
-                  text={playerText(selectedPlayer)}
-                />
-              ) : selectedLabel ? (
-                <LabelInspector
-                  bare={phoneWorkspace}
-                  label={selectedLabel}
-                  onAppearance={(appearance) => {
-                    putInspectorAway();
-                    queueEdit((document) =>
-                      setLabelAppearanceCommand(
-                        document,
-                        selectedLabel.id,
-                        appearance,
-                      ),
-                    );
-                  }}
-                  onDelete={() => dispatchField({ type: "delete" })}
-                  backLabel={backLabel}
-                  onDeselect={stepBack}
-                  onRole={(role) => {
-                    putInspectorAway();
-                    queueEdit((document) =>
-                      applyLabelRoleCommand(document, selectedLabel.id, role),
-                    );
-                  }}
-                  onText={(text) => {
-                    setLabelTextDraft({ id: selectedLabel.id, text });
-                    void editorStore
-                      .applyEdit(
-                        (current) =>
-                          setLabelTextCommand(current, selectedLabel.id, text),
-                        // Consecutive keystrokes merge into one undo entry
-                        // until the Coach leaves the field (ADR 0012).
-                        { coalesce: true },
-                      )
-                      .catch(() => undefined);
-                  }}
-                  onTextCommitted={() => {
-                    editorStore.endCoalescing();
-                    setLabelTextDraft(undefined);
-                  }}
-                  text={
-                    labelTextDraft?.id === selectedLabel.id
-                      ? labelTextDraft.text
-                      : selectedLabel.text
-                  }
-                />
-              ) : undefined
-            }
-            defensiveAdjustments={
-              editor.document.players.some((man) => man.unit === "defense") ? (
-                <section className="inspector-section">
-                  <button
-                    className="wide-picker"
-                    type="button"
-                    // A lone defender's panel opens them on him, the way two
-                    // or more picked open them from the selection's bar;
-                    // the dialog widens to the whole defense from there.
-                    onClick={() =>
-                      setDefenseAdjustmentScope(
-                        selectedPlayer?.unit === "defense"
-                          ? [selectedPlayer.id]
-                          : [],
+                      );
+                    }}
+                    ownerLetter={
+                      selectedLineOwner?.label.trim() || selectedLineMark
+                    }
+                    scopeBadge={playbook.scopeBadge}
+                    type={selectedPath.preset}
+                  />
+                ) : selectedPath ? (
+                  <RouteInspector
+                    bare={phoneWorkspace}
+                    forks={
+                      !selectedLineOwner ||
+                      !isQuarterback(editor.document, selectedLineOwner)
+                    }
+                    lineTitle={selectedLineTitle}
+                    ownerLetter={
+                      selectedLineOwner?.label.trim() || selectedLineMark
+                    }
+                    onToggle={toggleDisclosure}
+                    open={chrome.open}
+                    branchIndex={pickedPart.branch}
+                    coaching={routeCoaching(selectedPath)}
+                    scopeBadge={playbook.scopeBadge}
+                    nodeIndex={pickedPart.node}
+                    onAddChoice={() =>
+                      runPanelEdit(
+                        (document) =>
+                          addRouteChoiceCommand(
+                            document,
+                            selectedPath.id,
+                            pickedPart.node,
+                            fieldDepthWindow(scene.viewport),
+                          ),
+                        {
+                          // The Coach lands on the fork he just made, the way
+                          // the original narrows to it.
+                          pick: {
+                            kind: "choice",
+                            pathId: selectedPath.id,
+                            branch: selectedPath.branches.length,
+                          },
+                        },
                       )
                     }
-                  >
-                    Defensive adjustments <span aria-hidden="true">›</span>
-                  </button>
-                </section>
-              ) : undefined
-            }
-            currentConcept={currentConcept}
-            currentLineCall={currentLineCall}
-            linemanCount={linemen.length}
-            onCollapse={() => setInspectorOpen(false)}
-            onDeselect={() => dispatchField({ type: "escape" })}
-            onOpenPresets={openPresets}
-            onSelectPlayer={selectRosterPlayer}
-            onSheetSnap={setSheetSnap}
-            openZones={openZones}
-            roster={roster}
-            scopeBadge={playbook.scopeBadge}
-            selected={selectedThing}
-            sheet={phoneWorkspace}
-            sheetSnap={sheetSnap}
-            unit={editor.document.unit}
-            unitCalls={unitCallRows}
-          />
-        ) : (
-          inspectorStub
-        )}
-      </div>
-      <div className="statusbar">
-        <span>{statusHint}</span>
-        <div className="status-controls">
-          <div className="status-zoom">
-            <button
-              aria-label="Zoom out"
-              onClick={() =>
-                setCamera((current) => zoomCamera(current, 1.25, EDITOR_FRAME))
+                    onCoaching={(field, value) =>
+                      editRouteCoaching(selectedPath.id, field, value)
+                    }
+                    onCoachingCommitted={(field) => {
+                      editorStore.endCoalescing();
+                      // Only the field being left lets go of the draft. A blur
+                      // can arrive after the Coach has already moved on and
+                      // typed into the next field — and clearing it then would
+                      // wipe what he has just written out from under him.
+                      setCoachingDraft((draft) =>
+                        draft?.field === field ? undefined : draft,
+                      );
+                    }}
+                    onDelete={() =>
+                      dispatchField({ type: "delete", whole: true })
+                    }
+                    backLabel={backLabel}
+                    onDeselect={stepBack}
+                    onFlip={() =>
+                      queueEdit((document) =>
+                        flipRouteCommand(document, selectedPath.id),
+                      )
+                    }
+                    onRemoveChoice={() => {
+                      const branch = pickedPart.branch;
+                      if (branch === undefined) return;
+                      runPanelEdit(
+                        (document) =>
+                          removeRouteChoiceCommand(
+                            document,
+                            selectedPath.id,
+                            branch,
+                          ),
+                        {
+                          pick: {
+                            kind: "items",
+                            items: [{ kind: "path", id: selectedPath.id }],
+                          },
+                        },
+                      );
+                    }}
+                    onKind={(kind) => {
+                      putInspectorAway();
+                      queueEdit((document) =>
+                        setRouteKindCommand(document, selectedPath.id, kind),
+                      );
+                    }}
+                    onStraighten={() =>
+                      queueEdit((document) =>
+                        straightenRouteCommand(document, selectedPath.id, {
+                          branchIndex: pickedPart.branch,
+                        }),
+                      )
+                    }
+                    onStyle={(style) => {
+                      putInspectorAway();
+                      queueEdit((document) =>
+                        setRouteStyleCommand(
+                          document,
+                          selectedPath.id,
+                          {
+                            branchIndex: pickedPart.branch,
+                            segmentIndex: pickedPart.segment,
+                          },
+                          style,
+                        ),
+                      );
+                    }}
+                    onTiming={(field, value) =>
+                      editRouteTiming(selectedPath.id, field, value)
+                    }
+                    onTimingCommitted={(field) => {
+                      editorStore.endCoalescing();
+                      setTimingDraft((draft) =>
+                        draft?.field === field ? undefined : draft,
+                      );
+                    }}
+                    path={selectedPath}
+                    segmentIndex={pickedPart.segment}
+                    timing={routeTiming(selectedPath)}
+                    kinds={lineKindChoices(editor.document, selectedPath)}
+                    quickCalls={
+                      selectedPath.kind === "route" && selectedLineOwner
+                        ? {
+                            // The quarterback is given his throws and runs, as
+                            // in his own panel; anyone else the route tree.
+                            groups: isQuarterback(
+                              editor.document,
+                              selectedLineOwner,
+                            )
+                              ? [
+                                  {
+                                    heading: "Quick pass calls",
+                                    calls: quarterbackPassCalls,
+                                  },
+                                  {
+                                    heading: "Quick run calls",
+                                    calls: quarterbackRunCalls,
+                                  },
+                                ]
+                              : [
+                                  {
+                                    heading: "Quick routes",
+                                    calls: routePresetNames,
+                                    columns: 3,
+                                  },
+                                ],
+                            onApply: (key) =>
+                              runLinePreset(selectedPath.id, key),
+                          }
+                        : undefined
+                    }
+                  />
+                ) : selectedPlayer ? (
+                  <PlayerInspector
+                    bare={phoneWorkspace}
+                    coverage={playerCoverage(selectedPlayer)}
+                    onCover={(receiverId) => {
+                      setCoverPick(undefined);
+                      putInspectorAway();
+                      queueEdit((document) =>
+                        coverReceiverCommand(
+                          document,
+                          selectedPlayer.id,
+                          receiverId,
+                        ),
+                      );
+                    }}
+                    onPickCover={() => startCoverPick(selectedPlayer.id)}
+                    pickingCover={coverPick === selectedPlayer.id}
+                    quarterback={isQuarterback(editor.document, selectedPlayer)}
+                    role={selectedRosterRow?.role ?? ""}
+                    mark={selectedRosterRow?.mark}
+                    onToggle={toggleDisclosure}
+                    open={chrome.open}
+                    activePresets={playerPresets(selectedPlayer)}
+                    assignmentCalls={selectedAssignmentOffer?.own ?? []}
+                    otherAssignmentCalls={selectedAssignmentOffer?.other ?? []}
+                    scopeBadge={playbook.scopeBadge}
+                    lines={playerLines(selectedPlayer)}
+                    onApplyPreset={runLinePreset}
+                    onHoverLine={hoverLine}
+                    onAddMotion={(key) => {
+                      putInspectorAway();
+                      runPanelEdit(
+                        (document, createId) =>
+                          applyMotionCallCommand(
+                            document,
+                            selectedPlayer.id,
+                            key,
+                            () => createId("path"),
+                          ),
+                        // He stays picked, the way a quick route leaves him:
+                        // the row that names his motion takes the buttons'
+                        // place, and his route is still his to give.
+                        {},
+                      );
+                    }}
+                    onAddAlternate={() => {
+                      const id = createStableId("path");
+                      runPanelEdit(
+                        (document) =>
+                          addAlternateRouteCommand(
+                            document,
+                            selectedPlayer.id,
+                            () => id,
+                          ),
+                        // The new stem is his to shape, so he lands on it.
+                        {
+                          pick: {
+                            kind: "items",
+                            items: [{ kind: "path", id }],
+                          },
+                        },
+                      );
+                    }}
+                    onAppearance={(appearance) => {
+                      putInspectorAway();
+                      queueEdit((document) =>
+                        setPlayerCommand(
+                          document,
+                          selectedPlayer.id,
+                          appearance,
+                        ),
+                      );
+                    }}
+                    freeDraw={freeDraw}
+                    backLabel={backLabel}
+                    onDeselect={stepBack}
+                    onDraw={(kind) => startDrawingFrom(selectedPlayer.id, kind)}
+                    onFreeDraw={setFreeDrawing}
+                    onFlip={() =>
+                      queueEdit((document) =>
+                        flipPlayerLinesCommand(document, selectedPlayer.id),
+                      )
+                    }
+                    onQuickCall={runQuickCall}
+                    onRemoveLine={(pathId) =>
+                      queueEdit((document) =>
+                        // A motion taken off him puts his routes back on his
+                        // stance, the way deleting it on the field does.
+                        document.paths.find(({ id }) => id === pathId)?.kind ===
+                        "motion"
+                          ? buildDeleteCommand(document, [
+                              { kind: "path", id: pathId },
+                            ])
+                          : deletePathsCommand(document, [pathId]),
+                      )
+                    }
+                    onSelectLine={(pathId) =>
+                      focusInteraction({
+                        pick: {
+                          kind: "items",
+                          items: [{ kind: "path", id: pathId }],
+                        },
+                      })
+                    }
+                    onText={(field, value) => {
+                      setPlayerDraft({
+                        playerId: selectedPlayer.id,
+                        field,
+                        value,
+                      });
+                      void editorStore
+                        .applyEdit(
+                          (current) =>
+                            setPlayerCommand(current, selectedPlayer.id, {
+                              [field]: value,
+                            }),
+                          // Keystrokes merge into one undo entry until he leaves
+                          // the field, the way a note's text does (ADR 0012).
+                          { coalesce: true },
+                        )
+                        .catch(() => undefined);
+                    }}
+                    onTextCommitted={(field) => {
+                      editorStore.endCoalescing();
+                      // As with the coaching fields: a blur that arrives after
+                      // he has moved on must not clear the draft of the field
+                      // he moved on to.
+                      setPlayerDraft((draft) =>
+                        draft?.field === field ? undefined : draft,
+                      );
+                    }}
+                    player={selectedPlayer}
+                    text={playerText(selectedPlayer)}
+                  />
+                ) : selectedLabel ? (
+                  <LabelInspector
+                    bare={phoneWorkspace}
+                    label={selectedLabel}
+                    onAppearance={(appearance) => {
+                      putInspectorAway();
+                      queueEdit((document) =>
+                        setLabelAppearanceCommand(
+                          document,
+                          selectedLabel.id,
+                          appearance,
+                        ),
+                      );
+                    }}
+                    onDelete={() => dispatchField({ type: "delete" })}
+                    backLabel={backLabel}
+                    onDeselect={stepBack}
+                    onRole={(role) => {
+                      putInspectorAway();
+                      queueEdit((document) =>
+                        applyLabelRoleCommand(document, selectedLabel.id, role),
+                      );
+                    }}
+                    onText={(text) => {
+                      setLabelTextDraft({ id: selectedLabel.id, text });
+                      void editorStore
+                        .applyEdit(
+                          (current) =>
+                            setLabelTextCommand(
+                              current,
+                              selectedLabel.id,
+                              text,
+                            ),
+                          // Consecutive keystrokes merge into one undo entry
+                          // until the Coach leaves the field (ADR 0012).
+                          { coalesce: true },
+                        )
+                        .catch(() => undefined);
+                    }}
+                    onTextCommitted={() => {
+                      editorStore.endCoalescing();
+                      setLabelTextDraft(undefined);
+                    }}
+                    text={
+                      labelTextDraft?.id === selectedLabel.id
+                        ? labelTextDraft.text
+                        : selectedLabel.text
+                    }
+                  />
+                ) : undefined
               }
-              title="Zoom out — ⌘-"
+              defensiveAdjustments={
+                editor.document.players.some(
+                  (man) => man.unit === "defense",
+                ) ? (
+                  <section className="inspector-section">
+                    <button
+                      className="wide-picker"
+                      type="button"
+                      // A lone defender's panel opens them on him, the way two
+                      // or more picked open them from the selection's bar;
+                      // the dialog widens to the whole defense from there.
+                      onClick={() =>
+                        setDefenseAdjustmentScope(
+                          selectedPlayer?.unit === "defense"
+                            ? [selectedPlayer.id]
+                            : [],
+                        )
+                      }
+                    >
+                      Defensive adjustments <span aria-hidden="true">›</span>
+                    </button>
+                  </section>
+                ) : undefined
+              }
+              currentConcept={currentConcept}
+              currentLineCall={currentLineCall}
+              linemanCount={linemen.length}
+              onCollapse={() => setInspectorOpen(false)}
+              onDeselect={() => dispatchField({ type: "escape" })}
+              onOpenPresets={openPresets}
+              onSelectPlayer={selectRosterPlayer}
+              onSheetSnap={setSheetSnap}
+              openZones={openZones}
+              roster={roster}
+              scopeBadge={playbook.scopeBadge}
+              selected={selectedThing}
+              sheet={phoneWorkspace}
+              sheetSnap={sheetSnap}
+              unit={editor.document.unit}
+              unitCalls={unitCallRows}
+            />
+          ) : (
+            inspectorStub
+          )}
+        </div>
+      )}
+      {nextDesktop ? null : (
+        <div className="statusbar">
+          <span>{statusHint}</span>
+          <div className="status-controls">
+            <div className="status-zoom">
+              <button
+                aria-label="Zoom out"
+                onClick={() =>
+                  setCamera((current) =>
+                    zoomCamera(current, 1.25, EDITOR_FRAME),
+                  )
+                }
+                title="Zoom out — ⌘-"
+                type="button"
+              >
+                −
+              </button>
+              <button
+                aria-label={`Fit the field — ${zoomPercentage}% zoom`}
+                className="zoom-percentage"
+                onClick={() => setCamera(fitCamera(EDITOR_FRAME))}
+                title="Fit the field — ⌘0"
+                type="button"
+              >
+                {zoomPercentage}%
+              </button>
+              <button
+                aria-label="Zoom in"
+                onClick={() =>
+                  setCamera((current) =>
+                    zoomCamera(current, 1 / 1.25, EDITOR_FRAME),
+                  )
+                }
+                title="Zoom in — ⌘="
+                type="button"
+              >
+                +
+              </button>
+            </div>
+            {phoneWorkspace ? playbackBar : null}
+            <button
+              aria-label="Fit to selection"
+              className="status-selection"
+              onClick={showSelection}
+              title="Fit to selection — ⌘2"
               type="button"
             >
-              −
+              SELECTION
             </button>
             <button
-              aria-label={`Fit the field — ${zoomPercentage}% zoom`}
-              className="zoom-percentage"
-              onClick={() => setCamera(fitCamera(EDITOR_FRAME))}
-              title="Fit the field — ⌘0"
+              aria-label="Center on the ball"
+              className="status-ball"
+              onClick={showTheBall}
+              title="Center on the ball"
               type="button"
             >
-              {zoomPercentage}%
+              BALL
             </button>
+            <span data-formation-status>{formationStatus}</span>
             <button
-              aria-label="Zoom in"
-              onClick={() =>
-                setCamera((current) =>
-                  zoomCamera(current, 1 / 1.25, EDITOR_FRAME),
-                )
-              }
-              title="Zoom in — ⌘="
+              aria-label="Snapping"
+              aria-pressed={snapEnabled}
+              className="status-snap"
+              onClick={() => setSnapEnabled((enabled) => !enabled)}
+              title="Turn snapping on or off — S"
               type="button"
             >
-              +
+              SNAP {snapEnabled ? "ON" : "OFF"}
+            </button>
+            {lineStatus ? (
+              <span
+                className={`status-line${lineCount?.legal === false ? " illegal" : ""}`}
+                data-line-status={lineCount?.legal ? "legal" : "illegal"}
+                title={[
+                  "Men on the line of scrimmage and in the backfield — no more than four backs, and only the end man on the line can catch a pass",
+                  ...(lineCount
+                    ? lineFaultWords(lineCount, editor.document.players)
+                    : []),
+                ].join("\n")}
+              >
+                {lineStatus}
+              </span>
+            ) : null}
+            <span className="status-count">
+              {editor.document.players.length}P · {editor.document.paths.length}
+              R
+            </span>
+            {saveStateButton}
+            {lifecycle ? <LifecycleIndicator lifecycle={lifecycle} /> : null}
+            <button
+              aria-label={syncStatusLabel(syncSnapshot)}
+              className={`sync-state ${syncSnapshot.status}`}
+              data-auth-status={identitySession.status}
+              data-sync-status={syncSnapshot.status}
+              onClick={() => {
+                if (syncSnapshot.conflictCount > 0) setOverlay("conflicts");
+                else void sync?.syncNow();
+              }}
+              type="button"
+            >
+              {syncStatusLabel(syncSnapshot)}
             </button>
           </div>
-          {phoneWorkspace ? playbackBar : null}
-          <button
-            aria-label="Fit to selection"
-            className="status-selection"
-            onClick={showSelection}
-            title="Fit to selection — ⌘2"
-            type="button"
-          >
-            SELECTION
-          </button>
-          <button
-            aria-label="Center on the ball"
-            className="status-ball"
-            onClick={showTheBall}
-            title="Center on the ball"
-            type="button"
-          >
-            BALL
-          </button>
-          <span data-formation-status>{formationStatus}</span>
-          <button
-            aria-label="Snapping"
-            aria-pressed={snapEnabled}
-            className="status-snap"
-            onClick={() => setSnapEnabled((enabled) => !enabled)}
-            title="Turn snapping on or off — S"
-            type="button"
-          >
-            SNAP {snapEnabled ? "ON" : "OFF"}
-          </button>
-          {lineStatus ? (
-            <span
-              className={`status-line${lineCount?.legal === false ? " illegal" : ""}`}
-              data-line-status={lineCount?.legal ? "legal" : "illegal"}
-              title={[
-                "Men on the line of scrimmage and in the backfield — no more than four backs, and only the end man on the line can catch a pass",
-                ...(lineCount
-                  ? lineFaultWords(lineCount, editor.document.players)
-                  : []),
-              ].join("\n")}
-            >
-              {lineStatus}
-            </span>
-          ) : null}
-          <span className="status-count">
-            {editor.document.players.length}P · {editor.document.paths.length}R
-          </span>
-          {saveStateButton}
-          {lifecycle ? <LifecycleIndicator lifecycle={lifecycle} /> : null}
-          <button
-            aria-label={syncStatusLabel(syncSnapshot)}
-            className={`sync-state ${syncSnapshot.status}`}
-            data-auth-status={identitySession.status}
-            data-sync-status={syncSnapshot.status}
-            onClick={() => {
-              if (syncSnapshot.conflictCount > 0) setOverlay("conflicts");
-              else void sync?.syncNow();
-            }}
-            type="button"
-          >
-            {syncStatusLabel(syncSnapshot)}
-          </button>
         </div>
-      </div>
+      )}
       {overlay === "palette" ? paletteOverlay : null}
       {overlay === "defenses" ? (
         <DefenseBrowser

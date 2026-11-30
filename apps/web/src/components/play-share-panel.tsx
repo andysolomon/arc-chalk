@@ -272,7 +272,7 @@ function FilmReferenceForm({ runtime }: { runtime: ChalkRuntime }) {
   );
 }
 
-function ShareLinkForm({ runtime }: { runtime: ChalkRuntime }) {
+export function ShareLinkForm({ runtime }: { runtime: ChalkRuntime }) {
   const snapshot = useSyncExternalStore(
     runtime.editorStore.subscribe,
     runtime.editorStore.getSnapshot,

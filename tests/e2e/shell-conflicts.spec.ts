@@ -51,7 +51,13 @@ test("a Play changed on two devices shows in the Conflict Inbox, and keeping one
   await theirs.getByRole("button", { name: "Use the other version" }).click();
   await expect(dialog.getByText("No unresolved conflicts.")).toBeVisible();
   await expect(entry).toBeHidden();
-  await expect(second.locator(".status-count")).toHaveText("22P · 16R");
+  // The new shell has no status bar to count them, so the field says it:
+  // the other device's 22 men, its eleven on defense, and Z's route back.
+  await expect(second.locator("[data-scene-player]")).toHaveCount(22);
+  await expect(
+    second.locator('[data-scene-player][aria-label$="defense player"]'),
+  ).toHaveCount(11);
+  await expect(second.locator('[data-scene-path="rz"]')).toHaveCount(1);
   await settleFonts(second);
   await dialog.screenshot({
     path: testInfo.outputPath("conflict-inbox-empty.png"),

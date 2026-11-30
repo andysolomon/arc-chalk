@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, test, undoCommand } from "./fixtures";
 
 /**
  * Select and Hand at the head of the rail (ADR 0079). Select is the standing
@@ -85,7 +85,7 @@ test("Hand moves the field from a man or a handle and leaves the route picked; V
     exact: true,
   });
   const hand = rail(page).getByRole("button", { name: "Hand", exact: true });
-  const undo = page.getByRole("button", { name: "Undo" });
+  const undo = undoCommand(page);
   await expect(select).toHaveAttribute("aria-pressed", "true");
   await expect(hand).toHaveAttribute("aria-pressed", "false");
 
@@ -141,7 +141,7 @@ test("Hand moves the field from a man or a handle and leaves the route picked; V
 
   // Nothing was edited, and the route is still the one picked, its panel
   // still open.
-  await expect(undo).toBeDisabled();
+  await undo.expectNothing();
   await expect(page.locator(".label-heading").getByText("Route")).toBeVisible();
 
   await page.mouse.move(0, 0);

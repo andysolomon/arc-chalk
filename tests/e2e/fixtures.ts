@@ -5,8 +5,27 @@ import { test as base, expect, type Page } from "@playwright/test";
  * is blank; these fixtures opt into the starter seed before the runtime opens,
  * and pin the season off.
  */
+/**
+ * `CHALK_E2E_SHELL=next` runs a spec in the new shell (#280): every page the
+ * spec opens gets `?shell=next`. Without it, specs run in today's shell.
+ */
+export const shellUnderTest: "old" | "next" =
+  process.env.CHALK_E2E_SHELL === "next" ? "next" : "old";
+
+/** `url` with `?shell=next` when the specs run in the new shell. */
+export function inShellUnderTest(url: string): string {
+  if (shellUnderTest === "old") return url;
+  const [path = "", hash] = url.split("#");
+  const joined = `${path}${path.includes("?") ? "&" : "?"}shell=next`;
+  return hash === undefined ? joined : `${joined}#${hash}`;
+}
+
 export const test = base.extend({
   page: async ({ page }, use) => {
+    if (shellUnderTest === "next") {
+      const goto = page.goto.bind(page);
+      page.goto = (url, options) => goto(inShellUnderTest(url), options);
+    }
     await page.addInitScript(() => {
       try {
         sessionStorage.setItem("chalk.seedStarter", "1");
@@ -200,4 +219,58 @@ export async function headerCommand(
       .click();
   }
   return command;
+}
+
+/**
+ * Undo where the shell under test keeps it: the header's button in today's
+ * shell, the app menu's first item in the new one (#280). Each says what it
+ * would undo: "Undo Move Player", or "Nothing to undo".
+ */
+export function undoCommand(page: Page) {
+  if (shellUnderTest === "old") {
+    const button = page.getByRole("button", { name: "Undo" });
+    return {
+      click: () => button.click(),
+      expectTitle: (title: string) =>
+        expect(button).toHaveAttribute("title", title),
+      expectNothing: () => expect(button).toBeDisabled(),
+    };
+  }
+  const menu = page
+    .getByRole("banner", { name: "Tab bar" })
+    .getByRole("button", { name: "Menu", exact: true });
+  const item = page.locator('[role="menuitem"][data-command="undo"]');
+  /**
+   * Opens the app menu, reads Undo, and closes the menu with Escape. The
+   * menu keeps the key, so the field's selection stays as it was.
+   */
+  const read = async () => {
+    await menu.click();
+    await expect(item).toBeVisible();
+    const title = await item.getAttribute("aria-label");
+    const disabled = await item.getAttribute("aria-disabled");
+    await page.keyboard.press("Escape");
+    await expect(item).toBeHidden();
+    return { title, disabled: disabled === "true" };
+  };
+  return {
+    click: async () => {
+      await menu.click();
+      await item.click();
+      await expect(item).toBeHidden();
+    },
+    expectTitle: (title: string) =>
+      expect.poll(async () => (await read()).title).toBe(title),
+    expectNothing: () =>
+      expect.poll(async () => (await read()).disabled).toBe(true),
+  };
+}
+
+/** The word that the open Play is stored on this device. */
+export function savedOnDevice(page: Page) {
+  return shellUnderTest === "old"
+    ? page.getByRole("button", { name: "Saved on this device" })
+    : page
+        .getByRole("banner", { name: "Tab bar" })
+        .getByRole("status", { name: "Saved" });
 }
