@@ -11,6 +11,7 @@ import {
   type Play,
 } from "./field";
 import { DEV, READ, board, phoneFrame, type ArtboardSpec } from "./board";
+import { gamePlanPageBoards, newSectionRow } from "./game-plan-pages";
 import { playbookPageBoards } from "./playbook-pages";
 import { defenderBody, idleBody, multiBody, playerBody, routeBlockBody, routeBody, routeMotionBody } from "./panels";
 import { ACCOUNT_SUB, BINDER_LOOK, CALL_SHEET_LOOK, HANDOUT_LOOK, PHONE_HANDOUT_LOOK, WRISTBAND_LOOK, accountBody, accountStates, conflictInboxDialog, phoneAccount, phoneConflictInbox, present, printExport, sharePanel, shareStates } from "./screens";
@@ -438,7 +439,7 @@ function playbooks(p: ThemePalette, dev: "desktop" | "ipadP" | "phone"): string 
  * Game plans
  * ------------------------------------------------------------------------ */
 
-const CALLS: readonly (readonly [string, readonly (readonly [string, string, string, string])[]])[] = [
+export const CALLS: readonly (readonly [string, readonly (readonly [string, string, string, string])[]])[] = [
   [
     "1st & 10 Base",
     [
@@ -465,7 +466,7 @@ const CALLS: readonly (readonly [string, readonly (readonly [string, string, str
   ],
 ];
 
-function codeBox(p: ThemePalette, d: Dims, code: string): string {
+export function codeBox(p: ThemePalette, d: Dims, code: string): string {
   return `<div style="width:${d.touch ? 52 : 42}px;height:${d.touch ? 28 : 24}px;border-radius:${R.control}px;background:${p.well};${ROW}justify-content:center;flex-shrink:0;">${mono(code, d.body, p.ink)}</div>`;
 }
 
@@ -474,7 +475,7 @@ function callSections(p: ThemePalette, d: Dims): string {
     ([name, calls]) => `<div style="${COL}gap:8px;flex-shrink:0;">
       <div style="${ROW}justify-content:space-between;">
         <span style="${tx(d.title, p.ink, 600)}">${esc(name)}</span>
-        <span style="${tx(d.small, p.muted)}">${calls.length} calls</span>
+        ${d.touch ? `<span style="${tx(d.small, p.muted)}">${calls.length} calls</span>` : `<div style="${ROW}gap:6px;"><span style="${tx(d.small, p.muted)}">${calls.length} calls</span>${tile(p, d, ICONS.more)}</div>`}
       </div>
       ${calls
         .map(([code, play, form, note]) =>
@@ -495,6 +496,7 @@ function callSections(p: ThemePalette, d: Dims): string {
                 </div>
                 <span style="${tx(d.body, p.inkSoft)}flex:1;">${esc(note)}</span>
                 <span style="${tx(d.small, p.muted)}">Edit ›</span>
+                ${tile(p, d, ICONS.more)}
               </div>`,
         )
         .join("")}
@@ -586,6 +588,7 @@ function gamePlans(p: ThemePalette, dev: "desktop" | "ipadP"): string {
           <div style="${ROW}gap:8px;">${button(p, d, "+ Add calls")}${button(p, d, "Prepare for game", "primary")}</div>
         </div>
         ${callSections(p, d)}
+        ${newSectionRow(p, d)}
       </div>
       ${packetPanel(p, d)}
     </div>`;
@@ -595,7 +598,7 @@ function gamePlans(p: ThemePalette, dev: "desktop" | "ipadP"): string {
  * Game Day reader
  * ------------------------------------------------------------------------ */
 
-function readerBar(p: ThemePalette, d: Dims): string {
+export function readerBar(p: ThemePalette, d: Dims): string {
   return `<div style="height:${d.bar}px;padding:0 4px;background:${p.chromeAlt};border-bottom:1px solid ${p.border};${ROW}gap:4px;flex-shrink:0;box-sizing:border-box;">
     ${tile(p, d, ICONS.back)}
     <div style="flex:1;min-width:0;${COL}padding:0 4px;">
@@ -606,7 +609,7 @@ function readerBar(p: ThemePalette, d: Dims): string {
   </div>`;
 }
 
-function callHead(p: ThemePalette, d: Dims): string {
+export function callHead(p: ThemePalette, d: Dims): string {
   return `<div style="${ROW}gap:12px;min-width:0;flex:1;">
     <div style="width:64px;height:${d.ctl}px;border-radius:${R.control}px;background:${p.well};${ROW}justify-content:center;flex-shrink:0;">${mono("102", TEXT.lg, p.ink)}</div>
     <div style="${COL}min-width:0;flex:1;">
@@ -617,7 +620,7 @@ function callHead(p: ThemePalette, d: Dims): string {
   </div>`;
 }
 
-function readerNote(p: ThemePalette, d: Dims): string {
+export function readerNote(p: ThemePalette, d: Dims): string {
   return `<div style="padding:10px 12px;border-radius:${R.panel}px;background:${p.well};${ROW}gap:10px;flex-shrink:0;">
     <span style="${tx(d.small, p.muted, 500)}">Note</span>
     <span style="${tx(d.body, p.ink)}">Alert X fade vs press</span>
@@ -1099,6 +1102,9 @@ function conflictInbox(p: ThemePalette): string {
 /** The first of the Playbooks pages boards (W-000021). A merge that adds boards before them changes only this. */
 const PLAYBOOK_PAGES_FROM = 57;
 
+/** The first of the Game Plans pages boards (W-000022). */
+const GAME_PLAN_PAGES_FROM = 63;
+
 export function buildAllArtboards(): readonly ArtboardSpec[] {
   const D = DARK;
   const L = LIGHT;
@@ -1178,6 +1184,7 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
     desktop("51", "editor-route-block-tab-dark", "Editor, route selected, Block tab (Dark)", "A block beside his route: draw one or pick a call, and the route stays", D, editor(D, "desktop", { sidebarSel: "Y", field: { selRoute: "Y", read: READ }, body: routeBlockBody(D, P) })),
     ...printFormatBoards(D),
     ...playbookPageBoards(PLAYBOOK_PAGES_FROM),
+    ...gamePlanPageBoards(GAME_PLAN_PAGES_FROM),
     ipadP("68", "ipad-sidebar-drawer-dark", "iPad upright, sidebar drawer open (Dark)", "The rail's first tile opens the sidebar as a drawer over the tab bar and the field; its close mark or the scrim puts it away", D, `${editor(D, "ipadP", { inspector: "none", field: { read: READ } })}${scrim(D, sidebar(D, T, { mode: "play", floating: true }), "left")}`),
   ];
 }

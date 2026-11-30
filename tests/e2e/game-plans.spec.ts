@@ -418,3 +418,339 @@ test.describe("Game Plans in the new shell", () => {
     });
   });
 });
+
+/**
+ * The Game Plans screens no board drew before W-000022, from boards 63 to
+ * 67: "+ Add calls" saying which Plays the plan already calls, a Call's
+ * menu and grip, a Section's menu, a plan with no Calls, and the Game Day
+ * reader on a desk with "Up next". Removing a Section keeps its Calls in
+ * the plan, under "Unsectioned". Each test takes its board's baseline, then
+ * saves a picture of the page it leaves the Coach on.
+ */
+test.describe("Game Plans in the new shell, boards 63 to 67", () => {
+  test.describe.configure({ timeout: 90_000 });
+  // The spec runs on chromium and webkit-ipad; these baselines are the desk's.
+  test.skip(({ browserName }) => browserName !== "chromium", "Desk baselines.");
+
+  const board = async (page: Page, name: string) => {
+    await pinFonts(page);
+    await expect(page).toHaveScreenshot(name, {
+      animations: "disabled",
+      caret: "hide",
+      maxDiffPixelRatio: process.env.CI ? CI_RASTERIZATION_DELTA : 0,
+    });
+  };
+  const section = (page: Page, name: string) =>
+    gamePlansMain(page).getByRole("region", { name, exact: true });
+  const callNames = (page: Page, name: string) =>
+    section(page, name).locator(".gp-call-name");
+  const subtitle = (page: Page) => gamePlansMain(page).locator(".gp-title-sub");
+
+  test("matches board 63: Add calls says which Plays the plan already calls", async ({
+    page,
+  }, testInfo) => {
+    await openNextEditor(page);
+    await seedGamePlans(page);
+    const main = await toNextGamePlans(page);
+    await prepareForGame(page);
+
+    await main.getByRole("button", { name: "+ Add calls" }).click();
+    const picker = page.getByRole("dialog", { name: "Add calls" });
+    await expect(
+      picker.getByRole("option", { name: "Four Verticals" }),
+    ).toContainText("Offense · In the plan as 102");
+    await expect(
+      picker.getByRole("option", { name: "Cover 3 — Fire Zone" }),
+    ).not.toContainText("In the plan");
+    await picker.getByRole("option", { name: "Cover 3 — Fire Zone" }).click();
+    await picker.getByRole("option", { name: "Four Verticals" }).click();
+    await picker.getByRole("button", { name: /Section/ }).click();
+    await page
+      .getByRole("option", { name: "3rd & Medium (4–7)", exact: true })
+      .click();
+    await expect(picker.locator("[data-preview]")).toHaveText(
+      "1 new call · 1 already in the plan, placed in 3rd & Medium (4–7)",
+    );
+    await board(page, "game-plans-add-calls-1440x960.png");
+
+    await picker.getByRole("button", { name: "Add 2 to plan" }).click();
+    await expect(picker).toBeHidden();
+    await expect(callNames(page, "3rd & Medium (4–7)")).toHaveText([
+      "Stick — Thunder — Gun Trips Right",
+      "Stick — Thunder — Gun Doubles Left",
+      "Stick — Thunder — Gun Doubles Right",
+      "Cover 3 — Fire Zone",
+      "Four Verticals",
+    ]);
+    // Four Verticals keeps its one Call: the plan counts 8, not 9.
+    await expect(subtitle(page)).toContainText("8 calls");
+    await page.screenshot({
+      path: testInfo.outputPath("game-plans-calls-added.png"),
+      animations: "disabled",
+    });
+  });
+
+  test("matches board 64: a Call moves by its menu, its grip and the keyboard", async ({
+    page,
+  }, testInfo) => {
+    await openNextEditor(page);
+    await seedGamePlans(page);
+    const main = await toNextGamePlans(page);
+    await prepareForGame(page);
+
+    await main
+      .getByRole("button", { name: "More for Outside Zone — Pull" })
+      .first()
+      .click();
+    const menu = page.getByRole("menu", {
+      name: "More for Outside Zone — Pull",
+    });
+    await expect(menu.getByRole("menuitem")).toHaveText([
+      "Move up⌥↑",
+      "Move down⌥↓",
+      "3rd & Medium (4–7)",
+      "Red zone (inside the 10)",
+      "Take out of this Section",
+      "Remove from plan",
+    ]);
+    await board(page, "game-plans-move-call-1440x960.png");
+
+    await menu.getByRole("menuitem", { name: "Move up" }).click();
+    await expect(callNames(page, "1st & 10 Base")).toHaveText([
+      "Stick — Thunder",
+      "Outside Zone — Pull",
+      "Four Verticals",
+    ]);
+
+    // The grip drags a Call into another Section, in the place it lands.
+    await section(page, "3rd & Medium (4–7)")
+      .locator(".gp-call")
+      .first()
+      .locator(".gp-call-grip")
+      .dragTo(section(page, "1st & 10 Base").locator(".gp-call").first());
+    await expect(callNames(page, "1st & 10 Base")).toHaveText([
+      "Stick — Thunder — Gun Trips Right",
+      "Stick — Thunder",
+      "Outside Zone — Pull",
+      "Four Verticals",
+    ]);
+    await expect(callNames(page, "3rd & Medium (4–7)")).toHaveCount(2);
+
+    // Alt and an arrow move the Call whose field has the focus.
+    await main
+      .getByRole("textbox", {
+        name: "Note for Stick — Thunder — Gun Trips Right",
+      })
+      .focus();
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect(callNames(page, "1st & 10 Base").nth(1)).toHaveText(
+      "Stick — Thunder — Gun Trips Right",
+    );
+
+    // "Remove from plan" offers Undo, and Undo puts the Call back.
+    await main
+      .getByRole("button", { name: "More for Stick — Thunder — Red zone" })
+      .click();
+    await page.getByRole("menuitem", { name: "Remove from plan" }).click();
+    await expect(subtitle(page)).toContainText("6 calls");
+    await expect(main.getByRole("status")).toHaveText(
+      "Removed Stick — Thunder — Red zone from the plan.Undo",
+    );
+    await main.getByRole("button", { name: "Undo" }).click();
+    await expect(subtitle(page)).toContainText("7 calls");
+    await expect(callNames(page, "Red zone (inside the 10)")).toHaveText([
+      "Stick — Thunder — Red zone",
+      "Four Verticals",
+      "Outside Zone — Pull",
+    ]);
+
+    // The order is kept on the device.
+    await page.reload();
+    await expect(
+      page.getByRole("img", { name: "Stick — Thunder football play" }),
+    ).toBeVisible({ timeout: 30_000 });
+    await toNextGamePlans(page);
+    await expect(callNames(page, "1st & 10 Base")).toHaveText([
+      "Stick — Thunder",
+      "Stick — Thunder — Gun Trips Right",
+      "Outside Zone — Pull",
+      "Four Verticals",
+    ]);
+    await page.screenshot({
+      path: testInfo.outputPath("game-plans-calls-moved.png"),
+      animations: "disabled",
+    });
+  });
+
+  test("matches board 65: a Section is renamed and moved, and removing it keeps its Calls", async ({
+    page,
+  }, testInfo) => {
+    await openNextEditor(page);
+    await seedGamePlans(page);
+    const main = await toNextGamePlans(page);
+    await prepareForGame(page);
+
+    await main
+      .getByRole("button", { name: "More for 3rd & Medium (4–7)" })
+      .click();
+    const menu = page.getByRole("menu", {
+      name: "More for 3rd & Medium (4–7)",
+    });
+    await expect(menu.getByRole("menuitem")).toHaveText([
+      "Rename",
+      "Move up",
+      "Move down",
+      "Sort by call number",
+      "Remove Section",
+    ]);
+    await board(page, "game-plans-sections-1440x960.png");
+
+    await menu.getByRole("menuitem", { name: "Rename" }).click();
+    // The field opens with the caret in it and the old name selected.
+    const field = main.getByRole("textbox", { name: "Section name" });
+    await expect(field).toBeFocused();
+    await page.keyboard.type("3rd & Long");
+    await page.keyboard.press("Enter");
+    await main.getByRole("button", { name: "More for 3rd & Long" }).click();
+    await page.getByRole("menuitem", { name: "Move up" }).click();
+    const headings = main.getByRole("heading", { level: 2 });
+    await expect(headings).toHaveText([
+      "3rd & Long",
+      "1st & 10 Base",
+      "Red zone (inside the 10)",
+    ]);
+
+    // Removing the Section keeps its three Calls in the plan, under Unsectioned.
+    await main.getByRole("button", { name: "More for 3rd & Long" }).click();
+    await page.getByRole("menuitem", { name: "Remove Section" }).click();
+    await expect(main.getByRole("status")).toHaveText(
+      "Removed 3rd & Long. Its calls stay in the plan.Undo",
+    );
+    await expect(headings).toHaveText([
+      "1st & 10 Base",
+      "Red zone (inside the 10)",
+      "Unsectioned",
+    ]);
+    const kept = [
+      "Stick — Thunder — Gun Trips Right",
+      "Stick — Thunder — Gun Doubles Left",
+      "Stick — Thunder — Gun Doubles Right",
+    ];
+    await expect(callNames(page, "Unsectioned")).toHaveText(kept);
+    await expect(subtitle(page)).toContainText("7 calls");
+    await expect(main.locator(".gp-call")).toHaveCount(9);
+
+    // A new Section, and a kept Call moved into it.
+    await main.getByRole("button", { name: "+ New Section" }).click();
+    await expect(
+      main.getByRole("textbox", { name: "New Section name" }),
+    ).toBeFocused();
+    await page.keyboard.type("Goal line");
+    await page.keyboard.press("Enter");
+    await expect(section(page, "Goal line")).toContainText(
+      "No calls in this Section yet.",
+    );
+    await main
+      .getByRole("button", {
+        name: "More for Stick — Thunder — Gun Doubles Right",
+      })
+      .click();
+    await page.getByRole("menuitem", { name: "Goal line" }).click();
+    await expect(callNames(page, "Goal line")).toHaveText([
+      "Stick — Thunder — Gun Doubles Right",
+    ]);
+
+    // After a reload the plan still lists every Call.
+    await page.reload();
+    await expect(
+      page.getByRole("img", { name: "Stick — Thunder football play" }),
+    ).toBeVisible({ timeout: 30_000 });
+    await toNextGamePlans(page);
+    await expect(callNames(page, "Unsectioned")).toHaveText(kept.slice(0, 2));
+    await expect(main.locator(".gp-call")).toHaveCount(9);
+    await page.screenshot({
+      path: testInfo.outputPath("game-plans-section-removed.png"),
+      animations: "disabled",
+    });
+  });
+
+  test("matches board 66: a new plan with no Calls", async ({
+    page,
+  }, testInfo) => {
+    await openNextEditor(page);
+    await seedGamePlans(page);
+    const main = await toNextGamePlans(page);
+
+    await page
+      .getByRole("navigation", { name: "Plans" })
+      .getByRole("button", { name: "New Game Plan" })
+      .click();
+    const created = page.getByRole("dialog", { name: "New Game Plan" });
+    await created
+      .getByRole("textbox", { name: "Plan name" })
+      .fill("Week 5 vs Lincoln");
+    await created.getByRole("textbox", { name: "Opponent" }).fill("Lincoln");
+    await created.getByRole("button", { name: "Create plan" }).click();
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+      "Week 5 vs Lincoln",
+    );
+    await expect(subtitle(page)).toHaveText(
+      "Offense · vs Lincoln · 0 calls · Not prepared yet",
+    );
+    await expect(main.getByRole("heading", { level: 2 })).toHaveText([
+      "No calls yet",
+      "Openers",
+      "1st & 10",
+      "3rd down",
+      "Red zone",
+      "Two minute",
+    ]);
+    await expect(
+      main.getByRole("button", { name: "Prepare for game" }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: "Call sheet (2-col)" }),
+    ).toBeDisabled();
+    await page.mouse.move(700, 900);
+    await board(page, "game-plans-empty-1440x960.png");
+    await page.screenshot({
+      path: testInfo.outputPath("game-plans-empty-plan.png"),
+      animations: "disabled",
+    });
+  });
+
+  test("matches board 67: the Game Day reader on a desk shows what comes next", async ({
+    page,
+  }, testInfo) => {
+    await openNextEditor(page);
+    await seedGamePlans(page);
+    await toNextGamePlans(page);
+    await prepareForGame(page);
+    const shown = await openReader(page);
+    await shown
+      .getByRole("navigation", { name: "Calls" })
+      .getByRole("button", { name: /^102/ })
+      .first()
+      .click();
+    const next = shown.getByRole("complementary", { name: "Up next" });
+    await expect(next).toContainText("Call 3 of 9");
+    await expect(next).toContainText("Outside Zone — Pull");
+    await expect(next).toContainText("Pull BSG and BST");
+    await expect(next.getByRole("button")).toHaveText([
+      "301Stick — Thunder — Gun Trips Right",
+      "302Stick — Thunder — Gun Doubles Left",
+    ]);
+    await board(page, "game-day-reader-desktop-1440x960.png");
+
+    // A Call after that is one press away.
+    await next.getByRole("button", { name: /^301/ }).click();
+    await expect(shown).toContainText("Call 4 of 9 · Revision 1");
+    await expect(shown.getByRole("heading", { level: 2 })).toHaveText(
+      "Stick — Thunder — Gun Trips Right",
+    );
+    await page.screenshot({
+      path: testInfo.outputPath("game-day-reader-desktop.png"),
+      animations: "disabled",
+    });
+  });
+});

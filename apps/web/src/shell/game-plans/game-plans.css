@@ -358,7 +358,7 @@
   font-weight: 500;
 }
 .gp-output[data-disabled] {
-  color: var(--color-faint);
+  color: var(--color-muted);
 }
 .gp-output-hint {
   flex: none;
@@ -390,9 +390,16 @@
   font-size: var(--dim-small);
 }
 .gp-section-empty {
+  height: 40px;
+  display: flex;
+  align-items: center;
   margin: 0;
+  padding: 0 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-panel);
   color: var(--color-muted);
   font-size: var(--dim-small);
+  box-sizing: border-box;
 }
 .gp-call {
   position: relative;
@@ -1177,4 +1184,263 @@
 .gdr-empty-text {
   color: var(--color-muted);
   font-size: var(--text-sm);
+}
+
+/*
+ * Moving Calls and editing Sections on a desk (W-000022), from boards 64
+ * and 65: a grip in the gutter, a "More" menu on each Call and Section,
+ * "+ New Section" at the end, and the line that offers Undo.
+ */
+.gp-section-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gp-tile[aria-expanded="true"] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.gp-section-input {
+  width: min(360px, 100%);
+  height: 28px;
+  margin: 0 0 0 -7px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-title);
+  font-weight: 600;
+  box-sizing: border-box;
+}
+.gp-call-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -22px;
+  width: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted);
+  opacity: 0;
+  cursor: grab;
+}
+.gp-call-grip .kit-icon {
+  width: 14px;
+  height: 14px;
+}
+.gp-call:hover .gp-call-grip,
+.gp-call:focus-within .gp-call-grip,
+.gp-call:has(.gp-tile[aria-expanded="true"]) .gp-call-grip {
+  opacity: 1;
+}
+.gp-call:has(.gp-tile[aria-expanded="true"]) {
+  border-color: var(--color-border-strong);
+}
+.gp-call[data-dragging] {
+  opacity: 0.5;
+}
+.gp-call[data-drop] {
+  border-color: var(--color-accent-text);
+}
+.gp-new-section {
+  height: 40px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 500;
+  text-align: left;
+  box-sizing: border-box;
+  cursor: default;
+}
+.gp-new-section[data-hovered] {
+  background: var(--color-well);
+  color: var(--color-ink);
+}
+input.gp-new-section {
+  width: 100%;
+  border-style: solid;
+  background: var(--color-well);
+  color: var(--color-ink);
+  font-weight: 400;
+}
+input.gp-new-section::placeholder {
+  color: var(--color-muted);
+}
+.gp-popover[data-menu="call"] {
+  width: 220px;
+}
+.gp-popover[data-menu="section"] {
+  width: 200px;
+}
+.gp-menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gp-menu-row {
+  gap: 8px;
+}
+.gp-menu-label {
+  flex: 1;
+}
+.gp-menu-key {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--dim-small);
+}
+.gp-menu-head {
+  padding: 6px 8px 2px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.gp-menu-sep {
+  height: 1px;
+  margin: 3px 4px;
+  border: 0;
+  background: var(--color-border);
+}
+.gp-menu-row[data-tone="danger"] {
+  color: var(--color-status-error);
+}
+.gp-undo {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  align-self: center;
+  height: 40px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+  box-sizing: border-box;
+}
+.gp-undo-button {
+  height: 28px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: default;
+}
+.gp-undo-button[data-hovered] {
+  background: var(--color-well);
+}
+/* "Prepare for game" with nothing to prepare (board 66). */
+.gp-head-actions .gp-button[data-disabled] {
+  border-color: var(--color-border);
+  background: var(--color-well);
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+/* "Up next" beside the field on a desk (board 67). */
+.gdr-next {
+  width: var(--dim-inspector);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-chrome);
+  box-sizing: border-box;
+  overflow: auto;
+}
+.gdr-next-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--dim-pad);
+}
+.gdr-next-block + .gdr-next-block {
+  border-top: 1px solid var(--color-border);
+}
+.gdr-next-block[data-kind="after"] {
+  gap: 2px;
+}
+.gdr-next-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gdr-next-title {
+  font-size: var(--dim-body);
+  font-weight: 500;
+}
+.gdr-next-where,
+.gdr-next-sub {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.gdr-next-call {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gdr-next-names {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gdr-next-name {
+  overflow: hidden;
+  font-size: var(--dim-title);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gdr-next-field {
+  height: 148px;
+  flex: none;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-field);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+:root[data-theme="dark"]:not([data-field="paper"])
+  .gdr-next-field
+  .field-diagram {
+  --paper: var(--color-field);
+}
+.gdr-next-field .field-diagram .field-paper {
+  stroke: none;
+}
+.gdr-next-field .field-diagram {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  aspect-ratio: auto;
+}
+.gdr-next .gdr-note {
+  padding: 8px 10px;
+}
+.gdr-next-label {
+  padding: 0 8px 4px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
 }

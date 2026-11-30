@@ -11,6 +11,7 @@
 import {
   addCalls,
   assignCallCode,
+  moveCallInSection,
   createGamePlan,
   defaultGamePlanSections,
   describeAddition,
@@ -83,6 +84,14 @@ import { SegmentedControl } from "../kit/controls";
 import { Icon } from "../kit/icons";
 import { GameDayReader } from "./game-day-reader";
 import { useGamePlansLayout, type GamePlansLayout } from "./page-layout";
+import {
+  CallMenu,
+  GripMark,
+  NewSection,
+  SectionHead,
+  type PlanEdit,
+} from "./plan-editing";
+import { dropCall, moveKeys, type CallDrag } from "./plan-moves";
 import "./game-plans.css";
 
 /** What today's editor gives the page: its library and how to open a Play. */
@@ -467,6 +476,11 @@ function AddCallsDialog({
     [members, plan.playbookId, plan.unit, state.pickScope, text],
   );
   const preview = previewAddition(plan, [...picked]);
+  /** A Play the plan already calls, with the number it answers to. */
+  const called = useMemo(
+    () => new Map(plan.calls.map((call) => [call.playId, call.code])),
+    [plan.calls],
+  );
   return (
     <DialogTrigger
       onOpenChange={(open) => {
@@ -530,6 +544,13 @@ function AddCallsDialog({
                       member.playbookId === plan.playbookId
                         ? undefined
                         : bookNames.get(member.playbookId);
+                    const code = called.get(member.playId);
+                    const inPlan =
+                      code === undefined
+                        ? undefined
+                        : code
+                          ? `In the plan as ${code}`
+                          : "In the plan";
                     return (
                       <ListBoxItem
                         className="gp-pick-row"
@@ -544,7 +565,7 @@ function AddCallsDialog({
                           {member.name}
                         </Text>
                         <Text className="gp-pick-sub" slot="description">
-                          {[unitName(member.unit), book]
+                          {[unitName(member.unit), book, inPlan]
                             .filter(Boolean)
                             .join(" · ")}
                         </Text>
@@ -778,6 +799,14 @@ export function GamePlansPage({
     readonly callId: string;
     readonly text: string;
   }>();
+  /** The plan as a removal left it, and the plan before it, while Undo can put it back. */
+  const [undo, setUndo] = useState<{
+    readonly text: string;
+    readonly before: GamePlan;
+    readonly after: GamePlan;
+  }>();
+  const [drag, setDrag] = useState<CallDrag>();
+  const [dropOn, setDropOn] = useState<string>();
   const plan = state.openPlan;
   const revision =
     plan && state.revision?.id === plan.preparedRevisionId
@@ -915,6 +944,40 @@ export function GamePlansPage({
       setCodeNotice(undefined);
       return result.plan;
     });
+  };
+
+  const edit: PlanEdit | undefined = plan
+    ? {
+        now,
+        revise: (change) => void state.revise(plan.id, change),
+        removeWithUndo: (text, change) => {
+          let before: GamePlan | undefined;
+          void state
+            .revise(plan.id, (current) => {
+              before = current;
+              return change(current);
+            })
+            .then((after) => {
+              if (before && after && after !== before) {
+                setUndo({ text, before, after });
+              }
+            });
+        },
+      }
+    : undefined;
+  const undoing = undo && plan === undo.after ? undo : undefined;
+  const putBack = () => {
+    if (!plan || !undoing) return;
+    void state.revise(plan.id, (current) =>
+      current === undoing.after
+        ? { ...undoing.before, updatedAtMs: now() }
+        : current,
+    );
+    setUndo(undefined);
+  };
+  const endDrag = () => {
+    setDrag(undefined);
+    setDropOn(undefined);
   };
 
   const create = (input: {
@@ -1122,109 +1185,213 @@ export function GamePlansPage({
           </span>
         </div>
       ) : null}
-      {sections.map((section) => (
-        <section
-          aria-label={section.name}
-          className="gp-section"
-          key={section.sectionId ?? "loose"}
-        >
-          <div className="gp-section-head">
-            <Heading className="gp-section-name" level={2}>
-              {section.name}
-            </Heading>
-            <span className="gp-section-count">
-              {calls(section.calls.length)}
-            </span>
-          </div>
-          {section.calls.length === 0 ? (
-            <p className="gp-section-empty">No calls in this Section yet.</p>
-          ) : null}
-          {section.calls.map((row) => {
-            const member = memberById.get(row.playId);
-            const formation = member?.formationId
-              ? formationsById.get(member.formationId)?.name
-              : undefined;
-            const name = row.missing ? "Missing play" : row.name;
-            return (
-              <div
-                className="gp-call"
-                data-call-id={row.callId}
-                key={`${section.sectionId ?? "loose"}:${row.callId}`}
-              >
-                <CodeChip
-                  code={row.code}
-                  editable={desk}
-                  name={name}
-                  onCommit={(code) => commitCode(row.callId, code)}
-                />
-                {desk ? (
-                  <>
-                    <div className="gp-call-title">
-                      <span className="gp-call-name">{name}</span>
-                      <span className="gp-call-sub">
-                        {formation ?? "No formation"}
-                      </span>
-                    </div>
-                    <NoteInput
-                      name={name}
-                      note={row.note ?? ""}
-                      onCommit={(note) =>
-                        void state.revise(plan.id, (current) =>
-                          setCallNote(current, row.callId, note, now()),
-                        )
-                      }
-                    />
+      {sections.map((section) => {
+        const sectionId = section.sectionId;
+        const editing = desk && edit !== undefined;
+        return (
+          <section
+            aria-label={section.name}
+            className="gp-section"
+            key={sectionId ?? "loose"}
+            onDragOver={(event) => {
+              if (drag && sectionId) event.preventDefault();
+            }}
+            onDrop={(event) => {
+              if (!drag || !sectionId || !edit) return;
+              event.preventDefault();
+              edit.revise((current) =>
+                dropCall(current, drag, sectionId, undefined, now()),
+              );
+              endDrag();
+            }}
+          >
+            {editing && sectionId ? (
+              <SectionHead
+                count={calls(section.calls.length)}
+                edit={edit}
+                index={plan.sections.findIndex(({ id }) => id === sectionId)}
+                name={section.name}
+                plan={plan}
+                sectionId={sectionId}
+              />
+            ) : (
+              <div className="gp-section-head">
+                <Heading className="gp-section-name" level={2}>
+                  {section.name}
+                </Heading>
+                <span className="gp-section-count">
+                  {calls(section.calls.length)}
+                </span>
+              </div>
+            )}
+            {section.calls.length === 0 ? (
+              <p className="gp-section-empty">No calls in this Section yet.</p>
+            ) : null}
+            {section.calls.map((row, index) => {
+              const member = memberById.get(row.playId);
+              const formation = member?.formationId
+                ? formationsById.get(member.formationId)?.name
+                : undefined;
+              const name = row.missing ? "Missing play" : row.name;
+              const rowKey = `${sectionId ?? "loose"}:${row.callId}`;
+              return (
+                <div
+                  className="gp-call"
+                  data-call-id={row.callId}
+                  data-dragging={drag?.callId === row.callId || undefined}
+                  data-drop={dropOn === rowKey || undefined}
+                  key={rowKey}
+                  onDragLeave={() => {
+                    if (dropOn === rowKey) setDropOn(undefined);
+                  }}
+                  onDragOver={(event) => {
+                    if (!drag || !sectionId) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (dropOn !== rowKey) setDropOn(rowKey);
+                  }}
+                  onDrop={(event) => {
+                    if (!drag || !sectionId || !edit) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    edit.revise((current) =>
+                      dropCall(current, drag, sectionId, index, now()),
+                    );
+                    endDrag();
+                  }}
+                  onKeyDown={(event) => {
+                    if (!editing || !sectionId) return;
+                    moveKeys(event, (direction) =>
+                      edit.revise((current) =>
+                        moveCallInSection(
+                          current,
+                          sectionId,
+                          row.callId,
+                          direction,
+                          now(),
+                        ),
+                      ),
+                    );
+                  }}
+                >
+                  {editing ? (
+                    <span
+                      aria-hidden="true"
+                      className="gp-call-grip"
+                      draggable
+                      onDragEnd={endDrag}
+                      onDragStart={(event) => {
+                        event.dataTransfer.setData("text/plain", row.callId);
+                        event.dataTransfer.effectAllowed = "move";
+                        const shown = event.currentTarget.closest(".gp-call");
+                        if (shown)
+                          event.dataTransfer.setDragImage(shown, 24, 22);
+                        leaveField();
+                        setDrag({
+                          callId: row.callId,
+                          ...(sectionId ? { fromSectionId: sectionId } : {}),
+                        });
+                      }}
+                      title="Drag to move this call"
+                    >
+                      <GripMark />
+                    </span>
+                  ) : null}
+                  <CodeChip
+                    code={row.code}
+                    editable={desk}
+                    name={name}
+                    onCommit={(code) => commitCode(row.callId, code)}
+                  />
+                  {desk ? (
+                    <>
+                      <div className="gp-call-title">
+                        <span className="gp-call-name">{name}</span>
+                        <span className="gp-call-sub">
+                          {formation ?? "No formation"}
+                        </span>
+                      </div>
+                      <NoteInput
+                        name={name}
+                        note={row.note ?? ""}
+                        onCommit={(note) =>
+                          void state.revise(plan.id, (current) =>
+                            setCallNote(current, row.callId, note, now()),
+                          )
+                        }
+                      />
+                      <Button
+                        aria-label={`Edit ${name}`}
+                        className="gp-call-edit"
+                        isDisabled={row.missing}
+                        onPress={() => {
+                          leaveField();
+                          onOpen(row.playId);
+                        }}
+                      >
+                        Edit ›
+                      </Button>
+                      {editing ? (
+                        <CallMenu
+                          callId={row.callId}
+                          count={section.calls.length}
+                          edit={edit}
+                          index={index}
+                          name={name}
+                          plan={plan}
+                          sectionId={sectionId}
+                        />
+                      ) : null}
+                    </>
+                  ) : (
                     <Button
                       aria-label={`Edit ${name}`}
-                      className="gp-call-edit"
+                      className="gp-call-open"
                       isDisabled={row.missing}
-                      onPress={() => {
-                        leaveField();
-                        onOpen(row.playId);
-                      }}
+                      onPress={() => onOpen(row.playId)}
                     >
-                      Edit ›
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    aria-label={`Edit ${name}`}
-                    className="gp-call-open"
-                    isDisabled={row.missing}
-                    onPress={() => onOpen(row.playId)}
-                  >
-                    <span className="gp-call-title">
-                      <span className="gp-call-name">{name}</span>
-                      <span className="gp-call-sub">
-                        {[formation ?? "No formation", row.note]
-                          .filter(Boolean)
-                          .join(" · ")}
+                      <span className="gp-call-title">
+                        <span className="gp-call-name">{name}</span>
+                        <span className="gp-call-sub">
+                          {[formation ?? "No formation", row.note]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
                       </span>
-                    </span>
-                    <svg
-                      aria-hidden="true"
-                      className="kit-icon"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1.45}
-                      viewBox="0 0 16 16"
-                    >
-                      <path d="M6.5 4.5L10 8l-3.5 3.5" />
-                    </svg>
-                  </Button>
-                )}
-                {codeNotice?.callId === row.callId ? (
-                  <p className="gp-call-notice" role="status">
-                    {codeNotice.text}
-                  </p>
-                ) : null}
-              </div>
-            );
-          })}
-        </section>
-      ))}
+                      <svg
+                        aria-hidden="true"
+                        className="kit-icon"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={1.45}
+                        viewBox="0 0 16 16"
+                      >
+                        <path d="M6.5 4.5L10 8l-3.5 3.5" />
+                      </svg>
+                    </Button>
+                  )}
+                  {codeNotice?.callId === row.callId ? (
+                    <p className="gp-call-notice" role="status">
+                      {codeNotice.text}
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+      {desk && edit ? <NewSection edit={edit} /> : null}
+      {undoing ? (
+        <div className="gp-undo" role="status">
+          <span>{undoing.text}</span>
+          <Button className="gp-undo-button" onPress={putBack}>
+            Undo
+          </Button>
+        </div>
+      ) : null}
     </>
   ) : (
     <div className="gp-empty">

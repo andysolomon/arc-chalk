@@ -40,5 +40,5 @@ Preconditions:
 
 - A plan's "prepared just now" reads the clock. A baseline taken more than 45 seconds after "Prepare for game" reads "1 min ago".
 - WebKit may lack system libraries on this machine. The two WebKit baselines were taken in the `mcr.microsoft.com/playwright` image of the repo's Playwright version.
-- Rows of the "+ Add calls" list are options named by the Play alone. The unit and the book are each option's description.
+- Rows of the "+ Add calls" list are options named by the Play alone. The unit, the book and "In the plan as N" are each option's description.
 - Today's Game Plans workspace still runs without the flag, and `tests/e2e/game-plans.spec.ts`'s first test drives it.
