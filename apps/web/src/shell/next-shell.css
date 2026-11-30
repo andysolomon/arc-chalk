@@ -1,0 +1,100 @@
+/*
+ * The new shell's tab bar, from the Paper chrome kit's board 13: 38 px
+ * under a mouse and 52 px under a finger, with 28 px and 44 px controls.
+ * It takes today's colour tokens until story W-000010 brings the kit's.
+ */
+.tab-bar {
+  position: relative;
+  z-index: 10;
+  height: 38px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--canvas);
+  color: var(--ink);
+}
+.tab-bar-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tab-bar-tab {
+  height: 28px;
+  min-width: 0;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 500;
+  box-sizing: border-box;
+}
+.tab-bar-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--unit-accent, var(--unit-offense));
+}
+.tab-bar-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab-bar-save {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  color: var(--muted-strong);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.tab-bar-save svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--ready);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tab-bar-save[data-phase="error"] {
+  color: var(--error);
+}
+
+/* Under a finger every control is 44 px. */
+@media (pointer: coarse) {
+  .tab-bar {
+    height: 52px;
+    gap: 4px;
+    padding: 0 4px;
+  }
+  .tab-bar-tab {
+    height: 44px;
+    padding: 0 12px;
+  }
+}
+
+/* Under 1024 px "Saved" is a check; every other save state stays in words. */
+@media (max-width: 1023px) {
+  .tab-bar-save[data-phase="saved"] .tab-bar-save-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
