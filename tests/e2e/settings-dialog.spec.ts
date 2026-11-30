@@ -1,3 +1,5 @@
+import type { Page, ViewportSize } from "@playwright/test";
+
 import { expect, openSeededEditor, openSettings, test } from "./fixtures";
 
 /**
@@ -84,4 +86,173 @@ test("Settings groups its tabs and picks Page and Type from labeled choices", as
   await again.screenshot({
     path: testInfo.outputPath("settings-print-export.png"),
   });
+});
+
+/*
+ * W-000023 (#297): the new shell's Settings, behind `?shell=next`. It is a
+ * dialog over the editor at 1440 × 960 (board 09) and a full page at
+ * 390 × 844 (board 23). Theme and field ground are set under Appearance,
+ * and both reach the field. Each test ends on a baseline of its board.
+ */
+
+/** The baselines are drawn on Linux; CI's runners draw text a little differently. */
+const CI_RASTERIZATION_DELTA = 0.02;
+
+const fieldFill = (page: Page) =>
+  page
+    .locator(".field-paper")
+    .first()
+    .evaluate((node) => getComputedStyle(node).fill);
+
+const rootData = (page: Page, key: "theme" | "field") =>
+  page.evaluate((name) => document.documentElement.dataset[name], key);
+
+async function openNextShell(page: Page, viewport: ViewportSize) {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize(viewport);
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    window.localStorage.clear();
+    indexedDB.deleteDatabase("chalk-production-beta");
+  });
+  await page.goto("/?shell=next&seed=starter");
+  await expect(
+    page.getByRole("img", { name: "Stick — Thunder football play" }),
+  ).toBeVisible({ timeout: 30_000 });
+}
+
+/** Geist is not bundled, so a baseline pins a font both Linux machines have. */
+async function pinFonts(page: Page) {
+  await page.addStyleTag({
+    content: `:root, [data-theme] { --font-sans: "Liberation Sans", sans-serif; --font-mono: "Liberation Mono", monospace; }`,
+  });
+  await page.evaluate(async () => document.fonts.ready);
+}
+
+test("the new shell's Settings sets the theme and the field ground under Appearance, and matches board 09", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "chromium",
+    "The board 09 baseline is drawn in Chromium.",
+  );
+  await openNextShell(page, { width: 1440, height: 960 });
+  expect(await fieldFill(page)).toBe("rgb(24, 24, 24)");
+
+  const settings = await openSettings(page);
+  await settings.getByRole("tab", { name: "Appearance" }).click();
+  await expect(settings.getByRole("heading", { level: 2 })).toHaveText(
+    "Appearance",
+  );
+  await expect(settings.getByRole("tab", { name: "Appearance" })).toHaveText(
+    /System$/,
+  );
+  const theme = settings.getByRole("radiogroup", { name: "Chrome theme" });
+  const ground = settings.getByRole("radiogroup", {
+    name: "Field ground in Dark mode",
+  });
+  await expect(theme.getByRole("radio", { name: "System" })).toBeChecked();
+  await expect(
+    ground.getByRole("radio", { name: "Match theme" }),
+  ).toBeChecked();
+
+  // Paper keeps the field white under the dark chrome.
+  // A ground card is a radio drawn over its hidden input.
+  await ground.getByText("Paper", { exact: true }).click();
+  await expect(ground.getByRole("radio", { name: "Paper" })).toBeChecked();
+  await expect.poll(() => rootData(page, "field")).toBe("paper");
+  await expect.poll(() => fieldFill(page)).toBe("rgb(255, 255, 255)");
+
+  // Light turns the chrome light; Dark brings it back, and the field stays on paper.
+  await theme.getByRole("radio", { name: "Light" }).click();
+  await expect.poll(() => rootData(page, "theme")).toBe("light");
+  await expect(settings.getByRole("tab", { name: "Appearance" })).toHaveText(
+    /Light$/,
+  );
+  await theme.getByRole("radio", { name: "Dark" }).click();
+  await expect.poll(() => rootData(page, "theme")).toBe("dark");
+  await expect.poll(() => fieldFill(page)).toBe("rgb(255, 255, 255)");
+
+  // Match theme darkens the field with the chrome.
+  await ground.getByText("Match theme", { exact: true }).click();
+  await expect.poll(() => rootData(page, "field")).toBeUndefined();
+  await expect.poll(() => fieldFill(page)).toBe("rgb(24, 24, 24)");
+
+  // Put away and opened again, it keeps the page and both choices.
+  await settings.getByRole("button", { name: "Close" }).click();
+  await expect(settings).toHaveCount(0);
+  const again = await openSettings(page);
+  await expect(again.getByRole("heading", { level: 2 })).toHaveText(
+    "Appearance",
+  );
+  await expect(again.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect(again.getByRole("radio", { name: "Match theme" })).toBeChecked();
+
+  await pinFonts(page);
+  await expect(page).toHaveScreenshot("settings-dialog-board-09.png", {
+    animations: "disabled",
+    caret: "hide",
+    maxDiffPixelRatio: process.env.CI ? CI_RASTERIZATION_DELTA : 0,
+  });
+});
+
+test("the new shell's Settings is a full page at 390 px, and matches board 23", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "chromium",
+    "The board 23 baseline is drawn in Chromium.",
+  );
+  await openNextShell(page, { width: 390, height: 844 });
+
+  // The new tab bar has no menu yet, so Settings opens from the palette.
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("Settings");
+  await page.keyboard.press("Enter");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await expect(settings).toBeVisible();
+  await expect(settings).toHaveJSProperty("offsetWidth", 390);
+  await expect(settings).toHaveJSProperty("offsetHeight", 844);
+
+  // Appearance opens first, with the other pages listed under it.
+  await expect(settings.getByRole("heading", { level: 2 })).toHaveText(
+    "Appearance",
+  );
+  const more = settings.getByRole("navigation", { name: "More settings" });
+  await expect(more.getByRole("button")).toHaveText([
+    /^Field/,
+    /^Playbook/,
+    /^History/,
+    /^Print & export/,
+    /^Account/,
+    /^About/,
+  ]);
+
+  // A page from the list opens on its own; Back returns to the list.
+  await more.getByRole("button", { name: "History" }).click();
+  await expect(settings.getByRole("heading", { level: 2 })).toHaveText(
+    "History",
+  );
+  await expect(settings.getByText("No snapshots yet")).toBeVisible();
+  await settings.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(settings.getByRole("heading", { level: 2 })).toHaveText(
+    "Appearance",
+  );
+
+  // The page is drawn for a finger: each control is 44 px.
+  await expect(
+    settings.getByRole("radiogroup", { name: "Chrome theme" }),
+  ).toHaveJSProperty("offsetHeight", 44);
+  await settings.getByRole("radio", { name: "Dark" }).click();
+  await expect.poll(() => rootData(page, "theme")).toBe("dark");
+
+  await pinFonts(page);
+  await expect(page).toHaveScreenshot("settings-page-board-23.png", {
+    animations: "disabled",
+    caret: "hide",
+    maxDiffPixelRatio: process.env.CI ? CI_RASTERIZATION_DELTA : 0,
+  });
+
+  await settings.getByRole("button", { name: "Done" }).click();
+  await expect(settings).toHaveCount(0);
 });
