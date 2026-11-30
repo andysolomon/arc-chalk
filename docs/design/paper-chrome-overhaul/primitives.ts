@@ -302,6 +302,19 @@ export function saveState(p: ThemePalette, d: Dims, status: SaveStatus = "saved"
   return `<div style="${ROW}gap:6px;padding:0 6px;${tx(d.small, color, failed ? 500 : 400)}flex-shrink:0;">${mark}<span>${esc(SAVE_WORDS[status])}</span></div>`;
 }
 
+/**
+ * The way into the Conflict Inbox while Plays differ between two devices:
+ * the warning cloud and the words the Account page uses. `folded` keeps
+ * the cloud alone, in a full-size target, and the words go to its name.
+ */
+export function conflictEntry(p: ThemePalette, d: Dims, count: number, folded = false): string {
+  const mark = svgIcon(ICONS.cloud, p.warn, 14);
+  if (folded) {
+    return `<div layer-name="Conflict Inbox (${count})" style="width:${d.ctl}px;height:${d.ctl}px;${ROW}justify-content:center;flex-shrink:0;">${mark}</div>`;
+  }
+  return `<div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;${ROW}gap:6px;${tx(d.small, p.warn, 500)}white-space:nowrap;box-sizing:border-box;flex-shrink:0;">${mark}<span>Conflict Inbox (${count})</span></div>`;
+}
+
 /* --------------------------------------------------------------------------
  * Tab bar: one bar at every width
  * ------------------------------------------------------------------------ */
@@ -337,6 +350,8 @@ export function tabBar(
     readonly zoomOpen?: boolean;
     /** Phone only: draws More pressed. */
     readonly moreOpen?: boolean;
+    /** Plays changed on two devices: the way into the Conflict Inbox, before the save state. */
+    readonly conflicts?: number;
   },
 ): string {
   const layout = opts.layout ?? "full";
@@ -353,7 +368,7 @@ export function tabBar(
       <div style="flex:1;min-width:0;${ROW}gap:8px;padding:0 4px;">
         ${dot}
         <span style="${tx(d.title, p.ink, 600)}${CLIP}">${esc(opts.title ?? "Stick — Thunder")}</span>
-      </div>${opts.save ? saveState(p, d, opts.save, true) : ""}
+      </div>${opts.conflicts ? conflictEntry(p, d, opts.conflicts, true) : ""}${opts.save ? saveState(p, d, opts.save, true) : ""}
       ${editing ? `${tile(p, d, ICONS.undo)}${tile(p, d, ICONS.redo, false, p.muted)}` : ""}
       ${tile(p, d, ICONS.more, opts.moreOpen)}
     </div>`;
@@ -403,7 +418,7 @@ export function tabBar(
     <div style="${ROW}gap:4px;flex:1;min-width:0;">
       ${tabHtml}
       ${tile(p, d, ICONS.plus, false, p.muted)}
-    </div>
+    </div>${opts.conflicts ? conflictEntry(p, d, opts.conflicts, layout === "compact") : ""}
     ${status}
     ${zoom}
     ${editing ? button(p, d, "Share") : ""}

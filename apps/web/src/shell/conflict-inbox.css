@@ -1,0 +1,474 @@
+/*
+ * The Conflict Inbox (#280, W-000026), from the Paper kit's board 49: a
+ * 760 px dialog over the dimmed editor, and under 668 px a full sheet.
+ * Every size and colour comes from `kit/tokens.css`.
+ */
+
+.kit-inbox-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-scrim);
+}
+.kit-inbox-modal {
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+}
+.kit-inbox {
+  width: 760px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-chrome);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--dim-body);
+  outline: none;
+}
+
+.kit-inbox-head {
+  height: 56px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px 0 22px;
+  border-bottom: 1px solid var(--color-border);
+  box-sizing: border-box;
+}
+.kit-inbox-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kit-inbox-title h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.kit-inbox-title p {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-inbox-close {
+  width: var(--dim-ctl);
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+}
+.kit-inbox-close[data-hovered] {
+  background: var(--color-well);
+}
+.kit-inbox-close-words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The note moves under the bar on a phone, where the bar holds the title alone. */
+.kit-inbox-sheet-note {
+  display: none;
+  margin: 0;
+  padding: 12px 16px 0;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+
+.kit-inbox-body {
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+}
+.kit-inbox-plays {
+  width: 200px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 10px;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+  box-sizing: border-box;
+}
+.kit-inbox-count {
+  padding: 0 9px 6px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.kit-inbox-play-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kit-inbox-play {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  text-align: left;
+}
+.kit-inbox-play[data-hovered] {
+  background: var(--color-well);
+}
+.kit-inbox-play[data-selected] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.kit-inbox-play-name,
+.kit-inbox-play-device {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kit-inbox-play-device {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 400;
+}
+
+.kit-inbox-main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+}
+.kit-inbox-copies {
+  display: flex;
+  gap: 12px;
+}
+.kit-inbox-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-chrome);
+}
+.kit-inbox-copy[data-selected] {
+  border-color: var(--color-accent-text);
+}
+.kit-inbox-copy-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.kit-inbox-copy-label {
+  font-weight: 600;
+}
+.kit-inbox-copy-counts {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--dim-small);
+}
+.kit-inbox-copy-device {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kit-inbox-diagram {
+  height: 168px;
+  overflow: hidden;
+  border-block: 1px solid var(--color-border);
+  background: var(--color-field);
+}
+/* The editor's field draws past its frame; here the frame crops it. */
+.kit-inbox-diagram .field-diagram {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  aspect-ratio: auto;
+  touch-action: auto;
+}
+.kit-inbox-copy-foot {
+  display: flex;
+  padding: 10px 12px;
+}
+.kit-inbox-copy-foot .kit-button {
+  flex: 1;
+}
+
+.kit-inbox-combine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.kit-inbox-combine p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-ink-soft);
+}
+.kit-inbox-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.kit-inbox-picks legend {
+  padding: 0 0 4px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.kit-inbox-picks label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kit-inbox-error {
+  margin: 0;
+  color: var(--color-status-error);
+}
+.kit-inbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kit-inbox-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 22px;
+}
+.kit-inbox-empty p {
+  margin: 0;
+  color: var(--color-ink-soft);
+}
+
+/* The kit's button: a well with a strong edge; primary is blue under white; quiet has no ground. */
+.kit-button {
+  height: var(--dim-ctl);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 500;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.kit-button[data-hovered] {
+  background: var(--color-well-hover);
+}
+.kit-button[data-kind="primary"] {
+  border-color: transparent;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.kit-button[data-kind="quiet"] {
+  border-color: transparent;
+  background: transparent;
+}
+.kit-button[data-disabled] {
+  opacity: 0.5;
+}
+@media (pointer: coarse) {
+  .kit-button {
+    padding: 0 16px;
+  }
+}
+
+.kit-button:focus-visible,
+.kit-inbox-close:focus-visible,
+.kit-inbox-play:focus-visible,
+.kit-inbox-copy-head:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.kit-inbox-copy-head:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Under 668 px the inbox is a full sheet: the Plays in a row of chips, the two copies stacked. */
+@media (max-width: 667px) {
+  .kit-inbox-modal {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+  }
+  .kit-inbox {
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+  .kit-inbox-head {
+    height: var(--dim-bar);
+    padding: 0 16px;
+    background: var(--color-chrome-alt);
+  }
+  .kit-inbox-title p {
+    display: none;
+  }
+  .kit-inbox-close {
+    width: auto;
+    padding: 0 4px;
+    color: var(--color-accent-text);
+    font-size: var(--dim-body);
+    font-weight: 600;
+  }
+  .kit-inbox-close .kit-icon {
+    display: none;
+  }
+  .kit-inbox-close-words {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  .kit-inbox-body {
+    flex-direction: column;
+    padding: 12px 16px;
+    gap: 12px;
+  }
+  .kit-inbox-sheet-note {
+    display: block;
+  }
+  .kit-inbox-plays {
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .kit-inbox-count {
+    display: none;
+  }
+  .kit-inbox-play-list {
+    flex-direction: row;
+    gap: 8px;
+    overflow-x: auto;
+  }
+  .kit-inbox-play {
+    height: var(--dim-ctl);
+    flex: none;
+    justify-content: center;
+    padding: 0 14px;
+    background: var(--color-well);
+  }
+  .kit-inbox-play-device {
+    display: none;
+  }
+  .kit-inbox-main {
+    padding: 0;
+    gap: 12px;
+  }
+  .kit-inbox-copies {
+    flex-direction: column;
+  }
+  .kit-inbox-diagram {
+    height: 112px;
+  }
+  .kit-inbox-actions .kit-button:first-child {
+    flex: 1;
+  }
+}
+
+/* The tab bar's way into the inbox, before the save state. */
+.kit-conflicts {
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-status-warn);
+  font: inherit;
+  font-size: var(--dim-small);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.kit-conflicts .kit-icon {
+  width: 14px;
+  height: 14px;
+}
+.kit-conflicts[data-hovered] {
+  background: var(--color-well);
+}
+.kit-conflicts:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+@media (max-width: 1023px) {
+  .kit-conflicts {
+    width: var(--dim-ctl);
+    justify-content: center;
+    padding: 0;
+  }
+  .kit-conflicts-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

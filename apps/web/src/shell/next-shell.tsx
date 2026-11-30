@@ -1,10 +1,11 @@
 import { RegistryProvider, useAtomSet } from "@effect/atom-react";
-import { useMemo, type ComponentProps } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 
 import type { ChalkRuntime } from "../app/editor-runtime";
 import { ChalkApp } from "../components/chalk-app";
 import { connectivityAtom, syncAtom } from "../state/cloud-atoms";
 import { editorAtoms, type EditorAtoms } from "../state/editor-atoms";
+import { ConflictInbox } from "./conflict-inbox";
 import { NextTabBar } from "./next-tab-bar";
 import { PrintExport } from "./print/print-export";
 import { NextPresent } from "./present/next-present";
@@ -13,7 +14,7 @@ import "./kit/controls.css";
 
 type NextShellProps = Omit<
   ComponentProps<typeof ChalkApp>,
-  "tabBar" | "present"
+  "tabBar" | "present" | "conflictInbox"
 >;
 
 /**
@@ -31,20 +32,35 @@ export default function NextShell(props: NextShellProps) {
 function NextShellBody(props: NextShellProps) {
   const atoms = editorAtoms(props.runtime.editorStore);
   const runtime = useEditsThroughAtoms(props.runtime, atoms);
+  const { sync } = props;
+  const [inboxOpen, setInboxOpen] = useState(false);
   return (
-    <ChalkApp
-      {...props}
-      printExport={(screen) => <PrintExport {...screen} />}
-      present={NextPresent}
-      runtime={runtime}
-      tabBar={
-        <NextTabBar
-          atoms={atoms}
-          connectivity={connectivityAtom(props.lifecycle)}
-          sync={syncAtom(props.sync)}
-        />
-      }
-    />
+    <>
+      <ChalkApp
+        {...props}
+        printExport={(screen) => <PrintExport {...screen} />}
+        present={NextPresent}
+        // Today's ways in, the status bar and Settings' Account page, open
+        // the new inbox too.
+        conflictInbox={
+          sync
+            ? (close) => <ConflictInbox onClose={close} sync={sync} />
+            : undefined
+        }
+        runtime={runtime}
+        tabBar={
+          <NextTabBar
+            atoms={atoms}
+            connectivity={connectivityAtom(props.lifecycle)}
+            onOpenConflicts={() => setInboxOpen(true)}
+            sync={syncAtom(sync)}
+          />
+        }
+      />
+      {inboxOpen && sync ? (
+        <ConflictInbox onClose={() => setInboxOpen(false)} sync={sync} />
+      ) : null}
+    </>
   );
 }
 

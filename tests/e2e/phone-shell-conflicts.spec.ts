@@ -1,0 +1,73 @@
+import { expect, test } from "./fixtures";
+import {
+  conflictOnSecondDevice,
+  inbox,
+  saveState,
+  settleFonts,
+  tabBar,
+} from "./two-devices";
+
+/**
+ * W-000026 (#300) on a phone: the tab bar's cloud opens the Conflict Inbox
+ * as a full sheet, board 49's iPhone, and keeping both versions as
+ * separate Plays settles the conflict.
+ */
+
+test.use({ viewport: { width: 390, height: 844 } });
+
+test("on a phone the Conflict Inbox is a full sheet, and keeping both versions empties it", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const { second, close } = await conflictOnSecondDevice(
+    browser,
+    { width: 390, height: 844 },
+    { isMobile: true, hasTouch: true },
+  );
+
+  // Under 1024 px the way in is the cloud alone, named by its words.
+  const entry = tabBar(second).getByRole("button", {
+    name: "Conflict Inbox (1)",
+  });
+  await expect(entry).toBeVisible({ timeout: 15_000 });
+  expect((await entry.boundingBox())?.width ?? 0).toBeLessThanOrEqual(44);
+  await entry.tap();
+
+  const dialog = inbox(second);
+  await expect(dialog).toBeVisible();
+  const sheet = await dialog.boundingBox();
+  // WebKit lays the sheet out in fractions of a pixel.
+  expect(sheet?.width ?? 0).toBeCloseTo(390, 0);
+  expect(sheet?.height ?? 0).toBeCloseTo(844, 0);
+  await expect(dialog.getByRole("button", { name: "Close" })).toHaveText(
+    "Close",
+  );
+  const mine = dialog.getByRole("region", { name: "This device" });
+  await expect(mine).toContainText("11P · 4R");
+  await expect(
+    dialog.getByRole("region", { name: "Other device" }),
+  ).toContainText("22P · 16R");
+  await settleFonts(second);
+  await second.screenshot({
+    path: testInfo.outputPath("conflict-inbox-phone.png"),
+  });
+
+  // Keep both: the open Play takes the other device's version, with its
+  // defense, and this device's version becomes a Play of its own.
+  await dialog
+    .getByRole("button", { name: "Keep both as separate Plays" })
+    .tap();
+  await expect(dialog.getByText("No unresolved conflicts.")).toBeVisible();
+  await expect(entry).toBeHidden();
+  await dialog.getByRole("button", { name: "Close" }).first().tap();
+  await expect(dialog).toBeHidden();
+  await expect(
+    second.locator('[data-scene-player][aria-label$="defense player"]'),
+  ).toHaveCount(11);
+  await expect(saveState(second)).toHaveText("Synced", { timeout: 15_000 });
+  await settleFonts(second);
+  await second.screenshot({
+    path: testInfo.outputPath("conflict-settled-phone.png"),
+  });
+  await close();
+});

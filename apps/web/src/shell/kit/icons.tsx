@@ -26,6 +26,10 @@ const PATHS = {
   minus: <path d="M3.5 8h9" />,
   chevronDown: <path d="M4.5 6.5L8 10l3.5-3.5" />,
   check: <path d="M3.5 8.5l3 3 6-6.5" />,
+  close: <path d="M4 4l8 8M12 4l-8 8" />,
+  cloud: (
+    <path d="M4.5 12a2.8 2.8 0 0 1-.3-5.6A3.8 3.8 0 0 1 11.6 6a3 3 0 0 1 .2 6H4.5z" />
+  ),
 } as const;
 
 export type IconName = keyof typeof PATHS;
