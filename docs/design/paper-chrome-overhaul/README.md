@@ -1,0 +1,167 @@
+# Chalk: Paper chrome overhaul, design kit
+
+43 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
+
+## Pasting into Paper
+
+From the repo root, copy every board to the clipboard as `text/html`:
+
+```sh
+bun docs/design/paper-chrome-overhaul/copy-to-paper.ts all
+```
+
+In Paper, press Ctrl+V on the canvas, then Ctrl+Shift+G. The paste arrives as one wrapper with the boards laid out in rows by device. Ungrouping it leaves each board as its own frame, named with its number and title.
+
+Paper drops everything pasted together onto the same spot, which is why the boards travel in a wrapper. A single board pastes into the middle of the view:
+
+```sh
+bun docs/design/paper-chrome-overhaul/copy-to-paper.ts list
+bun docs/design/paper-chrome-overhaul/copy-to-paper.ts 02
+bun docs/design/paper-chrome-overhaul/copy-to-paper.ts 32-43
+bun docs/design/paper-chrome-overhaul/copy-to-paper.ts tokens
+```
+
+A range such as `32-43` copies those boards in a wrapper, the same way `all` does.
+
+Or build the gallery, serve it, and use the button on each card:
+
+```sh
+bun docs/design/paper-chrome-overhaul/build-kit.ts
+bunx serve docs/design/paper-chrome-overhaul
+```
+
+Each card has "Copy for Paper" and "Open 1:1". The clipboard write needs `localhost` or `https`.
+
+## Using canvas-mcp
+
+[canvas-mcp](https://github.com/andysolomon/canvas-mcp) is a self-hosted MCP server whose designs are plain `.html` files. It has no call cap, so an agent can read, render and preview the boards through it when Paper's own MCP server is at its weekly limit. It does not write into Paper.
+
+The repo's `.mcp.json` registers it as `canvas`, with `artboards/` as its workspace. It expects canvas-mcp checked out at `~/canvas-mcp`, and an agent started at the repo root. Each board in `artboards/` is one design. The build also writes `artboards/all.html`, every board on one canvas.
+
+An agent then has:
+
+- `list_designs` and `get_design` to read the boards
+- `render_design` to see one. For a board, pass the selector `[data-artboard]`. For `all`, pass a width of 3300.
+- `preview_design` for a page in the browser that reloads each time the build runs
+- `update_style` to change a rule in a design's `<style>` block. On `all`, the selector `.canvas` with `zoom: 0.5;` changes how close the canvas is.
+
+The boards keep their styles inline, so `update_style` reaches only the few rules in each design's `<style>` block. A change to a board belongs in the builders here. The build overwrites every file in `artboards/`.
+
+To look at the boards without an agent:
+
+```sh
+CANVAS_WORKSPACE=$PWD/docs/design/paper-chrome-overhaul/artboards bun run --cwd ~/canvas-mcp preview
+```
+
+## The scale
+
+`tokens.ts` holds every size a board may use.
+
+| Scale | Values |
+| --- | --- |
+| Text | 11, 12, 13, 15 px |
+| Corner radius | 6 px (controls), 8 px (panels), pill |
+| Control height | 28 px under a mouse, 44 px under a finger |
+| Bars and rows | Tab bar 38 px (52 touch). Panel header and "+" row 40 px (52 touch). |
+| Widths | Sidebar 244 px (300 touch). Inspector 276 px (320 touch). Tool rail 40 px (52 touch). |
+| Layout changes | Under 668 px the tabs fold into the drawer. Under 1024 px the inspector slides over the field. |
+
+Every control takes `POINTER` or `TOUCH`, so one definition draws the desktop, iPad and iPhone versions of a screen.
+
+Colour: one blue, `#2563eb`, sits under white labels in both themes. On dark grounds blue text and blue lines use `#60a5fa`. `muted` is for secondary text. `faint` is for separators and handles only.
+
+`tokens.css` carries the dark theme in `@theme` and the light theme under `[data-theme="light"]` with the same names.
+
+## The build checks itself
+
+```sh
+bun docs/design/paper-chrome-overhaul/build-kit.ts
+```
+
+It writes the 43 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
+
+The build stops, and writes nothing, when:
+
+- a board uses a text size or radius that is not on the scale
+- a board has a height from 25 to 47 px other than 28, 38, 40 or 44
+- a `style` attribute ends early (a double quote inside it)
+- a text colour falls under 4.5 : 1 on a ground it sits on, in either theme
+
+`check.ts` holds these rules.
+
+## Boards
+
+| # | Size | Board |
+| --- | --- | --- |
+| 01 | 1440×820 | Tokens and controls: both palettes, the type scale, radii, controls at 28 and 44 px |
+| 02 | 1440×960 | Editor, nothing selected |
+| 03 | 1440×960 | Editor, player Y selected |
+| 04 | 1440×960 | Editor, route selected, with break handles |
+| 05 | 1440×960 | Editor, sidebar on the Field tab, light |
+| 06 | 1440×960 | Editor, sidebar folded to the rail (⇧.), two players selected |
+| 07 | 1440×960 | Playbooks: nine cards, each with its own diagram |
+| 08 | 1440×960 | Game plans |
+| 09 | 1440×960 | Settings dialog over the editor |
+| 10 | 834×1194 | iPad upright, player selected, inspector slid over the field |
+| 11 | 390×844 | iPhone editor, Assignments sheet peeking |
+| 12 | 390×844 | iPhone, player Y sheet |
+| 13 | 1496×480 | The tab bar at 1440, 1194, 834 and 390 px |
+| 14 | 1194×834 | iPad sideways, player selected |
+| 15 | 834×1194 | iPad upright, nothing selected, inspector closed |
+| 16 | 390×844 | iPhone, drawer open |
+| 17 | 390×844 | iPhone, drawing a route |
+| 18 | 390×844 | Playbooks on iPhone |
+| 19 | 834×1194 | Playbooks on iPad |
+| 20 | 390×844 | Game Day reader on iPhone |
+| 21 | 1194×834 | Game Day reader on iPad |
+| 22 | 834×1194 | Game plans on iPad |
+| 23 | 390×844 | Settings on iPhone |
+| 24 | 1440×960 | Editor, drawing a route |
+| 25 | 1440×820 | Menus: app menu, new Play, account, Share, Zoom |
+| 26 | 1440×960 | Command palette over focus mode |
+| 27 | 1440×960 | Editor, defender selected |
+| 28 | 1440×820 | Warnings and empty states |
+| 29 | 1440×960 | Playbooks, light |
+| 30 | 390×844 | iPhone editor, light |
+| 31 | 834×1194 | iPad upright, player selected, light |
+| 32 | 1440×960 | Present: the field and one bar |
+| 33 | 1194×834 | Present on iPad |
+| 34 | 390×844 | Present on iPhone |
+| 35 | 1440×960 | Print & export: Source and Format, the paper, Options |
+| 36 | 834×1194 | Print & export on iPad |
+| 37 | 390×844 | Print & export on iPhone |
+| 38 | 1440×960 | The page a Share Link opens |
+| 39 | 390×844 | A Share Link on iPhone |
+| 40 | 1440×820 | Share Link states, and the panel that makes the link |
+| 41 | 1440×960 | Sign-in: Settings, Account |
+| 42 | 390×844 | Sign-in on iPhone, entering the code |
+| 43 | 1440×820 | Account states |
+
+## Files
+
+| File | Holds |
+| --- | --- |
+| `tokens.ts` | Palettes, the scales, `POINTER` and `TOUCH`, `tokens.css` |
+| `primitives.ts` | Controls, tab bar, tool rail, sidebar, field stage, inspector shell, menus |
+| `panels.ts` | Inspector bodies: nothing selected, player, route, two players, defender |
+| `field.ts` | The field renderer and nine Plays |
+| `screens.ts` | Present, Print & export, the Share Link page, sign-in |
+| `board.ts` | What a board is, and the four device sizes |
+| `artboards.ts` | The 43 boards |
+| `check.ts` | Scale and contrast checks |
+| `build-kit.ts` | Writes `artboards/`, `tokens.css` and `index.html` |
+| `artboards/` | The built boards, one `.html` each. Also the canvas-mcp workspace. |
+| `canvas.ts` | Lays boards out in rows, for one paste and for `artboards/all.html` |
+| `copy-to-paper.ts` | Copies one board, a range or all of them to the Wayland clipboard |
+
+## How the four last screens were drawn
+
+Each keeps the editor's shape. Present is the field with one bar. Print & export puts the paper where the field sits and its Options where the inspector sits. The page a Share Link opens is Present without the way back. Sign-in is the Account page of Settings, because Chalk opens straight into the editor and has no sign-in page.
+
+Their labels are the ones the app shows today.
+
+## Not drawn yet
+
+- Print & export shows the "Field sheet" format only. "Coordinator call sheet", "Wristband", "Binder playbook" and "Handout" each have Options of their own.
+- The Conflict Inbox.
+- Light versions of boards 32 to 43.

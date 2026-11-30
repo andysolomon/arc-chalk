@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tokens and controls — Chalk Paper Chrome Kit</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0a0a0b;
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+</style>
+</head>
+<body>
+<div layer-name="01 · Tokens and controls" data-artboard="01 · Tokens and controls" style="width:1440px;height:820px;display:flex;flex-direction:column;background:#181819;color:#ececef;font-family:'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;overflow:hidden;position:relative;box-sizing:border-box;"><div style="flex:1;display:flex;flex-direction:row;align-items:center;align-items:stretch;min-height:0;"><div style="flex:1;padding:28px;background:#0f0f10;color:#ececef;display:flex;flex-direction:column;gap:16px;box-sizing:border-box;min-width:0;">
+    <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;">
+      <div style="display:flex;flex-direction:column;gap:2px;min-width:0;">
+    <span style="font-size:15px;color:#ececef;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Chalk · Paper chrome (Dark)</span>
+    <span style="font-size:12px;color:#9c9ca4;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Four text sizes, three radii, two control heights</span>
+  </div>
+      <div style="padding:2px 8px;border-radius:999px;background:#232326;font-size:11px;color:#b8b8bf;font-weight:600;flex-shrink:0;white-space:nowrap;">Dark</div>
+    </div>
+    <div style="flex:1;min-width:0;padding:16px;border-radius:8px;background:#181819;border:1px solid rgba(255, 255, 255, 0.08);display:flex;flex-direction:column;gap:10px;box-sizing:border-box;flex:0 0 auto;">
+    <span style="font-size:12px;color:#9c9ca4;font-weight:500;">Grounds and accents</span>
+    <div style="display:flex;flex-direction:row;align-items:center;align-items:flex-start;gap:10px;"><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#0f0f10;border:1px solid rgba(255, 255, 255, 0.14);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#ececef;font-weight:500;">Desk</span>
+          <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#0f0f10</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#181819;border:1px solid rgba(255, 255, 255, 0.14);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#ececef;font-weight:500;">Chrome</span>
+          <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#181819</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#232326;border:1px solid rgba(255, 255, 255, 0.14);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#ececef;font-weight:500;">Well</span>
+          <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#232326</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#303035;border:1px solid rgba(255, 255, 255, 0.14);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#ececef;font-weight:500;">Active</span>
+          <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#303035</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#2563eb;border:1px solid rgba(255, 255, 255, 0.14);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#ececef;font-weight:500;">Accent</span>
+          <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#2563eb</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#60a5fa;border:1px solid rgba(255, 255, 255, 0.14);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#ececef;font-weight:500;">Offense</span>
+          <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#60a5fa</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#d982b5;border:1px solid rgba(255, 255, 255, 0.14);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#ececef;font-weight:500;">Defense</span>
+          <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#d982b5</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#4ade80;border:1px solid rgba(255, 255, 255, 0.14);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#ececef;font-weight:500;">Ready</span>
+          <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#4ade80</span>
+        </div></div>
+  </div>
+    <div style="display:flex;flex-direction:row;align-items:center;align-items:stretch;gap:14px;">
+      <div style="flex:1;min-width:0;padding:16px;border-radius:8px;background:#181819;border:1px solid rgba(255, 255, 255, 0.08);display:flex;flex-direction:column;gap:10px;box-sizing:border-box;">
+    <span style="font-size:12px;color:#9c9ca4;font-weight:500;">Under a mouse: 28 px</span>
+    <div style="display:flex;flex-direction:row;align-items:center;gap:2px;padding:2px;height:28px;border-radius:8px;background:#232326;box-sizing:border-box;flex-shrink:0;"><div style="flex:1;height:24px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:12px;color:#ececef;font-weight:500;background:#303035;border:1px solid rgba(255, 255, 255, 0.08);white-space:nowrap;box-sizing:border-box;">Play</div><div style="flex:1;height:24px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:12px;color:#9c9ca4;font-weight:400;background:transparent;white-space:nowrap;box-sizing:border-box;">Field</div></div>
+         <div style="display:flex;flex-direction:row;align-items:center;gap:6px;"><div style="flex:1;height:28px;min-height:28px;padding:0 8px;border-radius:6px;background:#232326;display:flex;flex-direction:row;align-items:center;gap:6px;min-width:0;box-sizing:border-box;">
+    <span style="font-size:11px;color:#9c9ca4;font-weight:400;flex-shrink:0;">D</span>
+    <span style="font-size:12px;color:#ececef;font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">6</span>
+    <span style="font-size:11px;color:#9c9ca4;font-weight:400;flex-shrink:0;">yd</span>
+  </div><div style="flex:1;height:28px;min-height:28px;padding:0 8px;border-radius:6px;background:#232326;display:flex;flex-direction:row;align-items:center;gap:6px;min-width:0;box-sizing:border-box;">
+    <span style="font-size:11px;color:#9c9ca4;font-weight:400;flex-shrink:0;">T</span>
+    <span style="font-size:12px;color:#ececef;font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">0.0</span>
+    <span style="font-size:11px;color:#9c9ca4;font-weight:400;flex-shrink:0;">s</span>
+  </div></div>
+         <div style="height:28px;padding:0 9px;border-radius:6px;background:#232326;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;flex-shrink:0;">
+    <span style="font-size:12px;color:#ececef;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Stick</span>
+    <span style="font-size:11px;color:#9c9ca4;font-weight:400;display:flex;flex-direction:row;align-items:center;gap:4px;flex-shrink:0;">Concept<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="#9c9ca4" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;color:#9c9ca4;"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></span>
+  </div>
+         <div style="height:28px;padding:0 9px;border-radius:6px;background:rgba(37, 99, 235, 0.22);border:1px solid rgba(96, 165, 250, 0.55);display:flex;flex-direction:row;align-items:center;justify-content:space-between;box-sizing:border-box;flex-shrink:0;">
+    <span style="font-size:12px;color:#ececef;font-weight:500;">Draw route</span>
+    <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">R</span>
+  </div>
+         <div style="height:28px;padding:0 9px;border-radius:6px;background:#232326;display:flex;flex-direction:row;align-items:center;justify-content:space-between;box-sizing:border-box;flex-shrink:0;">
+    <span style="font-size:12px;color:#ececef;font-weight:400;">Minimize UI to rail</span>
+    <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">⇧.</span>
+  </div>
+  </div>
+      <div style="flex:1;min-width:0;padding:16px;border-radius:8px;background:#181819;border:1px solid rgba(255, 255, 255, 0.08);display:flex;flex-direction:column;gap:10px;box-sizing:border-box;">
+    <span style="font-size:12px;color:#9c9ca4;font-weight:500;">Under a finger: 44 px</span>
+    <div style="display:flex;flex-direction:row;align-items:center;gap:2px;padding:2px;height:44px;border-radius:8px;background:#232326;box-sizing:border-box;flex-shrink:0;"><div style="flex:1;height:40px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:13px;color:#ececef;font-weight:500;background:#303035;border:1px solid rgba(255, 255, 255, 0.08);white-space:nowrap;box-sizing:border-box;">Play</div><div style="flex:1;height:40px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:13px;color:#9c9ca4;font-weight:400;background:transparent;white-space:nowrap;box-sizing:border-box;">Field</div></div>
+         <div style="display:flex;flex-direction:row;align-items:center;gap:6px;"><div style="flex:1;height:44px;min-height:44px;padding:0 12px;border-radius:6px;background:#232326;display:flex;flex-direction:row;align-items:center;gap:6px;min-width:0;box-sizing:border-box;">
+    <span style="font-size:12px;color:#9c9ca4;font-weight:400;flex-shrink:0;">D</span>
+    <span style="font-size:13px;color:#ececef;font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">6</span>
+    <span style="font-size:12px;color:#9c9ca4;font-weight:400;flex-shrink:0;">yd</span>
+  </div><div style="flex:1;height:44px;min-height:44px;padding:0 12px;border-radius:6px;background:#232326;display:flex;flex-direction:row;align-items:center;gap:6px;min-width:0;box-sizing:border-box;">
+    <span style="font-size:12px;color:#9c9ca4;font-weight:400;flex-shrink:0;">T</span>
+    <span style="font-size:13px;color:#ececef;font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">0.0</span>
+    <span style="font-size:12px;color:#9c9ca4;font-weight:400;flex-shrink:0;">s</span>
+  </div></div>
+         <div style="height:44px;padding:0 12px;border-radius:6px;background:rgba(37, 99, 235, 0.22);border:1px solid rgba(96, 165, 250, 0.55);display:flex;flex-direction:row;align-items:center;justify-content:space-between;box-sizing:border-box;flex-shrink:0;">
+    <span style="font-size:13px;color:#ececef;font-weight:500;">Draw route</span>
+    
+  </div>
+  </div>
+    </div>
+    <div style="display:flex;flex-direction:row;align-items:center;align-items:stretch;gap:14px;">
+      <div style="flex:1;min-width:0;border-radius:8px;background:#181819;border:1px solid rgba(255, 255, 255, 0.08);overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box;">
+        <div style="height:38px;padding:0 12px;border-bottom:1px solid rgba(255, 255, 255, 0.08);display:flex;flex-direction:row;align-items:center;font-size:12px;color:#9c9ca4;font-weight:500;box-sizing:border-box;">Rows that open with +</div>
+        <div style="display:flex;flex-direction:column;border-bottom:1px solid rgba(255, 255, 255, 0.08);flex-shrink:0;">
+    <div style="height:40px;padding:0 12px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;">
+      <span style="font-size:12px;color:#b8b8bf;font-weight:500;">Alternate route</span>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#9c9ca4" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;color:#9c9ca4;"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
+    </div>
+    
+  </div>
+        <div style="display:flex;flex-direction:column;border-bottom:1px solid rgba(255, 255, 255, 0.08);flex-shrink:0;">
+    <div style="height:40px;padding:0 12px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;">
+      <span style="font-size:12px;color:#ececef;font-weight:500;">Read progression</span>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#9c9ca4" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;color:#9c9ca4;"><path d="M3.5 8h9"/></svg>
+    </div>
+    <div style="padding:0 12px 12px;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;flex-direction:row;align-items:center;gap:2px;padding:2px;height:28px;border-radius:8px;background:#232326;box-sizing:border-box;flex-shrink:0;"><div style="flex:1;height:24px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:12px;color:#ececef;font-weight:500;background:#303035;border:1px solid rgba(255, 255, 255, 0.08);white-space:nowrap;box-sizing:border-box;">#1</div><div style="flex:1;height:24px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:12px;color:#9c9ca4;font-weight:400;background:transparent;white-space:nowrap;box-sizing:border-box;">#2</div><div style="flex:1;height:24px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:12px;color:#9c9ca4;font-weight:400;background:transparent;white-space:nowrap;box-sizing:border-box;">#3</div><div style="flex:1;height:24px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:12px;color:#9c9ca4;font-weight:400;background:transparent;white-space:nowrap;box-sizing:border-box;">#4</div></div></div>
+  </div>
+      </div>
+      <div style="flex:1;min-width:0;padding:16px;border-radius:8px;background:#181819;border:1px solid rgba(255, 255, 255, 0.08);display:flex;flex-direction:column;gap:10px;box-sizing:border-box;">
+    <span style="font-size:12px;color:#9c9ca4;font-weight:500;">Scale</span>
+    <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;align-items:baseline;">
+      <span style="font-size:15px;color:#ececef;font-weight:600;">Varsity Offense</span>
+      <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">15 lg · titles</span>
+    </div>
+         <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;align-items:baseline;">
+      <span style="font-size:13px;color:#ececef;font-weight:500;">Stick — Thunder</span>
+      <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">13 md · names</span>
+    </div>
+         <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;align-items:baseline;">
+      <span style="font-size:12px;color:#ececef;font-weight:400;">Y · Stick · 6 yd</span>
+      <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">12 sm · body</span>
+    </div>
+         <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;align-items:baseline;">
+      <span style="font-size:11px;color:#b8b8bf;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">⇧⌘F · 100% · 0.0s</span>
+      <span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">11 xs · hints</span>
+    </div>
+         <div style="height:1px;background:rgba(255, 255, 255, 0.08);margin:2px 0;flex-shrink:0;"></div>
+         <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;"><div style="width:28px;height:28px;border-radius:6px;background:#232326;border:1px solid rgba(255, 255, 255, 0.14);box-sizing:border-box;"></div><span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">6 control</span></div><div style="display:flex;flex-direction:row;align-items:center;gap:8px;"><div style="width:28px;height:28px;border-radius:8px;background:#232326;border:1px solid rgba(255, 255, 255, 0.14);box-sizing:border-box;"></div><span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">8 panel</span></div><div style="display:flex;flex-direction:row;align-items:center;gap:8px;"><div style="width:28px;height:28px;border-radius:999px;background:#232326;border:1px solid rgba(255, 255, 255, 0.14);box-sizing:border-box;"></div><span style="font-size:11px;color:#9c9ca4;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">pill</span></div></div>
+  </div>
+    </div>
+  </div><div style="width:1px;background:rgba(255, 255, 255, 0.14);"></div><div style="flex:1;padding:28px;background:#e6e7ea;color:#171719;display:flex;flex-direction:column;gap:16px;box-sizing:border-box;min-width:0;">
+    <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;">
+      <div style="display:flex;flex-direction:column;gap:2px;min-width:0;">
+    <span style="font-size:15px;color:#171719;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Chalk · Paper chrome (Light)</span>
+    <span style="font-size:12px;color:#62626b;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Four text sizes, three radii, two control heights</span>
+  </div>
+      <div style="padding:2px 8px;border-radius:999px;background:#e9ebef;font-size:11px;color:#4a4a52;font-weight:600;flex-shrink:0;white-space:nowrap;">Light</div>
+    </div>
+    <div style="flex:1;min-width:0;padding:16px;border-radius:8px;background:#f6f6f7;border:1px solid rgba(0, 0, 0, 0.08);display:flex;flex-direction:column;gap:10px;box-sizing:border-box;flex:0 0 auto;">
+    <span style="font-size:12px;color:#62626b;font-weight:500;">Grounds and accents</span>
+    <div style="display:flex;flex-direction:row;align-items:center;align-items:flex-start;gap:10px;"><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#e6e7ea;border:1px solid rgba(0, 0, 0, 0.13);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#171719;font-weight:500;">Desk</span>
+          <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#e6e7ea</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#f6f6f7;border:1px solid rgba(0, 0, 0, 0.13);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#171719;font-weight:500;">Chrome</span>
+          <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#f6f6f7</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#e9ebef;border:1px solid rgba(0, 0, 0, 0.13);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#171719;font-weight:500;">Well</span>
+          <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#e9ebef</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#ffffff;border:1px solid rgba(0, 0, 0, 0.13);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#171719;font-weight:500;">Active</span>
+          <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#ffffff</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#2563eb;border:1px solid rgba(0, 0, 0, 0.13);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#171719;font-weight:500;">Accent</span>
+          <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#2563eb</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#255a96;border:1px solid rgba(0, 0, 0, 0.13);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#171719;font-weight:500;">Offense</span>
+          <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#255a96</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#8a3365;border:1px solid rgba(0, 0, 0, 0.13);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#171719;font-weight:500;">Defense</span>
+          <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#8a3365</span>
+        </div><div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;">
+          <div style="height:44px;border-radius:8px;background:#1a6b36;border:1px solid rgba(0, 0, 0, 0.13);box-sizing:border-box;"></div>
+          <span style="font-size:11px;color:#171719;font-weight:500;">Ready</span>
+          <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">#1a6b36</span>
+        </div></div>
+  </div>
+    <div style="display:flex;flex-direction:row;align-items:center;align-items:stretch;gap:14px;">
+      <div style="flex:1;min-width:0;padding:16px;border-radius:8px;background:#f6f6f7;border:1px solid rgba(0, 0, 0, 0.08);display:flex;flex-direction:column;gap:10px;box-sizing:border-box;">
+    <span style="font-size:12px;color:#62626b;font-weight:500;">Under a mouse: 28 px</span>
+    <div style="display:flex;flex-direction:row;align-items:center;gap:2px;padding:2px;height:28px;border-radius:8px;background:#e9ebef;box-sizing:border-box;flex-shrink:0;"><div style="flex:1;height:24px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:12px;color:#171719;font-weight:500;background:#ffffff;border:1px solid rgba(0, 0, 0, 0.08);white-space:nowrap;box-sizing:border-box;">Play</div><div style="flex:1;height:24px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:12px;color:#62626b;font-weight:400;background:transparent;white-space:nowrap;box-sizing:border-box;">Field</div></div>
+         <div style="display:flex;flex-direction:row;align-items:center;gap:6px;"><div style="flex:1;height:28px;min-height:28px;padding:0 8px;border-radius:6px;background:#e9ebef;display:flex;flex-direction:row;align-items:center;gap:6px;min-width:0;box-sizing:border-box;">
+    <span style="font-size:11px;color:#62626b;font-weight:400;flex-shrink:0;">D</span>
+    <span style="font-size:12px;color:#171719;font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">6</span>
+    <span style="font-size:11px;color:#62626b;font-weight:400;flex-shrink:0;">yd</span>
+  </div><div style="flex:1;height:28px;min-height:28px;padding:0 8px;border-radius:6px;background:#e9ebef;display:flex;flex-direction:row;align-items:center;gap:6px;min-width:0;box-sizing:border-box;">
+    <span style="font-size:11px;color:#62626b;font-weight:400;flex-shrink:0;">T</span>
+    <span style="font-size:12px;color:#171719;font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">0.0</span>
+    <span style="font-size:11px;color:#62626b;font-weight:400;flex-shrink:0;">s</span>
+  </div></div>
+         <div style="height:28px;padding:0 9px;border-radius:6px;background:#e9ebef;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;flex-shrink:0;">
+    <span style="font-size:12px;color:#171719;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Stick</span>
+    <span style="font-size:11px;color:#62626b;font-weight:400;display:flex;flex-direction:row;align-items:center;gap:4px;flex-shrink:0;">Concept<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="#62626b" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;color:#62626b;"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></span>
+  </div>
+         <div style="height:28px;padding:0 9px;border-radius:6px;background:rgba(37, 99, 235, 0.1);border:1px solid rgba(37, 99, 235, 0.45);display:flex;flex-direction:row;align-items:center;justify-content:space-between;box-sizing:border-box;flex-shrink:0;">
+    <span style="font-size:12px;color:#171719;font-weight:500;">Draw route</span>
+    <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">R</span>
+  </div>
+         <div style="height:28px;padding:0 9px;border-radius:6px;background:#e9ebef;display:flex;flex-direction:row;align-items:center;justify-content:space-between;box-sizing:border-box;flex-shrink:0;">
+    <span style="font-size:12px;color:#171719;font-weight:400;">Minimize UI to rail</span>
+    <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">⇧.</span>
+  </div>
+  </div>
+      <div style="flex:1;min-width:0;padding:16px;border-radius:8px;background:#f6f6f7;border:1px solid rgba(0, 0, 0, 0.08);display:flex;flex-direction:column;gap:10px;box-sizing:border-box;">
+    <span style="font-size:12px;color:#62626b;font-weight:500;">Under a finger: 44 px</span>
+    <div style="display:flex;flex-direction:row;align-items:center;gap:2px;padding:2px;height:44px;border-radius:8px;background:#e9ebef;box-sizing:border-box;flex-shrink:0;"><div style="flex:1;height:40px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:13px;color:#171719;font-weight:500;background:#ffffff;border:1px solid rgba(0, 0, 0, 0.08);white-space:nowrap;box-sizing:border-box;">Play</div><div style="flex:1;height:40px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:13px;color:#62626b;font-weight:400;background:transparent;white-space:nowrap;box-sizing:border-box;">Field</div></div>
+         <div style="display:flex;flex-direction:row;align-items:center;gap:6px;"><div style="flex:1;height:44px;min-height:44px;padding:0 12px;border-radius:6px;background:#e9ebef;display:flex;flex-direction:row;align-items:center;gap:6px;min-width:0;box-sizing:border-box;">
+    <span style="font-size:12px;color:#62626b;font-weight:400;flex-shrink:0;">D</span>
+    <span style="font-size:13px;color:#171719;font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">6</span>
+    <span style="font-size:12px;color:#62626b;font-weight:400;flex-shrink:0;">yd</span>
+  </div><div style="flex:1;height:44px;min-height:44px;padding:0 12px;border-radius:6px;background:#e9ebef;display:flex;flex-direction:row;align-items:center;gap:6px;min-width:0;box-sizing:border-box;">
+    <span style="font-size:12px;color:#62626b;font-weight:400;flex-shrink:0;">T</span>
+    <span style="font-size:13px;color:#171719;font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">0.0</span>
+    <span style="font-size:12px;color:#62626b;font-weight:400;flex-shrink:0;">s</span>
+  </div></div>
+         <div style="height:44px;padding:0 12px;border-radius:6px;background:rgba(37, 99, 235, 0.1);border:1px solid rgba(37, 99, 235, 0.45);display:flex;flex-direction:row;align-items:center;justify-content:space-between;box-sizing:border-box;flex-shrink:0;">
+    <span style="font-size:13px;color:#171719;font-weight:500;">Draw route</span>
+    
+  </div>
+  </div>
+    </div>
+    <div style="display:flex;flex-direction:row;align-items:center;align-items:stretch;gap:14px;">
+      <div style="flex:1;min-width:0;border-radius:8px;background:#f6f6f7;border:1px solid rgba(0, 0, 0, 0.08);overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box;">
+        <div style="height:38px;padding:0 12px;border-bottom:1px solid rgba(0, 0, 0, 0.08);display:flex;flex-direction:row;align-items:center;font-size:12px;color:#62626b;font-weight:500;box-sizing:border-box;">Rows that open with +</div>
+        <div style="display:flex;flex-direction:column;border-bottom:1px solid rgba(0, 0, 0, 0.08);flex-shrink:0;">
+    <div style="height:40px;padding:0 12px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;">
+      <span style="font-size:12px;color:#4a4a52;font-weight:500;">Alternate route</span>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#62626b" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;color:#62626b;"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
+    </div>
+    
+  </div>
+        <div style="display:flex;flex-direction:column;border-bottom:1px solid rgba(0, 0, 0, 0.08);flex-shrink:0;">
+    <div style="height:40px;padding:0 12px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;">
+      <span style="font-size:12px;color:#171719;font-weight:500;">Read progression</span>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#62626b" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;color:#62626b;"><path d="M3.5 8h9"/></svg>
+    </div>
+    <div style="padding:0 12px 12px;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;flex-direction:row;align-items:center;gap:2px;padding:2px;height:28px;border-radius:8px;background:#e9ebef;box-sizing:border-box;flex-shrink:0;"><div style="flex:1;height:24px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:12px;color:#171719;font-weight:500;background:#ffffff;border:1px solid rgba(0, 0, 0, 0.08);white-space:nowrap;box-sizing:border-box;">#1</div><div style="flex:1;height:24px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:12px;color:#62626b;font-weight:400;background:transparent;white-space:nowrap;box-sizing:border-box;">#2</div><div style="flex:1;height:24px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:12px;color:#62626b;font-weight:400;background:transparent;white-space:nowrap;box-sizing:border-box;">#3</div><div style="flex:1;height:24px;display:flex;flex-direction:row;align-items:center;justify-content:center;border-radius:6px;font-size:12px;color:#62626b;font-weight:400;background:transparent;white-space:nowrap;box-sizing:border-box;">#4</div></div></div>
+  </div>
+      </div>
+      <div style="flex:1;min-width:0;padding:16px;border-radius:8px;background:#f6f6f7;border:1px solid rgba(0, 0, 0, 0.08);display:flex;flex-direction:column;gap:10px;box-sizing:border-box;">
+    <span style="font-size:12px;color:#62626b;font-weight:500;">Scale</span>
+    <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;align-items:baseline;">
+      <span style="font-size:15px;color:#171719;font-weight:600;">Varsity Offense</span>
+      <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">15 lg · titles</span>
+    </div>
+         <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;align-items:baseline;">
+      <span style="font-size:13px;color:#171719;font-weight:500;">Stick — Thunder</span>
+      <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">13 md · names</span>
+    </div>
+         <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;align-items:baseline;">
+      <span style="font-size:12px;color:#171719;font-weight:400;">Y · Stick · 6 yd</span>
+      <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">12 sm · body</span>
+    </div>
+         <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;align-items:baseline;">
+      <span style="font-size:11px;color:#4a4a52;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">⇧⌘F · 100% · 0.0s</span>
+      <span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">11 xs · hints</span>
+    </div>
+         <div style="height:1px;background:rgba(0, 0, 0, 0.08);margin:2px 0;flex-shrink:0;"></div>
+         <div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;"><div style="display:flex;flex-direction:row;align-items:center;gap:8px;"><div style="width:28px;height:28px;border-radius:6px;background:#e9ebef;border:1px solid rgba(0, 0, 0, 0.13);box-sizing:border-box;"></div><span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">6 control</span></div><div style="display:flex;flex-direction:row;align-items:center;gap:8px;"><div style="width:28px;height:28px;border-radius:8px;background:#e9ebef;border:1px solid rgba(0, 0, 0, 0.13);box-sizing:border-box;"></div><span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">8 panel</span></div><div style="display:flex;flex-direction:row;align-items:center;gap:8px;"><div style="width:28px;height:28px;border-radius:999px;background:#e9ebef;border:1px solid rgba(0, 0, 0, 0.13);box-sizing:border-box;"></div><span style="font-size:11px;color:#62626b;font-weight:400;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;flex-shrink:0;">pill</span></div></div>
+  </div>
+    </div>
+  </div></div></div>
+</body>
+</html>

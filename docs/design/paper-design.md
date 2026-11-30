@@ -19,4 +19,4 @@ Paper Desktop serves an MCP server at `http://127.0.0.1:29979/mcp` while the app
 2. Call `open_file` with the link above.
 3. Call `get_basic_info` to list the file's pages and artboards, then `get_screenshot` or `get_jsx` on the node you need.
 
-Paper's free plan caps MCP calls each week. When the cap is reached the server answers "Weekly MCP limit reached" until it resets.
+Paper's free plan caps MCP calls each week. When the cap is reached the server answers "Weekly MCP limit reached" until it resets. Until then, an agent can read and render the art boards through canvas-mcp: see "Using canvas-mcp" in [the art board kit](paper-chrome-overhaul/README.md).
