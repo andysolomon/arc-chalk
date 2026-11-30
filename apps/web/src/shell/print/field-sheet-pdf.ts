@@ -1,5 +1,7 @@
 import { PRODUCT_NAME } from "@chalk/domain";
 
+import { canvasJpeg, pdfWithImages } from "./pdf-pages";
+
 /**
  * The Field sheet as a PDF file (#280, W-000024). Today's Save as PDF hands
  * the sheet to the browser's print dialog; the new shell saves the file
@@ -26,7 +28,11 @@ const GREY = "#8F8F8F";
 
 export async function fieldSheetPdf(input: FieldSheetPdfInput): Promise<Blob> {
   const jpeg = await drawSheet(input);
-  return pdfWithImage(jpeg, PAGE_PX, input.playName || "Play");
+  return pdfWithImages(
+    [{ jpeg, pixels: PAGE_PX }],
+    PAGE_PT,
+    input.playName || "Play",
+  );
 }
 
 async function drawSheet(input: FieldSheetPdfInput): Promise<Uint8Array> {
@@ -68,11 +74,7 @@ async function drawSheet(input: FieldSheetPdfInput): Promise<Uint8Array> {
     PAGE_PX.height - MARGIN_PX,
   );
 
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", 0.92),
-  );
-  if (!blob) throw new Error("Could not encode the sheet.");
-  return new Uint8Array(await blob.arrayBuffer());
+  return canvasJpeg(canvas);
 }
 
 function loadImage(svg: string): Promise<HTMLImageElement> {
@@ -91,66 +93,4 @@ function loadImage(svg: string): Promise<HTMLImageElement> {
     };
     image.src = url;
   });
-}
-
-/** A PDF text string in UTF-16, so a Play named "Stick — Thunder" keeps its dash. */
-function pdfText(value: string): string {
-  let hex = "FEFF";
-  for (let i = 0; i < value.length; i += 1) {
-    hex += value.charCodeAt(i).toString(16).padStart(4, "0").toUpperCase();
-  }
-  return `<${hex}>`;
-}
-
-/** One page, one JPEG filling it. */
-function pdfWithImage(
-  jpeg: Uint8Array,
-  pixels: { readonly width: number; readonly height: number },
-  title: string,
-): Blob {
-  const encoder = new TextEncoder();
-  const parts: Uint8Array[] = [];
-  const offsets: number[] = [];
-  let length = 0;
-  const push = (part: string | Uint8Array) => {
-    const bytes = typeof part === "string" ? encoder.encode(part) : part;
-    parts.push(bytes);
-    length += bytes.length;
-  };
-  const object = (id: number, body: string | (() => void)) => {
-    offsets[id] = length;
-    push(`${id} 0 obj\n`);
-    if (typeof body === "string") push(body);
-    else body();
-    push("\nendobj\n");
-  };
-
-  const draw = `q ${PAGE_PT.width} 0 0 ${PAGE_PT.height} 0 0 cm /Sheet Do Q`;
-  push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-  object(1, "<< /Type /Catalog /Pages 2 0 R >>");
-  object(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  object(
-    3,
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_PT.width} ${PAGE_PT.height}] /Resources << /XObject << /Sheet 4 0 R >> >> /Contents 5 0 R >>`,
-  );
-  object(4, () => {
-    push(
-      `<< /Type /XObject /Subtype /Image /Width ${pixels.width} /Height ${pixels.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`,
-    );
-    push(jpeg);
-    push("\nendstream");
-  });
-  object(5, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
-  object(6, `<< /Title ${pdfText(title)} /Producer (${PRODUCT_NAME}) >>`);
-
-  const xref = length;
-  const rows = offsets
-    .slice(1)
-    .map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`)
-    .join("");
-  push(`xref\n0 ${offsets.length}\n0000000000 65535 f \n${rows}`);
-  push(
-    `trailer\n<< /Size ${offsets.length} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`,
-  );
-  return new Blob(parts as BlobPart[], { type: "application/pdf" });
 }
