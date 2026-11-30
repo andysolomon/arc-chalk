@@ -12,6 +12,7 @@ import {
   MAX_PUSH_BATCH,
   CURRENT_WIRE_SCHEMA_VERSION,
   SYNC_DEBOUNCE_MS,
+  type CloudRevision,
   type ConflictResolution,
   type SyncChange,
   type SyncMutationEnvelope,
@@ -259,6 +260,22 @@ export async function createSyncOrchestrator(
     await repository.putConflict(conflict);
   };
 
+  /** getRevision's answer, written as this device's copy of its Play. */
+  const applyRevision = async (revision: CloudRevision): Promise<void> => {
+    const document = asPlay(parseJsonRecord(revision.payloadJson));
+    if (!document) return;
+    await repository.applyRemotePlay({
+      play: document,
+      cloudRevisionId: revision.revisionId,
+      revision: {
+        id: revision.revisionId,
+        documentHash: revision.documentHash,
+        createdAtMs: revision.createdAtMs,
+        parentRevisionId: revision.parentRevisionId,
+      },
+    });
+  };
+
   const applyChange = async (change: SyncChange): Promise<void> => {
     if (change.kind === "conflict") {
       const payload = change.payloadJson
@@ -339,35 +356,29 @@ export async function createSyncOrchestrator(
       if (hasLocal) {
         return;
       }
+      if (!change.revisionId) return;
       if (openId === change.entityId) {
-        if (change.revisionId) {
-          const local = await repository.getPlay(change.entityId);
-          await recordConflict(change.entityId, {
-            conflictId: createId("conflict"),
-            localRevisionId:
-              local?.cloudRevisionId ?? `local_${change.entityId}`,
-            remoteRevisionId: change.revisionId,
-            playName: change.playName ?? local?.document.name,
-            localDocument: local?.document,
-          });
+        const local = await repository.getPlay(change.entityId);
+        const revision = await replica.getRevision(change.revisionId);
+        // A revision that holds the Play this device already has is no news
+        // for the editor. The cloud writes one when the Coach keeps this
+        // device's version, and it comes back on the next pull.
+        if (revision && local && revision.documentHash === local.documentHash) {
+          await applyRevision(revision);
+          return;
         }
+        await recordConflict(change.entityId, {
+          conflictId: createId("conflict"),
+          localRevisionId: local?.cloudRevisionId ?? `local_${change.entityId}`,
+          remoteRevisionId: change.revisionId,
+          playName: change.playName ?? local?.document.name,
+          localDocument: local?.document,
+        });
         return;
       }
-      if (!change.revisionId) return;
       const revision = await replica.getRevision(change.revisionId);
       if (!revision) return;
-      const document = asPlay(parseJsonRecord(revision.payloadJson));
-      if (!document) return;
-      await repository.applyRemotePlay({
-        play: document,
-        cloudRevisionId: revision.revisionId,
-        revision: {
-          id: revision.revisionId,
-          documentHash: revision.documentHash,
-          createdAtMs: revision.createdAtMs,
-          parentRevisionId: revision.parentRevisionId,
-        },
-      });
+      await applyRevision(revision);
       return;
     }
 
