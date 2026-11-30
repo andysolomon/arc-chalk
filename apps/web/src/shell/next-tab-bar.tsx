@@ -1,5 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useEffect } from "react";
+import { Button } from "react-aria-components";
 import { Atom } from "effect/reactivity";
 
 import {
@@ -10,6 +11,8 @@ import {
 import type { Connectivity } from "../app/app-lifecycle";
 import { editFailed, type EditorAtoms } from "../state/editor-atoms";
 import { TabBar, TabLabel } from "./kit/controls";
+import { Icon } from "./kit/icons";
+import "./conflict-inbox.css";
 
 /** What the tab bar's right end says about the open Play (#280, story 3). */
 export type TabBarStatus =
@@ -101,6 +104,29 @@ function SaveState({
   );
 }
 
+/**
+ * The way into the Conflict Inbox while a Play differs between two devices
+ * (board 49): the amber cloud and the words the Account page uses. Under
+ * 1024 px the cloud stands alone and the words name it.
+ */
+function ConflictEntry({
+  sync,
+  onOpen,
+}: {
+  sync: Atom.Atom<HeardSync | undefined>;
+  onOpen: () => void;
+}) {
+  const count = useAtomValue(sync)?.snapshot.conflictCount ?? 0;
+  if (count === 0) return null;
+  const words = `Conflict Inbox (${count})`;
+  return (
+    <Button aria-label={words} className="kit-conflicts" onPress={onOpen}>
+      <Icon name="cloud" />
+      <span className="kit-conflicts-words">{words}</span>
+    </Button>
+  );
+}
+
 function PlayTab({ atoms }: { atoms: EditorAtoms }) {
   const name = useAtomValue(atoms.playName);
   const unit = useAtomValue(atoms.playUnit);
@@ -114,24 +140,27 @@ function PlayTab({ atoms }: { atoms: EditorAtoms }) {
 
 /**
  * The new shell's tab bar, drawn from the Paper chrome kit's boards 13 and
- * 46 to 48. It holds the open Play's tab and, at its right end, the save
- * and sync state. Both read atoms over the editor store and sync; the rest
+ * 46 to 49. It holds the open Play's tab and, at its right end, the way
+ * into the Conflict Inbox and the save and sync state. Both read atoms over the editor store and sync; the rest
  * of the bar arrives with later stories.
  */
 export function NextTabBar({
   atoms,
   sync,
   connectivity,
+  onOpenConflicts,
 }: {
   atoms: EditorAtoms;
   sync: Atom.Atom<HeardSync | undefined>;
   connectivity: Atom.Atom<Connectivity>;
+  onOpenConflicts: () => void;
 }) {
   return (
     <TabBar>
       <nav aria-label="Open Plays" className="kit-tabs">
         <PlayTab atoms={atoms} />
       </nav>
+      <ConflictEntry onOpen={onOpenConflicts} sync={sync} />
       <SaveState atoms={atoms} connectivity={connectivity} sync={sync} />
     </TabBar>
   );

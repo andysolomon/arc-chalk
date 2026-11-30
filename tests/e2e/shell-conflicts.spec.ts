@@ -1,0 +1,64 @@
+import { expect, test } from "./fixtures";
+import {
+  conflictOnSecondDevice,
+  inbox,
+  saveState,
+  settleFonts,
+  tabBar,
+} from "./two-devices";
+
+/**
+ * W-000026 (#300): a Play changed on two devices shows in the new shell's
+ * Conflict Inbox, board 49 in the Paper kit, and keeping one version
+ * settles it. The two devices are two browser contexts that sync with one
+ * cloud, the sync engine over a store in memory.
+ */
+
+test("a Play changed on two devices shows in the Conflict Inbox, and keeping one version empties it", async ({
+  browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "A desktop layout.");
+  // Two devices open, seed and sync the starter Play before the conflict.
+  test.setTimeout(120_000);
+  const { second, close } = await conflictOnSecondDevice(browser, {
+    width: 1440,
+    height: 960,
+  });
+
+  // The tab bar shows the way in once the second device's push conflicts.
+  const entry = tabBar(second).getByRole("button", {
+    name: "Conflict Inbox (1)",
+  });
+  await expect(entry).toBeVisible({ timeout: 15_000 });
+  await expect(entry).toHaveText("Conflict Inbox (1)");
+  await entry.click();
+
+  const dialog = inbox(second);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Plays in conflict")).toContainText(
+    "Stick — Thunder",
+  );
+  const mine = dialog.getByRole("region", { name: "This device" });
+  const theirs = dialog.getByRole("region", { name: "Other device" });
+  await expect(mine).toContainText("11P · 4R");
+  await expect(theirs).toContainText("22P · 16R");
+  await settleFonts(second);
+  await second.screenshot({
+    path: testInfo.outputPath("conflict-inbox-desktop.png"),
+  });
+
+  // Keep the other device's version: its defense comes back to this field.
+  await theirs.getByRole("button", { name: "Use the other version" }).click();
+  await expect(dialog.getByText("No unresolved conflicts.")).toBeVisible();
+  await expect(entry).toBeHidden();
+  await expect(second.locator(".status-count")).toHaveText("22P · 16R");
+  await settleFonts(second);
+  await dialog.screenshot({
+    path: testInfo.outputPath("conflict-inbox-empty.png"),
+  });
+
+  await dialog.getByRole("button", { name: "Close" }).first().click();
+  await expect(dialog).toBeHidden();
+  await expect(saveState(second)).toHaveText("Synced", { timeout: 15_000 });
+  await close();
+});

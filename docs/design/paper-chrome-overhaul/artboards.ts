@@ -12,7 +12,7 @@ import {
 } from "./field";
 import { DEV, READ, board, phoneFrame, type ArtboardSpec } from "./board";
 import { defenderBody, idleBody, multiBody, playerBody, routeBody } from "./panels";
-import { ACCOUNT_SUB, accountBody, accountStates, phoneAccount, present, printExport, sharePanel, shareStates } from "./screens";
+import { ACCOUNT_SUB, accountBody, accountStates, conflictInboxDialog, phoneAccount, phoneConflictInbox, present, printExport, sharePanel, shareStates } from "./screens";
 import {
   ICONS,
   OPEN_TABS,
@@ -94,6 +94,8 @@ interface EditorOpts {
   readonly field?: Partial<FieldOpts>;
   readonly bottom?: string;
   readonly chip?: string;
+  /** Plays that differ between two devices, shown in the tab bar. */
+  readonly conflicts?: number;
 }
 
 function editor(p: ThemePalette, dev: "desktop" | "ipadL" | "ipadP", o: EditorOpts = {}): string {
@@ -103,7 +105,7 @@ function editor(p: ThemePalette, dev: "desktop" | "ipadL" | "ipadP", o: EditorOp
   const insp = o.inspector ?? (dev === "ipadP" ? "overlay" : "docked");
   const leftW = (side === "none" ? 0 : d.sidebar) + d.rail;
   const rightW = insp === "docked" ? d.inspector : 0;
-  return `${tabBar(p, d, { layout: dev === "ipadP" ? "compact" : "full", nav: "tab", tab: o.tab ?? "stick", zoomOpen: o.zoomOpen })}
+  return `${tabBar(p, d, { layout: dev === "ipadP" ? "compact" : "full", nav: "tab", tab: o.tab ?? "stick", zoomOpen: o.zoomOpen, conflicts: o.conflicts })}
     <div style="flex:1;${ROW}align-items:stretch;min-height:0;position:relative;">
       ${side === "none" ? "" : sidebar(p, d, { mode: side, unit: play.unit, selected: o.sidebarSel })}
       ${toolRail(p, d, o.tool)}
@@ -1063,6 +1065,32 @@ function saveStates(p: ThemePalette, width: SaveWidth): string {
 }
 
 /* --------------------------------------------------------------------------
+ * The Conflict Inbox
+ * ------------------------------------------------------------------------ */
+
+/**
+ * The Conflict Inbox on a desktop, as a dialog over the dimmed editor, and
+ * on an iPhone, as a full sheet, with the iPhone's tab bar while two copies
+ * differ under it.
+ */
+function conflictInbox(p: ThemePalette): string {
+  const phoneW = DEV.phone.w;
+  const desktop = `<div style="width:1440px;height:960px;${COL}position:relative;overflow:hidden;flex-shrink:0;box-shadow:0 0 0 1px ${p.borderStrong};">${editor(p, "desktop", { conflicts: 2, field: { read: READ } })}${scrim(p, conflictInboxDialog(p))}</div>`;
+  const phoneScreen = `<div style="width:${phoneW}px;height:844px;${COL}position:relative;overflow:hidden;flex-shrink:0;background:${p.chrome};box-shadow:0 0 0 1px ${p.borderStrong};">${phoneFrame(p, phoneConflictInbox(p))}</div>`;
+  const phoneBar = `<div style="${COL}gap:6px;">
+      ${mono("The iPhone tab bar while two copies differ", TEXT.xs, p.muted)}
+      <div style="width:${phoneW}px;${COL}box-shadow:0 0 0 1px ${p.borderStrong};">${tabBar(p, TOUCH, { layout: "phone", nav: "tab", title: "Stick — Thunder", save: "saved", conflicts: 2 })}</div>
+    </div>`;
+  return `<div style="flex:1;background:${p.desk};padding:28px;${COL}gap:16px;box-sizing:border-box;min-height:0;">
+    ${pageTitle(p, "Conflict Inbox", "A Play changed on two devices. The tab bar shows the way in. The inbox shows both copies and keeps the one the Coach picks.")}
+    <div style="${ROW}align-items:flex-start;gap:28px;">
+      ${desktop}
+      <div style="${COL}gap:14px;">${phoneScreen}${phoneBar}</div>
+    </div>
+  </div>`;
+}
+
+/* --------------------------------------------------------------------------
  * The boards
  * ------------------------------------------------------------------------ */
 
@@ -1140,5 +1168,6 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
     board("46", "save-sync-1440-dark", "Save and sync at 1440 (Dark)", "Saving, Saved, save failed, Synced, Sync failed and Offline in the tab bar, and the field's bottom edge while offline", D, 1496, 840, saveStates(D, 1440)),
     board("47", "save-sync-834-dark", "Save and sync at 834 (Dark)", "The iPad upright bar in each state: Saved is a check, the rest keep their words", D, 834, 1194, saveStates(D, 834)),
     board("48", "save-sync-390-dark", "Save and sync at 390 (Dark)", "The iPhone bar in each state, after the Play's name, and the bottom edge while offline", D, 390, 1220, saveStates(D, 390)),
+    board("49", "conflict-inbox-dark", "Conflict Inbox (Dark)", "Both copies of a Play side by side in a dialog on a desktop and in a full sheet on an iPhone, each with the button that keeps it", D, 1914, 1070, conflictInbox(D)),
   ];
 }

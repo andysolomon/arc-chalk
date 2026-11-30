@@ -3190,6 +3190,7 @@ export function ChalkApp({
   tabBar,
   printExport,
   present,
+  conflictInbox,
 }: {
   runtime: ChalkRuntime;
   identity?: IdentityPort;
@@ -3202,6 +3203,8 @@ export function ChalkApp({
   printExport?: (props: PrintExportProps) => ReactNode;
   /** The new shell's Present, drawn in place of today's (#280). */
   present?: ComponentType<PresentView>;
+  /** The new shell's Conflict Inbox, opened in place of today's (#280). */
+  conflictInbox?: (close: () => void) => ReactNode;
 }) {
   const { editorStore } = runtime;
   const identitySession = useSyncExternalStore(
@@ -7070,7 +7073,11 @@ export function ChalkApp({
         <ShortcutReference onClose={() => setOverlay(null)} />
       ) : null}
       {overlay === "conflicts" && sync ? (
-        <ConflictInboxHost onClose={() => setOverlay(null)} sync={sync} />
+        conflictInbox ? (
+          conflictInbox(() => setOverlay(null))
+        ) : (
+          <ConflictInboxHost onClose={() => setOverlay(null)} sync={sync} />
+        )
       ) : null}
       {overlay === "settings" ? (
         <SettingsOverlay

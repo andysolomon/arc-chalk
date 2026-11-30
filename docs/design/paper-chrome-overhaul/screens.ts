@@ -6,7 +6,7 @@
  * Text the shipped app already shows is written here as the app writes it.
  */
 import { DEV, READ } from "./board";
-import { STICK, fieldSvg } from "./field";
+import { STICK, fieldSvg, type Play } from "./field";
 import {
   ICONS,
   STYLE,
@@ -537,3 +537,104 @@ export function phoneAccount(p: ThemePalette, d: Dims): string {
     </div>`;
 }
 
+
+/* --------------------------------------------------------------------------
+ * The Conflict Inbox
+ * ------------------------------------------------------------------------ */
+
+/** The note under the inbox's title: words the app shows today. */
+const INBOX_NOTE = "Both branches are kept. Unrelated Plays keep syncing.";
+
+/** This device dropped Z's route; the other device added a defense. */
+const THIS_COPY: Play = { ...STICK, paths: STICK.paths.filter((path) => path.who !== "Z"), opp: [], oppZones: [] };
+const OTHER_COPY: Play = STICK;
+
+interface InboxCopy {
+  readonly label: string;
+  readonly device: string;
+  readonly counts: string;
+  readonly play: Play;
+  readonly keep: string;
+  readonly selected: boolean;
+}
+
+const COPIES: readonly InboxCopy[] = [
+  { label: "This device", device: "MacBook Air · 9:41 AM", counts: "11P · 4R", play: THIS_COPY, keep: "Use this device's version", selected: true },
+  { label: "Other device", device: "iPad · 9:38 AM", counts: "22P · 5R", play: OTHER_COPY, keep: "Use the other version", selected: false },
+];
+
+const INBOX_PLAYS: readonly (readonly [name: string, note: string])[] = [
+  [PLAY_NAME, "Changed on iPad"],
+  ["Mesh Rail", "Changed on iPad"],
+];
+
+/**
+ * One copy of the Play: whose it is, when it was saved, its diagram, and
+ * the button that keeps it. The copy picked as the base for Combine
+ * manually carries a blue edge.
+ */
+function inboxCopy(p: ThemePalette, d: Dims, copy: InboxCopy, diagramW: number, diagramH: number): string {
+  return `<div style="flex:1;min-width:0;border-radius:${R.panel}px;background:${p.chrome};border:1px solid ${copy.selected ? p.accentText : p.border};${COL}overflow:hidden;box-sizing:border-box;">
+    <div style="padding:10px 12px;${COL}gap:2px;">
+      <div style="${ROW}justify-content:space-between;gap:8px;">
+        <span style="${tx(d.body, p.ink, 600)}">${esc(copy.label)}</span>
+        ${mono(copy.counts, d.small, p.muted)}
+      </div>
+      <span style="${tx(d.small, p.muted)}${CLIP}">${esc(copy.device)}</span>
+    </div>
+    <div style="height:${diagramH}px;background:${p.field};border-top:1px solid ${p.border};border-bottom:1px solid ${p.border};overflow:hidden;">${fieldSvg(p, copy.play, { w: diagramW, h: diagramH, thumb: true })}</div>
+    <div style="padding:10px 12px;${ROW}">${button(p, d, esc(copy.keep), "secondary", true)}</div>
+  </div>`;
+}
+
+function inboxPlayRow(p: ThemePalette, d: Dims, name: string, note: string, on: boolean): string {
+  return `<div style="padding:7px 9px;border-radius:${R.control}px;background:${on ? p.active : "transparent"};${rowEdge(p, on ? "active" : "none")}${COL}gap:1px;flex-shrink:0;box-sizing:border-box;">
+    <span style="${tx(d.body, on ? p.ink : p.inkSoft, on ? 500 : 400)}${CLIP}">${esc(name)}</span>
+    <span style="${tx(d.small, p.muted)}${CLIP}">${esc(note)}</span>
+  </div>`;
+}
+
+/**
+ * The Conflict Inbox as a dialog over the dimmed editor: the Plays that
+ * differ on the left, the two copies of the chosen one side by side, and
+ * the ways to settle it under them.
+ */
+export function conflictInboxDialog(p: ThemePalette): string {
+  const d = DEV.desktop.d;
+  return `<div style="width:760px;border-radius:${R.panel}px;background:${p.chrome};border:1px solid ${p.borderStrong};box-shadow:${p.popoverShadow};${COL}overflow:hidden;box-sizing:border-box;">
+    <div style="height:56px;padding:0 14px 0 22px;border-bottom:1px solid ${p.border};${ROW}justify-content:space-between;flex-shrink:0;box-sizing:border-box;">
+      ${pageTitle(p, "Conflict Inbox", INBOX_NOTE)}
+      ${tile(p, d, ICONS.close)}
+    </div>
+    <div style="${ROW}align-items:stretch;">
+      <div style="width:200px;background:${p.chromeAlt};border-right:1px solid ${p.border};padding:12px 10px;${COL}gap:4px;box-sizing:border-box;flex-shrink:0;">
+        <span style="${tx(d.small, p.muted, 500)}padding:0 9px 6px;">2 Plays</span>
+        ${INBOX_PLAYS.map(([name, note], i) => inboxPlayRow(p, d, name, note, i === 0)).join("")}
+      </div>
+      <div style="flex:1;min-width:0;padding:18px;${COL}gap:14px;">
+        <div style="${ROW}align-items:stretch;gap:12px;">${COPIES.map((copy) => inboxCopy(p, d, copy, 254, 168)).join("")}</div>
+        <div style="${ROW}gap:8px;">${button(p, d, "Keep both as separate Plays")}${button(p, d, "Combine manually", "quiet")}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/**
+ * The Conflict Inbox on an iPhone: a full sheet. The Plays that differ sit
+ * in a row of chips, and the two copies stack, each with its own button.
+ */
+export function phoneConflictInbox(p: ThemePalette): string {
+  const d = DEV.phone.d;
+  const chip = (name: string, on: boolean) =>
+    `<div style="height:${d.ctl}px;padding:0 14px;border-radius:${R.control}px;background:${on ? p.active : p.well};${rowEdge(p, on ? "active" : "none")}${ROW}${tx(d.body, on ? p.ink : p.inkSoft, on ? 500 : 400)}white-space:nowrap;box-sizing:border-box;flex-shrink:0;">${esc(name)}</div>`;
+  return `<div style="height:${d.bar}px;padding:0 16px;background:${p.chromeAlt};border-bottom:1px solid ${p.border};${ROW}gap:4px;flex-shrink:0;box-sizing:border-box;">
+      <span style="flex:1;${tx(TEXT.lg, p.ink, 600)}">Conflict Inbox</span>
+      <span style="${tx(d.body, p.accentText, 600)}">Close</span>
+    </div>
+    <div style="flex:1;padding:12px 16px;background:${p.chrome};${COL}gap:12px;min-height:0;overflow:hidden;box-sizing:border-box;">
+      <span style="${tx(d.small, p.muted)}">${esc(INBOX_NOTE)}</span>
+      <div style="${ROW}gap:8px;flex-shrink:0;">${INBOX_PLAYS.map(([name], i) => chip(name, i === 0)).join("")}</div>
+      ${COPIES.map((copy) => `<div style="${COL}flex-shrink:0;">${inboxCopy(p, d, copy, 356, 112)}</div>`).join("")}
+      <div style="${ROW}gap:8px;flex-shrink:0;">${button(p, d, "Keep both as separate Plays", "secondary", true)}${button(p, d, "Combine manually", "quiet")}</div>
+    </div>`;
+}

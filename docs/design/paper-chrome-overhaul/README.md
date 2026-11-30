@@ -1,6 +1,6 @@
 # Chalk: Paper chrome overhaul, design kit
 
-48 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
+49 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
 
 ## Pasting into Paper
 
@@ -73,6 +73,7 @@ Every control takes `POINTER` or `TOUCH`, so one definition draws the desktop, i
 
 - The tab bar's right end holds the save state, Zoom, Share and the avatar, so they stay put when the right panel closes, on Playbooks and Game Plans, and on the iPad. Zoom and Share show only while a Play is open.
 - The save state has six words: "Saving…", "Saved", "save failed", "Synced", "Sync failed" and "Offline". "Saved" means stored on this device. "Synced" means it reached the cloud. Under 1024 px "Saved" is a check, and the other five keep their words. On an iPhone the state sits after the Play's name. Boards 46 to 48 draw each one.
+- While a Play differs between two devices, "Conflict Inbox (2)" sits before the save state, in amber with the cloud. Under 1024 px it is the cloud alone. It opens the Conflict Inbox: a dialog on a desktop and a full sheet on an iPhone, with both copies of the Play and a button under each that keeps it. Board 49 draws it.
 - The offline notice, a toast, and the playback pill or the drawing capsule stack at the bottom of the field, in that order from the top, and none covers another.
 - The right panel holds only what belongs to the selection.
 - On an iPhone the bar keeps the menu, the Play's name, Undo, Redo and More. More holds Share, Present, Print & export, Zoom and Account.
@@ -92,7 +93,7 @@ No state rests on fill alone. The active tab, segment, tile or row carries a 1 p
 bun docs/design/paper-chrome-overhaul/build-kit.ts
 ```
 
-It writes the 48 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
+It writes the 49 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
 
 The build stops, and writes nothing, when:
 
@@ -156,6 +157,7 @@ The build stops, and writes nothing, when:
 | 46 | 1496×840 | Save and sync at 1440: "Saving…", "Saved", "save failed", "Synced", "Sync failed" and "Offline" in the tab bar, and the field's bottom edge while offline |
 | 47 | 834×1194 | Save and sync at 834: the same states, with "Saved" drawn as a check |
 | 48 | 390×1220 | Save and sync at 390: each state after the Play's name, and the bottom edge while offline |
+| 49 | 1914×1070 | Conflict Inbox: the dialog over the editor at 1440, the full sheet on an iPhone, and the iPhone tab bar while two copies differ |
 
 ## Files
 
@@ -165,9 +167,9 @@ The build stops, and writes nothing, when:
 | `primitives.ts` | Controls, tab bar, tool rail, sidebar, field stage, inspector shell, menus |
 | `panels.ts` | Inspector bodies: nothing selected, player, route, two players, defender |
 | `field.ts` | The field renderer and nine Plays |
-| `screens.ts` | Present, Print & export, the Share Link page, sign-in |
+| `screens.ts` | Present, Print & export, the Share Link page, sign-in, the Conflict Inbox |
 | `board.ts` | What a board is, the four device sizes, and the iPhone's safe areas |
-| `artboards.ts` | The 48 boards |
+| `artboards.ts` | The 49 boards |
 | `check.ts` | Scale checks, and contrast measured where each colour sits |
 | `build-kit.ts` | Writes `artboards/`, `tokens.css` and `index.html` |
 | `artboards/` | The built boards, one `.html` each. Also the canvas-mcp workspace. |
@@ -183,6 +185,5 @@ Their labels are the ones the app shows today.
 ## Not drawn yet
 
 - Print & export shows the "Field sheet" format only. "Coordinator call sheet", "Wristband", "Binder playbook" and "Handout" each have Options of their own.
-- The Conflict Inbox.
-- Light versions of boards 32 to 48.
+- Light versions of boards 32 to 49.
 - The Share panel on an iPhone, as a sheet from More.

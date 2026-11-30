@@ -49,6 +49,7 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 - [Print and export](./print-export.md) covers choosing a source and a format, the preview, and sending to print.
 - [Save and sync state](./save-state.md) covers the new shell's tab bar saying "Saved", "save failed", "Synced", "Sync failed" and "Offline".
 - [Share Links](./share-links.md) covers the page a Share Link opens, its states, and the flag that redraws it.
+- [Conflict Inbox](./conflict-inbox.md) covers a Play changed on two devices, the new shell's inbox, and keeping one version.
 
 ## Not mapped yet
 
