@@ -6,7 +6,7 @@ import { Atom } from "effect/reactivity";
 import { keepInViewport } from "../components/keep-in-viewport";
 import { useDismissOnPressOutside } from "../components/page-press";
 import type { SidebarRowSpec } from "../components/play-sidebar";
-import type { SidebarParts } from "./chrome";
+import type { RailParts, SidebarParts } from "./chrome";
 import { SegmentedControl } from "./kit/controls";
 import { ChromeIcon } from "./chrome-icons";
 
@@ -122,7 +122,11 @@ export function NextSidebar({ parts }: { parts: SidebarParts }) {
   );
 
   return (
-    <nav aria-label="Sidebar" className="next-sidebar">
+    <nav
+      aria-label="Sidebar"
+      className="next-sidebar"
+      data-drawer={parts.drawer ? "true" : undefined}
+    >
       <div className="next-sidebar-top">
         <span aria-hidden="true" className="next-sidebar-mark">
           <svg viewBox="0 0 10 10">
@@ -131,11 +135,11 @@ export function NextSidebar({ parts }: { parts: SidebarParts }) {
         </span>
         <span className="next-sidebar-title">{parts.playbookName}</span>
         <Button
-          aria-label="Fold the sidebar"
+          aria-label={parts.drawer ? "Close the sidebar" : "Fold the sidebar"}
           className="kit-tile next-sidebar-fold"
           onPress={parts.fold}
         >
-          <ChromeIcon name="sidebar" />
+          <ChromeIcon name={parts.drawer ? "close" : "sidebar"} />
         </Button>
       </div>
       <div className="next-sidebar-switch">
@@ -208,6 +212,30 @@ export function NextSidebar({ parts }: { parts: SidebarParts }) {
           Demo
         </button>
       </div>
+    </nav>
+  );
+}
+
+/**
+ * The tool rail. Upright on an iPad its first tile opens the sidebar's
+ * drawer (board 68), since the sidebar does not stand beside the field.
+ */
+export function NextRail({ parts }: { parts: RailParts }) {
+  return (
+    <nav aria-label="Drawing tools" className="tool-rail next-rail">
+      {parts.openSidebar ? (
+        <>
+          <Button
+            aria-label="Show the sidebar"
+            className="kit-tile next-rail-sidebar"
+            onPress={parts.openSidebar}
+          >
+            <ChromeIcon name="sidebar" />
+          </Button>
+          <span aria-hidden="true" className="rail-divider" />
+        </>
+      ) : null}
+      {parts.tools}
     </nav>
   );
 }

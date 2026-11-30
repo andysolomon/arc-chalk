@@ -56,6 +56,7 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 - [The inspector in the new shell](./next-inspector.md) covers the panels for a man, a line, two men and a defender, the drawing capsule, and undoing a panel edit.
 - [Print & export in the new shell](./next-print-export.md) covers the Field sheet and the four other formats, a Game Plan's Prepared Revision, and saving each format as a PDF.
 - [Playbooks pages in the new shell](./next-playbooks-pages.md) covers Concepts, Formations, the list, moving several Plays in one step with one undo, and the first load.
+- [The iPad editor in the new shell](./next-ipad.md) covers the panel sliding over the field upright, the sidebar's drawer, the docked layout sideways, and 44 px targets.
 
 ## Not mapped yet
 

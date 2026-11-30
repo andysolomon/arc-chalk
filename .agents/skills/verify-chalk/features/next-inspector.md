@@ -39,7 +39,7 @@ Preconditions:
 
 ## Gotchas
 
-- The panels show on a desktop only. On an iPad or an iPhone the new shell still draws today's panels.
+- The panels show on a desktop and an iPad. On an iPhone the new shell still draws today's panels. [The iPad editor](./next-ipad.md) covers the panel sliding over the field under 1024 px.
 - A defender's Shade reads "Off the ball" when no man on offense stands within a yard and a half of him, as on a new defensive Play with the offense hidden.
 - The checkbox input is hidden behind its label. Click the label text "Free draw", not the input.
 - A toast after a defensive call covers the field's foot for a few seconds. Wait for `.toast` to hide before a picture.

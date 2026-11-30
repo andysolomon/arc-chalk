@@ -109,7 +109,7 @@ function editor(p: ThemePalette, dev: "desktop" | "ipadL" | "ipadP", o: EditorOp
   return `${tabBar(p, d, { layout: dev === "ipadP" ? "compact" : "full", nav: "tab", tab: o.tab ?? "stick", zoomOpen: o.zoomOpen, conflicts: o.conflicts })}
     <div style="flex:1;${ROW}align-items:stretch;min-height:0;position:relative;">
       ${side === "none" ? "" : sidebar(p, d, { mode: side, unit: play.unit, selected: o.sidebarSel })}
-      ${toolRail(p, d, o.tool)}
+      ${toolRail(p, d, o.tool, side === "none" && dev === "ipadP")}
       ${fieldStage(p, d, play, {
         w: w - leftW - rightW,
         h: h - d.bar,
@@ -1178,6 +1178,7 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
     desktop("51", "editor-route-block-tab-dark", "Editor, route selected, Block tab (Dark)", "A block beside his route: draw one or pick a call, and the route stays", D, editor(D, "desktop", { sidebarSel: "Y", field: { selRoute: "Y", read: READ }, body: routeBlockBody(D, P) })),
     ...printFormatBoards(D),
     ...playbookPageBoards(PLAYBOOK_PAGES_FROM),
+    ipadP("68", "ipad-sidebar-drawer-dark", "iPad upright, sidebar drawer open (Dark)", "The rail's first tile opens the sidebar as a drawer over the tab bar and the field; its close mark or the scrim puts it away", D, `${editor(D, "ipadP", { inspector: "none", field: { read: READ } })}${scrim(D, sidebar(D, T, { mode: "play", floating: true }), "left")}`),
   ];
 }
 

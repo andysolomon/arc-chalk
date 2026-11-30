@@ -107,6 +107,8 @@ export interface SidebarParts {
   readonly open: string | null;
   readonly onOpen: (id: string | null) => void;
   readonly fold: () => void;
+  /** Upright on an iPad: a drawer over the field, which closes in place of folding (W-000017). */
+  readonly drawer: boolean;
   readonly settings: (tab?: SettingsTab) => void;
   readonly actions: ActionMap;
 }
@@ -185,12 +187,19 @@ export interface DrawingCapsuleParts {
   readonly cancel: () => void;
 }
 
+/** Today's tools, and on an upright iPad the way to the sidebar's drawer. */
+export interface RailParts {
+  readonly tools: ReactNode;
+  /** Opens the sidebar as a drawer, where it does not stand beside the field (W-000017). */
+  readonly openSidebar?: () => void;
+}
+
 /** The new shell's chrome, drawn in place of today's header, sidebar and rail. */
 export interface NextChrome {
   readonly tabBar: (parts: TabBarParts) => ReactNode;
   readonly sidebar: (parts: SidebarParts) => ReactNode;
   /** Today's tools, in the new rail. */
-  readonly rail: (tools: ReactNode) => ReactNode;
+  readonly rail: (parts: RailParts) => ReactNode;
   /** Every tab is closed: this stands where the editor was. */
   readonly empty?: (parts: TabBarParts) => ReactNode;
   /** The command palette, drawn in place of today's. */
