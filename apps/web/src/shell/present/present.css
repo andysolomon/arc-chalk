@@ -1,0 +1,232 @@
+/*
+ * Present in the new shell (#280, W-000013), from the Paper kit's boards 32
+ * (1440 px), 33 (an iPad, under a finger) and 34 (an iPhone). Sizes come
+ * from `tokens.css`; `--dim-*` switches to TOUCH under a finger.
+ */
+.next-present {
+  --next-present-gap: 10px;
+  --next-present-lead: 320px;
+  --next-present-speed: 132px;
+  --next-present-inset: 0 10px;
+  --next-present-button-inset: 12px;
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--color-desk);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+@media (pointer: coarse) {
+  .next-present {
+    --next-present-gap: 8px;
+    --next-present-lead: 300px;
+    --next-present-speed: 168px;
+    --next-present-inset: 0 12px 0 4px;
+    --next-present-button-inset: 16px;
+  }
+}
+
+/* The field, in its card on the desk. */
+.next-present-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 18px;
+  box-sizing: border-box;
+}
+.next-present-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-field);
+  box-shadow: var(--shadow-card);
+}
+.next-present-field .field-diagram {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  aspect-ratio: auto;
+}
+
+/* The one bar. */
+.next-present-bar {
+  height: var(--dim-bar);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--next-present-gap);
+  padding: var(--next-present-inset);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+  box-sizing: border-box;
+}
+.next-present-lead {
+  width: var(--next-present-lead);
+  min-width: 0;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--kit-bar-gap);
+}
+.next-present-name {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.next-present-title,
+.next-present-position {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-present-title {
+  color: var(--color-ink);
+  font-size: var(--dim-title);
+  font-weight: 600;
+}
+.next-present-position {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.next-present-sep {
+  width: 1px;
+  height: 16px;
+  flex: none;
+  background: var(--color-border-strong);
+}
+.next-present-playback {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--next-present-gap);
+}
+.next-present .next-present-play[data-selected] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.next-present-clock {
+  flex: none;
+  color: var(--color-ink-soft);
+  font-family: var(--font-mono);
+  font-size: var(--dim-small);
+  white-space: nowrap;
+}
+.next-present-speed {
+  width: var(--next-present-speed);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+.next-present-tail {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--next-present-gap);
+}
+.next-present-hint {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  white-space: nowrap;
+}
+.next-present-button {
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 var(--next-present-button-inset);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 500;
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: default;
+}
+.next-present-button[data-hovered] {
+  background: var(--color-well-hover);
+}
+.next-present-button:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.next-present-rate {
+  display: none;
+}
+
+/* Under a finger the keys go: no hint, no "esc". */
+@media (pointer: coarse) {
+  .next-present-hint,
+  .next-present-button .kit-keys {
+    display: none;
+  }
+}
+
+/*
+ * Under 668 px the bar splits in two (board 34): playback over the
+ * variations and Back. The speed is one button that steps through the
+ * rates, and Reset waits for a wider screen.
+ */
+@media (max-width: 667px) {
+  .next-present-stage {
+    padding: 8px;
+  }
+  .next-present-bar {
+    height: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "playback playback"
+      "lead tail";
+    padding: 0;
+    gap: 0;
+  }
+  .next-present-sep,
+  .next-present-speed,
+  .next-present .next-present-reset {
+    display: none;
+  }
+  .next-present-rate {
+    display: flex;
+  }
+  .next-present-playback,
+  .next-present-lead,
+  .next-present-tail {
+    height: var(--dim-bar);
+    box-sizing: border-box;
+  }
+  .next-present-playback {
+    grid-area: playback;
+    gap: 8px;
+    padding: 0 12px 0 4px;
+  }
+  .next-present-lead {
+    grid-area: lead;
+    width: auto;
+    gap: 4px;
+    padding-left: 4px;
+    border-top: 1px solid var(--color-border);
+  }
+  .next-present-name {
+    flex: 1;
+    padding: 0 4px;
+  }
+  .next-present-tail {
+    grid-area: tail;
+    padding-right: 12px;
+    border-top: 1px solid var(--color-border);
+  }
+}

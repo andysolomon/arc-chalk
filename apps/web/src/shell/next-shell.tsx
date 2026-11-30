@@ -7,10 +7,14 @@ import { connectivityAtom, syncAtom } from "../state/cloud-atoms";
 import { editorAtoms, type EditorAtoms } from "../state/editor-atoms";
 import { NextTabBar } from "./next-tab-bar";
 import { PrintExport } from "./print/print-export";
+import { NextPresent } from "./present/next-present";
 import "./kit/tokens.css";
 import "./kit/controls.css";
 
-type NextShellProps = Omit<ComponentProps<typeof ChalkApp>, "tabBar">;
+type NextShellProps = Omit<
+  ComponentProps<typeof ChalkApp>,
+  "tabBar" | "present"
+>;
 
 /**
  * The redesign's shell (#280). Today's sidebar, field and inspector render
@@ -31,6 +35,7 @@ function NextShellBody(props: NextShellProps) {
     <ChalkApp
       {...props}
       printExport={(screen) => <PrintExport {...screen} />}
+      present={NextPresent}
       runtime={runtime}
       tabBar={
         <NextTabBar

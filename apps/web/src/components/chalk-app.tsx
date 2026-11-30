@@ -101,6 +101,7 @@ import {
   type BallSpot,
   type AlignmentResetTarget,
   type PlayCommand,
+  type PlayAnimationPlan,
   type PlayDocument,
   type PlayerSideOfBall,
   type PlayUnit,
@@ -258,6 +259,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type ReactNode,
   type Ref,
 } from "react";
@@ -3164,6 +3166,22 @@ const localSyncSnapshot: SyncSnapshot = {
   conflictCount: 0,
 };
 
+/** What Present draws, for a shell that draws Present its own way (#280). */
+export interface PresentView {
+  readonly playName: string;
+  readonly positionLine: string;
+  readonly scene: SvgRenderScene;
+  readonly svgRef: Ref<SVGSVGElement>;
+  readonly plan: PlayAnimationPlan;
+  readonly clock: PlaybackClock;
+  readonly onPlay: () => void;
+  readonly onRate: (rate: PlaybackRate) => void;
+  readonly onReset: () => void;
+  readonly onSeek: (timeMs: number) => void;
+  readonly onStep: (direction: 1 | -1) => void;
+  readonly onLeave: () => void;
+}
+
 export function ChalkApp({
   runtime,
   identity = unsignedIdentity,
@@ -3171,6 +3189,7 @@ export function ChalkApp({
   sync,
   tabBar,
   printExport,
+  present,
 }: {
   runtime: ChalkRuntime;
   identity?: IdentityPort;
@@ -3181,6 +3200,8 @@ export function ChalkApp({
   tabBar?: ReactNode;
   /** The new shell's Print & export, drawn in place of today's (#280). */
   printExport?: (props: PrintExportProps) => ReactNode;
+  /** The new shell's Present, drawn in place of today's (#280). */
+  present?: ComponentType<PresentView>;
 }) {
   const { editorStore } = runtime;
   const identitySession = useSyncExternalStore(
@@ -7786,6 +7807,26 @@ export function ChalkApp({
           editor.document.players.length === 0 &&
           editor.document.labels.length === 0,
       });
+
+  if (activeView === "Present" && present) {
+    const Present = present;
+    return (
+      <Present
+        clock={visibleClock}
+        onLeave={() => goToView("Editor")}
+        onPlay={togglePlay}
+        onRate={changeRate}
+        onReset={resetPlay}
+        onSeek={seekPlay}
+        onStep={(direction) => playbook.stepFamily(direction)}
+        plan={animationPlan}
+        playName={editor.document.name}
+        positionLine={playbook.presentLine}
+        scene={scene}
+        svgRef={fieldSvgRef}
+      />
+    );
+  }
 
   if (activeView === "Present") {
     return (
