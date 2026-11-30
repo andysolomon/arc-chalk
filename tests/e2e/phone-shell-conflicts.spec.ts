@@ -36,8 +36,9 @@ test("on a phone the Conflict Inbox is a full sheet, and keeping both versions e
   const dialog = inbox(second);
   await expect(dialog).toBeVisible();
   const sheet = await dialog.boundingBox();
-  expect(sheet?.width).toBe(390);
-  expect(sheet?.height).toBe(844);
+  // WebKit lays the sheet out in fractions of a pixel.
+  expect(sheet?.width ?? 0).toBeCloseTo(390, 0);
+  expect(sheet?.height ?? 0).toBeCloseTo(844, 0);
   await expect(dialog.getByRole("button", { name: "Close" })).toHaveText(
     "Close",
   );
