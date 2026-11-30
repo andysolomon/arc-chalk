@@ -17,10 +17,12 @@
     "@chalk/render": "workspace:*",
     "@chalk/sync": "workspace:*",
     "@clerk/react": "latest",
+    "@effect/atom-react": "4.1.7",
     "@tanstack/react-query": "*",
     "@tanstack/react-router": "*",
     "@tanstack/react-virtual": "*",
     "convex": "*",
+    "effect": "4.1.7",
     "react": "*",
     "react-dom": "*",
     "zustand": "*"
