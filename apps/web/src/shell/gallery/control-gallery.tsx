@@ -278,7 +278,7 @@ function DeviceCard() {
           />
           <Tile icon="plus" label="New Play" />
           <span className="gallery-spacer" />
-          <span className="kit-save" data-phase="saved" role="status">
+          <span className="kit-save" data-status="saved" role="status">
             <Icon name="check" />
             <span className="kit-save-words">Saved</span>
           </span>

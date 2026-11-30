@@ -7,7 +7,7 @@
  * from `tokens.ts`.
  */
 import { fieldSvg, type FieldOpts, type Play } from "./field";
-import { FONT_MONO, FONT_SANS, RADIUS, TEXT, type Dims, type ThemePalette } from "./tokens";
+import { FONT_MONO, FONT_SANS, RADIUS, SIZE, TEXT, type Dims, type ThemePalette } from "./tokens";
 
 const R = RADIUS;
 
@@ -74,6 +74,8 @@ export const ICONS = {
   present: `<rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 13.5h4M8 11v2.5"/>`,
   warning: `<path d="M8 2.5l6 10.5H2L8 2.5z"/><path d="M8 6.5v3M8 11.3h.01"/>`,
   cloud: `<path d="M4.5 12a2.8 2.8 0 0 1-.3-5.6A3.8 3.8 0 0 1 11.6 6a3 3 0 0 1 .2 6H4.5z"/>`,
+  cloudCheck: `<path d="M4.5 12a2.8 2.8 0 0 1-.3-5.6A3.8 3.8 0 0 1 11.6 6a3 3 0 0 1 .2 6H4.5z"/><path d="M6.2 9.1l1.4 1.4 2.4-2.6"/>`,
+  cloudOff: `<path d="M4.5 12a2.8 2.8 0 0 1-.3-5.6A3.8 3.8 0 0 1 11.6 6a3 3 0 0 1 .2 6H4.5z"/><path d="M2.5 2.5l11 11"/>`,
   play: `<path d="M5 3.5l7 4.5-7 4.5v-9z"/>`,
   keyboard: `<rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M4 6.5h.01M6.5 6.5h.01M9 6.5h.01M11.5 6.5h.01M5 9.5h6"/>`,
   pause: `<path d="M5.5 3.5v9M10.5 3.5v9"/>`,
@@ -260,6 +262,47 @@ export function menuList(
 }
 
 /* --------------------------------------------------------------------------
+ * Save state: the tab bar's right end
+ * ------------------------------------------------------------------------ */
+
+/** Where the open Play stands: on this device first, then in the cloud. */
+export type SaveStatus = "saving" | "saved" | "save-failed" | "synced" | "sync-failed" | "offline";
+
+/** The words the app shows for each state. "save failed" and "Sync failed" are today's. */
+export const SAVE_WORDS: Record<SaveStatus, string> = {
+  saving: "Saving…",
+  saved: "Saved",
+  "save-failed": "save failed",
+  synced: "Synced",
+  "sync-failed": "Sync failed",
+  offline: "Offline",
+};
+
+/**
+ * The save state as the bar draws it. A failure is in the error colour,
+ * with a warning mark, so it never rests on colour alone. `folded`, under
+ * 1024 px, draws "Saved" as its check; every other state keeps its words.
+ */
+export function saveState(p: ThemePalette, d: Dims, status: SaveStatus = "saved", folded = false): string {
+  const failed = status === "save-failed" || status === "sync-failed";
+  const color = failed ? p.error : p.muted;
+  const mark =
+    status === "saved"
+      ? svgIcon(ICONS.check, p.ready, folded ? d.icon : 12, 2)
+      : status === "synced"
+        ? svgIcon(ICONS.cloudCheck, p.ready, 14)
+        : status === "offline"
+          ? svgIcon(ICONS.cloudOff, p.muted, 14)
+          : failed
+            ? svgIcon(ICONS.warning, p.error, 14)
+            : "";
+  if (folded && status === "saved") {
+    return `<div layer-name="Saved" style="width:${d.touch ? 28 : 20}px;${ROW}justify-content:center;flex-shrink:0;">${mark}</div>`;
+  }
+  return `<div style="${ROW}gap:6px;padding:0 6px;${tx(d.small, color, failed ? 500 : 400)}flex-shrink:0;">${mark}<span>${esc(SAVE_WORDS[status])}</span></div>`;
+}
+
+/* --------------------------------------------------------------------------
  * Tab bar: one bar at every width
  * ------------------------------------------------------------------------ */
 
@@ -287,6 +330,8 @@ export function tabBar(
     readonly title?: string;
     readonly titleUnit?: "offense" | "defense" | "none";
     readonly status?: string;
+    /** The save state to draw. A phone bar shows it after the Play's name only when this is set. */
+    readonly save?: SaveStatus;
     readonly zoomLabel?: string;
     /** Draws the Zoom menu open under its percentage. */
     readonly zoomOpen?: boolean;
@@ -308,7 +353,7 @@ export function tabBar(
       <div style="flex:1;min-width:0;${ROW}gap:8px;padding:0 4px;">
         ${dot}
         <span style="${tx(d.title, p.ink, 600)}${CLIP}">${esc(opts.title ?? "Stick — Thunder")}</span>
-      </div>
+      </div>${opts.save ? saveState(p, d, opts.save, true) : ""}
       ${editing ? `${tile(p, d, ICONS.undo)}${tile(p, d, ICONS.redo, false, p.muted)}` : ""}
       ${tile(p, d, ICONS.more, opts.moreOpen)}
     </div>`;
@@ -333,8 +378,9 @@ export function tabBar(
   }).join("");
 
   /* Compact keeps the save state as a shape, not a coloured dot alone. */
-  const status =
-    layout === "compact"
+  const status = opts.save
+    ? saveState(p, d, opts.save, layout === "compact")
+    : layout === "compact"
       ? `<div style="width:${d.touch ? 28 : 20}px;${ROW}justify-content:center;flex-shrink:0;">${svgIcon(ICONS.check, p.ready, d.icon, 2)}</div>`
       : `<div style="${ROW}gap:6px;padding:0 6px;${tx(d.small, p.muted)}flex-shrink:0;">${svgIcon(ICONS.check, p.ready, 12, 2)}<span>${esc(opts.status ?? "Saved")}</span></div>`;
 
@@ -566,6 +612,32 @@ export function playbackPill(p: ThemePalette, d: Dims): string {
     `<div style="width:${d.touch ? d.ctl : 18}px;height:${d.touch ? d.ctl : 18}px;border-radius:${R.pill}px;background:${p.well};${ROW}justify-content:center;flex-shrink:0;">${svgIcon(ICONS.play, p.ink, d.touch ? 14 : 9, 1.8)}</div>
      <span style="color:${p.ink};">0.0s</span>${sep}<span>1.0×</span>${sep}<span>Pre-snap</span>`,
   );
+}
+
+/** What just happened, at the bottom of the field, with Undo. */
+export function toast(p: ThemePalette, d: Dims, text: string): string {
+  return `<div style="height:${d.touch ? SIZE.rowTouch : SIZE.row}px;padding:0 ${d.touch ? 4 : 6}px 0 12px;border-radius:${R.panel}px;background:${p.popover};border:1px solid ${p.borderStrong};box-shadow:${p.popoverShadow};${ROW}gap:10px;box-sizing:border-box;">
+    ${svgIcon(ICONS.check, p.ready, 14, 2)}
+    <span style="${tx(d.body, p.ink)}">${esc(text)}</span>
+    ${button(p, d, "Undo", "quiet")}
+  </div>`;
+}
+
+/** The offline notice: words the app shows today, at the bottom of the field. */
+export function offlineNotice(p: ThemePalette, d: Dims, width: number): string {
+  return `<div style="width:${width}px;padding:10px 12px;border-radius:${R.panel}px;background:${p.popover};border:1px solid ${p.borderStrong};box-shadow:${p.popoverShadow};${ROW}gap:10px;align-items:flex-start;box-sizing:border-box;">
+    ${svgIcon(ICONS.cloudOff, p.muted, 16)}
+    <span style="${tx(d.body, p.ink)}">Offline. Everything you draw saves on this device and syncs when the connection returns.</span>
+  </div>`;
+}
+
+/**
+ * What floats on the field's bottom edge, stacked so nothing covers
+ * anything: the offline notice on top, then a toast, then the playback pill
+ * or the drawing capsule nearest the edge.
+ */
+export function bottomEdge(d: Dims, parts: readonly string[]): string {
+  return `<div style="${COL}align-items:center;gap:${d.touch ? 10 : 8}px;">${parts.join("")}</div>`;
 }
 
 /** The chip in the field's corner: formation and the count on the line. */

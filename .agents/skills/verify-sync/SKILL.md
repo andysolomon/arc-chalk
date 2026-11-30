@@ -131,7 +131,7 @@ A pass covers the model within these bounds: two Plays, two edits on this device
 
 The model also takes these facts as given. The Conflict Inbox covers the editor, so no edit lands while a resolution runs. Convex runs each mutation and query as one serializable transaction, and every push and resolution reads and writes the one `syncHeads` row for the Coach. So `advanceHead` hands out sequence numbers in commit order, and a pull never sees a later change without the earlier ones. Each `pullAfter` page reads one snapshot and moves the cursor only to the last change it returned, so the model reads every change in one page.
 
-Left out: Playbooks, Concepts, Formations and tombstones, the "keep-both" and "combine" resolutions, the other device's own conflicts, sign-in and revocation, `MAX_PUSH_BATCH` and `MAX_PULL_PAGE`, and the save queue in the editor, which `verify-save-queue` covers. The other device always pushes on top of the head. A conflict that `applyChange` records for the open Play gets one id per revision, where the code makes a new id each time.
+Left out: the specs' test cloud in `apps/web/src/app/test-cloud.ts`, which `CloudSessionHost` syncs with on the dev server under `?cloud=test` and a spec answers with `page.route`. Also left out: Playbooks, Concepts, Formations and tombstones, the "keep-both" and "combine" resolutions, the other device's own conflicts, sign-in and revocation, `MAX_PUSH_BATCH` and `MAX_PULL_PAGE`, and the save queue in the editor, which `verify-save-queue` covers. The other device always pushes on top of the head. A conflict that `applyChange` records for the open Play gets one id per revision, where the code makes a new id each time.
 
 ## Findings on main
 

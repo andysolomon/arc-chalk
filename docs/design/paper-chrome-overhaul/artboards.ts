@@ -22,6 +22,7 @@ import {
   addableRow,
   artboardRoot,
   avatar,
+  bottomEdge,
   button,
   capsule,
   capsuleChip,
@@ -34,11 +35,14 @@ import {
   menuList,
   menuRows,
   mono,
+  offlineNotice,
   pageTitle,
   pickerWell,
   pill,
   playbackPill,
   rowEdge,
+  SAVE_WORDS,
+  saveState,
   scrim,
   scrubWell,
   sectionTitle,
@@ -47,11 +51,13 @@ import {
   svgIcon,
   tabBar,
   tile,
+  toast,
   toolRail,
   toolRow,
   tx,
   unitDot,
   type MenuItem,
+  type SaveStatus,
   type Tool,
 } from "./primitives";
 import {
@@ -918,6 +924,8 @@ function menusSheet(p: ThemePalette): string {
   </div>`;
 }
 
+const GOAL_LINE_TOAST = "Goal Line Right — 11 added";
+
 function warningsSheet(p: ThemePalette): string {
   const d = POINTER;
   const tileCard = (title: string, text: string, inner: string) =>
@@ -928,11 +936,6 @@ function warningsSheet(p: ThemePalette): string {
       </div>
       <div style="flex:1;background:${p.field};${COL}align-items:center;justify-content:center;gap:14px;padding:20px;">${inner}</div>
     </div>`;
-  const toast = `<div style="height:${SIZE.row}px;padding:0 6px 0 12px;border-radius:${R.panel}px;background:${p.popover};border:1px solid ${p.borderStrong};box-shadow:${p.popoverShadow};${ROW}gap:10px;box-sizing:border-box;">
-    ${svgIcon(ICONS.check, p.ready, 14, 2)}
-    <span style="${tx(d.body, p.ink)}">Goal Line Right — 11 added</span>
-    ${button(p, d, "Undo", "quiet")}
-  </div>`;
   const conflict = `<div style="width:380px;padding:14px;border-radius:${R.panel}px;background:${p.popover};border:1px solid ${p.borderStrong};box-shadow:${p.popoverShadow};${COL}gap:10px;box-sizing:border-box;">
     <div style="${ROW}gap:10px;align-items:flex-start;">
       ${svgIcon(ICONS.cloud, p.warn, 16)}
@@ -953,7 +956,7 @@ function warningsSheet(p: ThemePalette): string {
     ${pageTitle(p, "Warnings and empty states", "Chrome that appears only when something needs the Coach.")}
     <div style="flex:1;${ROW}align-items:stretch;gap:18px;min-height:0;">
       ${tileCard("The line chip", "Sits in the field's corner. It turns red when the line is not legal.", `${lineChip(p, d, "Gun Doubles Rt · 7 on line")}${lineChip(p, d, "Gun Doubles Rt · 6 on line · Not legal", "offense", true)}${button(p, d, "Fix formation")}`)}
-      ${tileCard("Toast", "Bottom centre of the field, for five seconds.", toast)}
+      ${tileCard("Toast", "Bottom centre of the field, for five seconds.", toast(p, d, GOAL_LINE_TOAST))}
     </div>
     <div style="flex:1;${ROW}align-items:stretch;gap:18px;min-height:0;">
       ${tileCard("A change from another device", "Opens from the avatar, in the tab bar, when two copies differ.", conflict)}
@@ -989,6 +992,74 @@ function paletteFocus(p: ThemePalette): string {
   </div>`;
   const hint = `<div style="position:absolute;top:14px;right:14px;">${capsule(p, d, `<span>Focus mode</span><span style="color:${p.faint};">|</span>${mono("⌘.", TEXT.xs, p.muted)}<span>shows both panels</span>`)}</div>`;
   return `${fieldStage(p, d, STICK, { w: 1440, h: 960, field: { read: READ } })}${hint}${palette}`;
+}
+
+/* --------------------------------------------------------------------------
+ * Save and sync in the tab bar
+ * ------------------------------------------------------------------------ */
+
+const SAVE_NOTES: readonly (readonly [SaveStatus, string])[] = [
+  ["saving", "An edit is on its way to this device."],
+  ["saved", "Stored on this device."],
+  ["save-failed", "Not stored on this device. Retry from the status bar."],
+  ["synced", "Stored on this device and in the cloud."],
+  ["sync-failed", "Stored on this device. The cloud refused the edits."],
+  ["offline", "No network. Edits are stored here and sync when it returns."],
+];
+
+type SaveWidth = 1440 | 834 | 390;
+
+/**
+ * The tab bar in each save and sync state at one width, then the field's
+ * bottom edge while offline: the notice, a toast, and the playback pill or
+ * the drawing capsule, stacked so none covers another.
+ */
+function saveStates(p: ThemePalette, width: SaveWidth): string {
+  const d = width === 1440 ? POINTER : TOUCH;
+  const pad = width === 1440 ? 28 : width === 834 ? 20 : 12;
+  const folded = width < 1024;
+  const bar = (status: SaveStatus) =>
+    width === 390
+      ? tabBar(p, d, { layout: "phone", nav: "tab", title: "Stick — Thunder", save: status })
+      : tabBar(p, d, { layout: width === 834 ? "compact" : "full", nav: "tab", tab: "stick", save: status });
+  const framed = (inner: string) =>
+    width === 1440
+      ? `<div style="width:${width}px;border-radius:${R.panel}px;border:1px solid ${p.borderStrong};overflow:hidden;${COL}box-sizing:content-box;">${inner}</div>`
+      : `<div style="${COL}border-top:1px solid ${p.borderStrong};border-bottom:1px solid ${p.borderStrong};">${inner}</div>`;
+  const label = (status: SaveStatus, note: string) => {
+    const shown = folded && status === "saved" ? `${note} Drawn as a check, named "Saved".` : note;
+    return `<div style="${ROW}gap:10px;padding:0 ${width === 1440 ? 0 : pad}px;min-width:0;">${mono(SAVE_WORDS[status], TEXT.xs, p.accentText)}<span style="${tx(TEXT.sm, p.inkSoft)}${width === 390 ? "" : CLIP}min-width:0;">${esc(shown)}</span></div>`;
+  };
+  const strips = SAVE_NOTES.map(
+    ([status, note]) => `<div style="${COL}gap:${width === 1440 ? 8 : 6}px;">${label(status, note)}${framed(bar(status))}</div>`,
+  ).join("");
+
+  const noticeW = width === 390 ? width - 24 : 380;
+  const toastText = width === 390 ? "4-3 Cover 3 added" : "4-3 Cover 3 — alignment and assignments";
+  const sampleW = width === 1440 ? 706 : width;
+  const sampleH = width === 1440 ? 250 : 270;
+  const sample = (title: string, nearest: string) =>
+    `<div style="${COL}gap:6px;${width === 1440 ? "flex:1;min-width:0;" : ""}">
+      <div style="padding:0 ${width === 1440 ? 0 : pad}px;">${mono(title, TEXT.xs, p.muted)}</div>
+      <div style="height:${sampleH}px;${ROW}align-items:stretch;">${fieldStage(p, d, STICK, {
+        w: sampleW,
+        h: sampleH,
+        bottom: bottomEdge(d, [offlineNotice(p, d, noticeW), toast(p, d, toastText), nearest]),
+      })}</div>
+    </div>`;
+  const samples = [sample("Offline, with playback", playbackPill(p, d)), sample("Offline, drawing a route", drawCapsule(p, d))].join("");
+
+  const intro =
+    width === 1440
+      ? "Saved means stored on this device; Synced means it reached the cloud. A failure is in red with a warning mark."
+      : width === 834
+        ? "Under 1024 px Saved folds to a check. Every other state keeps its words."
+        : "Saved is a check. The other states keep their words.";
+  return `<div style="flex:1;background:${p.desk};padding:${pad}px 0;${COL}gap:${width === 1440 ? 14 : 12}px;box-sizing:border-box;min-height:0;">
+    <div style="padding:0 ${pad}px;">${pageTitle(p, `Save and sync at ${width} px`, intro)}</div>
+    <div style="${COL}gap:${width === 1440 ? 12 : 10}px;padding:0 ${width === 1440 ? pad : 0}px;">${strips}</div>
+    <div style="padding:0 ${width === 1440 ? pad : 0}px;${width === 1440 ? ROW : COL}align-items:stretch;gap:${width === 1440 ? 28 : 12}px;">${samples}</div>
+  </div>`;
 }
 
 /* --------------------------------------------------------------------------
@@ -1066,5 +1137,8 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
     board("43", "account-states-dark", "Account states (Dark)", "Signed out, code sent, signed in, signing out, not configured, offline", D, 1440, 820, accountStates(D, P)),
     phone("44", "phone-all-eleven-dark", "iPhone, sheet at half height (Dark)", "The half detent: All 11, a row for every man, the field above it", D, phoneEditor(D, "half")),
     phone("45", "phone-more-menu-dark", "iPhone, More open (Dark)", "What the tab bar's right end holds on a phone: Share, Present, Print, Zoom, Account", D, phoneEditor(D, "more")),
+    board("46", "save-sync-1440-dark", "Save and sync at 1440 (Dark)", "Saving, Saved, save failed, Synced, Sync failed and Offline in the tab bar, and the field's bottom edge while offline", D, 1496, 840, saveStates(D, 1440)),
+    board("47", "save-sync-834-dark", "Save and sync at 834 (Dark)", "The iPad upright bar in each state: Saved is a check, the rest keep their words", D, 834, 1194, saveStates(D, 834)),
+    board("48", "save-sync-390-dark", "Save and sync at 390 (Dark)", "The iPhone bar in each state, after the Play's name, and the bottom edge while offline", D, 390, 1220, saveStates(D, 390)),
   ];
 }
