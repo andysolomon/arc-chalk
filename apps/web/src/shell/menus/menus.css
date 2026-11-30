@@ -1,0 +1,452 @@
+/*
+ * Board 25's menus and Share panel, and board 26's command palette over
+ * Focus mode (W-000016). Every row is 28 px under a mouse; a menu is 240 px
+ * wide.
+ */
+
+/* A trigger whose menu is open stands pressed, as board 25 draws it. */
+.kit-tab-bar .kit-tile[aria-expanded="true"] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.kit-tile.next-tab-plus {
+  color: var(--color-muted);
+}
+.kit-tile.next-tab-plus[data-hovered],
+.kit-tile.next-tab-plus[aria-expanded="true"] {
+  color: var(--color-ink);
+}
+.kit-tile.next-tab-plus .kit-icon {
+  width: var(--dim-icon);
+  height: var(--dim-icon);
+}
+
+.kit-popover.nm-popover {
+  width: 240px;
+  min-width: 0;
+}
+.nm-popover,
+.nm-popover:focus-visible,
+.nm-menu,
+.nm-menu:focus-visible {
+  outline: none;
+}
+.nm-keep-keys {
+  display: contents;
+}
+
+.nm-row {
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  color: var(--color-ink-soft);
+  font-size: var(--dim-body);
+  outline: none;
+  box-sizing: border-box;
+  cursor: default;
+}
+.nm-row[data-focused],
+.nm-row[data-hovered],
+.nm-row[data-on] {
+  background: var(--color-well);
+  color: var(--color-ink);
+}
+.nm-row[data-disabled] {
+  color: var(--color-faint);
+}
+.nm-row[data-tone="danger"] {
+  color: var(--color-status-error);
+}
+.nm-icon {
+  width: var(--dim-icon);
+  height: var(--dim-icon);
+  flex: none;
+  color: var(--color-muted);
+}
+.nm-row[data-disabled] .nm-icon {
+  color: var(--color-faint);
+}
+.nm-row[data-tone="danger"] .nm-icon {
+  color: var(--color-status-error);
+}
+.nm-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nm-keys {
+  flex: none;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--dim-small);
+}
+.nm-row[data-tone="accent"] .nm-keys {
+  color: var(--color-accent-text);
+}
+.nm-head {
+  padding: 6px 8px 2px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nm-menu section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nm-rule {
+  height: 1px;
+  flex: none;
+  margin: 3px 4px;
+  border: 0;
+  background: var(--color-border);
+}
+
+/* "Versions…": what makes a new version, and the Snapshots kept. */
+.kit-popover.nm-versions {
+  width: 280px;
+}
+.nm-versions-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  outline: none;
+}
+.nm-versions-title {
+  margin: 0;
+  padding: 6px 8px 2px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.nm-versions-make {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nm-versions-row {
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  text-align: left;
+  cursor: default;
+}
+.nm-versions-row:focus-visible {
+  outline: none;
+}
+.nm-versions-row[data-hovered],
+.nm-versions-row[data-focus-visible] {
+  background: var(--color-well);
+  color: var(--color-ink);
+}
+.nm-versions-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 8px 6px;
+}
+.nm-versions-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.nm-versions-hint {
+  margin: 0;
+  padding: 2px 8px 6px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.nm-versions-form .nm-versions-hint {
+  padding: 0;
+}
+.nm-versions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 4px 0 0;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+}
+.nm-versions-item {
+  min-height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 0 8px;
+}
+.nm-versions-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--color-ink-soft);
+  font-size: var(--dim-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nm-versions-ago {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+
+.nm-input {
+  width: 100%;
+  height: var(--dim-ctl);
+  min-width: 0;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  outline: none;
+  box-sizing: border-box;
+}
+.nm-input[readonly] {
+  background: var(--color-active);
+  text-overflow: ellipsis;
+}
+.nm-input:focus-visible {
+  outline: none;
+}
+.nm-input[data-focused] {
+  border-color: var(--color-accent-text);
+}
+
+/* Share: one panel, the Share Link first, then Present, Print and the exports. */
+.kit-popover.nm-share-panel {
+  width: 340px;
+  min-width: 0;
+  padding: 14px;
+  outline: none;
+}
+.nm-share-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  outline: none;
+}
+.nm-share-link {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nm-share-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.nm-share-title {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.nm-share-words {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  line-height: 1.4;
+}
+.nm-share-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nm-share-label {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.nm-share-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nm-share-end {
+  justify-content: flex-end;
+}
+.nm-share-buttons {
+  display: flex;
+  gap: 8px;
+}
+.nm-share-revoke {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-status-error);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 500;
+  cursor: default;
+}
+.nm-share-revoke[data-disabled] {
+  color: var(--color-faint);
+}
+.nm-share-status {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: var(--dim-small);
+}
+.nm-share-status[data-phase="error"] {
+  color: var(--color-status-error);
+}
+.nm-share-rule {
+  height: 1px;
+  margin: 0 -14px;
+  border: 0;
+  background: var(--color-border);
+}
+.nm-share-menu {
+  margin: -4px -10px -10px;
+}
+
+/* The command palette over the editor or over Focus mode (board 26). */
+.nm-palette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.nm-palette {
+  position: absolute;
+  top: 120px;
+  left: 50%;
+  width: min(600px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  outline: none;
+  box-sizing: border-box;
+}
+.nm-palette-body {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+.nm-palette-field {
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--color-border);
+  box-sizing: border-box;
+}
+.nm-palette-field > .nm-icon {
+  width: 15px;
+  height: 15px;
+}
+.nm-palette-input {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  caret-color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-md);
+  outline: none;
+}
+.nm-palette-input:focus,
+.nm-palette-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.nm-palette-input::placeholder {
+  color: var(--color-muted);
+}
+.nm-palette-list {
+  max-height: min(420px, calc(100vh - 220px));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  overflow-y: auto;
+  outline: none;
+}
+.nm-palette-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nm-palette-list .nm-row[data-focused] {
+  color: var(--color-ink);
+}
+.nm-enter,
+.nm-palette-list .nm-row[data-focused] .nm-palette-key {
+  display: none;
+}
+.nm-palette-list .nm-row[data-focused] .nm-enter {
+  display: inline;
+}
+.nm-palette-empty {
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  color: var(--color-muted);
+  font-size: var(--dim-body);
+}
+
+/* Focus mode's note in the field's top right corner (board 26). */
+.nm-focus-hint {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 40;
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-ink-soft);
+  font-family: var(--font-sans);
+  font-size: var(--dim-small);
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: default;
+}
+.nm-focus-hint:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.nm-focus-bar {
+  color: var(--color-faint);
+}

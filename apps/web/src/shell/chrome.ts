@@ -2,7 +2,10 @@ import type { AuthSession } from "@chalk/contracts";
 import type { EditorUndoState } from "@chalk/editor";
 import type { ReactNode } from "react";
 
-import type { ActionMap } from "../components/editor-command-surface";
+import type {
+  ActionMap,
+  MenuEntry,
+} from "../components/editor-command-surface";
 import type { FieldLayerToggle } from "../components/inspector-sections";
 import type { SidebarRowSpec } from "../components/play-sidebar";
 import type { SettingsTab } from "../components/settings-overlay";
@@ -41,8 +44,6 @@ export interface TabBarParts {
     readonly commit: () => void;
     readonly reset: () => void;
   };
-  /** Today's "New play" menu, which the "+" opens. */
-  readonly newPlayMenu: (icon: ReactNode) => ReactNode;
   readonly zoom: {
     readonly percent: number;
     readonly zoomIn: () => void;
@@ -54,6 +55,33 @@ export interface TabBarParts {
     readonly toggleSnapping: () => void;
   };
   readonly session: AuthSession;
+  /** Focus mode: the tab bar, sidebar, rail and inspector put away (board 26). */
+  readonly focused: boolean;
+  /** "Reset positions", while the play has run off its start. */
+  readonly resetPositions?: () => void;
+  /** "Versions…" in the app menu, and ⌘S. */
+  readonly versions: VersionsParts;
+}
+
+/** The open Play's snapshots, and the two ways to keep a version of it. */
+export interface VersionsParts {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly list: readonly {
+    readonly id: string;
+    readonly label?: string;
+    readonly createdAtMs: number;
+  }[];
+  readonly snapshot: (label: string) => void;
+  readonly restore: (versionId: string) => void;
+}
+
+/** What the command palette lists and runs (board 26). */
+export interface PaletteParts {
+  readonly actions: ActionMap;
+  readonly commands: readonly MenuEntry[];
+  readonly focused: boolean;
+  readonly onClose: () => void;
 }
 
 export interface SidebarParts {
@@ -81,4 +109,6 @@ export interface NextChrome {
   readonly rail: (tools: ReactNode) => ReactNode;
   /** Every tab is closed: this stands where the editor was. */
   readonly empty?: (parts: TabBarParts) => ReactNode;
+  /** The command palette, drawn in place of today's. */
+  readonly palette?: (parts: PaletteParts) => ReactNode;
 }

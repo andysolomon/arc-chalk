@@ -6,6 +6,7 @@ import { ChalkApp } from "../components/chalk-app";
 import { connectivityAtom, syncAtom } from "../state/cloud-atoms";
 import { editorAtoms, type EditorAtoms } from "../state/editor-atoms";
 import { ConflictInbox } from "./conflict-inbox";
+import { CommandPalette } from "./menus/command-palette";
 import { PrintExport } from "./print/print-export";
 import { NextPresent } from "./present/next-present";
 import { NextSidebar } from "./next-sidebar";
@@ -99,6 +100,7 @@ function NextShellBody(props: NextShellProps) {
           ...(allClosed
             ? { empty: (parts) => <NoPlayOpen parts={parts} /> }
             : {}),
+          palette: (parts) => <CommandPalette {...parts} />,
         }}
         runtime={runtime}
         settingsDialog={(settings) => (

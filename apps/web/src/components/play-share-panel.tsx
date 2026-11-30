@@ -1,12 +1,8 @@
 import {
   AssetValidationError,
-  canonicalStringify,
-  createSharePublication,
   createStableId,
-  generateShareSecret,
   sanitizeFilmLabel,
   sanitizeImageCaption,
-  shareLinkUrl,
   validateFilmReferenceUrl,
 } from "@chalk/domain";
 import { useState, useSyncExternalStore } from "react";
@@ -15,12 +11,7 @@ import type { ChalkRuntime } from "../app/editor-runtime";
 import { blobsFromNormalized, processImageFile } from "../assets/process-image";
 
 import { keepInViewport } from "./keep-in-viewport";
-
-type PanelState =
-  | { readonly phase: "idle" }
-  | { readonly phase: "working" }
-  | { readonly phase: "done"; readonly message: string }
-  | { readonly phase: "error"; readonly message: string };
+import { useShareLink, type PanelState } from "./use-share-link";
 
 export function PlaySharePanel({ runtime }: { runtime: ChalkRuntime }) {
   const [open, setOpen] = useState(false);
@@ -273,115 +264,8 @@ function FilmReferenceForm({ runtime }: { runtime: ChalkRuntime }) {
 }
 
 export function ShareLinkForm({ runtime }: { runtime: ChalkRuntime }) {
-  const snapshot = useSyncExternalStore(
-    runtime.editorStore.subscribe,
-    runtime.editorStore.getSnapshot,
-  );
-  const [copiedUrl, setCopiedUrl] = useState<string>();
-  const [publicId, setPublicId] = useState<string>();
-  const [state, setState] = useState<PanelState>({ phase: "idle" });
-
-  const publicationJson = () => {
-    const revisionId = snapshot.versions[0]?.id ?? createStableId("revision");
-    return canonicalStringify(
-      createSharePublication({
-        id: createStableId("publication"),
-        title: snapshot.document.name,
-        publishedAtMs: Date.now(),
-        entries: [
-          {
-            id: createStableId("publication_entry"),
-            playRevisionId: revisionId,
-            play: snapshot.document,
-          },
-        ],
-        presentation: {
-          fieldStyle: "lines",
-          playback: true,
-          downloads: [],
-        },
-      }),
-    );
-  };
-
-  const publish = () => {
-    if (!runtime.shareCloud) return;
-    setState({ phase: "working" });
-    const secret = generateShareSecret();
-    void runtime.shareCloud
-      .createShare({ publicationJson: publicationJson(), secret })
-      .then(
-        async (created) => {
-          const url = shareLinkUrl(
-            window.location.origin,
-            created.publicId,
-            secret,
-          );
-          setPublicId(created.publicId);
-          setCopiedUrl(url);
-          // The link exists whether or not the clipboard takes it; a refused
-          // copy is not a refused share (issue #167).
-          const copied = await navigator.clipboard.writeText(url).then(
-            () => true,
-            () => false,
-          );
-          setState({
-            phase: "done",
-            message: copied
-              ? "Share Link copied. Anyone with the complete address can view this publication."
-              : "Share Link made. Copy the address below; anyone with all of it can view this publication.",
-          });
-        },
-        () =>
-          setState({
-            phase: "error",
-            message: "Chalk could not create the Share Link. Try again.",
-          }),
-      );
-  };
-
-  const republish = () => {
-    if (!runtime.shareCloud || !publicId) return;
-    setState({ phase: "working" });
-    void runtime.shareCloud
-      .republishShare({
-        publicId,
-        publicationJson: publicationJson(),
-      })
-      .then(() =>
-        setState({
-          phase: "done",
-          message: "Shared version updated. The address did not change.",
-        }),
-      )
-      .catch(() =>
-        setState({
-          phase: "error",
-          message: "Chalk could not update the shared version.",
-        }),
-      );
-  };
-
-  const revoke = () => {
-    if (!runtime.shareCloud || !publicId) return;
-    setState({ phase: "working" });
-    void runtime.shareCloud
-      .revokeShare(publicId)
-      .then(() => {
-        setCopiedUrl(undefined);
-        setState({
-          phase: "done",
-          message: "This Share Link no longer opens the publication.",
-        });
-      })
-      .catch(() =>
-        setState({
-          phase: "error",
-          message: "Chalk could not revoke this Share Link.",
-        }),
-      );
-  };
-
+  const { copiedUrl, publicId, state, publish, republish, revoke } =
+    useShareLink(runtime);
   return (
     <section className="share-assets-block">
       <h3>Share Link</h3>
