@@ -362,6 +362,7 @@ import { PlaybackBar } from "./playback-bar";
 import {
   SettingsCard,
   SettingsOverlay,
+  type SettingsDialogProps,
   type SettingsTab,
 } from "./settings-overlay";
 import { CoverageDepthsSection } from "./coverage-depths-section";
@@ -3186,6 +3187,7 @@ export function ChalkApp({
   runtime,
   identity = unsignedIdentity,
   lifecycle,
+  settingsDialog,
   sync,
   tabBar,
   printExport,
@@ -3205,6 +3207,8 @@ export function ChalkApp({
   present?: ComponentType<PresentView>;
   /** The new shell's Conflict Inbox, opened in place of today's (#280). */
   conflictInbox?: (close: () => void) => ReactNode;
+  /** The new shell's Settings, drawn in place of today's dialog (#280). */
+  settingsDialog?: (settings: SettingsDialogProps) => ReactNode;
 }) {
   const { editorStore } = runtime;
   const identitySession = useSyncExternalStore(
@@ -7067,6 +7071,42 @@ export function ChalkApp({
    * (ADR 0074); the shortcut reference, from Help; the Conflict Inbox, from
    * Settings' Account tab.
    */
+  const settingsCloud: SettingsDialogProps["cloud"] = {
+    identity,
+    onKeepLocalData: async () => {
+      await identity.signOut();
+    },
+    onOpenConflicts: () => setOverlay("conflicts"),
+    onRemoveLocalData: async () => {
+      await identity.signOut();
+      await runtime.destroyLocalData();
+    },
+    snapshot: syncSnapshot,
+    sync,
+  };
+  const settingsProps: Omit<SettingsDialogProps, "backup" | "cloud"> = {
+    field: fieldPreference,
+    fieldProfile: settingsFieldProfile,
+    onClose: () => setOverlay(null),
+    onField: setFieldPreference,
+    onTab: setSettingsTab,
+    onTheme: setThemePreference,
+    tab: settingsTab,
+    theme: themePreference,
+    version:
+      typeof __CHALK_VERSION__ === "string" && __CHALK_VERSION__
+        ? __CHALK_VERSION__
+        : undefined,
+    onPageKind: (pageKind) =>
+      setPresentation((current) => ({ ...current, pageKind })),
+    onRestoreVersion: restoreVersion,
+    onTypePreset: (typePreset) =>
+      setPresentation((current) => ({ ...current, typePreset })),
+    pageKind: presentation.pageKind,
+    playbookSettings: settingsPlaybookSettings,
+    typePreset: presentation.typePreset,
+    versions: editor.versions,
+  };
   const sharedOverlays = (
     <>
       {overlay === "shortcuts" ? (
@@ -7079,28 +7119,23 @@ export function ChalkApp({
           <ConflictInboxHost onClose={() => setOverlay(null)} sync={sync} />
         )
       ) : null}
-      {overlay === "settings" ? (
+      {overlay === "settings" && settingsDialog
+        ? settingsDialog({
+            ...settingsProps,
+            backup: <BackupPanel runtime={runtime} />,
+            cloud: settingsCloud,
+          })
+        : null}
+      {overlay === "settings" && !settingsDialog ? (
         <SettingsOverlay
+          {...settingsProps}
           account={
             <>
               <SettingsCard
                 hint="Sign in to keep your playbooks in sync across devices."
                 title="Cloud sync"
               >
-                <AccountPanel
-                  expanded
-                  identity={identity}
-                  onKeepLocalData={async () => {
-                    await identity.signOut();
-                  }}
-                  onOpenConflicts={() => setOverlay("conflicts")}
-                  onRemoveLocalData={async () => {
-                    await identity.signOut();
-                    await runtime.destroyLocalData();
-                  }}
-                  snapshot={syncSnapshot}
-                  sync={sync}
-                />
+                <AccountPanel expanded {...settingsCloud} />
               </SettingsCard>
               <SettingsCard
                 hint="An encrypted file of every playbook on this device. A passphrase you lose cannot be recovered."
@@ -7110,30 +7145,6 @@ export function ChalkApp({
               </SettingsCard>
             </>
           }
-          field={fieldPreference}
-          fieldProfile={settingsFieldProfile}
-          onClose={() => setOverlay(null)}
-          onField={setFieldPreference}
-          onTab={setSettingsTab}
-          onTheme={setThemePreference}
-          tab={settingsTab}
-          theme={themePreference}
-          version={
-            typeof __CHALK_VERSION__ === "string" && __CHALK_VERSION__
-              ? __CHALK_VERSION__
-              : undefined
-          }
-          onPageKind={(pageKind) =>
-            setPresentation((current) => ({ ...current, pageKind }))
-          }
-          onRestoreVersion={restoreVersion}
-          onTypePreset={(typePreset) =>
-            setPresentation((current) => ({ ...current, typePreset }))
-          }
-          pageKind={presentation.pageKind}
-          playbookSettings={settingsPlaybookSettings}
-          typePreset={presentation.typePreset}
-          versions={editor.versions}
         />
       ) : null}
     </>

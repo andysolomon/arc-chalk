@@ -10,7 +10,7 @@ import { createTestCloud, testCloudAsked } from "./test-cloud";
 // folds this to undefined and drops the module.
 const testCloud =
   import.meta.env.DEV && testCloudAsked(window.location)
-    ? createTestCloud()
+    ? createTestCloud(window.location)
     : undefined;
 
 export function CloudGate({

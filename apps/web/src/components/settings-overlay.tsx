@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 
 import { PRODUCT_NAME } from "@chalk/domain";
 import type { EditorVersionSummary } from "@chalk/editor";
@@ -14,6 +14,7 @@ import {
   type FieldPreference,
   type ThemePreference,
 } from "../app/theme";
+import type { AccountPanel } from "./account-panel";
 import { agoStamp } from "./ago-stamp";
 import {
   PageKindThumb,
@@ -152,25 +153,7 @@ export function SettingsCard({
   );
 }
 
-export function SettingsOverlay({
-  account,
-  field,
-  fieldProfile,
-  onClose,
-  onField,
-  onPageKind,
-  onRestoreVersion,
-  onTab,
-  onTheme,
-  onTypePreset,
-  pageKind,
-  playbookSettings,
-  tab,
-  theme,
-  typePreset,
-  version,
-  versions,
-}: {
+export interface SettingsOverlayProps {
   /**
    * The Account panel and Backup, both moved here from the More menu (ADR
    * 0058, ADR 0074).
@@ -195,9 +178,23 @@ export function SettingsOverlay({
   /** The build's version, if the build named one. */
   version?: string;
   versions: readonly EditorVersionSummary[];
-}) {
-  const typeId = useId();
+}
 
+/**
+ * What the new shell's Settings (#280) is handed: today's settings, with
+ * the Account panel's identity, sync and sign-out in place of the panel.
+ */
+export interface SettingsDialogProps extends Omit<
+  SettingsOverlayProps,
+  "account"
+> {
+  readonly cloud: Omit<ComponentProps<typeof AccountPanel>, "expanded">;
+  /** Today's backup and restore, behind "Back up Playbooks…". */
+  readonly backup: ReactNode;
+}
+
+export function SettingsOverlay(props: SettingsOverlayProps) {
+  const { onClose, onTab, tab } = props;
   const current = allTabs.find(({ id }) => id === tab) ?? allTabs[0]!;
 
   return (
@@ -271,207 +268,232 @@ export function SettingsOverlay({
             id="settings-tab-body"
             role="tabpanel"
           >
-            {current.id === "field" ? fieldProfile : null}
-            {current.id === "playbook" ? playbookSettings : null}
-            {current.id === "history" ? (
-              versions.length > 0 ? (
-                <SettingsCard
-                  hint="Restoring puts that state back on the field — undo returns you to now."
-                  title="Snapshots"
-                >
-                  <div className="history-list">
-                    {versions.map((entry, index) => {
-                      const label = entry.label ?? "Unnamed version";
-                      return (
-                        <div className="history-row" key={entry.id}>
-                          <span className="history-text">
-                            <span
-                              className={
-                                index === 0
-                                  ? "history-label current"
-                                  : "history-label"
-                              }
-                              title={label}
-                            >
-                              {label}
-                            </span>
-                            <span className="history-ago">
-                              {agoStamp(entry.createdAtMs)}
-                            </span>
-                          </span>
-                          <button
-                            onClick={() => onRestoreVersion(entry.id)}
-                            title="Put this state back on the field — undo returns to now"
-                            type="button"
-                          >
-                            Restore
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </SettingsCard>
-              ) : (
-                <div className="settings-empty">
-                  <span aria-hidden="true" className="settings-empty-icon">
-                    <SettingsIcon glyph="history" />
-                  </span>
-                  <p className="settings-empty-title">No snapshots yet</p>
-                  <p className="history-empty">
-                    Take a Snapshot from Versions in the header when you want a
-                    state of this play you can come back to. Snapshots are kept
-                    even after you close the tab.
-                  </p>
-                </div>
-              )
-            ) : null}
-            {current.id === "print" ? (
-              <>
-                <SettingsCard
-                  hint="What's drawn under the play. The players and their lines never move."
-                  title="Page"
-                >
-                  <div className="settings-page-kinds">
-                    {pageKindCatalog.map((kind) => (
-                      <button
-                        aria-pressed={pageKind === kind.id}
-                        className={`settings-tile${pageKind === kind.id ? " active" : ""}`}
-                        key={kind.id}
-                        onClick={() => onPageKind(kind.id)}
-                        type="button"
-                      >
-                        <PageKindThumb kind={kind.id} />
-                        <span className="settings-tile-name">{kind.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                </SettingsCard>
-                <SettingsCard
-                  hint="How big the words on the field are, and which ones show."
-                  title="Type"
-                >
-                  <div className="settings-options">
-                    {typePresetCatalog.map((preset) => {
-                      const on = typePreset === preset.id;
-                      return (
-                        <button
-                          aria-describedby={`${typeId}-${preset.id}-hint`}
-                          aria-labelledby={`${typeId}-${preset.id}-name`}
-                          aria-pressed={on}
-                          className={`settings-option${on ? " active" : ""}`}
-                          key={preset.id}
-                          onClick={() => onTypePreset(preset.id)}
-                          type="button"
-                        >
-                          <span className="settings-option-text">
-                            <span
-                              className="settings-option-name"
-                              id={`${typeId}-${preset.id}-name`}
-                            >
-                              {preset.name}
-                            </span>
-                            <span
-                              className="settings-option-hint"
-                              id={`${typeId}-${preset.id}-hint`}
-                            >
-                              {preset.hint}
-                            </span>
-                          </span>
-                          <span aria-hidden="true" className="settings-check">
-                            {on ? <SettingsIcon glyph="check" /> : null}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </SettingsCard>
-              </>
-            ) : null}
-            {current.id === "appearance" ? (
-              <>
-                {currentSeason() === "thanksgiving" ? (
-                  <p className="settings-season">
-                    Happy Thanksgiving. Autumn colors are on in light and dark
-                    through{" "}
-                    {seasonEnds(new Date()).toLocaleDateString(undefined, {
-                      day: "numeric",
-                      month: "long",
-                      weekday: "long",
-                    })}
-                    .
-                  </p>
-                ) : null}
-                <SettingsCard
-                  hint="System follows this device's light or dark setting."
-                  title="Theme"
-                >
-                  <div aria-label="Theme" className="theme-tiles" role="group">
-                    {themeChoices.map((choice) => (
-                      <button
-                        aria-pressed={theme === choice.id}
-                        className={`settings-tile${theme === choice.id ? " active" : ""}`}
-                        key={choice.id}
-                        onClick={() => onTheme(choice.id)}
-                        type="button"
-                      >
-                        <ThemeThumb theme={choice.id} />
-                        <span className="settings-tile-name">
-                          <SettingsIcon glyph={choice.id} />
-                          {choice.name}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </SettingsCard>
-                <SettingsCard
-                  hint="In dark, the field goes dark with the app unless you keep it on paper. Print preview and exports always stay on white paper."
-                  title="Field"
-                >
-                  <div aria-label="Field" className="segments" role="group">
-                    {fieldChoices.map((choice) => (
-                      <button
-                        aria-pressed={field === choice.id}
-                        className={field === choice.id ? "active" : undefined}
-                        key={choice.id}
-                        onClick={() => onField(choice.id)}
-                        type="button"
-                      >
-                        {choice.name}
-                      </button>
-                    ))}
-                  </div>
-                </SettingsCard>
-              </>
-            ) : null}
-            {current.id === "account" ? account : null}
-            {current.id === "about" ? (
-              <div className="settings-card settings-about">
-                <svg
-                  aria-hidden="true"
-                  className="settings-about-mark"
-                  viewBox="0 0 32 32"
-                >
-                  <rect fill="var(--ink)" height="32" rx="8" width="32" />
-                  <path d="M12 9.5 23 16l-11 6.5z" fill="var(--on-ink)" />
-                </svg>
-                <div className="settings-about-text">
-                  <p className="settings-about-name">
-                    {PRODUCT_NAME}
-                    {version ? (
-                      <span className="settings-badge">v{version}</span>
-                    ) : null}
-                  </p>
-                  <p className="settings-card-hint">
-                    A play-design and playbook editor for one coach. Your
-                    playbooks are saved on this device; sign in under Account to
-                    keep them in sync across devices.
-                  </p>
-                </div>
-              </div>
-            ) : null}
+            <SettingsTabBody {...props} tab={current.id} />
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+/** What one tab of Settings holds, below its head. */
+export function SettingsTabBody({
+  account,
+  field,
+  fieldProfile,
+  onField,
+  onPageKind,
+  onRestoreVersion,
+  onTheme,
+  onTypePreset,
+  pageKind,
+  playbookSettings,
+  tab,
+  theme,
+  typePreset,
+  version,
+  versions,
+}: Omit<SettingsOverlayProps, "onClose" | "onTab">) {
+  const typeId = useId();
+  return (
+    <>
+      {tab === "field" ? fieldProfile : null}
+      {tab === "playbook" ? playbookSettings : null}
+      {tab === "history" ? (
+        versions.length > 0 ? (
+          <SettingsCard
+            hint="Restoring puts that state back on the field — undo returns you to now."
+            title="Snapshots"
+          >
+            <div className="history-list">
+              {versions.map((entry, index) => {
+                const label = entry.label ?? "Unnamed version";
+                return (
+                  <div className="history-row" key={entry.id}>
+                    <span className="history-text">
+                      <span
+                        className={
+                          index === 0
+                            ? "history-label current"
+                            : "history-label"
+                        }
+                        title={label}
+                      >
+                        {label}
+                      </span>
+                      <span className="history-ago">
+                        {agoStamp(entry.createdAtMs)}
+                      </span>
+                    </span>
+                    <button
+                      onClick={() => onRestoreVersion(entry.id)}
+                      title="Put this state back on the field — undo returns to now"
+                      type="button"
+                    >
+                      Restore
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </SettingsCard>
+        ) : (
+          <div className="settings-empty">
+            <span aria-hidden="true" className="settings-empty-icon">
+              <SettingsIcon glyph="history" />
+            </span>
+            <p className="settings-empty-title">No snapshots yet</p>
+            <p className="history-empty">
+              Take a Snapshot from Versions in the header when you want a state
+              of this play you can come back to. Snapshots are kept even after
+              you close the tab.
+            </p>
+          </div>
+        )
+      ) : null}
+      {tab === "print" ? (
+        <>
+          <SettingsCard
+            hint="What's drawn under the play. The players and their lines never move."
+            title="Page"
+          >
+            <div className="settings-page-kinds">
+              {pageKindCatalog.map((kind) => (
+                <button
+                  aria-pressed={pageKind === kind.id}
+                  className={`settings-tile${pageKind === kind.id ? " active" : ""}`}
+                  key={kind.id}
+                  onClick={() => onPageKind(kind.id)}
+                  type="button"
+                >
+                  <PageKindThumb kind={kind.id} />
+                  <span className="settings-tile-name">{kind.name}</span>
+                </button>
+              ))}
+            </div>
+          </SettingsCard>
+          <SettingsCard
+            hint="How big the words on the field are, and which ones show."
+            title="Type"
+          >
+            <div className="settings-options">
+              {typePresetCatalog.map((preset) => {
+                const on = typePreset === preset.id;
+                return (
+                  <button
+                    aria-describedby={`${typeId}-${preset.id}-hint`}
+                    aria-labelledby={`${typeId}-${preset.id}-name`}
+                    aria-pressed={on}
+                    className={`settings-option${on ? " active" : ""}`}
+                    key={preset.id}
+                    onClick={() => onTypePreset(preset.id)}
+                    type="button"
+                  >
+                    <span className="settings-option-text">
+                      <span
+                        className="settings-option-name"
+                        id={`${typeId}-${preset.id}-name`}
+                      >
+                        {preset.name}
+                      </span>
+                      <span
+                        className="settings-option-hint"
+                        id={`${typeId}-${preset.id}-hint`}
+                      >
+                        {preset.hint}
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className="settings-check">
+                      {on ? <SettingsIcon glyph="check" /> : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </SettingsCard>
+        </>
+      ) : null}
+      {tab === "appearance" ? (
+        <>
+          {currentSeason() === "thanksgiving" ? (
+            <p className="settings-season">
+              Happy Thanksgiving. Autumn colors are on in light and dark through{" "}
+              {seasonEnds(new Date()).toLocaleDateString(undefined, {
+                day: "numeric",
+                month: "long",
+                weekday: "long",
+              })}
+              .
+            </p>
+          ) : null}
+          <SettingsCard
+            hint="System follows this device's light or dark setting."
+            title="Theme"
+          >
+            <div aria-label="Theme" className="theme-tiles" role="group">
+              {themeChoices.map((choice) => (
+                <button
+                  aria-pressed={theme === choice.id}
+                  className={`settings-tile${theme === choice.id ? " active" : ""}`}
+                  key={choice.id}
+                  onClick={() => onTheme(choice.id)}
+                  type="button"
+                >
+                  <ThemeThumb theme={choice.id} />
+                  <span className="settings-tile-name">
+                    <SettingsIcon glyph={choice.id} />
+                    {choice.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </SettingsCard>
+          <SettingsCard
+            hint="In dark, the field goes dark with the app unless you keep it on paper. Print preview and exports always stay on white paper."
+            title="Field"
+          >
+            <div aria-label="Field" className="segments" role="group">
+              {fieldChoices.map((choice) => (
+                <button
+                  aria-pressed={field === choice.id}
+                  className={field === choice.id ? "active" : undefined}
+                  key={choice.id}
+                  onClick={() => onField(choice.id)}
+                  type="button"
+                >
+                  {choice.name}
+                </button>
+              ))}
+            </div>
+          </SettingsCard>
+        </>
+      ) : null}
+      {tab === "account" ? account : null}
+      {tab === "about" ? (
+        <div className="settings-card settings-about">
+          <svg
+            aria-hidden="true"
+            className="settings-about-mark"
+            viewBox="0 0 32 32"
+          >
+            <rect fill="var(--ink)" height="32" rx="8" width="32" />
+            <path d="M12 9.5 23 16l-11 6.5z" fill="var(--on-ink)" />
+          </svg>
+          <div className="settings-about-text">
+            <p className="settings-about-name">
+              {PRODUCT_NAME}
+              {version ? (
+                <span className="settings-badge">v{version}</span>
+              ) : null}
+            </p>
+            <p className="settings-card-hint">
+              A play-design and playbook editor for one coach. Your playbooks
+              are saved on this device; sign in under Account to keep them in
+              sync across devices.
+            </p>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }

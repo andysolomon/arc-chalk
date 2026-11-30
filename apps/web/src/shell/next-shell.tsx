@@ -9,6 +9,7 @@ import { ConflictInbox } from "./conflict-inbox";
 import { NextTabBar } from "./next-tab-bar";
 import { PrintExport } from "./print/print-export";
 import { NextPresent } from "./present/next-present";
+import { NextSettings } from "./settings/next-settings";
 import "./kit/tokens.css";
 import "./kit/controls.css";
 
@@ -48,6 +49,9 @@ function NextShellBody(props: NextShellProps) {
             : undefined
         }
         runtime={runtime}
+        settingsDialog={(settings) => (
+          <NextSettings {...settings} atoms={atoms} />
+        )}
         tabBar={
           <NextTabBar
             atoms={atoms}
