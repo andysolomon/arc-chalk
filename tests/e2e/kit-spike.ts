@@ -2,13 +2,9 @@ import { expect, type Page } from "@playwright/test";
 
 /**
  * Shared by shell-kit-spike.spec.ts (desktop) and
- * phone-shell-kit-spike.spec.ts (touch): the kits on the spike screen and
- * what each of board 25's menus holds.
+ * phone-shell-kit-spike.spec.ts (touch): what each of board 25's menus
+ * holds, and how to open the spike screen.
  */
-export const KITS = [
-  { id: "react-aria", name: "React Aria Components" },
-  { id: "base-ui", name: "Base UI" },
-];
 
 export const MENUS = [
   {
@@ -56,11 +52,10 @@ export const MENUS = [
 
 export async function openKitSpike(
   page: Page,
-  kit: string,
   density: "pointer" | "touch",
 ): Promise<void> {
-  await page.goto(`/?shell=next&spike=kit&kit=${kit}&density=${density}`);
-  // The kit loads in its own chunk, which a cold dev server can take a
+  await page.goto(`/?shell=next&spike=kit&density=${density}`);
+  // The spike loads in its own chunk, which a cold dev server can take a
   // while to serve.
   await expect(page.getByRole("button", { name: "App menu" })).toBeVisible({
     timeout: 30_000,

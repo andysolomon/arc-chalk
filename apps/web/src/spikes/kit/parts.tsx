@@ -1,7 +1,7 @@
 /**
- * The parts both kits share: what a menu row and a trigger show, the column
- * each menu sits in, and the inside of the Settings dialog. Only the
- * behaviour (opening, focus, dismissal) comes from the kit.
+ * The markup that does not depend on the kit: what a menu row and a trigger
+ * show, the column each menu sits in, and the inside of the Settings dialog.
+ * The behaviour (opening, focus, dismissal) comes from react-aria.tsx.
  */
 import { useState, type ReactNode } from "react";
 

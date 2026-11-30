@@ -1,6 +1,6 @@
 /**
- * What board 25 (menus) and board 09 (Settings) draw, as data both kits
- * render. Labels, shortcuts and order come from
+ * What board 25 (menus) and board 09 (Settings) draw, as data the spike
+ * renders. Labels, shortcuts and order come from
  * docs/design/paper-chrome-overhaul/artboards.ts.
  */
 import type { IconName } from "./icons";

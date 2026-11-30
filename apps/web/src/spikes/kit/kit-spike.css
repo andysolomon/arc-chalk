@@ -1,6 +1,6 @@
 /* The headless kit spike (#282). Dark tokens and the two densities from
    docs/design/paper-chrome-overhaul/tokens.css. They sit on the root while
-   the spike is mounted, because both kits portal their popups to body. */
+   the spike is mounted, because React Aria portals popups to body. */
 :root:has(.kit-spike) {
   --kit-desk: #0f0f10;
   --kit-chrome: #181819;
@@ -84,12 +84,6 @@
   margin: 0;
   font-size: 12px;
   color: var(--kit-muted);
-}
-
-.kit-switches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .kit-switch {
@@ -240,8 +234,8 @@
     0 0 0 4px var(--kit-accent-text);
 }
 
-/* React Aria focuses the menu itself when a pointer opens it. The rows
-   show focus, so the menu draws no ring of its own. */
+/* A pointer opens the menu with focus on the menu itself. The rows show
+   focus, so the menu draws no ring of its own. */
 .kit-menu:focus-visible {
   outline: none;
   box-shadow: var(--kit-popover-shadow);
@@ -311,8 +305,7 @@
   color: var(--kit-ink);
 }
 
-.kit-menu-item[data-focused],
-.kit-menu-item[data-highlighted] {
+.kit-menu-item[data-focused] {
   background: var(--kit-active);
   color: var(--kit-ink);
 }
@@ -364,15 +357,6 @@
   box-shadow: var(--kit-popover-shadow);
   color: var(--kit-ink);
   outline: none;
-}
-
-/* Base UI centres the popup itself; React Aria puts it in the scrim. */
-.kit-dialog.is-fixed {
-  position: fixed;
-  z-index: 51;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
 }
 
 .kit-settings-nav {

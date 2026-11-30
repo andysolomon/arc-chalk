@@ -1,4 +1,4 @@
-/** The board icons the two boards use, from primitives.ts in the design kit. */
+/** The icons the two boards use, copied from `primitives.ts` in the design kit. */
 const PATHS = {
   menu: <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />,
   sidebar: (
