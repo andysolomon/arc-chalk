@@ -9,7 +9,7 @@ description: Model-check cloud sync with TLA+, the path from a Play saved on thi
 
 `models/sync/Sync.tla` is a TLA+ model of that design. TLC checks every order in which the Coach, the drain, a resolution, Convex and his other device can take their steps, within small bounds. TLC never reads the TypeScript. A change to the code reaches the check only when you change the model to match it.
 
-No past commit fixed a sync bug. `packages/sync` has two commits, and #51 wrote the sync code once. So the model has no `Bug*.cfg`. Each `Finding*.cfg` is a live bug on main, replayed against the real code.
+Each `Bug*.cfg` replays a sync bug a commit fixed, with a constant that puts the old code back. Each `Finding*.cfg` is a live bug on main, replayed against the real code.
 
 ## What the model promises
 
@@ -20,6 +20,7 @@ No past commit fixed a sync bug. `packages/sync` has two commits, and #51 wrote 
 | `NoChangeSkipped`             | The cursor passes another device's revision of a Play only after this device applied it or a later change to that Play.       | A Play changed on the other device never reaches this one.                                     |
 | `NoConflictWithSelf`          | Convex records a conflict only against a revision another device wrote.                                                       | The Conflict Inbox asks the Coach to choose between two of his own edits.                      |
 | `InboxConflictsKnownToServer` | Every conflict in the Conflict Inbox is one Convex holds.                                                                     | Every button in the Conflict Inbox fails, and sync shows a conflict until the device is wiped. |
+| `NoConflictWithOwnRevision`   | The Conflict Inbox never offers this device's own revision as the other device's version.                                     | Keeping this device's version brings the conflict back, with "Diagram unavailable".            |
 | `QuietMeansInSync`            | Once sync has nothing left to do, each Play on this device is the head Convex holds.                                          | The device shows a version the server has replaced, and nothing says so.                       |
 | `RetryReasonShown`            | While a mutation waits on its retry, the snapshot carries the reason Convex gave.                                             | The account panel says "syncing" and never says why the save cannot reach the cloud.           |
 | `DrainSettles`                | Once the Coach and his other device stop, the orchestrator stops draining.                                                    | The tab calls `sync:pullAfter` in a loop for as long as it stays open.                         |
@@ -50,21 +51,23 @@ It needs Java 11 or later from `JAVA`, `JAVA_HOME` or the `PATH`. It downloads T
 
 Each config's first line says what TLC must report, and the command exits 0 only when every config reports exactly that:
 
-| Config                               | TLC must report                        | What it is                                                   |
-| ------------------------------------ | -------------------------------------- | ------------------------------------------------------------ |
-| `Sync.cfg`                           | pass                                   | Main, with every assumption below.                           |
-| `FindingOwnEditsConflict.cfg`        | `NoConflictWithSelf` violated          | Main without `EditsWaitForSync`.                             |
-| `FindingPushSkipsChange.cfg`         | `NoChangeSkipped` violated             | Main without `OthersWaitForPush`.                            |
-| `FindingLostAnswerSkipsChange.cfg`   | `QuietMeansInSync` violated            | Main with one push whose answer is lost, `MaxDrops = 1`.     |
-| `FindingCloudHeadRace.cfg`           | `NoEditLost` violated                  | Main without `EditsWaitForSync` and `EditsWaitForCloudHead`. |
-| `FindingApplyRace.cfg`               | `NoEditLost` violated                  | Main without `EditsWaitForApply`.                            |
-| `FindingOpenPlayConflict.cfg`        | `InboxConflictsKnownToServer` violated | Main with Play `p1` open in the editor.                      |
-| `FindingResolveCrash.cfg`            | `QuietMeansInSync` violated            | Main with one crash, `MaxCrashes = 1`.                       |
-| `FindingResolveOverwritesPush.cfg`   | `NoPushedEditLost` violated            | Main without `OthersWaitForResolve`.                         |
-| `FindingResolveAppliesStale.cfg`     | `QuietMeansInSync` violated            | Main without `OthersWaitForResolve`.                         |
-| `FindingRejectedEditOverwritten.cfg` | `NoEditLost` violated                  | Main with edit `a1` rejected by Convex.                      |
-| `FindingRetryForever.cfg`            | `DrainSettles` violated                | Main with edit `a1` rejected by Convex.                      |
-| `FindingRetryReasonLost.cfg`         | `RetryReasonShown` violated            | Main with edit `a1` rejected by Convex.                      |
+| Config                               | TLC must report                        | What it is                                                      |
+| ------------------------------------ | -------------------------------------- | --------------------------------------------------------------- |
+| `Sync.cfg`                           | pass                                   | Main, with every assumption below.                              |
+| `FindingOwnEditsConflict.cfg`        | `NoConflictWithSelf` violated          | Main without `EditsWaitForSync`.                                |
+| `FindingPushSkipsChange.cfg`         | `NoChangeSkipped` violated             | Main without `OthersWaitForPush`.                               |
+| `FindingLostAnswerSkipsChange.cfg`   | `QuietMeansInSync` violated            | Main with one push whose answer is lost, `MaxDrops = 1`.        |
+| `FindingCloudHeadRace.cfg`           | `NoEditLost` violated                  | Main without `EditsWaitForSync` and `EditsWaitForCloudHead`.    |
+| `FindingApplyRace.cfg`               | `NoEditLost` violated                  | Main without `EditsWaitForApply`.                               |
+| `FindingOpenPlayConflict.cfg`        | `InboxConflictsKnownToServer` violated | Main with Play `p1` open in the editor.                         |
+| `OpenPlay.cfg`                       | pass                                   | Main with Play `p1` open, checking `NoConflictWithOwnRevision`. |
+| `BugOwnRevisionConflict.cfg`         | `NoConflictWithOwnRevision` violated   | `OpenPlay.cfg` with `OpenPlayRevision = "always conflicts"`.    |
+| `FindingResolveCrash.cfg`            | `QuietMeansInSync` violated            | Main with one crash, `MaxCrashes = 1`.                          |
+| `FindingResolveOverwritesPush.cfg`   | `NoPushedEditLost` violated            | Main without `OthersWaitForResolve`.                            |
+| `FindingResolveAppliesStale.cfg`     | `QuietMeansInSync` violated            | Main without `OthersWaitForResolve`.                            |
+| `FindingRejectedEditOverwritten.cfg` | `NoEditLost` violated                  | Main with edit `a1` rejected by Convex.                         |
+| `FindingRetryForever.cfg`            | `DrainSettles` violated                | Main with edit `a1` rejected by Convex.                         |
+| `FindingRetryReasonLost.cfg`         | `RetryReasonShown` violated            | Main with edit `a1` rejected by Convex.                         |
 
 Each `Finding*.cfg` checks one property, so TLC stops at the first counterexample. A `Finding*.cfg` that stops failing means the check can no longer catch that bug, or a change fixed it. Find out which before you change its expected line.
 
@@ -114,6 +117,8 @@ After the check matches every expected line on a model that you confirmed descri
 | `ResolveMark`          | `putConflict` with status "resolved", `refreshCounts`, then `queueDrain`.                                                                                                                               |
 | `Finished`             | Nothing left to run. It keeps TLC from reporting the end as a deadlock.                                                                                                                                 |
 
+For the open Play, `ApplyChange` also stands for `getPlay` and `getRevision`. A revision whose document hash matches the stored Play goes on to `ApplyWrite`, and any other opens a conflict.
+
 ## Scope
 
 A pass covers the model within these bounds: two Plays, two edits on this device, two pushes from the other device, and no crash or lost answer. `Sync.cfg` explores 56,490 states.
@@ -156,13 +161,13 @@ A scratch script replayed each one against the real code at 246952c and again at
 
 Sync commit: `d703c75`.
 
-| Check                                                                                                   | Covers                                                                                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NoEditLost`, `FindingCloudHeadRace`, `FindingApplyRace`, `FindingRejectedEditOverwritten`              | `orchestrator.ts`: `applyChange`, `push`. `repository.ts`: `commitPlay`, `setPlayCloudHead`, `applyRemotePlay`, `readSyncMutationBatch`, `scheduleSyncMutationRetry`. `editor-runtime.ts`: `renamePlay`.                |
-| `NoPushedEditLost`, `FindingResolveOverwritesPush`                                                      | `engine.ts`: `applyPlayPut`, `applyResolveConflict`. `convex/sync.ts`: `pushBatch`, `resolveConflict`.                                                                                                                  |
-| `NoChangeSkipped`, `FindingPushSkipsChange`                                                             | `orchestrator.ts`: `pull`, `push`, `writeCursor`. `engine.ts`: `applyPullAfter`, `append`. `convex/lib/store.ts`: `advanceHead`, `listChangesAfter`.                                                                    |
-| `NoConflictWithSelf`, `FindingOwnEditsConflict`                                                         | `repository.ts`: `commitPlay`'s `baseRevisionId`, `setPlayCloudHead`. `engine.ts`: `applyPlayPut`. `orchestrator.ts`: `push`, `resolveConflict`.                                                                        |
-| `InboxConflictsKnownToServer`, `FindingOpenPlayConflict`                                                | `orchestrator.ts`: `applyChange`, `recordConflict`, `resolveConflict`. `engine.ts`: `applyResolveConflict`. `conflict-inbox.tsx`: the resolution buttons. `cloud-session.tsx` and `clerk-session.tsx`: `currentPlayId`. |
-| `QuietMeansInSync`, `FindingLostAnswerSkipsChange`, `FindingResolveCrash`, `FindingResolveAppliesStale` | Everything above, with `orchestrator.ts`: `drain`'s `catch` and `resolveConflict`'s order of calls.                                                                                                                     |
-| `RetryReasonShown`, `FindingRetryReasonLost`                                                            | `orchestrator.ts`: `push`, `setStatus`, `drain`.                                                                                                                                                                        |
-| `DrainSettles`, `FindingRetryForever`                                                                   | `orchestrator.ts`: `drain`, `queueDrain`, `refreshCounts`. `repository.ts`: `counts`, `readSyncMutationBatch`. `engine.ts`: `applyOneMutation`'s receipts.                                                              |
+| Check                                                                                                                       | Covers                                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NoEditLost`, `FindingCloudHeadRace`, `FindingApplyRace`, `FindingRejectedEditOverwritten`                                  | `orchestrator.ts`: `applyChange`, `push`. `repository.ts`: `commitPlay`, `setPlayCloudHead`, `applyRemotePlay`, `readSyncMutationBatch`, `scheduleSyncMutationRetry`. `editor-runtime.ts`: `renamePlay`.                |
+| `NoPushedEditLost`, `FindingResolveOverwritesPush`                                                                          | `engine.ts`: `applyPlayPut`, `applyResolveConflict`. `convex/sync.ts`: `pushBatch`, `resolveConflict`.                                                                                                                  |
+| `NoChangeSkipped`, `FindingPushSkipsChange`                                                                                 | `orchestrator.ts`: `pull`, `push`, `writeCursor`. `engine.ts`: `applyPullAfter`, `append`. `convex/lib/store.ts`: `advanceHead`, `listChangesAfter`.                                                                    |
+| `NoConflictWithSelf`, `FindingOwnEditsConflict`                                                                             | `repository.ts`: `commitPlay`'s `baseRevisionId`, `setPlayCloudHead`. `engine.ts`: `applyPlayPut`. `orchestrator.ts`: `push`, `resolveConflict`.                                                                        |
+| `InboxConflictsKnownToServer`, `FindingOpenPlayConflict`, `NoConflictWithOwnRevision`, `OpenPlay`, `BugOwnRevisionConflict` | `orchestrator.ts`: `applyChange`, `recordConflict`, `resolveConflict`. `engine.ts`: `applyResolveConflict`. `conflict-inbox.tsx`: the resolution buttons. `cloud-session.tsx` and `clerk-session.tsx`: `currentPlayId`. |
+| `QuietMeansInSync`, `FindingLostAnswerSkipsChange`, `FindingResolveCrash`, `FindingResolveAppliesStale`                     | Everything above, with `orchestrator.ts`: `drain`'s `catch` and `resolveConflict`'s order of calls.                                                                                                                     |
+| `RetryReasonShown`, `FindingRetryReasonLost`                                                                                | `orchestrator.ts`: `push`, `setStatus`, `drain`.                                                                                                                                                                        |
+| `DrainSettles`, `FindingRetryForever`                                                                                       | `orchestrator.ts`: `drain`, `queueDrain`, `refreshCounts`. `repository.ts`: `counts`, `readSyncMutationBatch`. `engine.ts`: `applyOneMutation`'s receipts.                                                              |

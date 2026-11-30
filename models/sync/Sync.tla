@@ -40,6 +40,13 @@ CONSTANTS
     NoPlay,
     Rejected,    \* edits whose mutation Convex rejects, such as a Play over MAX_REVISION_BYTES
     OpenPlay,    \* the Play open in the editor, or NoPlay
+    \* What applyChange does with a revision for the open Play when nothing
+    \* is queued for it. "same Play applies" is main: a revision whose
+    \* document hash matches the stored Play is written like any other, and
+    \* only a different Play opens a conflict. "always conflicts" is the code
+    \* before it, which opened a conflict for every such revision, even the
+    \* one the cloud wrote when the Coach kept this device's version.
+    OpenPlayRevision,
     \* Assumptions about timing. Each is TRUE in Sync.cfg, and a
     \* Finding*.cfg shows what main does without it.
     EditsWaitForSync,       \* the Coach edits a Play only when it has no mutation queued and no open conflict
@@ -376,7 +383,10 @@ ApplyChange ==
                    /\ pIdx' = pIdx + 1
                    /\ UNCHANGED <<locDoc, locCloud, locConflicts, dpc, apply>>
               ELSE IF OpenPlay = ch.play
-              THEN \* recordConflict with a new id and no remote Play
+                      /\ ~(OpenPlayRevision = "same Play applies"
+                            /\ srv.doc[ch.rev] = locDoc[ch.play])
+              THEN \* getPlay and getRevision, then recordConflict with a
+                   \* new id and no remote Play
                    /\ locConflicts' = PutConflict(locConflicts,
                          [id |-> LocalCid(ch.rev), play |-> ch.play,
                           localRev |-> locCloud[ch.play], remoteRev |-> ch.rev,
@@ -686,6 +696,11 @@ NoPushedEditLost ==
 \* Convex records a conflict only against another device's revision.
 NoConflictWithSelf ==
     \A s \in srv.conflicts : s.remote \notin EditsA
+
+\* The Conflict Inbox never offers this device's own revision as the other
+\* device's version.
+NoConflictWithOwnRevision ==
+    \A c \in Unresolved : c.remoteRev \notin EditsA
 
 \* Every conflict in the Conflict Inbox is one Convex can resolve.
 InboxConflictsKnownToServer ==

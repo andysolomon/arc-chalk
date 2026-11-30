@@ -1,0 +1,142 @@
+import type { Browser, BrowserContext, Page, Route } from "@playwright/test";
+import {
+  EngineCloudReplica,
+  MemoryReplicaStore,
+  type CloudReplica,
+} from "@chalk/sync";
+
+import { addDefense, selectPlayers } from "./defense-helpers";
+import { expect } from "./fixtures";
+
+/**
+ * Two devices signed in as one Coach, each in its own browser context, and
+ * one cloud between them: the sync engine over a store in memory, answering
+ * the dev server's test cloud (`?cloud=test`) for both. The engine is the
+ * one Convex runs, so a conflict here is the one a Coach would meet.
+ */
+
+export const PLAY = "Stick — Thunder";
+
+export const tabBar = (page: Page) =>
+  page.getByRole("banner", { name: "Tab bar" });
+export const saveState = (page: Page) => tabBar(page).getByRole("status");
+export const inbox = (page: Page) =>
+  page.getByRole("dialog", { name: "Conflict Inbox" });
+
+function sharedCloud(): CloudReplica {
+  let clock = 1_786_000_000_000;
+  return new EngineCloudReplica({
+    store: new MemoryReplicaStore(),
+    coachId: () => "coach_test",
+    now: () => (clock += 60_000),
+  });
+}
+
+function answer(
+  cloud: CloudReplica,
+  call: string,
+  body: Record<string, unknown>,
+): Promise<unknown> {
+  switch (call) {
+    case "pushBatch":
+      return cloud.pushBatch(body as never);
+    case "pullAfter":
+      return cloud.pullAfter(
+        (body.cursor as string | null) ?? null,
+        body.limit as number,
+      );
+    case "getRevision":
+      return cloud.getRevision(body.revisionId as string);
+    case "resolveConflict":
+      return cloud.resolveConflict(body as never);
+    case "readHead":
+      return cloud.readHead().then((cursor) => ({ cursor }));
+    default:
+      return Promise.reject(new Error(`No call named ${call}.`));
+  }
+}
+
+async function connect(context: BrowserContext, cloud: CloudReplica) {
+  await context.addInitScript(() => {
+    try {
+      // Thanksgiving week tints the shell (ADR 0082); pin it off.
+      sessionStorage.setItem("chalk.season", "none");
+    } catch {
+      // Without session storage the season may tint the chrome.
+    }
+  });
+  await context.route("**/__test-cloud/**", async (route: Route) => {
+    const call = new URL(route.request().url()).pathname.split("/").pop();
+    const body = (route.request().postDataJSON() ?? {}) as Record<
+      string,
+      unknown
+    >;
+    try {
+      await route.fulfill({
+        json: (await answer(cloud, call ?? "", body)) ?? null,
+      });
+    } catch (error) {
+      await route.fulfill({ status: 500, body: String(error) });
+    }
+  });
+}
+
+async function openSynced(page: Page) {
+  await page.goto("/?shell=next&seed=starter&cloud=test");
+  await expect(
+    page.getByRole("img", { name: `${PLAY} football play` }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(saveState(page)).toHaveText("Synced", { timeout: 15_000 });
+}
+
+/**
+ * Both devices open the starter Play. The second goes offline; the first
+ * adds a defense and syncs it; the second drops Z's route and comes back
+ * online, so its push meets the first device's and the cloud records a
+ * conflict. Hands back the second device, where the conflict shows.
+ */
+export async function conflictOnSecondDevice(
+  browser: Browser,
+  viewport: { readonly width: number; readonly height: number },
+  device: { readonly isMobile?: boolean; readonly hasTouch?: boolean } = {},
+): Promise<{ first: Page; second: Page; close: () => Promise<void> }> {
+  const cloud = sharedCloud();
+  const contexts = await Promise.all(
+    [0, 1].map(() =>
+      browser.newContext({ viewport, deviceScaleFactor: 1, ...device }),
+    ),
+  );
+  for (const context of contexts) await connect(context, cloud);
+  const [firstContext, secondContext] = contexts as [
+    BrowserContext,
+    BrowserContext,
+  ];
+  const first = await firstContext.newPage();
+  const second = await secondContext.newPage();
+  await openSynced(first);
+  await openSynced(second);
+
+  await secondContext.setOffline(true);
+  await expect(saveState(second)).toHaveText("Offline");
+
+  await addDefense(first);
+  await expect(saveState(first)).toHaveText("Synced", { timeout: 15_000 });
+
+  await selectPlayers(second, ["z"]);
+  await second.keyboard.press("Delete");
+  await expect(second.locator(".status-count")).toHaveText("11P · 4R");
+  await expect(saveState(second)).toHaveText("Offline");
+
+  await secondContext.setOffline(false);
+  return {
+    first,
+    second,
+    close: async () => {
+      await Promise.all(contexts.map((context) => context.close()));
+    },
+  };
+}
+
+export async function settleFonts(page: Page) {
+  await page.evaluate(async () => document.fonts.ready);
+}
