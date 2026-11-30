@@ -4,7 +4,7 @@ Chalk is a football play-design and playbook product for an individual coach. Th
 
 ## Product constraint
 
-`Chalk Play Editor.dc.html` at the repo root is the canonical visual and behavioral specification. The production app is a faithful clone-and-extend reimplementation: preserve every original feature and the established design, fix verified defects, and add production capabilities without redesigning the Coach's workflow. A departure from the original is a product-owner exception.
+The boards in the Paper chrome kit (`docs/design/paper-chrome-overhaul/`) are the canonical design: where each control lives and how each screen looks on a desktop, an iPad and an iPhone. `Chalk Play Editor.dc.html` at the repo root is the canonical list of features. Every feature it has must still exist in the app. A redesign may move a control or merge two into one, but dropping a feature is a product-owner exception.
 
 ## Language
 
@@ -180,6 +180,10 @@ _Avoid_: Hosted video, film library
 What was seen on one snap of film: where each man lined up and how each moved, measured from the ball, before anything is named. It records what happened on that snap, not what was called, so it becomes a Play only when the Coach accepts a draft of it.
 _Avoid_: Recognized play, detected formation, film import
 
+**Present**:
+One Play full-screen, the field and one bar to step through it, with a way back to the editor. The page a Share Link opens is Present without the way back.
+_Avoid_: Slideshow, presentation mode, Focus mode
+
 ### Game plans
 
 **Game Plan**:
@@ -197,3 +201,17 @@ _Avoid_: Folder, category, tag
 **Prepared Revision**:
 The immutable copy **Prepare for game** makes of a Game Plan and every Play it references. A Game Plan's call sheet, wristband and handout print from its Prepared Revision, never from the live library. Later edits flag the plan as behind it.
 _Avoid_: Export, published playbook, sync snapshot, Snapshot
+
+**Game Day reader**:
+The read-only view a coordinator calls Plays from during a game. It shows a Game Plan's Prepared Revision, so it always matches the printed call sheet and wristband; a plan never prepared shows its live version and says so.
+_Avoid_: Game mode, call sheet view, live plan
+
+### Saving and sync
+
+**Saved**:
+An edit stored on the Coach's device. Chalk saves each edit as it is made and has no Save command; a failed write reads "save failed".
+_Avoid_: Synced, backed up, Save (as a command)
+
+**Synced**:
+A Saved edit that has also reached the Coach's cloud copy, so the Coach's other devices load it.
+_Avoid_: Saved, uploaded, backed up
