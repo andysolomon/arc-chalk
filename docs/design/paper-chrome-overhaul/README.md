@@ -1,6 +1,6 @@
 # Chalk: Paper chrome overhaul, design kit
 
-63 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
+68 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
 
 ## Pasting into Paper
 
@@ -94,7 +94,7 @@ No state rests on fill alone. The active tab, segment, tile or row carries a 1 p
 bun docs/design/paper-chrome-overhaul/build-kit.ts
 ```
 
-It writes the 63 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
+It writes the 68 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
 
 The build stops, and writes nothing, when:
 
@@ -117,7 +117,7 @@ The build stops, and writes nothing, when:
 | 05 | 1440×960 | Editor, sidebar on the Field tab, light |
 | 06 | 1440×960 | Editor, sidebar folded to the rail (⇧.), two players selected |
 | 07 | 1440×960 | Playbooks: nine cards, each with its own diagram |
-| 08 | 1440×960 | Game plans |
+| 08 | 1440×960 | Game plans, with a "More" button on each Call and Section and "+ New Section" at the end |
 | 09 | 1440×960 | Settings dialog over the editor |
 | 10 | 834×1194 | iPad upright, player selected, inspector slid over the field |
 | 11 | 390×844 | iPhone editor, Assignments sheet peeking |
@@ -172,6 +172,11 @@ The build stops, and writes nothing, when:
 | 60 | 1440×960 | Playbooks, three Plays picked: a ring on every card, a blue edge on the picked, and "Move to" over the capsule |
 | 61 | 1440×960 | Playbooks, first load: bars where the counts, books and cards will be |
 | 62 | 390×844 | Playbooks on iPhone, two Plays picked, the capsule over the home indicator |
+| 63 | 1440×960 | Game plans, "+ Add calls": the Plays the plan already calls, the Section they go to, and what Add will do |
+| 64 | 1440×960 | Game plans, moving a Call: its grip in the gutter and its menu |
+| 65 | 1440×960 | Game plans, editing a Section: its menu, and "+ New Section" |
+| 66 | 1440×960 | Game plans, a new plan with no Calls |
+| 67 | 1440×960 | Game Day reader on a desktop, with "Up next" beside the field at 1280 px and wider |
 | 68 | 834×1194 | iPad upright, the sidebar open as a drawer over the tab bar and the field |
 
 ## Files
@@ -184,8 +189,9 @@ The build stops, and writes nothing, when:
 | `field.ts` | The field renderer and nine Plays |
 | `screens.ts` | Present, Print & export and its five formats, the Share Link page, sign-in, the Conflict Inbox |
 | `board.ts` | What a board is, the four device sizes, and the iPhone's safe areas |
-| `artboards.ts` | The 63 boards. `PLAYBOOK_PAGES_FROM` numbers boards 57 to 62. |
+| `artboards.ts` | The 68 boards. `PLAYBOOK_PAGES_FROM` numbers boards 57 to 62, and `GAME_PLAN_PAGES_FROM` numbers boards 63 to 67. |
 | `playbook-pages.ts` | Concepts, Formations, the list, picking several Plays, and the first load |
+| `game-plan-pages.ts` | "+ Add calls", a Call's menu, a Section's menu, a plan with no Calls, and the Game Day reader on a desktop |
 | `check.ts` | Scale checks, and contrast measured where each colour sits |
 | `build-kit.ts` | Writes `artboards/`, `tokens.css` and `index.html` |
 | `artboards/` | The built boards, one `.html` each. Also the canvas-mcp workspace. |
@@ -202,7 +208,8 @@ Boards 52 to 56 add the other four print formats to Print & export. Each keeps t
 
 ## Not drawn yet
 
-- Light versions of boards 32 to 62.
+- Light versions of boards 32 to 67.
 - Boards 57 to 61 on an iPad. The app lays them out as board 19 lays out the grid.
+- Boards 64 and 65 on an iPad. On an iPad a Call opens its Play, and Calls and Sections do not move yet.
 - The Share panel on an iPhone, as a sheet from More.
 - The text tool's panel and the formation picker in the new editor.

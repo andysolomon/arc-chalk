@@ -3,7 +3,9 @@
  * (iPad) and 20 (iPhone). A coordinator calls Plays from it during a game,
  * so it reads the plan's Prepared Revision: what it shows matches the
  * printed call sheet and wristband, whatever was edited after "Prepare for
- * game". A plan never prepared shows its live version and says so.
+ * game". A plan never prepared shows its live version and says so. At
+ * 1280 px and wider, board 67 adds "Up next": the next Call drawn small
+ * with its note, and the two after it.
  */
 import {
   planRows,
@@ -33,7 +35,7 @@ import {
 
 import type { ChalkLibrary } from "../../app/editor-runtime";
 import { FieldDiagram } from "../../components/field-diagram";
-import type { GamePlansLayout } from "./page-layout";
+import { useRoomForNext, type GamePlansLayout } from "./page-layout";
 
 interface ReaderCall {
   readonly key: string;
@@ -172,6 +174,92 @@ function CallField({
   );
 }
 
+/** The panel beside the field on a desktop: the next Call, drawn, and the two after it. */
+function UpNext({
+  calls,
+  index,
+  formationName,
+  presentation,
+  onChoose,
+}: {
+  readonly calls: readonly ReaderCall[];
+  readonly index: number;
+  readonly formationName: (call: ReaderCall) => string | undefined;
+  readonly presentation?: Presentation;
+  readonly onChoose: (at: number) => void;
+}) {
+  const next = calls[index + 1];
+  const nextPlay = next?.play;
+  const scene = useMemo(
+    () =>
+      nextPlay
+        ? buildSvgRenderScene(
+            buildRenderScene(
+              nextPlay,
+              presentation ? { presentation } : undefined,
+            ),
+          )
+        : undefined,
+    [nextPlay, presentation],
+  );
+  const after = calls
+    .map((call, at) => ({ call, at }))
+    .slice(index + 2, index + 4);
+  return (
+    <aside aria-label="Up next" className="gdr-next">
+      <div className="gdr-next-block">
+        <div className="gdr-next-head">
+          <span className="gdr-next-title">Up next</span>
+          {next ? (
+            <span className="gdr-next-where">
+              Call {index + 2} of {calls.length}
+            </span>
+          ) : null}
+        </div>
+        {next ? (
+          <>
+            <div className="gdr-next-call">
+              <span className="gp-code">{next.code}</span>
+              <span className="gdr-next-names">
+                <span className="gdr-next-name">{next.name}</span>
+                <span className="gdr-next-sub">
+                  {formationName(next) ?? "No formation"}
+                </span>
+              </span>
+            </div>
+            <div aria-hidden="true" className="gdr-next-field field-wrap">
+              {scene ? <FieldDiagram scene={scene} /> : null}
+            </div>
+            {next.note ? (
+              <div className="gdr-note">
+                <span className="gdr-note-label">Note</span>
+                <span className="gdr-note-text">{next.note}</span>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <span className="gdr-next-sub">This is the last call.</span>
+        )}
+      </div>
+      {after.length > 0 ? (
+        <div className="gdr-next-block" data-kind="after">
+          <span className="gdr-next-label">After that</span>
+          {after.map(({ call, at }) => (
+            <Button
+              className="gdr-list-row"
+              key={call.key}
+              onPress={() => onChoose(at)}
+            >
+              <span className="gdr-list-code">{call.code}</span>
+              <span className="gdr-list-name">{call.name}</span>
+            </Button>
+          ))}
+        </div>
+      ) : null}
+    </aside>
+  );
+}
+
 export function GameDayReader({
   formationOf,
   layout,
@@ -202,6 +290,7 @@ export function GameDayReader({
   readonly revisionNumber?: number;
 }) {
   const prepared = revision !== undefined;
+  const roomForNext = useRoomForNext();
   const live = useLivePlays(library, plan, !prepared);
   const sections = useMemo(
     () =>
@@ -474,6 +563,15 @@ export function GameDayReader({
             empty
           )}
         </main>
+        {layout === "desk" && roomForNext && call ? (
+          <UpNext
+            calls={calls}
+            formationName={formationName}
+            index={index}
+            onChoose={setChosen}
+            {...(presentation ? { presentation } : {})}
+          />
+        ) : null}
       </div>
     </div>
   );

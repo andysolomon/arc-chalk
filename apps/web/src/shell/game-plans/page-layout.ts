@@ -36,3 +36,23 @@ function current(): GamePlansLayout {
 export function useGamePlansLayout(): GamePlansLayout {
   return useSyncExternalStore(subscribe, current);
 }
+
+/** Board 67's desktop width: the reader has room for "Up next" beside the field. */
+const ROOM_FOR_NEXT_QUERY = "(min-width: 1280px)";
+
+function subscribeRoomForNext(listener: () => void): () => void {
+  if (typeof globalThis.matchMedia !== "function") return () => undefined;
+  const query = globalThis.matchMedia(ROOM_FOR_NEXT_QUERY);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
+
+/**
+ * Whether the Game Day reader shows "Up next": at 1280 px and wider, so an
+ * iPad held sideways at 1194 px keeps board 21's two columns.
+ */
+export function useRoomForNext(): boolean {
+  return useSyncExternalStore(subscribeRoomForNext, () =>
+    matches(ROOM_FOR_NEXT_QUERY),
+  );
+}
