@@ -47,6 +47,7 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 - [Defensive calls](./defensive-calls.md) covers the Defenses browser, putting a call on the field, and the coverage depth settings.
 - [Game plans](./game-plans.md) covers building a plan from the library, numbering calls, preparing it, and keeping it across a reload.
 - [Print and export](./print-export.md) covers choosing a source and a format, the preview, and sending to print.
+- [Save and sync state](./save-state.md) covers the new shell's tab bar saying "Saved", "save failed", "Synced", "Sync failed" and "Offline".
 
 ## Not mapped yet
 

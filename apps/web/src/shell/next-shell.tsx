@@ -1,23 +1,74 @@
-import { RegistryProvider } from "@effect/atom-react";
-import type { ComponentProps } from "react";
+import { RegistryProvider, useAtomSet } from "@effect/atom-react";
+import { useMemo, type ComponentProps } from "react";
 
+import type { ChalkRuntime } from "../app/editor-runtime";
 import { ChalkApp } from "../components/chalk-app";
-import { editorAtoms } from "../state/editor-atoms";
+import { connectivityAtom, syncAtom } from "../state/cloud-atoms";
+import { editorAtoms, type EditorAtoms } from "../state/editor-atoms";
 import { NextTabBar } from "./next-tab-bar";
 import "./kit/tokens.css";
 import "./kit/controls.css";
+
+type NextShellProps = Omit<ComponentProps<typeof ChalkApp>, "tabBar">;
 
 /**
  * The redesign's shell (#280). Today's sidebar, field and inspector render
  * inside it under the new tab bar until each one is redrawn.
  */
-export default function NextShell(
-  props: Omit<ComponentProps<typeof ChalkApp>, "tabBar">,
-) {
-  const atoms = editorAtoms(props.runtime.editorStore);
+export default function NextShell(props: NextShellProps) {
   return (
     <RegistryProvider>
-      <ChalkApp {...props} tabBar={<NextTabBar atoms={atoms} />} />
+      <NextShellBody {...props} />
     </RegistryProvider>
+  );
+}
+
+function NextShellBody(props: NextShellProps) {
+  const atoms = editorAtoms(props.runtime.editorStore);
+  const runtime = useEditsThroughAtoms(props.runtime, atoms);
+  return (
+    <ChalkApp
+      {...props}
+      runtime={runtime}
+      tabBar={
+        <NextTabBar
+          atoms={atoms}
+          connectivity={connectivityAtom(props.lifecycle)}
+          sync={syncAtom(props.sync)}
+        />
+      }
+    />
+  );
+}
+
+/**
+ * Today's editor, with every `applyEdit` it makes run as the `applyEdit`
+ * atom. The store's queue still orders and saves each edit; the atom gives
+ * the edit a typed error that the tab bar reads, and the caller still gets
+ * its own edit's outcome.
+ */
+function useEditsThroughAtoms(
+  runtime: ChalkRuntime,
+  atoms: EditorAtoms,
+): ChalkRuntime {
+  const runEdit = useAtomSet(atoms.applyEdit);
+  return useMemo(
+    () => ({
+      ...runtime,
+      editorStore: {
+        ...runtime.editorStore,
+        applyEdit: (build, options) =>
+          new Promise((resolve, reject) => {
+            runEdit({
+              build,
+              ...(options === undefined ? {} : { options }),
+              queued: (outcome) => {
+                outcome.then(resolve, reject);
+              },
+            });
+          }),
+      },
+    }),
+    [runtime, runEdit],
   );
 }

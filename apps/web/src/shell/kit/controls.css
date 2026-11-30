@@ -475,18 +475,37 @@
   font-size: var(--dim-small);
   white-space: nowrap;
 }
-.kit-save .kit-icon {
+.kit-save svg {
+  flex: none;
   width: 12px;
   height: 12px;
-  color: var(--color-status-ready);
+  fill: none;
+  stroke: var(--color-status-ready);
   stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.kit-save[data-phase="error"] {
+/* The cloud and the warning carry more lines than the check, so they draw
+   thinner, as the kit's boards 46 to 48 do. */
+.kit-save:not([data-status="saved"]) svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.45;
+}
+.kit-save[data-status="offline"] svg {
+  stroke: currentColor;
+}
+.kit-save[data-status="save-failed"],
+.kit-save[data-status="sync-failed"] {
   color: var(--color-status-error);
+}
+.kit-save[data-status="save-failed"] svg,
+.kit-save[data-status="sync-failed"] svg {
+  stroke: currentColor;
 }
 /* Under 1024 px "Saved" is a check; every other save state stays in words. */
 @media (max-width: 1023px) {
-  .kit-save[data-phase="saved"] .kit-save-words {
+  .kit-save[data-status="saved"] .kit-save-words {
     position: absolute;
     width: 1px;
     height: 1px;

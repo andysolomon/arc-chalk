@@ -13,6 +13,15 @@ export class SaveFailed extends Data.TaggedError("SaveFailed")<{
 }> {}
 
 /**
+ * Hears the store's own promise for an edit as soon as the edit is queued.
+ * A caller that needs the outcome keeps it even if a newer edit interrupts
+ * the effect that queued this one.
+ */
+export type QueuedEdit = (
+  outcome: Promise<EditorCommitOutcome | undefined>,
+) => void;
+
+/**
  * Today's editor store behind an Effect service. The store, and the save
  * queue inside it, run unchanged: this only mirrors its snapshot into a
  * SubscriptionRef that atoms read, and hands its edits a typed error.
@@ -24,6 +33,7 @@ export class EditorStoreService extends Context.Service<
     readonly applyEdit: (
       build: (document: PlayDocument) => PlayCommand | undefined,
       options?: ApplyCommandOptions,
+      queued?: QueuedEdit,
     ) => Effect.Effect<EditorCommitOutcome | undefined, SaveFailed>;
   }
 >()("chalk/web/services/EditorStoreService") {
@@ -49,10 +59,13 @@ export class EditorStoreService extends Context.Service<
         const applyEdit = Effect.fn("EditorStoreService.applyEdit")(function* (
           build: (document: PlayDocument) => PlayCommand | undefined,
           options?: ApplyCommandOptions,
+          queued?: QueuedEdit,
         ) {
-          const outcome = yield* Effect.promise(() =>
-            store.applyEdit(build, options),
-          );
+          const outcome = yield* Effect.promise(() => {
+            const pending = store.applyEdit(build, options);
+            queued?.(pending);
+            return pending;
+          });
           if (outcome && !outcome.ok) {
             return yield* new SaveFailed({ durationMs: outcome.durationMs });
           }

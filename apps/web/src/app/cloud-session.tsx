@@ -1,4 +1,4 @@
-import type { IdentityPort, SyncOrchestrator } from "@chalk/sync";
+import type { CloudReplica, IdentityPort, SyncOrchestrator } from "@chalk/sync";
 import { createSyncOrchestrator } from "@chalk/sync";
 import { canonicalSha256 } from "@chalk/domain";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -14,16 +14,26 @@ export interface CloudSession {
 
 export function CloudSessionHost({
   runtime,
+  cloud,
   children,
 }: {
   readonly runtime: ChalkRuntime;
+  /** A cloud to sync with in place of none: the specs' test cloud. */
+  readonly cloud?: {
+    readonly identity: IdentityPort;
+    readonly replica: CloudReplica;
+  };
   readonly children: (session: CloudSession) => ReactNode;
 }) {
   const identity = useMemo(
-    () => new BridgedIdentity(false, { status: "unavailable" }),
-    [],
+    () =>
+      cloud?.identity ?? new BridgedIdentity(false, { status: "unavailable" }),
+    [cloud],
   );
-  const replica = useMemo(() => createSignedOutReplica(), []);
+  const replica = useMemo(
+    () => cloud?.replica ?? createSignedOutReplica(),
+    [cloud],
+  );
   const [sync, setSync] = useState<SyncOrchestrator>();
 
   useEffect(() => {
