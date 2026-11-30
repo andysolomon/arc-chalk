@@ -287,6 +287,7 @@ import { GamePlansWorkspace } from "../library/game-plans-workspace";
 import { defaultOutputSpec, type OutputSpec } from "../output/output-spec";
 import { bookDefaultOrder, bookPlaysInOrder } from "../output/book-order";
 import { OutputWorkspace } from "../output/output-workspace";
+import type { PrintExportProps } from "../shell/print/print-export";
 import { usePlaybookLibrary } from "../library/use-playbook-library";
 import { AccountPanel } from "./account-panel";
 import { LifecycleIndicator, LifecycleNotices } from "./lifecycle-notices";
@@ -3169,6 +3170,7 @@ export function ChalkApp({
   lifecycle,
   sync,
   tabBar,
+  printExport,
 }: {
   runtime: ChalkRuntime;
   identity?: IdentityPort;
@@ -3177,6 +3179,8 @@ export function ChalkApp({
   sync?: SyncOrchestrator;
   /** The new shell's tab bar, drawn in place of today's header (#280). */
   tabBar?: ReactNode;
+  /** The new shell's Print & export, drawn in place of today's (#280). */
+  printExport?: (props: PrintExportProps) => ReactNode;
 }) {
   const { editorStore } = runtime;
   const identitySession = useSyncExternalStore(
@@ -7810,6 +7814,19 @@ export function ChalkApp({
         />
       </div>
     );
+  }
+
+  if (activeView === "Print" && printExport) {
+    return printExport({
+      tabBar,
+      currentPlay: editor.document,
+      formations: allFormations,
+      onClose: () => goToView("Editor"),
+      onRan: rememberOutput,
+      ports: outputPorts,
+      presentation,
+      snapshot: playbook.snapshot,
+    });
   }
 
   if (activeView === "Print") {

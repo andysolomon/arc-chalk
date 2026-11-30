@@ -21,7 +21,9 @@ import {
   type DiagramRenderer,
   type HandoutConfig,
 } from "@chalk/exports";
-import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+
+import { expect, test, type Page } from "@playwright/test";
 
 /**
  * Issue #72, as printed rather than as strung together: the handout's cards
@@ -156,6 +158,194 @@ test.describe("book outputs as printed (issue #72)", () => {
     await page.setContent(numbered);
     const pdf = await page.pdf({ preferCSSPageSize: true });
     expect(pdfPages(pdf)).toBe(pageCount(map));
+  });
+});
+
+/**
+ * W-000024 (#298): Print & export in the new shell (`?shell=next`), drawn
+ * from the Paper kit's boards 35 to 37. The paper sits where the field sits
+ * and its Options sit where the inspector sits. The Field sheet saves as a
+ * PDF, and with no Plays chosen the screen says so and saves nothing. The
+ * command palette's "Print preview" opens it. Each size ends on a baseline,
+ * and the export ends on field-sheet.pdf.
+ */
+test.describe("Print & export in the new shell (W-000024)", () => {
+  test.skip(
+    ({ browserName }) => browserName !== "chromium",
+    "The boards' three sizes are drawn in Chromium",
+  );
+
+  /** The baselines are drawn on Linux; CI's runners draw text a little differently. */
+  const CI_RASTERIZATION_DELTA = 0.02;
+
+  async function openPrintExport(page: Page) {
+    await page.addInitScript(() => {
+      if (window !== window.top) return;
+      if (!sessionStorage.getItem("printExport.cleared")) {
+        sessionStorage.setItem("printExport.cleared", "1");
+        window.localStorage.clear();
+        indexedDB.deleteDatabase("chalk-production-beta");
+      }
+      sessionStorage.setItem("chalk.seedStarter", "1");
+      sessionStorage.setItem("chalk.season", "none");
+      // The boards are dark.
+      window.localStorage.setItem("chalk.theme", "dark");
+    });
+    await page.goto("/?shell=next&seed=starter");
+    await expect(
+      page.getByRole("img", { name: "Stick — Thunder football play" }),
+    ).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press("ControlOrMeta+k");
+    await page
+      .getByRole("dialog", { name: "Command palette" })
+      .getByPlaceholder("Type a command — formation, defense, export, clear…")
+      .fill("print preview");
+    await page
+      .getByRole("button", { name: "Print preview", exact: true })
+      .click();
+    const screen = page.getByRole("region", { name: "Print & export" });
+    await expect(screen).toBeVisible();
+    return screen;
+  }
+
+  async function expectBoard(page: Page, name: string) {
+    const screen = page.getByRole("region", { name: "Print & export" });
+    await expect(
+      screen.getByRole("img", { name: "Field sheet" }).locator("img"),
+    ).toHaveJSProperty("complete", true);
+    await page.evaluate(async () => document.fonts.ready);
+    // Geist is not bundled, so the picture pins a font both Linux machines have.
+    await page.addStyleTag({
+      content: `:root, [data-theme] { --font-sans: "Liberation Sans", sans-serif; --font-mono: "Liberation Mono", monospace; }`,
+    });
+    await expect(page).toHaveScreenshot(name, {
+      animations: "disabled",
+      caret: "hide",
+      maxDiffPixelRatio: process.env.CI ? CI_RASTERIZATION_DELTA : 0,
+    });
+  }
+
+  test.describe("at 1440×960, under a mouse", () => {
+    test.use({ viewport: { width: 1440, height: 960 } });
+
+    test("matches board 35: Source and Format, the paper, Options", async ({
+      page,
+    }) => {
+      const screen = await openPrintExport(page);
+      await expect(
+        screen.getByRole("radio", { name: /^Current play/ }),
+      ).toBeChecked();
+      await expect(
+        screen.getByRole("radio", { name: /^Field sheet/ }),
+      ).toBeChecked();
+      await expect(
+        screen.getByRole("region", { name: "What prints" }),
+      ).toContainText("Stick — Thunder · Offense");
+      await expect(page.getByRole("banner", { name: "Tab bar" })).toContainText(
+        "Saved",
+      );
+      await expectBoard(page, "print-export-board-35-1440x960.png");
+    });
+
+    test("the Field sheet exports a PDF", async ({ page }, testInfo) => {
+      const screen = await openPrintExport(page);
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        screen.getByRole("button", { name: "Save as PDF…" }).click(),
+      ]);
+      expect(download.suggestedFilename()).toBe("Stick — Thunder.pdf");
+      const path = testInfo.outputPath("field-sheet.pdf");
+      await download.saveAs(path);
+      await expect(screen.getByRole("status", { name: "Outcome" })).toHaveText(
+        "Saved to your downloads.",
+      );
+
+      const pdf = await readFile(path);
+      const text = pdf.toString("latin1");
+      expect(text.startsWith("%PDF-1.4")).toBe(true);
+      expect(text.trimEnd().endsWith("%%EOF")).toBe(true);
+      expect(pdfPages(pdf)).toBe(1);
+      // Letter on its side, in points, and the sheet drawn over all of it.
+      expect(text).toContain("/MediaBox [0 0 792 612]");
+      expect(text).toMatch(/\/Subtype \/Image \/Width 2200 \/Height 1700/);
+      // The cross-reference table points at each object it names.
+      const start = Number(/startxref\n(\d+)/.exec(text)?.[1]);
+      expect(text.slice(start, start + 4)).toBe("xref");
+      expect(pdf.length).toBeGreaterThan(50_000);
+    });
+
+    test("with no Plays chosen it says so and disables export", async ({
+      page,
+    }, testInfo) => {
+      const screen = await openPrintExport(page);
+      await screen
+        .getByRole("radiogroup", { name: "Source" })
+        .getByText("Selected plays")
+        .click();
+      const picks = screen.getByRole("group", { name: "Plays to pick" });
+      const stick = picks.getByRole("checkbox", {
+        name: "Stick — Thunder",
+        exact: true,
+      });
+      await expect(stick).toBeChecked();
+      await picks.getByText("Stick — Thunder", { exact: true }).click();
+      await expect(stick).not.toBeChecked();
+
+      await expect(screen.getByRole("alert")).toHaveText(
+        "Pick at least one play.",
+      );
+      await expect(
+        screen.getByRole("img", { name: "Field sheet" }),
+      ).toHaveCount(0);
+      for (const name of ["Save as PDF…", /^Print…/, "Open in a new tab"]) {
+        await expect(screen.getByRole("button", { name })).toBeDisabled();
+      }
+      await page.screenshot({
+        animations: "disabled",
+        caret: "hide",
+        path: testInfo.outputPath("print-export-no-plays.png"),
+      });
+    });
+  });
+
+  test.describe("at 834×1194, under a finger", () => {
+    test.use({ viewport: { width: 834, height: 1194 }, hasTouch: true });
+
+    test("matches board 36: the Options panel over the paper", async ({
+      page,
+    }) => {
+      const screen = await openPrintExport(page);
+      const options = screen.getByRole("complementary", { name: "Options" });
+      await expect(
+        options.getByRole("button", { name: "Current play Source" }),
+      ).toBeVisible();
+      await expect(options.getByRole("button", { name: /Back/ })).toHaveCSS(
+        "height",
+        "44px",
+      );
+      await expectBoard(page, "print-export-board-36-834x1194.png");
+    });
+  });
+
+  test.describe("at 390×844, under a finger", () => {
+    test.use({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test("matches board 37: the paper, then a row each for Source and Format", async ({
+      page,
+    }) => {
+      const screen = await openPrintExport(page);
+      await expect(
+        screen.getByRole("button", { name: "Current play Source" }),
+      ).toBeVisible();
+      await expect(page.getByRole("banner", { name: "Tab bar" })).toHaveCount(
+        0,
+      );
+      await expectBoard(page, "print-export-board-37-390x844.png");
+    });
   });
 });
 
