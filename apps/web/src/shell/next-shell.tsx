@@ -9,7 +9,7 @@ import { ConflictInbox } from "./conflict-inbox";
 import { CommandPalette } from "./menus/command-palette";
 import { PrintExport } from "./print/print-export";
 import { NextPresent } from "./present/next-present";
-import { NextSidebar } from "./next-sidebar";
+import { NextRail, NextSidebar } from "./next-sidebar";
 import { NextTabBar, NoPlayOpen } from "./next-tab-bar";
 import { allTabsClosedAtom } from "./open-tabs";
 import { DrawingCapsule } from "./inspector/drawing-capsule";
@@ -104,11 +104,7 @@ function NextShellBody(props: NextShellProps) {
             />
           ),
           sidebar: (parts) => <NextSidebar parts={parts} />,
-          rail: (tools) => (
-            <nav aria-label="Drawing tools" className="tool-rail next-rail">
-              {tools}
-            </nav>
-          ),
+          rail: (parts) => <NextRail parts={parts} />,
           ...(allClosed
             ? { empty: (parts) => <NoPlayOpen parts={parts} /> }
             : {}),

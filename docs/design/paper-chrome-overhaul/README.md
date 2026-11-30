@@ -1,6 +1,6 @@
 # Chalk: Paper chrome overhaul, design kit
 
-62 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
+63 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
 
 ## Pasting into Paper
 
@@ -76,6 +76,7 @@ Every control takes `POINTER` or `TOUCH`, so one definition draws the desktop, i
 - While a Play differs between two devices, "Conflict Inbox (2)" sits before the save state, in amber with the cloud. Under 1024 px it is the cloud alone. It opens the Conflict Inbox: a dialog on a desktop and a full sheet on an iPhone, with both copies of the Play and a button under each that keeps it. Board 49 draws it.
 - The offline notice, a toast, and the playback pill or the drawing capsule stack at the bottom of the field, in that order from the top, and none covers another.
 - The right panel holds only what belongs to the selection.
+- Upright on an iPad the sidebar is a drawer. The rail's first tile opens it, and its close mark or the scrim puts it away. Board 68 draws it open.
 - On an iPhone the bar keeps the menu, the Play's name, Undo, Redo and More. More holds Share, Present, Print & export, Zoom and Account.
 - Share opens one panel: the Share Link first, then Present, Print and the exports. "Versions…" is in the app menu.
 - The iPhone has one sheet, and it never leaves the screen. It moves between four heights, each with a grabber: one row while drawing (board 17), the peek with the players' chips (11), "All 11" at half height (44), and one man's rows at full height (12).
@@ -93,7 +94,7 @@ No state rests on fill alone. The active tab, segment, tile or row carries a 1 p
 bun docs/design/paper-chrome-overhaul/build-kit.ts
 ```
 
-It writes the 62 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
+It writes the 63 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
 
 The build stops, and writes nothing, when:
 
@@ -171,6 +172,7 @@ The build stops, and writes nothing, when:
 | 60 | 1440×960 | Playbooks, three Plays picked: a ring on every card, a blue edge on the picked, and "Move to" over the capsule |
 | 61 | 1440×960 | Playbooks, first load: bars where the counts, books and cards will be |
 | 62 | 390×844 | Playbooks on iPhone, two Plays picked, the capsule over the home indicator |
+| 68 | 834×1194 | iPad upright, the sidebar open as a drawer over the tab bar and the field |
 
 ## Files
 
@@ -182,7 +184,7 @@ The build stops, and writes nothing, when:
 | `field.ts` | The field renderer and nine Plays |
 | `screens.ts` | Present, Print & export and its five formats, the Share Link page, sign-in, the Conflict Inbox |
 | `board.ts` | What a board is, the four device sizes, and the iPhone's safe areas |
-| `artboards.ts` | The 62 boards. `PLAYBOOK_PAGES_FROM` numbers boards 57 to 62. |
+| `artboards.ts` | The 63 boards. `PLAYBOOK_PAGES_FROM` numbers boards 57 to 62. |
 | `playbook-pages.ts` | Concepts, Formations, the list, picking several Plays, and the first load |
 | `check.ts` | Scale checks, and contrast measured where each colour sits |
 | `build-kit.ts` | Writes `artboards/`, `tokens.css` and `index.html` |

@@ -3502,6 +3502,13 @@ export function ChalkApp({
   const inspectorFloats = compact || phoneWorkspace;
   /** The sidebar is a drawer over the field's left edge on the same screens. */
   const sidebarFloats = compact || phoneWorkspace;
+  /**
+   * The new shell draws its own sidebar, rail and panels everywhere but a
+   * phone (#280). Under 1024 px, on an upright iPad, the panel slides over
+   * the field and the sidebar is a drawer (W-000017).
+   */
+  const nextFrame = nextChrome !== undefined && !phoneWorkspace;
+  const nextTablet = nextFrame && compact;
   /** Whether space is down, which turns any drag into a pan. */
   const spaceHeldRef = useRef(false);
   /** A space-drag consumed the key, so keyup must not also play. */
@@ -4282,7 +4289,12 @@ export function ChalkApp({
     if (kind === "label") {
       if (phoneWorkspace) setSheetSnap("full");
       else setInspectorOpen(true);
-    } else if ((kind === "player" || kind === "path") && !inspectorFloats) {
+    } else if (
+      (kind === "player" || kind === "path") &&
+      // The new shell's panel slides over an upright iPad's field for the
+      // man or line picked (board 10), and goes when the Coach taps past it.
+      (!inspectorFloats || nextTablet)
+    ) {
       setInspectorOpen(true);
     } else {
       return;
@@ -5947,7 +5959,7 @@ export function ChalkApp({
   const startVariation = () => {
     askToType("variation-name");
     playbook.startVariation();
-    if (nextChrome && !sidebarFloats) {
+    if (nextFrame) {
       // The new shell names a Variation in the sidebar's Library popover, so
       // "Duplicate this Play" and "Save as variant" open it (W-000016).
       setSidebarOpen(true);
@@ -7261,7 +7273,9 @@ export function ChalkApp({
 
   // The handle that brings the inspector back. Beside the field on a tablet;
   // on a phone it floats in the field's bottom corner, where the canvas is
-  // empty around a fitted field (issue #92).
+  // empty around a fitted field (issue #92). The new shell on an upright
+  // iPad has none, so the field keeps the full width while nothing is
+  // picked (board 15).
   const inspectorStub = (
     <button
       className="inspector-stub"
@@ -7374,11 +7388,8 @@ export function ChalkApp({
 
   /** The play's own men and what each is asked to do (ADR 0058). */
   const roster = useMemo(() => rosterFor(editor.document), [editor.document]);
-  /** The new shell's panels for each selection, on a desktop (W-000015). */
-  const nextPanels =
-    nextChrome !== undefined && !sidebarFloats
-      ? nextChrome.inspector
-      : undefined;
+  /** The new shell's panels for each selection, on a desktop and an iPad (W-000015). */
+  const nextPanels = nextFrame ? nextChrome?.inspector : undefined;
   /**
    * The man whose panel shows: the one picked, or in the new shell the one
    * a line in hand is drawn from, as board 24 keeps his panel open.
@@ -7399,9 +7410,13 @@ export function ChalkApp({
       build: BuildEdit,
       options?: { readonly coalesce?: boolean },
     ): void => {
-      putInspectorAway();
+      // A drag across a well or a slider keeps the panel that it started
+      // in; a pick puts a panel over the field away, as today's drawer does.
       if (options?.coalesce) queueEdit(build, { coalesce: true });
-      else runPanelEdit(build, {});
+      else {
+        putInspectorAway();
+        runPanelEdit(build, {});
+      }
     },
     endGesture: (): void => editorStore.endCoalescing(),
   };
@@ -8739,11 +8754,9 @@ export function ChalkApp({
   );
   /** Folded (⌥3) with the tools out: the rail of tools and sidebar icons. */
   const sidebarFolded = toolsInSidebar && !sidebarOpen && railOpen;
-  /** A desktop in the new shell draws its own sidebar and rail (#280). */
-  const nextDesktop = nextChrome !== undefined && !sidebarFloats;
   const [formationRow, ballRow, shadowRow] = sidebarThisPlay;
   const nextSidebar =
-    nextDesktop && sidebarOpen && formationRow && ballRow && shadowRow ? (
+    nextFrame && sidebarOpen && formationRow && ballRow && shadowRow ? (
       <ChromeSlot
         draw={nextChrome.sidebar}
         parts={{
@@ -8756,6 +8769,7 @@ export function ChalkApp({
           open: sidebarPopover,
           onOpen: setSidebarPopover,
           fold: () => setSidebarOpen(false),
+          drawer: sidebarFloats,
           settings: (tab) => {
             setSidebarPopover(null);
             if (tab) setSettingsTab(tab);
@@ -8885,20 +8899,38 @@ export function ChalkApp({
 
   return (
     <div
-      className={`chalk-shell${phoneWorkspace ? " phone-workspace" : ""}${tabBar || nextChrome ? " next-shell" : ""}${nextDesktop ? " next-desktop" : ""}`}
+      className={`chalk-shell${phoneWorkspace ? " phone-workspace" : ""}${tabBar || nextChrome ? " next-shell" : ""}${nextFrame ? " next-desktop" : ""}`}
     >
       {tabBar ?? header}
-      {nextDesktop && nextChrome.empty ? (
+      {nextFrame && nextChrome.empty ? (
         <ChromeSlot draw={nextChrome.empty} parts={tabBarParts} />
       ) : (
         <div className="workspace">
           {quickTray}
-          {nextDesktop ? (
+          {nextFrame ? (
             <>
+              {nextSidebar && sidebarFloats ? (
+                // Upright on an iPad the sidebar is a drawer over the field
+                // (W-000017); a tap past it puts it away.
+                <button
+                  aria-label="Close the sidebar"
+                  className="sidebar-scrim"
+                  onClick={() => setSidebarOpen(false)}
+                  type="button"
+                />
+              ) : null}
               {nextSidebar}
               {/* Focus mode leaves the field alone (board 26). */}
               {focused ? null : (
-                <ChromeSlot draw={nextChrome.rail} parts={railTools} />
+                <ChromeSlot
+                  draw={nextChrome.rail}
+                  parts={{
+                    tools: railTools,
+                    ...(nextTablet
+                      ? { openSidebar: () => setSidebarOpen(true) }
+                      : {}),
+                  }}
+                />
               )}
             </>
           ) : (
@@ -8981,7 +9013,7 @@ export function ChalkApp({
               data-drawing={interaction.drawing ? "true" : undefined}
               data-tool={activeTool}
             >
-              {nextDesktop && interaction.drawing && nextPanels ? (
+              {nextFrame && interaction.drawing && nextPanels ? (
                 // While a line is in hand the chip says whose (board 24).
                 <div
                   className="next-line-chip"
@@ -8995,7 +9027,7 @@ export function ChalkApp({
                       "him"}
                   </span>
                 </div>
-              ) : nextDesktop && formationStatus ? (
+              ) : nextFrame && formationStatus ? (
                 // The new shell's line chip (board 02): the set on the
                 // field and the count on the line, in the field's corner.
                 <div
@@ -9047,9 +9079,7 @@ export function ChalkApp({
                   </button>
                 </div>
               ) : null}
-              {interaction.drawing &&
-              nextDesktop &&
-              nextChrome.drawingCapsule ? (
+              {interaction.drawing && nextFrame && nextChrome.drawingCapsule ? (
                 <ChromeSlot
                   draw={nextChrome.drawingCapsule}
                   parts={{
@@ -9715,12 +9745,12 @@ export function ChalkApp({
               unit={editor.document.unit}
               unitCalls={unitCallRows}
             />
-          ) : (
+          ) : nextTablet ? null : (
             inspectorStub
           )}
         </div>
       )}
-      {nextDesktop ? null : (
+      {nextFrame ? null : (
         <div className="statusbar">
           <span>{statusHint}</span>
           <div className="status-controls">

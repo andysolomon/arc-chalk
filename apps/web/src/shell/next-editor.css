@@ -2,7 +2,9 @@
  * The new shell's editor (#280, W-000014), drawn from the Paper kit's
  * boards 02, 13 and 28: the tab bar's tabs and right end, the sidebar,
  * the tool rail and the field stage. Sizes and colours come from the kit's
- * `tokens.css`.
+ * `tokens.css`. `.next-desktop` marks the editor the new shell draws on a
+ * desktop and on an iPad; under 1024 px its panel and sidebar float over
+ * the field (W-000017, boards 10, 15 and 68).
  */
 
 /* Today's panels take the kit's neutrals inside the new shell, so they sit
@@ -87,6 +89,26 @@
 .next-tab-close:hover {
   background: var(--color-well-hover);
   color: var(--color-ink);
+}
+/* Under a finger only the open Play's tab shows its close mark, and the
+   mark's target is the full 44 px of the tab (board 13). */
+@media (pointer: coarse) {
+  .next-tab:not([aria-current="page"]) .next-tab-close {
+    display: none;
+  }
+  .next-tab[aria-current="page"] {
+    min-width: 120px;
+    padding-right: 0;
+  }
+  .next-tab-close {
+    width: var(--dim-ctl);
+    height: var(--dim-ctl);
+    margin: -1px -1px -1px 0;
+  }
+  .next-tab-close .kit-icon {
+    width: 12px;
+    height: 12px;
+  }
 }
 .next-tab-input {
   width: 180px;
@@ -241,6 +263,21 @@
 }
 .next-sidebar-fold {
   color: var(--color-muted);
+}
+/* Upright on an iPad the sidebar is a drawer the whole height of the glass,
+   over the tab bar, the rail and the field, with the scrim behind it
+   (board 68). */
+.next-sidebar[data-drawer] {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 15;
+  max-width: 88vw;
+  box-shadow: var(--shadow-popover);
+}
+.next-desktop .sidebar-scrim {
+  background: var(--color-scrim);
 }
 .next-sidebar-switch {
   flex: none;
@@ -516,6 +553,19 @@
   border-left: 1px solid var(--color-border);
   background: var(--color-chrome);
   box-shadow: none;
+}
+/* Under 1024 px it slides over the field, and the field keeps its width
+   (board 10). */
+@media (max-width: 1023px) {
+  .next-desktop .inspector {
+    box-shadow: var(--shadow-popover);
+  }
+  /* The playback pill moves to the middle of the field the panel leaves
+     uncovered. */
+  .next-desktop .workspace:has(> .inspector) .timeline-dock {
+    left: calc((100% - var(--dim-inspector)) / 2);
+    width: min(520px, calc(100% - var(--dim-inspector) - 48px));
+  }
 }
 
 /* Board 28's empty state, where the editor stands with no Play open. */

@@ -445,10 +445,11 @@ const TOOL_ICONS: readonly (readonly [string, Tool | ""])[] = [
   [ICONS.trash, ""],
 ];
 
-/** The vertical rail beside the field. */
-export function toolRail(p: ThemePalette, d: Dims, active: Tool = "select"): string {
+/** The vertical rail beside the field. Upright on an iPad its first tile opens the sidebar's drawer. */
+export function toolRail(p: ThemePalette, d: Dims, active: Tool = "select", sidebarTile = false): string {
   const sep = `<div style="width:18px;height:1px;background:${p.borderStrong};margin:4px 0;"></div>`;
-  const items = TOOL_ICONS.map(([icon, id]) => (icon === "|" ? sep : tile(p, d, icon, id === active))).join("");
+  const lead = sidebarTile ? `${tile(p, d, ICONS.sidebar)}${sep}` : "";
+  const items = lead + TOOL_ICONS.map(([icon, id]) => (icon === "|" ? sep : tile(p, d, icon, id === active))).join("");
   return `<div style="width:${d.rail}px;flex-shrink:0;background:${p.chromeAlt};border-right:1px solid ${p.border};${COL}align-items:center;padding:${d.touch ? 4 : 6}px 0;gap:4px;box-sizing:border-box;">${items}</div>`;
 }
 
