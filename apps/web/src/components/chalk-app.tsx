@@ -3168,12 +3168,15 @@ export function ChalkApp({
   identity = unsignedIdentity,
   lifecycle,
   sync,
+  tabBar,
 }: {
   runtime: ChalkRuntime;
   identity?: IdentityPort;
   /** The installed shell's offline, update, and install states. */
   lifecycle?: AppLifecycle;
   sync?: SyncOrchestrator;
+  /** The new shell's tab bar, drawn in place of today's header (#280). */
+  tabBar?: ReactNode;
 }) {
   const { editorStore } = runtime;
   const identitySession = useSyncExternalStore(
@@ -8591,8 +8594,10 @@ export function ChalkApp({
   );
 
   return (
-    <div className={`chalk-shell${phoneWorkspace ? " phone-workspace" : ""}`}>
-      {header}
+    <div
+      className={`chalk-shell${phoneWorkspace ? " phone-workspace" : ""}${tabBar ? " next-shell" : ""}`}
+    >
+      {tabBar ?? header}
       <div className="workspace">
         {quickTray}
         {sidebarOpen && sidebarFloats ? (
