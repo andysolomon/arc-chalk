@@ -8,6 +8,7 @@ import {
   Popover,
 } from "react-aria-components";
 
+import { followTheme } from "../../app/theme";
 import { FieldDiagram } from "../../components/field-diagram";
 import {
   useAttachmentUrl,
@@ -45,7 +46,7 @@ export default function NextSharePage({
   readonly openShare: OpenShare;
 }) {
   const [state, setIndex] = useShareSession(openShare);
-  useDarkField();
+  useDeviceTheme();
 
   if (state.phase === "loading") {
     return (
@@ -101,17 +102,12 @@ const STOP_LOOK: Record<
   "missing-secret": { icon: "link", tone: "plain" },
 };
 
-/** The field and its ground draw dark, as the boards do. */
-function useDarkField() {
-  useEffect(() => {
-    const root = document.documentElement;
-    const before = root.getAttribute("data-theme");
-    root.setAttribute("data-theme", "dark");
-    return () => {
-      if (before === null) root.removeAttribute("data-theme");
-      else root.setAttribute("data-theme", before);
-    };
-  }, []);
+/**
+ * The page takes the device's theme, light or dark, as the editor does:
+ * boards 38 to 40 draw it dark and boards 76 to 78 draw it light.
+ */
+function useDeviceTheme() {
+  useEffect(() => followTheme(), []);
 }
 
 const PHONE = "(max-width: 667px)";

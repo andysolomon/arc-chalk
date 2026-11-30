@@ -163,7 +163,7 @@ test.describe("book outputs as printed (issue #72)", () => {
 
 /**
  * W-000024 (#298): Print & export in the new shell (`?shell=next`), drawn
- * from the Paper kit's boards 35 to 37. The paper sits where the field sits
+ * from the Paper kit's boards 35 to 37, and in light from boards 73 to 75. The paper sits where the field sits
  * and its Options sit where the inspector sits. The Field sheet saves as a
  * PDF, and with no Plays chosen the screen says so and saves nothing. The
  * command palette's "Print preview" opens it. Each size ends on a baseline,
@@ -178,8 +178,13 @@ test.describe("Print & export in the new shell (W-000024)", () => {
   /** The baselines are drawn on Linux; CI's runners draw text a little differently. */
   const CI_RASTERIZATION_DELTA = 0.02;
 
-  async function openPrintExport(page: Page) {
-    await page.addInitScript(() => {
+  /**
+   * Opens Print & export. Boards 35 to 37 are dark, so the theme is set to
+   * dark. In light, the device's colour scheme decides, as boards 73 to 75
+   * draw it.
+   */
+  async function openPrintExport(page: Page, theme: "dark" | "light" = "dark") {
+    await page.addInitScript((dark) => {
       if (window !== window.top) return;
       if (!sessionStorage.getItem("printExport.cleared")) {
         sessionStorage.setItem("printExport.cleared", "1");
@@ -188,9 +193,8 @@ test.describe("Print & export in the new shell (W-000024)", () => {
       }
       sessionStorage.setItem("chalk.seedStarter", "1");
       sessionStorage.setItem("chalk.season", "none");
-      // The boards are dark.
-      window.localStorage.setItem("chalk.theme", "dark");
-    });
+      if (dark) window.localStorage.setItem("chalk.theme", "dark");
+    }, theme === "dark");
     await page.goto("/?shell=next&seed=starter");
     await expect(
       page.getByRole("img", { name: "Stick — Thunder football play" }),
@@ -244,6 +248,19 @@ test.describe("Print & export in the new shell (W-000024)", () => {
         "Saved",
       );
       await expectBoard(page, "print-export-board-35-1440x960.png");
+    });
+
+    test.describe("in the light theme", () => {
+      test.use({ colorScheme: "light" });
+
+      test("matches board 73, board 35 in light", async ({ page }) => {
+        await openPrintExport(page, "light");
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-theme",
+          "light",
+        );
+        await expectBoard(page, "print-export-board-73-1440x960.png");
+      });
     });
 
     test("the Field sheet exports a PDF", async ({ page }, testInfo) => {
@@ -324,6 +341,19 @@ test.describe("Print & export in the new shell (W-000024)", () => {
       );
       await expectBoard(page, "print-export-board-36-834x1194.png");
     });
+
+    test.describe("in the light theme", () => {
+      test.use({ colorScheme: "light" });
+
+      test("matches board 74, board 36 in light", async ({ page }) => {
+        await openPrintExport(page, "light");
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-theme",
+          "light",
+        );
+        await expectBoard(page, "print-export-board-74-834x1194.png");
+      });
+    });
   });
 
   test.describe("at 390×844, under a finger", () => {
@@ -344,6 +374,19 @@ test.describe("Print & export in the new shell (W-000024)", () => {
         0,
       );
       await expectBoard(page, "print-export-board-37-390x844.png");
+    });
+
+    test.describe("in the light theme", () => {
+      test.use({ colorScheme: "light" });
+
+      test("matches board 75, board 37 in light", async ({ page }) => {
+        await openPrintExport(page, "light");
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-theme",
+          "light",
+        );
+        await expectBoard(page, "print-export-board-75-390x844.png");
+      });
     });
   });
 });

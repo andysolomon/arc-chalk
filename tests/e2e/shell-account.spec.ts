@@ -11,7 +11,8 @@ import { expect, openSettings, test } from "./fixtures";
  * starts signed out and sends the code's two calls to `/__test-cloud/`,
  * where `page.route` answers them.
  *
- * Each test ends on baselines of boards 41, 42 and 43.
+ * Each test ends on baselines of boards 41, 42 and 43, and the light tests
+ * on boards 79, 80 and 81, the same three in light.
  */
 
 const EMAIL = "coach@example.com";
@@ -88,8 +89,14 @@ async function fakeCloud(page: Page) {
   return cloud;
 }
 
-async function openNextShell(page: Page, viewport: ViewportSize, query = "") {
-  await page.emulateMedia({ colorScheme: "dark" });
+/** Boards 41 to 43 are dark. Boards 79 to 81 draw the same states light. */
+async function openNextShell(
+  page: Page,
+  viewport: ViewportSize,
+  query = "",
+  colorScheme: "dark" | "light" = "dark",
+) {
+  await page.emulateMedia({ colorScheme });
   await page.setViewportSize(viewport);
   await page.addInitScript(() => {
     if (window !== window.top) return;
@@ -275,4 +282,93 @@ test("signs in on a phone from the Account page, as a full page", async ({
   );
   await settings.getByRole("button", { name: "Done" }).click();
   await expect(settings).toHaveCount(0);
+});
+
+test.describe("in the light theme", () => {
+  test("matches boards 79 and 81: the email step, a wrong code, signed in, signing out", async ({
+    page,
+  }) => {
+    await fakeCloud(page);
+    await openNextShell(
+      page,
+      { width: 1440, height: 960 },
+      "&cloud=signed-out",
+      "light",
+    );
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    const settings = await openAccount(page);
+    const sync = settings.getByRole("region", { name: "Cloud sync" });
+
+    await emailField(sync).fill(EMAIL);
+    await pinFonts(page);
+    await expect(page).toHaveScreenshot(
+      "account-signed-out-board-79.png",
+      shot,
+    );
+
+    await sync.getByRole("button", { name: "Email me a code" }).click();
+    await codeField(sync).fill(WRONG_CODE);
+    await sync.getByRole("button", { name: "Verify code" }).click();
+    await expect(sync.getByRole("alert")).toHaveText(REFUSED);
+    await codeField(sync).blur();
+    await expect(sync).toHaveScreenshot(
+      "account-wrong-code-board-81.png",
+      shot,
+    );
+
+    await codeField(sync).fill(CODE);
+    await sync.getByRole("button", { name: "Verify code" }).click();
+    await expect(sync).toContainText(
+      `Signed in as ${EMAIL}. Cloud sync is synced.`,
+    );
+    await expect(sync).toHaveScreenshot("account-signed-in-board-81.png", shot);
+
+    await sync.getByRole("button", { name: "Sign out" }).click();
+    await expect(sync.getByRole("group", { name: "Sign out" })).toBeVisible();
+    await expect(sync).toHaveScreenshot(
+      "account-signing-out-board-81.png",
+      shot,
+    );
+  });
+
+  test("matches board 81: cloud sign-in not configured", async ({ page }) => {
+    await openNextShell(page, { width: 1440, height: 960 }, "", "light");
+    const settings = await openAccount(page);
+    const sync = settings.getByRole("region", { name: "Cloud sync" });
+    await expect(sync).toContainText(
+      "Cloud sign-in is not configured. Editing on this device still works.",
+    );
+    await pinFonts(page);
+    await expect(sync).toHaveScreenshot(
+      "account-not-configured-board-81.png",
+      shot,
+    );
+  });
+
+  test("matches board 80: the code step on a phone", async ({ page }) => {
+    await fakeCloud(page);
+    await openNextShell(
+      page,
+      { width: 390, height: 844 },
+      "&cloud=signed-out",
+      "light",
+    );
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("Account");
+    await page.keyboard.press("Enter");
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await expect(settings.getByRole("heading", { level: 2 })).toHaveText(
+      "Account",
+    );
+    await emailField(settings).fill(EMAIL);
+    await settings.getByRole("button", { name: "Email me a code" }).click();
+    await codeField(settings).pressSequentially("4190");
+    await expect(codeField(settings)).toHaveValue("4190");
+
+    await pinFonts(page);
+    await expect(page).toHaveScreenshot(
+      "account-phone-code-board-80.png",
+      shot,
+    );
+  });
 });

@@ -1,3 +1,5 @@
+import type { Page, TestInfo } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
 import {
   dragThumbTo,
@@ -16,10 +18,11 @@ import {
  * kit's board 34 at 390×844. The bar splits in two: playback over the
  * variations and Back. Under a finger the scrubber's handle is a 44 px
  * target, though the dot inside it is 22 px. Ends on
- * shell-present-phone.png, a baseline per project, and on the picture
- * after the drag. The keyboard checks are in shell-present.spec.ts.
+ * shell-present-phone.png and shell-present-phone-light.png, a baseline per
+ * project, and on the picture after the drag. The keyboard checks are in shell-present.spec.ts.
  */
-test.use({ viewport: { width: 390, height: 844 } });
+// Board 34 draws Present dark; board 72, below, draws it light.
+test.use({ viewport: { width: 390, height: 844 }, colorScheme: "dark" });
 
 /** The baseline is drawn on Linux; CI's runners draw text a little differently. */
 const CI_RASTERIZATION_DELTA = 0.02;
@@ -30,9 +33,7 @@ const SCREENSHOT_TIMEOUT = 20_000;
 /** A target under a finger, from the Paper kit's tokens.ts. */
 const TOUCH_TARGET = 44;
 
-test("matches board 34 and gives the handle 44 px under a finger", async ({
-  page,
-}, testInfo) => {
+async function matchesBoard(page: Page, testInfo: TestInfo, name: string) {
   await openNextShell(page);
   await openPresent(page);
   await expect(marks(page)).toHaveCount(4);
@@ -49,7 +50,7 @@ test("matches board 34 and gives the handle 44 px under a finger", async ({
   ).toBeVisible();
 
   await pinFonts(page);
-  await expect(page).toHaveScreenshot("shell-present-phone.png", {
+  await expect(page).toHaveScreenshot(`${name}.png`, {
     animations: "disabled",
     caret: "hide",
     maxDiffPixelRatio: process.env.CI ? CI_RASTERIZATION_DELTA : 0,
@@ -61,7 +62,22 @@ test("matches board 34 and gives the handle 44 px under a finger", async ({
   await dragThumbTo(page, marks(page).nth(1));
   await expect.poll(() => scrubbed(page)).toBe(second);
   await page.screenshot({
-    path: testInfo.outputPath("shell-present-phone-second-break.png"),
+    path: testInfo.outputPath(`${name}-second-break.png`),
     animations: "disabled",
+  });
+}
+
+test("matches board 34 and gives the handle 44 px under a finger", async ({
+  page,
+}, testInfo) => {
+  await matchesBoard(page, testInfo, "shell-present-phone");
+});
+
+test.describe("in the light theme", () => {
+  test.use({ colorScheme: "light" });
+
+  test("matches board 72, board 34 in light", async ({ page }, testInfo) => {
+    await matchesBoard(page, testInfo, "shell-present-phone-light");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   });
 });

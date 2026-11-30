@@ -14,7 +14,9 @@ import { expect, test } from "./fixtures";
  * Runs on `phone-chromium` and `phone-webkit` at 390×844, the boards' size.
  * Ends on the baselines phone-shell-board-11.png, -12, -16, -17, -44, -45
  * and -69, one per project, and on the pictures and `insets.json` each test
- * saves. Every run starts from the Stick starter Playbook in the dark theme.
+ * saves. Every run starts from the Stick starter Playbook in the dark theme,
+ * except the light tests, which end on -82 and -83, boards 44 and 45 in
+ * light.
  */
 test.use({ viewport: { width: 390, height: 844 } });
 test.describe.configure({ timeout: 60_000 });
@@ -37,16 +39,20 @@ const sheet = (page: Page) =>
 const grabber = (page: Page) => page.locator(".next-sheet-grabber");
 const allList = (page: Page) => page.getByRole("list", { name: "All 11" });
 
-async function openEditor(page: Page): Promise<void> {
-  // A clean device, in the dark theme the boards are drawn in, once per test.
-  await page.addInitScript(() => {
+async function openEditor(
+  page: Page,
+  theme: "dark" | "light" = "dark",
+): Promise<void> {
+  // A clean device, once per test. Most boards are drawn dark, so the theme
+  // is set to dark; in light the device's colour scheme decides.
+  await page.addInitScript((dark) => {
     if (window !== window.top) return;
     if (sessionStorage.getItem("phoneShellEditor.cleared")) return;
     sessionStorage.setItem("phoneShellEditor.cleared", "1");
     window.localStorage.clear();
     indexedDB.deleteDatabase("chalk-production-beta");
-    window.localStorage.setItem("chalk.theme", "dark");
-  });
+    if (dark) window.localStorage.setItem("chalk.theme", "dark");
+  }, theme === "dark");
   await page.goto("/?shell=next&seed=starter");
   await expect(
     page.getByRole("img", { name: `${PLAY} football play` }),
@@ -283,6 +289,38 @@ test("holds Share, Present, Print & export, Zoom and Account in More as board 45
 
   await share.getByRole("button", { name: "Done" }).click();
   await expect(share).toHaveCount(0);
+});
+
+test.describe("in the light theme", () => {
+  test.use({ colorScheme: "light" });
+
+  test("draws the sheet at half height as board 82, board 44 in light", async ({
+    page,
+  }) => {
+    await openEditor(page, "light");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await pinFonts(page);
+    await settled(page);
+    const y = await steadyMan(page, "y");
+    await page.touchscreen.tap(y.x, y.y);
+    await expect(
+      sheet(page).getByRole("button", { name: /^Y, / }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await dragGrabber(page, -280);
+    await expect(sheet(page)).toHaveAttribute("data-height", "all");
+    await expect(allList(page).getByRole("listitem")).toHaveCount(11);
+    await boardShot(page, "phone-shell-board-82.png");
+  });
+
+  test("holds More as board 83, board 45 in light", async ({ page }) => {
+    await openEditor(page, "light");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await pinFonts(page);
+    await bar(page).getByRole("button", { name: "More" }).click();
+    const more = page.getByRole("menu", { name: "More" });
+    await expect(more.getByRole("menuitem", { name: "Account" })).toBeVisible();
+    await boardShot(page, "phone-shell-board-83.png");
+  });
 });
 
 test("plays the Play from the control on the field", async ({

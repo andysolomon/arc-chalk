@@ -196,8 +196,6 @@ export function NextPresent(view: PresentView) {
     <div
       aria-label="Present"
       className="next-present"
-      // Present is dark in either theme, as today's is, for a room's screen.
-      data-theme="dark"
       onKeyDown={(event) => {
         // The handle is a range input, so the editor's keys leave it alone;
         // Escape still leaves and Space still plays.

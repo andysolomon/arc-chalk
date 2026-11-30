@@ -1,6 +1,6 @@
 # Chalk: Paper chrome overhaul, design kit
 
-69 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
+83 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
 
 ## Pasting into Paper
 
@@ -94,7 +94,7 @@ No state rests on fill alone. The active tab, segment, tile or row carries a 1 p
 bun docs/design/paper-chrome-overhaul/build-kit.ts
 ```
 
-It writes the 69 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
+It writes the 83 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
 
 The build stops, and writes nothing, when:
 
@@ -179,6 +179,20 @@ The build stops, and writes nothing, when:
 | 67 | 1440×960 | Game Day reader on a desktop, with "Up next" beside the field at 1280 px and wider |
 | 68 | 834×1194 | iPad upright, the sidebar open as a drawer over the tab bar and the field |
 | 69 | 390×844 | iPhone, Share from More: the Share panel as a sheet from the foot of the screen |
+| 70 | 1440×960 | Present, light: board 32 on the light palette |
+| 71 | 1194×834 | Present on iPad, light: board 33 |
+| 72 | 390×844 | Present on iPhone, light: board 34 |
+| 73 | 1440×960 | Print & export, light: board 35 |
+| 74 | 834×1194 | Print & export on iPad, light: board 36 |
+| 75 | 390×844 | Print & export on iPhone, light: board 37 |
+| 76 | 1440×960 | The page a Share Link opens, light: board 38 |
+| 77 | 390×844 | A Share Link on iPhone, light: board 39 |
+| 78 | 1440×960 | Share Link states, light: board 40 |
+| 79 | 1440×960 | Sign-in, light: board 41 |
+| 80 | 390×844 | Sign-in on iPhone, light: board 42 |
+| 81 | 1440×820 | Account states, light: board 43 |
+| 82 | 390×844 | iPhone, the sheet at half height, light: board 44 |
+| 83 | 390×844 | iPhone, More open, light: board 45 |
 
 ## Files
 
@@ -190,7 +204,7 @@ The build stops, and writes nothing, when:
 | `field.ts` | The field renderer and nine Plays |
 | `screens.ts` | Present, Print & export and its five formats, the Share Link page, sign-in, the Conflict Inbox |
 | `board.ts` | What a board is, the four device sizes, and the iPhone's safe areas |
-| `artboards.ts` | The 69 boards. `PLAYBOOK_PAGES_FROM` numbers boards 57 to 62, and `GAME_PLAN_PAGES_FROM` numbers boards 63 to 67. |
+| `artboards.ts` | The 83 boards. `PLAYBOOK_PAGES_FROM` numbers boards 57 to 62, `GAME_PLAN_PAGES_FROM` numbers boards 63 to 67, and `LIGHT_SCREENS_FROM` numbers boards 70 to 83. |
 | `playbook-pages.ts` | Concepts, Formations, the list, picking several Plays, and the first load |
 | `game-plan-pages.ts` | "+ Add calls", a Call's menu, a Section's menu, a plan with no Calls, and the Game Day reader on a desktop |
 | `check.ts` | Scale checks, and contrast measured where each colour sits |
@@ -207,9 +221,11 @@ Their labels are the ones the app shows today.
 
 Boards 52 to 56 add the other four print formats to Print & export. Each keeps the Field sheet's screen: the paper on the desk, Source and Format at the left, and its own Options where the Field sheet's are. Under the chosen source sits what it needs: the plan, its section and which copy prints for a Game plan, and the print order for the full playbook. `PRINT_FORMATS_FROM` in `artboards.ts` numbers them, so a story that adds boards before them changes one constant.
 
+Boards 70 to 83 draw boards 32 to 45 on the light palette, in the same order. Present and the page a Share Link opens take the device's theme, as the editor does. `LIGHT_SCREENS_FROM` in `artboards.ts` numbers them.
+
 ## Not drawn yet
 
-- Light versions of boards 32 to 67.
+- Light versions of boards 46 to 67.
 - Boards 57 to 61 on an iPad. The app lays them out as board 19 lays out the grid.
 - Boards 64 and 65 on an iPad. On an iPad a Call opens its Play, and Calls and Sections do not move yet.
 - The Share panel on an iPhone, as a sheet from More.

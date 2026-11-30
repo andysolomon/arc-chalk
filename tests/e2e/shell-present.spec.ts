@@ -1,3 +1,5 @@
+import type { Page, TestInfo } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
 import {
   clock,
@@ -23,8 +25,9 @@ import {
  * that phase, ArrowRight steps playback by one step, and a Play whose lines
  * run straight has one phase and no marks.
  *
- * Ends on shell-present-board.png, a baseline per project, and on the
- * pictures each test saves. The phone checks, board 34 and the 44 px
+ * Ends on shell-present-board.png and shell-present-board-light.png, from
+ * boards 70 and 71 in light, a baseline per project, and on the pictures
+ * each test saves. The phone checks, board 34 and the 44 px
  * handle are in phone-shell-present.spec.ts.
  */
 
@@ -38,22 +41,41 @@ const SCREENSHOT_TIMEOUT = 20_000;
 // iPad screen needs more than the default 30 s for that on a busy runner.
 test.describe.configure({ timeout: 60_000 });
 
-test("matches the board: the field and one bar", async ({ page }, testInfo) => {
+// Boards 32 and 33 draw Present dark. The light versions are below.
+test.use({ colorScheme: "dark" });
+
+async function matchesBoard(page: Page, testInfo: TestInfo, name: string) {
   await openNextShell(page);
   await openPresent(page);
   await expect(marks(page)).toHaveCount(4);
   await expect(present(page)).toContainText("← → variations");
 
   await pinFonts(page);
-  await expect(page).toHaveScreenshot("shell-present-board.png", {
+  await expect(page).toHaveScreenshot(`${name}.png`, {
     animations: "disabled",
     caret: "hide",
     maxDiffPixelRatio: process.env.CI ? CI_RASTERIZATION_DELTA : 0,
     timeout: SCREENSHOT_TIMEOUT,
   });
   await page.screenshot({
-    path: testInfo.outputPath(`shell-present-${testInfo.project.name}.png`),
+    path: testInfo.outputPath(`${name}-${testInfo.project.name}.png`),
     animations: "disabled",
+  });
+}
+
+test("matches the board: the field and one bar", async ({ page }, testInfo) => {
+  await matchesBoard(page, testInfo, "shell-present-board");
+});
+
+test.describe("in the light theme", () => {
+  test.use({ colorScheme: "light" });
+
+  // Boards 70 (1440×960, chromium) and 71 (1194×834, webkit-ipad).
+  test("matches the light board: the field and one bar", async ({
+    page,
+  }, testInfo) => {
+    await matchesBoard(page, testInfo, "shell-present-board-light");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   });
 });
 

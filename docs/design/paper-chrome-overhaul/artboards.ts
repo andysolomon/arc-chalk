@@ -1125,6 +1125,39 @@ const PLAYBOOK_PAGES_FROM = 57;
 /** The first of the Game Plans pages boards (W-000022). */
 const GAME_PLAN_PAGES_FROM = 63;
 
+/** The first light version of boards 32 to 45 (W-000027). Board 70 is board 32 in light, and so on to 83. */
+const LIGHT_SCREENS_FROM = 70;
+
+type Make = (n: string, slug: string, title: string, sub: string, p: ThemePalette, inner: string) => ArtboardSpec;
+
+/**
+ * Boards 32 to 45 on the light palette, in the same order: Present, Print &
+ * export, the Share Link page and its states, sign-in and Account, and the
+ * iPhone sheet at half height and More.
+ */
+function lightScreenBoards(L: ThemePalette, desktop: Make, ipadL: Make, phone: Make): ArtboardSpec[] {
+  const n = (offset: number) => String(LIGHT_SCREENS_FROM + offset).padStart(2, "0");
+  const P = POINTER;
+  const T = TOUCH;
+  const ipadP: Make = (num, slug, title, sub, p, inner) => board(num, slug, title, sub, p, 834, 1194, inner);
+  return [
+    desktop(n(0), "present-light", "Present (Light)", "Board 32 on the light palette: the field and one bar", L, present(L, "desktop")),
+    ipadL(n(1), "ipad-present-light", "Present on iPad (Light)", "Board 33 on the light palette: the bar at 52 px", L, present(L, "ipadL")),
+    phone(n(2), "phone-present-light", "Present on iPhone (Light)", "Board 34 on the light palette: the timeline over the variations and Back", L, present(L, "phone")),
+    desktop(n(3), "print-export-light", "Print & export (Light)", "Board 35 on the light palette: Source and Format, the paper, Options", L, printExport(L, "desktop")),
+    ipadP(n(4), "ipad-print-export-light", "Print & export on iPad (Light)", "Board 36 on the light palette: the panel over the paper", L, printExport(L, "ipadP")),
+    phone(n(5), "phone-print-export-light", "Print & export on iPhone (Light)", "Board 37 on the light palette: the paper, then the three steps", L, printExport(L, "phone")),
+    desktop(n(6), "shared-link-light", "The page a Share Link opens (Light)", "Board 38 on the light palette: the Play, its timeline and the attachments", L, present(L, "desktop", "share")),
+    phone(n(7), "phone-shared-link-light", "A Share Link on iPhone (Light)", "Board 39 on the light palette", L, present(L, "phone", "share")),
+    board(n(8), "shared-link-states-light", "Share Link states (Light)", "Board 40 on the light palette: opening, revoked, expired, not valid, a cut address, the Share panel", L, 1440, 960, shareStates(L, P)),
+    desktop(n(9), "settings-account-light", "Sign-in: Settings, Account (Light)", "Board 41 on the light palette: an emailed code or a passkey", L, `${editor(L, "desktop", { field: { read: READ } })}${scrim(L, settingsModal(L, { active: "Account", title: "Account", sub: ACCOUNT_SUB, body: accountBody(L, P, "email"), account: "Local" }))}`),
+    phone(n(10), "phone-sign-in-light", "Sign-in on iPhone (Light)", "Board 42 on the light palette: entering the six-digit code", L, phoneAccount(L, T)),
+    board(n(11), "account-states-light", "Account states (Light)", "Board 43 on the light palette: signed out, code sent, signed in, signing out, not configured, offline", L, 1440, 820, accountStates(L, P)),
+    phone(n(12), "phone-all-eleven-light", "iPhone, sheet at half height (Light)", "Board 44 on the light palette: All 11 and a row for every man", L, phoneEditor(L, "half")),
+    phone(n(13), "phone-more-menu-light", "iPhone, More open (Light)", "Board 45 on the light palette: Share, Present, Print, Zoom, Account", L, phoneEditor(L, "more")),
+  ];
+}
+
 export function buildAllArtboards(): readonly ArtboardSpec[] {
   const D = DARK;
   const L = LIGHT;
@@ -1207,6 +1240,7 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
     ...gamePlanPageBoards(GAME_PLAN_PAGES_FROM),
     phone("69", "phone-share-sheet-dark", "iPhone, Share from More (Dark)", "Share in More opens the Share panel as a sheet: the Share Link, then Present, Print and the exports", D, phoneShareSheet(D)),
     ipadP("68", "ipad-sidebar-drawer-dark", "iPad upright, sidebar drawer open (Dark)", "The rail's first tile opens the sidebar as a drawer over the tab bar and the field; its close mark or the scrim puts it away", D, `${editor(D, "ipadP", { inspector: "none", field: { read: READ } })}${scrim(D, sidebar(D, T, { mode: "play", floating: true }), "left")}`),
+    ...lightScreenBoards(L, desktop, ipadL, phone),
   ];
 }
 
