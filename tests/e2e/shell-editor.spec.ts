@@ -499,8 +499,8 @@ test("draws a defender's panel as board 27", async ({ page }, testInfo) => {
   await openEditor(page);
   await tabBar(page).getByRole("button", { name: "New play" }).click();
   await page
-    .getByRole("group", { name: "New play" })
-    .getByRole("button", { name: /^New defensive play/ })
+    .getByRole("menu", { name: "New play" })
+    .getByRole("menuitem", { name: "Defensive Play" })
     .click();
   const defenses = page.getByRole("dialog", { name: "Defenses" });
   await defenses

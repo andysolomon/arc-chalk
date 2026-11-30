@@ -294,7 +294,7 @@
   display: flex;
   gap: 5px;
 }
-.next-button {
+.next-panel-button {
   flex: 1;
   height: var(--dim-ctl);
   margin: 0;
@@ -307,14 +307,14 @@
   font-size: var(--dim-body);
   cursor: default;
 }
-.next-button[data-hovered] {
+.next-panel-button[data-hovered] {
   background: var(--color-well-hover);
   color: var(--color-ink);
 }
-.next-button[data-disabled] {
+.next-panel-button[data-disabled] {
   color: var(--color-faint);
 }
-.next-button[data-tone="danger"] {
+.next-panel-button[data-tone="danger"] {
   color: var(--color-status-error);
 }
 

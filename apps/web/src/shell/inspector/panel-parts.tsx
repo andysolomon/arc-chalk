@@ -259,7 +259,7 @@ export function PlainButton({
 }) {
   return (
     <Button
-      className="next-button"
+      className="next-panel-button"
       data-tone={tone}
       isDisabled={isDisabled}
       onPress={onPress}
