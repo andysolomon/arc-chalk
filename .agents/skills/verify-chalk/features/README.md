@@ -62,3 +62,4 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 ## Not mapped yet
 
 Playback and Present, Playbook pages, versions, appearance settings and the offline shell have specs in `tests/e2e` and no feature file. Add a file here when you first verify a change to one of them.
+- [The iPhone editor in the new shell](./next-iphone.md) covers the bar and More, the drawer with the open Plays, the sheet's four heights and its scroll, the Share sheet, playback on the field, and the safe areas.

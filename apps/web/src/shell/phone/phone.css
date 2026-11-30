@@ -1,0 +1,686 @@
+/*
+ * The new shell's editor on an iPhone (W-000018), drawn from the Paper
+ * kit's boards 11, 12, 16, 17, 44, 45 and 69. Under 668 px the bar keeps
+ * the menu, the Play's name, Undo, Redo and More; the tabs fold into the
+ * drawer; one sheet moves between four heights; playback sits on the
+ * field. Nothing sits in the status bar's 47 px or the home indicator's
+ * 34 px.
+ */
+
+.chalk-shell.next-phone {
+  --next-phone-top: max(env(safe-area-inset-top), var(--spacing-safe-top));
+  --next-phone-bottom: max(
+    env(safe-area-inset-bottom),
+    var(--spacing-safe-bottom)
+  );
+  --next-phone-tray: 52px;
+  box-sizing: border-box;
+  padding-top: var(--next-phone-top);
+  padding-bottom: var(--next-phone-bottom);
+  background: var(--color-chrome-alt);
+}
+
+/* The bar. */
+.next-phone-bar {
+  position: relative;
+  z-index: 10;
+  height: var(--dim-bar);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+  box-sizing: border-box;
+}
+.next-phone-tile {
+  color: var(--color-ink-soft);
+}
+.next-phone-tile[data-disabled] {
+  color: var(--color-faint);
+}
+.next-phone-tile[data-pressed],
+.next-phone-tile[aria-expanded="true"] {
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-control);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.next-phone-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 4px;
+}
+.next-phone-name .kit-tab-dot[data-unit="defense"] {
+  background: var(--color-unit-defense);
+}
+.next-phone-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Saved is a check; the other states keep their words. */
+.next-phone-name .kit-save[data-status="saved"] .kit-save-words {
+  display: none;
+}
+.next-phone-more {
+  min-width: 240px;
+}
+
+/* The field, on its card, between the bar and the sheet. */
+.next-phone .workspace {
+  flex-direction: column;
+}
+.next-phone .editor-stage {
+  position: relative;
+  padding: 8px 8px calc(8px + var(--next-sheet-rest, 125px));
+  background: var(--color-chrome);
+  box-shadow: none;
+}
+.next-phone .field-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-field);
+}
+:root[data-theme="dark"]:not([data-field="paper"])
+  .next-phone
+  .field-wrap
+  :is(.field-diagram, .minimap) {
+  --paper: var(--color-field);
+}
+.next-phone .field-wrap > .minimap {
+  display: none;
+}
+
+/* The tools, in a row above the home indicator, over the sheet's foot. */
+.next-phone .tool-rail {
+  z-index: 9;
+  height: var(--next-phone-tray);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+  box-shadow: none;
+}
+.next-phone .tool-rail > button.active,
+.next-phone .tool-rail > button[aria-pressed="true"],
+.next-phone .tool-rail .rail-pointer > button[aria-pressed="true"] {
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-control);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.next-phone .tool-rail .rail-pointer {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Playback on the field (board 11). */
+.next-phone-playback {
+  position: absolute;
+  bottom: calc(22px + var(--next-sheet-rest, 125px));
+  left: 50%;
+  z-index: 3;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-ink-soft);
+  font-size: var(--dim-small);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+}
+.next-phone-toggle,
+.next-phone-rate {
+  height: var(--dim-ctl);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.next-phone-toggle {
+  width: var(--dim-ctl);
+  border-radius: var(--radius-pill);
+  background: var(--color-well);
+  color: var(--color-ink);
+}
+.next-phone-toggle svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.next-phone-clock {
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--dim-small);
+}
+.next-phone-rule {
+  width: 1px;
+  height: 14px;
+  background: var(--color-border-strong);
+}
+.next-phone-toggle[data-focus-visible],
+.next-phone-rate[data-focus-visible] {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.next-phone .editor-stage .toast {
+  bottom: calc(84px + var(--next-sheet-rest, 125px));
+}
+
+/* The drawer (board 16): Playbooks, Game Plans and the open Plays above
+   the sidebar, inside the safe areas. */
+.next-phone .next-sidebar[data-drawer] {
+  position: fixed;
+  top: var(--next-phone-top);
+  bottom: var(--next-phone-bottom);
+  left: 0;
+  z-index: 15;
+  width: var(--dim-sidebar);
+  max-width: 88vw;
+  box-shadow: var(--shadow-popover);
+}
+.next-phone .sidebar-scrim {
+  z-index: 14;
+  background: var(--color-scrim);
+}
+.next-phone-plays {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 8px 8px;
+  border-bottom: 1px solid var(--color-border);
+  margin: 0 4px 10px;
+}
+.next-phone-nav,
+.next-phone-play-open {
+  min-width: 0;
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  text-align: left;
+}
+.next-phone-nav .nm-icon {
+  width: var(--dim-icon);
+  height: var(--dim-icon);
+  color: var(--color-muted);
+}
+.next-phone-plays-head {
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  padding-left: 8px;
+}
+.next-phone-plays-head .next-sidebar-head {
+  margin: 0;
+}
+.next-phone-plays-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.next-phone-play {
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+}
+.next-phone-play[aria-current="page"] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+}
+.next-phone-play[aria-current="page"] .next-phone-play-open {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.next-phone-play[data-unit="defense"] .kit-tab-dot {
+  background: var(--color-unit-defense);
+}
+.next-phone-play-open {
+  flex: 1;
+}
+.next-phone-play-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * The sheet. Its frame spans from the status bar to the tools; the sheet
+ * inside it is as tall as the frame and slides down to show only its
+ * height, so a drag moves it without laying anything out.
+ */
+.next-sheet-frame {
+  position: fixed;
+  top: var(--next-phone-top);
+  right: 0;
+  bottom: calc(var(--next-phone-bottom) + var(--next-phone-tray));
+  left: 0;
+  z-index: 8;
+  overflow: hidden;
+  pointer-events: none;
+}
+.next-sheet {
+  --next-sheet-spring: linear(
+    0,
+    0.13 3.2%,
+    0.43 8.6%,
+    0.72 15.4%,
+    0.89 22.8%,
+    0.96 30.6%,
+    0.99 40%,
+    1.003 52%,
+    1
+  );
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: var(--color-chrome);
+  box-sizing: border-box;
+  pointer-events: auto;
+  touch-action: none;
+  transition: transform 420ms var(--next-sheet-spring);
+  will-change: transform;
+}
+.next-sheet[data-moving] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .next-sheet {
+    transition: none;
+  }
+}
+.next-sheet[data-height="man"] {
+  border-top: 0;
+  border-radius: 0;
+  background: var(--color-chrome);
+}
+.next-sheet-grabber {
+  height: 14px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.next-sheet-grabber::before {
+  content: "";
+  width: 36px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-edge);
+}
+.next-sheet-head {
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 14px;
+  box-sizing: border-box;
+}
+.next-sheet-title {
+  color: var(--color-ink);
+  font-size: var(--dim-title);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.next-sheet-sub {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-sheet-caret,
+.next-sheet-toggle {
+  color: var(--color-muted);
+}
+.next-sheet-caret {
+  width: var(--dim-ctl);
+  display: grid;
+  place-items: center;
+}
+.next-sheet-caret .kit-icon,
+.next-sheet-toggle:not([data-down]) .kit-icon {
+  transform: rotate(180deg);
+}
+
+/* The peek: a chip for each man with a job. */
+.next-sheet-chips {
+  flex: none;
+  display: flex;
+  gap: 7px;
+  padding: 0 12px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.next-sheet-chips::-webkit-scrollbar {
+  display: none;
+}
+.next-sheet-chip {
+  width: 54px;
+  height: 56px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+  box-sizing: border-box;
+}
+.next-sheet-chip[aria-pressed="true"] {
+  border-color: var(--color-accent-text);
+  background: var(--color-accent-fill);
+}
+.next-sheet-chip-mark {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.next-sheet-chip[aria-pressed="true"] .next-sheet-chip-mark {
+  color: var(--color-accent-text);
+}
+.next-sheet-chip-job {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-sheet-chip[aria-pressed="true"] .next-sheet-chip-job {
+  color: var(--color-ink);
+}
+
+/* "All 11" and one man's rows scroll inside the sheet. The padding at the
+   foot is the part of the sheet below the tools, so the last row comes up
+   into view. */
+.next-sheet-body {
+  min-height: 0;
+  flex: 1;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding-bottom: var(--next-sheet-hidden, 0px);
+  box-sizing: border-box;
+}
+.next-sheet-row {
+  width: 100%;
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  text-align: left;
+  box-sizing: border-box;
+}
+.next-sheet-row[aria-current="true"] {
+  background: var(--color-accent-fill);
+}
+.next-sheet-row-mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1.4px solid var(--color-edge);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  box-sizing: border-box;
+}
+.next-sheet-row[data-job] .next-sheet-row-mark {
+  border-color: var(--color-ink-soft);
+}
+.next-sheet-row[data-job] .next-sheet-row-job {
+  color: var(--color-ink);
+}
+.next-sheet-row[aria-current="true"] .next-sheet-row-mark,
+.next-sheet-man .next-sheet-row-mark {
+  border: 0;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.next-sheet-row-job {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-sheet-row-role {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.next-sheet-row-go {
+  display: grid;
+  color: var(--color-muted);
+}
+.next-sheet-row-go .kit-icon {
+  width: 13px;
+  height: 13px;
+  transform: rotate(180deg);
+}
+
+/* One man's rows (board 12): back to "All 11", who he is, and Done. */
+.next-sheet-man-head {
+  justify-content: space-between;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--color-border);
+}
+.next-sheet-back,
+.next-sheet-done {
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+}
+.next-sheet-back .kit-icon {
+  width: 14px;
+  height: 14px;
+}
+.next-sheet-done {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+.next-sheet-man {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.next-sheet[data-height="man"] .next-sheet-body > .inspector-section,
+.next-sheet[data-height="man"] .next-sheet-body > * {
+  border-radius: 0;
+}
+.next-sheet-root {
+  display: contents;
+}
+.next-sheet-pager {
+  position: fixed;
+  right: 0;
+  bottom: var(--next-phone-bottom);
+  left: 0;
+  z-index: 10;
+  height: var(--next-phone-tray);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+  box-sizing: border-box;
+}
+.next-sheet-page {
+  min-width: 0;
+  height: var(--dim-ctl);
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  white-space: nowrap;
+}
+.next-sheet-page:disabled {
+  visibility: hidden;
+}
+.next-sheet-count {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--dim-small);
+}
+.next-sheet-chip:focus-visible,
+.next-sheet-row:focus-visible,
+.next-sheet-back:focus-visible,
+.next-sheet-done:focus-visible,
+.next-sheet-page:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: -2px;
+}
+
+/* The Share panel as a sheet from More (board 69). */
+.kit-sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  background: var(--color-scrim);
+}
+.kit-sheet {
+  width: 100%;
+  max-height: calc(100% - var(--spacing-safe-top));
+  overflow: auto;
+  padding-bottom: max(env(safe-area-inset-bottom), var(--spacing-safe-bottom));
+  border-top: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+  box-sizing: border-box;
+}
+.kit-sheet-grabber {
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.kit-sheet-grabber::before {
+  content: "";
+  width: 36px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-edge);
+}
+.kit-sheet-head {
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -4px 4px 0;
+}
+.kit-sheet-title {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--dim-title);
+  font-weight: 600;
+}
+.kit-sheet-done {
+  height: var(--dim-ctl);
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 600;
+}
+.kit-sheet-done[data-focus-visible] {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: -2px;
+}
+.nm-share-sheet .nm-share-body {
+  padding: 0 16px 8px;
+  outline: none;
+}
+
+/* One man's rows cover the bar from the status bar down (board 12), and
+   the sheet's own head names him, so the panel's head stands down. */
+.next-sheet-frame:has(> .next-sheet[data-height="man"]) {
+  z-index: 11;
+}
+.next-sheet[data-height="man"] .next-sheet-body .next-head {
+  display: none;
+}
+
+/* A line in hand on a phone (board 17): the capsule at the foot of the
+   field, its chips without the keys a phone has no keyboard for. */
+.next-phone .next-capsule {
+  height: var(--dim-bar);
+  gap: 6px;
+  padding: 0 4px;
+}
+.next-phone .next-capsule-chip {
+  height: var(--dim-ctl);
+  padding: 0 12px;
+}
+.next-phone .next-capsule-keys {
+  display: none;
+}

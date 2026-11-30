@@ -9,6 +9,7 @@ import type { SidebarRowSpec } from "../components/play-sidebar";
 import type { RailParts, SidebarParts } from "./chrome";
 import { SegmentedControl } from "./kit/controls";
 import { ChromeIcon } from "./chrome-icons";
+import { PhoneOpenPlays } from "./phone/phone-bar";
 
 type SidebarPage = "Play" | "Field";
 
@@ -142,6 +143,10 @@ export function NextSidebar({ parts }: { parts: SidebarParts }) {
           <ChromeIcon name={parts.drawer ? "close" : "sidebar"} />
         </Button>
       </div>
+      {parts.openPlays ? (
+        // On an iPhone the tabs fold in here (board 16).
+        <PhoneOpenPlays onDone={parts.fold} parts={parts.openPlays} />
+      ) : null}
       <div className="next-sidebar-switch">
         <SegmentedControl
           label="Sidebar page"
