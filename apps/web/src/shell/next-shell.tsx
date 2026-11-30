@@ -12,6 +12,7 @@ import { NextSidebar } from "./next-sidebar";
 import { NextTabBar, NoPlayOpen } from "./next-tab-bar";
 import { allTabsClosedAtom } from "./open-tabs";
 import { PlaybooksPage } from "./playbooks/playbooks-page";
+import { GamePlansPage } from "./game-plans/game-plans-page";
 import { NextSettings } from "./settings/next-settings";
 import "./kit/tokens.css";
 import "./kit/controls.css";
@@ -25,14 +26,22 @@ type NextShellProps = Omit<
   | "nextChrome"
   | "nextPlaybooks"
   | "initialView"
+  | "nextGamePlans"
 >;
 
-/** `?page=playbooks` opens the new shell on Playbooks (W-000019). */
-function initialView(): "Playbooks" | undefined {
-  return new URLSearchParams(globalThis.location?.search ?? "").get("page") ===
-    "playbooks"
+/**
+ * `?page=playbooks` opens the new shell on Playbooks (W-000019), and
+ * `?page=game-plans` on Game Plans (W-000020).
+ */
+function initialView(): "Playbooks" | "Game Plans" | undefined {
+  const page = new URLSearchParams(globalThis.location?.search ?? "").get(
+    "page",
+  );
+  return page === "playbooks"
     ? "Playbooks"
-    : undefined;
+    : page === "game-plans"
+      ? "Game Plans"
+      : undefined;
 }
 
 /**
@@ -60,6 +69,7 @@ function NextShellBody(props: NextShellProps) {
         {...props}
         initialView={opensOn}
         nextPlaybooks={PlaybooksPage}
+        nextGamePlans={GamePlansPage}
         printExport={(screen) => <PrintExport {...screen} />}
         present={NextPresent}
         // Today's ways in, the status bar and Settings' Account page, open
