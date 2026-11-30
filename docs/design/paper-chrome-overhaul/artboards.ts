@@ -11,6 +11,7 @@ import {
   type Play,
 } from "./field";
 import { DEV, READ, board, phoneFrame, type ArtboardSpec } from "./board";
+import { playbookPageBoards } from "./playbook-pages";
 import { defenderBody, idleBody, multiBody, playerBody, routeBlockBody, routeBody, routeMotionBody } from "./panels";
 import { ACCOUNT_SUB, BINDER_LOOK, CALL_SHEET_LOOK, HANDOUT_LOOK, PHONE_HANDOUT_LOOK, WRISTBAND_LOOK, accountBody, accountStates, conflictInboxDialog, phoneAccount, phoneConflictInbox, present, printExport, sharePanel, shareStates } from "./screens";
 import {
@@ -313,9 +314,9 @@ function phonePlayerSheet(p: ThemePalette): string {
  * Playbooks
  * ------------------------------------------------------------------------ */
 
-const UPDATED = ["2m ago", "1h ago", "Yesterday", "2d ago", "3d ago", "4d ago", "5d ago", "Last week", "Last week"];
+export const UPDATED = ["2m ago", "1h ago", "Yesterday", "2d ago", "3d ago", "4d ago", "5d ago", "Last week", "Last week"];
 
-function playCard(p: ThemePalette, d: Dims, play: Play, updated: string, cardW: number, thumbH: number): string {
+export function playCard(p: ThemePalette, d: Dims, play: Play, updated: string, cardW: number, thumbH: number): string {
   const color = play.unit === "defense" ? p.defense : p.offense;
   const tint = play.unit === "defense" ? p.defenseTint : p.offenseTint;
   return `<div style="width:${cardW}px;flex-shrink:0;border-radius:${R.panel}px;background:${p.chrome};border:1px solid ${p.border};overflow:hidden;${COL}box-sizing:border-box;">
@@ -334,18 +335,18 @@ function playCard(p: ThemePalette, d: Dims, play: Play, updated: string, cardW: 
   </div>`;
 }
 
-function filterChip(p: ThemePalette, d: Dims, label: string): string {
+export function filterChip(p: ThemePalette, d: Dims, label: string): string {
   return `<div style="height:${d.ctl}px;padding:0 ${d.touch ? 12 : 10}px;border-radius:${R.control}px;background:${p.chrome};border:1px solid ${p.border};${ROW}gap:6px;${tx(d.body, p.inkSoft)}white-space:nowrap;flex-shrink:0;box-sizing:border-box;">${label}${svgIcon(ICONS.chevronDown, p.muted, 11)}</div>`;
 }
 
-function searchBox(p: ThemePalette, d: Dims, style: string): string {
+export function searchBox(p: ThemePalette, d: Dims, style: string, placeholder = "Search plays, concepts, tags…"): string {
   return `<div style="${style}height:${d.ctl}px;padding:0 ${d.touch ? 12 : 10}px;border-radius:${R.control}px;background:${p.chrome};border:1px solid ${p.borderStrong};${ROW}gap:8px;box-sizing:border-box;min-width:0;">
     ${svgIcon(ICONS.search, p.muted, d.touch ? 15 : 13)}
-    <span style="${tx(d.body, p.muted)}${CLIP}">Search plays, concepts, tags…</span>
+    <span style="${tx(d.body, p.muted)}${CLIP}">${esc(placeholder)}</span>
   </div>`;
 }
 
-const FILTERS = ["Unit: All", "Type: Any", "Formation: Any", "Sort: Recent"];
+export const FILTERS = ["Unit: All", "Type: Any", "Formation: Any", "Sort: Recent"];
 
 function cardRows(p: ThemePalette, d: Dims, cols: number, cardW: number, thumbH: number, count: number): string {
   let out = "";
@@ -365,6 +366,7 @@ function playbooks(p: ThemePalette, dev: "desktop" | "ipadP" | "phone"): string 
     return `${tabBar(p, d, { layout: "phone", nav: "playbooks", title: "All Plays", titleUnit: "none" })}
       <div style="flex:1;background:${p.desk};padding:12px;${COL}gap:10px;min-height:0;overflow:hidden;box-sizing:border-box;">
         <div style="${ROW}gap:8px;flex-shrink:0;">
+          ${tile(p, d, ICONS.sidebar)}
           ${searchBox(p, d, "flex:1;")}
           ${button(p, d, "+ New", "primary")}
         </div>
@@ -1094,6 +1096,9 @@ function conflictInbox(p: ThemePalette): string {
  * The boards
  * ------------------------------------------------------------------------ */
 
+/** The first of the Playbooks pages boards (W-000021). A merge that adds boards before them changes only this. */
+const PLAYBOOK_PAGES_FROM = 57;
+
 export function buildAllArtboards(): readonly ArtboardSpec[] {
   const D = DARK;
   const L = LIGHT;
@@ -1137,7 +1142,7 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
     ipadP("15", "ipad-editor-idle-dark", "iPad upright, nothing selected (Dark)", "Inspector closed, so the field has the full width", D, editor(D, "ipadP", { inspector: "none", field: { read: READ } })),
     phone("16", "phone-drawer-dark", "iPhone, drawer open (Dark)", "Playbooks, Game Plans and the open Plays, then the Play sidebar", D, phoneEditor(D, "drawer")),
     phone("17", "phone-drawing-route-dark", "iPhone, drawing a route (Dark)", "Two breaks placed, the capsule with Free draw, Done and Cancel; the sheet collapsed to one row", D, phoneEditor(D, "drawing")),
-    phone("18", "phone-playbooks-dark", "Playbooks on iPhone (Dark)", "Search, filters in a row that scrolls, cards in one column", D, playbooks(D, "phone")),
+    phone("18", "phone-playbooks-dark", "Playbooks on iPhone (Dark)", "The library button, search, filters in a row that scrolls, cards in one column", D, playbooks(D, "phone")),
     ipadP("19", "ipad-playbooks-dark", "Playbooks on iPad (Dark)", "Two columns of cards; the library list is a drawer", D, playbooks(D, "ipadP")),
     phone("20", "phone-game-day-reader-dark", "Game Day reader on iPhone (Dark)", "One call, large, with its note and next and previous", D, reader(D, "phone")),
     ipadL("21", "ipad-game-day-reader-dark", "Game Day reader on iPad (Dark)", "The call list beside the field", D, reader(D, "ipadL")),
@@ -1172,6 +1177,7 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
     desktop("50", "editor-route-motion-tab-dark", "Editor, route selected, Motion tab (Dark)", "The same man's motion beside his route: moving or set at the snap, its type, and the way to take it off", D, editor(D, "desktop", { sidebarSel: "Y", field: { selRoute: "Y", read: READ }, body: routeMotionBody(D, P) })),
     desktop("51", "editor-route-block-tab-dark", "Editor, route selected, Block tab (Dark)", "A block beside his route: draw one or pick a call, and the route stays", D, editor(D, "desktop", { sidebarSel: "Y", field: { selRoute: "Y", read: READ }, body: routeBlockBody(D, P) })),
     ...printFormatBoards(D),
+    ...playbookPageBoards(PLAYBOOK_PAGES_FROM),
   ];
 }
 

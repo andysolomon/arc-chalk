@@ -310,6 +310,14 @@ function safeLocalStorage(): Storage | undefined {
   return unlessBrowserRefuses(() => globalThis.localStorage, undefined);
 }
 
+/** What one `movePlaysTo` did: each original and the copy that took its place. */
+export interface PlayMove {
+  readonly playbookId: string;
+  readonly moved: readonly { readonly from: string; readonly to: string }[];
+  /** Concepts the move made in the book the Plays went to. */
+  readonly concepts: readonly string[];
+}
+
 export interface ChalkRuntime {
   readonly editorStore: EditorStore;
   readonly repository: ChalkLocalRepository;
@@ -348,6 +356,21 @@ export interface ChalkRuntime {
   copyPlayTo(playId: string, playbookId: string): Promise<StoredPlay>;
   /** Copies a Play into another book and puts the original in the Trash. */
   movePlayTo(playId: string, playbookId: string): Promise<StoredPlay>;
+  /**
+   * Moves several Plays into one book in one step, the way `movePlayTo`
+   * moves one, and says what it did so `undoPlayMove` can put them back. A
+   * Play already in that book stays where it is.
+   */
+  movePlaysTo(
+    playIds: readonly string[],
+    playbookId: string,
+  ): Promise<PlayMove>;
+  /**
+   * Puts back every Play one `movePlaysTo` moved: the copies go to the
+   * Trash, the originals come out of it, and a Concept the move made in the
+   * other book goes.
+   */
+  undoPlayMove(move: PlayMove): Promise<void>;
   /**
    * Names a Play that is not open in the editor, in whichever book it is
    * kept. The Play in the editor is named through its store, so its undo
@@ -1083,6 +1106,34 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       const copy = await copyPlay(playId, target);
       await repository.movePlayToTrash(playId);
       return copy;
+    },
+    async movePlaysTo(playIds, target) {
+      const before = new Set(
+        (await bookOrThrow(target)).concepts.map(({ id }) => id),
+      );
+      const moved: { from: string; to: string }[] = [];
+      for (const playId of new Set(playIds)) {
+        const stored = await repository.getPlay(playId);
+        if (!stored || stored.deletedAtMs !== undefined) continue;
+        if (stored.playbookId === target) continue;
+        const copy = await copyPlay(playId, target);
+        await repository.movePlayToTrash(playId);
+        moved.push({ from: playId, to: copy.document.id });
+      }
+      const concepts = (await bookOrThrow(target)).concepts
+        .filter(({ id }) => !before.has(id))
+        .map(({ id }) => id);
+      return { playbookId: target, moved, concepts };
+    },
+    async undoPlayMove(move) {
+      for (const { from, to } of move.moved) {
+        await repository.movePlayToTrash(to);
+        await repository.restorePlayFromTrash(from);
+      }
+      for (const conceptId of move.concepts) {
+        await repository.deleteConcept(conceptId);
+      }
+      for (const listener of localEditListeners) listener();
     },
     async renamePlay(playId, name) {
       const stored = await repository.getPlay(playId);

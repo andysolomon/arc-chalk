@@ -282,6 +282,7 @@ import {
   SHELF_SORT_KEY,
   type ChalkRuntime,
   type ChromeState,
+  type PlayMove,
 } from "../app/editor-runtime";
 import { useFieldPreference, useThemePreference } from "../app/theme";
 import {
@@ -8341,6 +8342,35 @@ export function ChalkApp({
       );
     }
     if (NextPlaybooks && !gamePlansPage) {
+      // Several Plays move in one step, and one undo puts them all back
+      // (W-000021). The Play in the editor leaves it as `transferPlay`'s does.
+      const movePlays = async (playIds: readonly string[], target: string) => {
+        if (!canSwitchPlay(editorStore.getSnapshot().localSave.phase)) {
+          return undefined;
+        }
+        const open = editorStore.getSnapshot().document.id;
+        const move = await runtime.movePlaysTo(playIds, target);
+        if (move.moved.some(({ from }) => from === open)) {
+          await takeUpBookPlay();
+        }
+        await playbook.refresh();
+        await refreshShelf();
+        return move;
+      };
+      const undoMove = async (move: PlayMove) => {
+        await runtime.undoPlayMove(move);
+        await playbook.refresh();
+        await refreshShelf();
+      };
+      // Every shelved book's Concepts, read when the Concepts page asks.
+      const loadConcepts = async () =>
+        (
+          await Promise.all(
+            playbookSummaries.map(({ id }) =>
+              runtime.repository.loadPlaybook(id),
+            ),
+          )
+        ).flatMap((book) => book?.concepts ?? []);
       return (
         <>
           <NextPlaybooks
@@ -8349,7 +8379,10 @@ export function ChalkApp({
             deletePrompt={deletePlayPrompt}
             formations={allFormations}
             library={runtime.library}
+            loadConcepts={loadConcepts}
             onDelete={(playId) => playbook.removePlay(playId, true)}
+            onMove={movePlays}
+            onUndoMove={undoMove}
             onNewPlay={startPlay}
             onOpen={openPlay}
             onPrint={() => actions.printPlaybook?.()}

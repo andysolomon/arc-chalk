@@ -55,6 +55,7 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 - [Menus, Share, Zoom and the command palette](./menus.md) covers the new shell's app, New Play, Zoom and Account menus, the Share panel, "Versions…", Focus mode and the palette.
 - [The inspector in the new shell](./next-inspector.md) covers the panels for a man, a line, two men and a defender, the drawing capsule, and undoing a panel edit.
 - [Print & export in the new shell](./next-print-export.md) covers the Field sheet and the four other formats, a Game Plan's Prepared Revision, and saving each format as a PDF.
+- [Playbooks pages in the new shell](./next-playbooks-pages.md) covers Concepts, Formations, the list, moving several Plays in one step with one undo, and the first load.
 
 ## Not mapped yet
 
