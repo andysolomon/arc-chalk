@@ -1,0 +1,80 @@
+/*
+ * The kit's slider (#280, W-000013), from the timeline in the Paper kit's
+ * `screens.ts`. The track is a control tall, so the handle's target is
+ * `--dim-ctl`: 28 px under POINTER and 44 px under TOUCH.
+ */
+:root,
+[data-density="pointer"] {
+  --kit-slider-dot: 14px;
+}
+@media (pointer: coarse) {
+  :root {
+    --kit-slider-dot: 22px;
+  }
+}
+[data-density="touch"] {
+  --kit-slider-dot: 22px;
+}
+
+.kit-slider {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  touch-action: none;
+}
+.kit-slider-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: var(--dim-ctl);
+}
+.kit-slider-rail {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: var(--radius-pill);
+  background: var(--color-active);
+}
+.kit-slider-fill {
+  top: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-text);
+}
+.kit-slider-mark {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  background: var(--color-muted);
+}
+.kit-slider-thumb {
+  top: 50%;
+  width: var(--dim-ctl);
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+}
+.kit-slider-thumb::after {
+  content: "";
+  width: var(--kit-slider-dot);
+  height: var(--kit-slider-dot);
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  box-sizing: border-box;
+}
+.kit-slider-thumb[data-focus-visible]::after {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.kit-slider[data-disabled] .kit-slider-thumb::after {
+  border-color: var(--color-faint);
+  background: var(--color-muted);
+}
