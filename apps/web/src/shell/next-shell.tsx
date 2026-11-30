@@ -6,6 +6,7 @@ import { ChalkApp } from "../components/chalk-app";
 import { connectivityAtom, syncAtom } from "../state/cloud-atoms";
 import { editorAtoms, type EditorAtoms } from "../state/editor-atoms";
 import { NextTabBar } from "./next-tab-bar";
+import { PrintExport } from "./print/print-export";
 import "./kit/tokens.css";
 import "./kit/controls.css";
 
@@ -29,6 +30,7 @@ function NextShellBody(props: NextShellProps) {
   return (
     <ChalkApp
       {...props}
+      printExport={(screen) => <PrintExport {...screen} />}
       runtime={runtime}
       tabBar={
         <NextTabBar

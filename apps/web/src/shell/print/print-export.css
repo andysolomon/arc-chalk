@@ -1,0 +1,620 @@
+/*
+ * Print & export in the new shell (#280, W-000024), from the Paper kit's
+ * boards 35 to 37 (`screens.ts`, `printExport`). Sizes come from the kit's
+ * tokens: `--dim-*` is POINTER under a mouse and TOUCH under a finger.
+ */
+
+.pe {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-desk);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--dim-body);
+}
+.pe h1,
+.pe h2,
+.pe p {
+  margin: 0;
+  font: inherit;
+}
+
+.pe-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* Source and Format, where the Play sidebar sits. */
+.pe-steps {
+  width: var(--dim-sidebar);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-chrome);
+  box-sizing: border-box;
+}
+.pe-panel-head {
+  height: var(--dim-row);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  box-sizing: border-box;
+}
+.pe-options .pe-panel-head {
+  padding: 0 var(--dim-pad);
+  border-bottom: 1px solid var(--color-border);
+}
+.pe-title {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pe .pe-title {
+  font-size: var(--dim-title);
+  font-weight: 600;
+}
+.pe-title .pe-icon {
+  color: var(--color-ink-soft);
+}
+.pe-steps-scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 8px 10px;
+  overflow: auto;
+}
+.pe-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pe .pe-step-head {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  font-weight: 600;
+}
+.pe-rule {
+  width: 100%;
+  height: 1px;
+  margin: 4px 0;
+  border: 0;
+  background: var(--color-border);
+}
+.pe-group-head {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.pe-format-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pe-radio,
+.pe-format {
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--color-ink-soft);
+  box-sizing: border-box;
+  cursor: default;
+}
+.pe-format {
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px 0 20px;
+}
+.pe-radio[data-selected] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.pe-format[data-selected] {
+  border-color: var(--color-accent-text);
+  background: var(--color-accent-fill);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.pe-format[data-disabled] {
+  color: var(--color-muted);
+}
+.pe-radio[data-focus-visible],
+.pe-format[data-focus-visible],
+.pe-check[data-focus-visible] .pe-check-box,
+.pe-button[data-focus-visible],
+.pe-value-row[data-focus-visible] {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.pe-radio-dot {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  box-sizing: border-box;
+}
+.pe-radio[data-selected] .pe-radio-dot {
+  border-color: var(--color-accent-text);
+}
+.pe-radio[data-selected] .pe-radio-dot::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-text);
+}
+.pe-radio-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pe-radio-note {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 400;
+}
+
+/* The plays a selection prints. */
+.pe-picks {
+  max-height: 220px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 8px 2px 30px;
+  overflow: auto;
+}
+.pe-options .pe-picks,
+.pe-phone-options .pe-picks {
+  padding: 0;
+}
+.pe-pick-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A check box: 16 px, blue with a white check when on. */
+.pe-check {
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--color-ink-soft);
+  cursor: default;
+}
+.pe-check-box {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: transparent;
+  box-sizing: border-box;
+}
+.pe-check-box .pe-icon {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2;
+}
+.pe-check[data-selected] .pe-check-box {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* The paper where the field sits. */
+.pe-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--color-desk);
+  container-type: size;
+}
+.pe-chip {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-popover);
+  color: var(--color-ink-soft);
+  font-size: var(--dim-small);
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.pe-chip .pe-icon {
+  width: 12px;
+  height: 12px;
+  color: var(--color-muted);
+}
+/* A Letter page on its side, as large as the stage allows. */
+.pe-paper {
+  width: min(100cqw - 96px, (100cqh - 96px) * 11 / 8.5);
+  aspect-ratio: 11 / 8.5;
+  flex: none;
+  background: #ffffff;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  container-type: inline-size;
+}
+.pe-paper-inner {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: calc(100cqw / 66);
+  padding: calc(100cqw / 22);
+  box-sizing: border-box;
+}
+.pe-paper-head {
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.13);
+  box-sizing: border-box;
+}
+.pe-paper-title {
+  min-width: 0;
+  overflow: hidden;
+  color: #171719;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pe-paper-cat {
+  flex: none;
+  color: #62626b;
+  font-size: var(--text-sm);
+}
+.pe-paper-field {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+}
+@container (max-width: 420px) {
+  .pe-paper-head {
+    height: 28px;
+  }
+  .pe-paper-title {
+    font-size: var(--text-md);
+  }
+  .pe-paper-cat {
+    font-size: var(--text-xs);
+  }
+}
+.pe-caption {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.pe-blocked {
+  max-width: 320px;
+  padding: 0 16px;
+  color: var(--color-ink);
+  font-size: var(--text-md);
+  font-weight: 500;
+  text-align: center;
+}
+
+/* Options and the print buttons, where the inspector sits. */
+.pe-options {
+  width: var(--dim-inspector);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-chrome);
+  box-sizing: border-box;
+  overflow: auto;
+}
+.pe[data-layout="tablet"] .pe-options {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  box-shadow: var(--shadow-popover);
+}
+.pe[data-layout="tablet"] .pe-stage {
+  padding-right: var(--dim-inspector);
+}
+.pe-options-head {
+  height: var(--dim-row);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 var(--dim-pad);
+  border-bottom: 1px solid var(--color-border);
+  box-sizing: border-box;
+}
+.pe .pe-step {
+  font-weight: 600;
+}
+.pe-pill {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-fill);
+  color: var(--color-accent-text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pe-options-section {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--dim-pad);
+  border-bottom: 1px solid var(--color-border);
+}
+.pe-options-section[aria-label="What prints"] {
+  gap: 6px;
+  border-bottom: 0;
+}
+.pe-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pe-section-head > span {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.pe .pe-section-title {
+  font-weight: 500;
+}
+.pe-labelled {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pe-label {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.pe-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--dim-small);
+}
+.pe-summary > span:first-child {
+  flex: none;
+  color: var(--color-muted);
+}
+.pe-summary > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-ink-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pe-spacer {
+  flex: 1;
+  min-height: 0;
+}
+.pe-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--dim-pad);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+}
+.pe-actions-row {
+  display: flex;
+  gap: 8px;
+}
+.pe-note {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.pe-note[data-failed] {
+  color: var(--color-status-error);
+}
+
+/* Buttons: primary, secondary and quiet, as `primitives.ts` draws them. */
+.pe-button {
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 500;
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: default;
+}
+.pe-actions-row .pe-button {
+  flex: 1;
+  min-width: 0;
+}
+.pe-button[data-kind="primary"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.pe-button[data-kind="secondary"] {
+  border-color: var(--color-border-strong);
+  background: var(--color-well);
+}
+.pe-button[data-kind="secondary"][data-hovered] {
+  background: var(--color-well-hover);
+}
+.pe-button[data-disabled] {
+  opacity: 0.45;
+}
+.pe-keys {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--dim-small);
+  font-weight: 400;
+}
+.pe-button[data-kind="primary"] .pe-keys {
+  color: var(--color-on-accent);
+}
+@media (pointer: coarse) {
+  .pe-button {
+    padding: 0 16px;
+  }
+  .pe-keys {
+    display: none;
+  }
+}
+
+/* The iPhone: its own bar, the paper, a row each for Source and Format. */
+.pe[data-layout="phone"] {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.pe-phone-bar {
+  height: var(--dim-bar);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 14px 0 4px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+  box-sizing: border-box;
+}
+.pe-page-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pe-page-title h1 {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.pe-page-title span {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.pe[data-layout="phone"] .pe-stage {
+  height: 336px;
+  flex: none;
+  gap: 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+.pe[data-layout="phone"] .pe-paper {
+  width: calc(100cqw - 32px);
+}
+.pe-value-row {
+  width: 100%;
+  height: var(--dim-row);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  text-align: left;
+  box-sizing: border-box;
+  cursor: default;
+}
+.pe-value-label {
+  flex: 1;
+  font-weight: 500;
+}
+.pe-value {
+  color: var(--color-muted);
+}
+.pe-value-row .pe-icon {
+  width: 13px;
+  height: 13px;
+  color: var(--color-muted);
+}
+.pe-phone-options {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  overflow: auto;
+}
+.pe-phone-options .pe-step {
+  font-weight: 500;
+}
+.pe[data-layout="phone"] .pe-foot {
+  flex-direction: row;
+  padding: 8px 12px 12px;
+}
+.pe[data-layout="phone"] .pe-actions-row {
+  flex: 1;
+}
