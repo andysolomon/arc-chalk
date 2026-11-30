@@ -50,6 +50,7 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 - [Save and sync state](./save-state.md) covers the new shell's tab bar saying "Saved", "save failed", "Synced", "Sync failed" and "Offline".
 - [Share Links](./share-links.md) covers the page a Share Link opens, its states, and the flag that redraws it.
 - [Conflict Inbox](./conflict-inbox.md) covers a Play changed on two devices, the new shell's inbox, and keeping one version.
+- [Playbooks in the new shell](./next-playbooks.md) covers the card grid, its search and filters, the library list, and deleting a Play from its card.
 
 ## Not mapped yet
 

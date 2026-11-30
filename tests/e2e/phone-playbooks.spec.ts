@@ -149,3 +149,98 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+/**
+ * Playbooks in the new shell on an iPhone (#280, W-000019), drawn from the
+ * Paper kit's board 18 at 390×844: search and "+ New" on one row, the
+ * filters in a row that scrolls, and the cards in one column. A card's
+ * menu asks before it deletes the Play.
+ */
+test.describe("phone playbooks in the new shell at 390×844", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+
+  test("matches board 18, and a card's menu asks before it deletes", async ({
+    page,
+  }, testInfo) => {
+    await page.addInitScript(() => {
+      if (window !== window.top) return;
+      if (localStorage.getItem("w19.cleared") !== "1") {
+        localStorage.clear();
+        indexedDB.deleteDatabase("chalk-production-beta");
+        localStorage.setItem("w19.cleared", "1");
+      }
+      localStorage.setItem("chalk.theme", "dark");
+    });
+    await page.goto("/?shell=next&seed=starter&page=playbooks");
+    const main = page.getByRole("main", { name: "Playbooks" });
+    await expect(main).toBeVisible({ timeout: 30_000 });
+    const scroller = main.locator(".pb-scroll");
+    await expect(scroller).toHaveAttribute("data-columns", "1");
+    await expect(scroller).toHaveAttribute("data-count", "8");
+
+    // Search and "+ New" share a row, every control takes a finger.
+    const search = await box(main.locator(".pb-search"));
+    const add = await box(main.getByRole("button", { name: "+ New" }));
+    expect(Math.abs(search.y - add.y)).toBeLessThan(1);
+    expect(search.height).toBeGreaterThanOrEqual(44);
+    expect(add.height).toBeGreaterThanOrEqual(44);
+    // The filters keep one row and scroll inside it.
+    const filters = main.getByRole("group", { name: "Filter plays" });
+    const rows = new Set<number>();
+    for (const chip of await filters.getByRole("button").all()) {
+      rows.add(Math.round((await box(chip)).y));
+    }
+    expect(rows.size).toBe(1);
+    await noRootOverflow(page);
+
+    // Every card in view has its diagram before the picture.
+    const cards = main.locator(".pb-card");
+    const visible = await cards.count();
+    await expect(main.locator(".pb-card-thumb img")).toHaveCount(visible, {
+      timeout: 15_000,
+    });
+    for (const image of await main.locator(".pb-card-thumb img").all()) {
+      await expect
+        .poll(() => image.evaluate((node: HTMLImageElement) => node.complete))
+        .toBe(true);
+    }
+    if (testInfo.project.name === "phone-chromium") {
+      // Geist is not bundled, so the picture pins a font both machines have.
+      await page.addStyleTag({
+        content: `:root, [data-theme] { --font-sans: "Liberation Sans", sans-serif; --font-mono: "Liberation Mono", monospace; }`,
+      });
+      await page.evaluate(async () => document.fonts.ready);
+      await expect(page).toHaveScreenshot("next-phone-playbooks-390x844.png", {
+        animations: "disabled",
+        caret: "hide",
+        // "116 days ago" reads the clock; masked, a rerun draws the same.
+        mask: [page.locator(".pb-card-when")],
+        maxDiffPixelRatio: process.env.CI ? 0.02 : 0,
+      });
+    }
+
+    const card = cards.filter({
+      has: page.getByText("Four Verticals", { exact: true }),
+    });
+    await card
+      .getByRole("button", { name: "Actions for Four Verticals" })
+      .tap();
+    await page.getByRole("menuitem", { name: "Delete…" }).tap();
+    const confirm = page.getByRole("alertdialog", {
+      name: 'Delete "Four Verticals"?',
+    });
+    await expect(confirm).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath("next-phone-playbooks-delete-asks.png"),
+      mask: [page.locator(".pb-card-when")],
+    });
+    await confirm.getByRole("button", { name: "Cancel" }).tap();
+    await expect(confirm).toBeHidden();
+    await expect(card).toHaveCount(1);
+  });
+});
