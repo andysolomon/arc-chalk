@@ -293,6 +293,7 @@ import { OutputWorkspace } from "../output/output-workspace";
 import type { PrintExportProps } from "../shell/print/print-export";
 import { usePlaybookLibrary } from "../library/use-playbook-library";
 import type { PlaybooksPageData } from "../shell/playbooks/playbooks-page";
+import type { GamePlansPageData } from "../shell/game-plans/game-plans-page";
 import { AccountPanel } from "./account-panel";
 import { LifecycleIndicator, LifecycleNotices } from "./lifecycle-notices";
 import { syncStatusLabel } from "./sync-status";
@@ -3209,6 +3210,7 @@ export function ChalkApp({
   nextChrome,
   nextPlaybooks: NextPlaybooks,
   initialView = "Editor",
+  nextGamePlans: NextGamePlans,
 }: {
   runtime: ChalkRuntime;
   identity?: IdentityPort;
@@ -3230,7 +3232,9 @@ export function ChalkApp({
   /** The new shell's Playbooks page, drawn in place of today's (W-000019). */
   nextPlaybooks?: ComponentType<PlaybooksPageData>;
   /** Where this load opens. */
-  initialView?: "Editor" | "Playbooks";
+  initialView?: "Editor" | "Playbooks" | "Game Plans";
+  /** The new shell's Game Plans page, drawn in place of today's (W-000020). */
+  nextGamePlans?: ComponentType<GamePlansPageData>;
 }) {
   const { editorStore } = runtime;
   const hasChrome = nextChrome !== undefined;
@@ -3246,7 +3250,9 @@ export function ChalkApp({
       }),
     sync?.getSnapshot ?? (() => localSyncSnapshot),
   );
-  const [activeView, setActiveView] = useState<View>(initialView);
+  const [activeView, setActiveView] = useState<View>(
+    initialView === "Game Plans" ? "Playbooks" : initialView,
+  );
   const [defenseAdjustmentScope, setDefenseAdjustmentScope] = useState<
     readonly string[] | null
   >(null);
@@ -3261,7 +3267,9 @@ export function ChalkApp({
   const [playbooksPage, setPlaybooksPage] =
     useState<PlaybooksPage>("playbooks");
   /** Inside the open book: its Plays or its Game plans. */
-  const [bookTab, setBookTab] = useState<"plays" | "plans">("plays");
+  const [bookTab, setBookTab] = useState<"plays" | "plans">(
+    initialView === "Game Plans" ? "plans" : "plays",
+  );
   /** The shelf shows the open book's pages until the Coach steps out to the books. */
   const [bookOpen, setBookOpen] = useState(true);
   /** The open book's name is a field on its bar while the Coach renames it. */
@@ -8310,6 +8318,27 @@ export function ChalkApp({
     // still opens today's book page.
     const gamePlansPage =
       playbooksPage === "playbooks" && bookOpen && bookTab === "plans";
+    // The new shell's "Game Plans" draws the plan, its packet and the Game
+    // Day reader (W-000020).
+    if (NextGamePlans && gamePlansPage) {
+      return (
+        <>
+          <NextGamePlans
+            formations={allFormations}
+            library={runtime.library}
+            onOpen={openPlay}
+            playbooks={playbookSummaries}
+            plays={everyPlay}
+            presentation={presentation}
+            render={renderDiagram}
+            snapshot={playbook.snapshot}
+            tabBar={header}
+          />
+          {overlay === "palette" ? paletteOverlay : null}
+          {sharedOverlays}
+        </>
+      );
+    }
     if (NextPlaybooks && !gamePlansPage) {
       return (
         <>

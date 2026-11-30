@@ -51,6 +51,7 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 - [Share Links](./share-links.md) covers the page a Share Link opens, its states, and the flag that redraws it.
 - [Conflict Inbox](./conflict-inbox.md) covers a Play changed on two devices, the new shell's inbox, and keeping one version.
 - [Playbooks in the new shell](./next-playbooks.md) covers the card grid, its search and filters, the library list, and deleting a Play from its card.
+- [Game Plans in the new shell](./next-game-plans.md) covers the plan page, its packet, a plan behind its Prepared Revision, and the Game Day reader.
 
 ## Not mapped yet
 
