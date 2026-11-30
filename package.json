@@ -10,7 +10,8 @@
   ],
   "scripts": {
     "dev": "bun run --cwd apps/web dev",
-    "build": "bun run typecheck && bun run --cwd apps/web build",
+    "build": "bun run build:tokens && bun run typecheck && bun run --cwd apps/web build",
+    "build:tokens": "bun scripts/build-kit-tokens.ts",
     "preview": "bun run --cwd apps/web preview",
     "typecheck": "tsc -b",
     "test": "vitest run",

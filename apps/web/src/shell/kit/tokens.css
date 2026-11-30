@@ -1,0 +1,180 @@
+/*
+ * The new shell's tokens (#280, W-000010), written by
+ * scripts/build-kit-tokens.ts from the Paper kit's
+ * docs/design/paper-chrome-overhaul/tokens.ts. `bun run build` rewrites
+ * this file. Edit tokens.ts, not this file.
+ */
+
+/* The dark theme is the default. */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-desk: #0f0f10;
+  --color-chrome: #181819;
+  --color-chrome-alt: #141415;
+  --color-well: #232326;
+  --color-well-hover: #2b2b2f;
+  --color-active: #303035;
+  --color-popover: #1f1f22;
+  --color-field: #141415;
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-strong: rgba(255, 255, 255, 0.14);
+  --color-edge: #76767e;
+  --color-ink: #ececef;
+  --color-ink-soft: #b8b8bf;
+  --color-muted: #9c9ca4;
+  --color-faint: #56565e;
+  --color-on-accent: #ffffff;
+  --color-accent: #2563eb;
+  --color-accent-text: #60a5fa;
+  --color-accent-fill: rgba(37, 99, 235, 0.22);
+  --color-accent-ring: rgba(96, 165, 250, 0.55);
+  --color-unit-offense: #60a5fa;
+  --color-unit-offense-tint: rgba(96, 165, 250, 0.15);
+  --color-unit-defense: #d982b5;
+  --color-unit-defense-tint: rgba(217, 130, 181, 0.14);
+  --color-status-ready: #4ade80;
+  --color-status-ready-tint: rgba(74, 222, 128, 0.14);
+  --color-status-warn: #f59e0b;
+  --color-status-warn-tint: rgba(245, 158, 11, 0.16);
+  --color-status-error: #f87171;
+  --color-status-error-tint: rgba(248, 113, 113, 0.16);
+  --color-scrim: rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.28);
+  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.5);
+}
+
+/* The light theme: the same names, so a theme switches by swapping this block. */
+
+[data-theme="light"] {
+  color-scheme: light;
+  --color-desk: #e6e7ea;
+  --color-chrome: #f6f6f7;
+  --color-chrome-alt: #efeff1;
+  --color-well: #e9ebef;
+  --color-well-hover: #e0e3e8;
+  --color-active: #ffffff;
+  --color-popover: #ffffff;
+  --color-field: #ffffff;
+  --color-border: rgba(0, 0, 0, 0.08);
+  --color-border-strong: rgba(0, 0, 0, 0.13);
+  --color-edge: #84848c;
+  --color-ink: #171719;
+  --color-ink-soft: #4a4a52;
+  --color-muted: #62626b;
+  --color-faint: #a1a1aa;
+  --color-on-accent: #ffffff;
+  --color-accent: #2563eb;
+  --color-accent-text: #1d4ed8;
+  --color-accent-fill: rgba(37, 99, 235, 0.1);
+  --color-accent-ring: rgba(37, 99, 235, 0.45);
+  --color-unit-offense: #255a96;
+  --color-unit-offense-tint: rgba(46, 107, 176, 0.12);
+  --color-unit-defense: #8a3365;
+  --color-unit-defense-tint: rgba(138, 51, 101, 0.1);
+  --color-status-ready: #1a6b36;
+  --color-status-ready-tint: rgba(31, 122, 62, 0.12);
+  --color-status-warn: #9a4708;
+  --color-status-warn-tint: rgba(180, 83, 9, 0.12);
+  --color-status-error: #c81e1e;
+  --color-status-error-tint: rgba(220, 38, 38, 0.1);
+  --color-scrim: rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.08);
+  --shadow-popover: 0 12px 28px rgba(0, 0, 0, 0.14);
+}
+
+/* Type, radii and the chrome's sizes. */
+
+:root {
+  --font-sans:
+    "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 15px;
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --radius-pill: 999px;
+  --spacing-control: 28px;
+  --spacing-touch: 44px;
+  --spacing-tabbar: 38px;
+  --spacing-tabbar-touch: 52px;
+  --spacing-row: 40px;
+  --spacing-row-touch: 52px;
+  --spacing-rail: 40px;
+  --spacing-rail-touch: 52px;
+  --spacing-sidebar: 244px;
+  --spacing-sidebar-touch: 300px;
+  --spacing-inspector: 276px;
+  --spacing-inspector-touch: 320px;
+  --spacing-safe-top: 47px;
+  --spacing-safe-bottom: 34px;
+  --breakpoint-phone: 668px;
+  --breakpoint-tablet: 1024px;
+}
+
+/* POINTER under a mouse, TOUCH under a finger. A `data-density` attribute picks one for everything inside it. */
+
+:root {
+  --dim-ctl: 28px;
+  --dim-body: 12px;
+  --dim-small: 11px;
+  --dim-title: 13px;
+  --dim-icon: 14px;
+  --dim-row: 40px;
+  --dim-bar: 38px;
+  --dim-pad: 12px;
+  --dim-gap: 6px;
+  --dim-rail: 40px;
+  --dim-sidebar: 244px;
+  --dim-inspector: 276px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --dim-ctl: 44px;
+    --dim-body: 13px;
+    --dim-small: 12px;
+    --dim-title: 15px;
+    --dim-icon: 18px;
+    --dim-row: 52px;
+    --dim-bar: 52px;
+    --dim-pad: 14px;
+    --dim-gap: 8px;
+    --dim-rail: 52px;
+    --dim-sidebar: 300px;
+    --dim-inspector: 320px;
+  }
+}
+
+[data-density="pointer"] {
+  --dim-ctl: 28px;
+  --dim-body: 12px;
+  --dim-small: 11px;
+  --dim-title: 13px;
+  --dim-icon: 14px;
+  --dim-row: 40px;
+  --dim-bar: 38px;
+  --dim-pad: 12px;
+  --dim-gap: 6px;
+  --dim-rail: 40px;
+  --dim-sidebar: 244px;
+  --dim-inspector: 276px;
+}
+
+[data-density="touch"] {
+  --dim-ctl: 44px;
+  --dim-body: 13px;
+  --dim-small: 12px;
+  --dim-title: 15px;
+  --dim-icon: 18px;
+  --dim-row: 52px;
+  --dim-bar: 52px;
+  --dim-pad: 14px;
+  --dim-gap: 8px;
+  --dim-rail: 52px;
+  --dim-sidebar: 300px;
+  --dim-inspector: 320px;
+}

@@ -1,0 +1,224 @@
+/* The control gallery: board 01 of the Paper kit, one column per theme. */
+.gallery {
+  height: 100%;
+  overflow: auto;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+.gallery-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.gallery-columns {
+  min-height: 100%;
+  display: flex;
+}
+.gallery-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px;
+  background: var(--color-desk);
+  color: var(--color-ink);
+  box-sizing: border-box;
+}
+.gallery-rule {
+  width: 1px;
+  flex: none;
+  background: var(--color-border-strong);
+}
+@media (max-width: 1023px) {
+  .gallery-columns {
+    flex-direction: column;
+  }
+  .gallery-rule {
+    width: auto;
+    height: 1px;
+  }
+}
+.gallery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gallery-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gallery-title h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.gallery-title p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.gallery-pill {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-well);
+  color: var(--color-ink-soft);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.gallery-row {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+}
+@media (max-width: 667px) {
+  .gallery-row {
+    flex-direction: column;
+  }
+}
+.gallery-row > * {
+  flex: 1;
+}
+.gallery-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-chrome);
+  box-sizing: border-box;
+}
+.gallery-card-title {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.gallery-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+.gallery-mono {
+  flex: none;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.gallery-swatches {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.gallery-swatch {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.gallery-chip {
+  height: var(--spacing-touch);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  box-sizing: border-box;
+}
+.gallery-swatch-name {
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+.gallery-type {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gallery-type-lg {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.gallery-type-md {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.gallery-type-sm {
+  font-size: var(--text-sm);
+}
+.gallery-type-xs {
+  color: var(--color-ink-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.gallery-divider {
+  height: 1px;
+  margin: 2px 0;
+  background: var(--color-border);
+}
+.gallery-radii {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gallery-radius {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gallery-radius-sample {
+  width: var(--spacing-control);
+  height: var(--spacing-control);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-well);
+  box-sizing: border-box;
+}
+
+/* The device card: a small editor at the device's density. */
+.gallery-frame {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  overflow: auto hidden;
+}
+/* Under 668 px the frame scrolls sideways and keeps a desktop's width. */
+@media (max-width: 667px) {
+  .gallery-frame .kit-tab-bar,
+  .gallery-frame-body {
+    min-width: 780px;
+  }
+}
+.gallery-spacer {
+  flex: 1;
+}
+.gallery-frame-body {
+  min-height: 300px;
+  display: flex;
+  background: var(--color-chrome);
+}
+.gallery-field {
+  flex: 1;
+  min-width: 0;
+  background: var(--color-field);
+}
+.gallery-inspector {
+  width: min(var(--dim-inspector), 55%);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-chrome);
+  overflow: auto;
+}
