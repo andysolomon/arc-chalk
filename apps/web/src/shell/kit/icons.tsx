@@ -30,6 +30,25 @@ const PATHS = {
   cloud: (
     <path d="M4.5 12a2.8 2.8 0 0 1-.3-5.6A3.8 3.8 0 0 1 11.6 6a3 3 0 0 1 .2 6H4.5z" />
   ),
+  back: <path d="M9.5 4L5.5 8l4 4" />,
+  flipH: <path d="M8 2.5v11M3 11l3-6v6H3zM13 11l-3-6v6h3z" />,
+  mirror: <path d="M2.5 8h11M5 3l3 3 3-3M5 13l3-3 3 3" />,
+  reset: (
+    <>
+      <path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2L3.5 6" />
+      <path d="M3.5 3v3h3" />
+    </>
+  ),
+  alignLeft: <path d="M3 2.5v11M5.5 4.5h7v2.5h-7zM5.5 9h4.5v2.5H5.5z" />,
+  alignCenter: <path d="M8 2.5v11M4 4.5h8v2.5H4zM5.5 9h5v2.5h-5z" />,
+  distribute: <path d="M3 3v10M13 3v10M6.5 5h3v6h-3z" />,
+  group: (
+    <>
+      <rect height="4" rx="1" width="4" x="2.5" y="2.5" />
+      <rect height="4" rx="1" width="4" x="9.5" y="9.5" />
+      <path d="M6.5 4.5h3a2 2 0 0 1 2 2v3" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof PATHS;

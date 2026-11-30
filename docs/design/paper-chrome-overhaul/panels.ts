@@ -50,9 +50,11 @@ function quickGrid(
     .map(
       (items) =>
         `<div style="${ROW}gap:${d.touch ? 8 : 5}px;">${items
-          .map(
-            ([label, active]) =>
-              `<div style="flex:1;height:${d.ctl}px;border-radius:${R.control}px;background:${active ? p.accent : p.well};${tx(d.body, active ? p.onAccent : p.inkSoft, active ? 600 : 400)}${ROW}justify-content:center;">${esc(label)}</div>`,
+          .map(([label, active]) =>
+            /* An empty label holds a column open, so a short last row keeps the grid. */
+            label === ""
+              ? `<div style="flex:1;"></div>`
+              : `<div style="flex:1;height:${d.ctl}px;border-radius:${R.control}px;background:${active ? p.accent : p.well};${tx(d.body, active ? p.onAccent : p.inkSoft, active ? 600 : 400)}${ROW}justify-content:center;">${esc(label)}</div>`,
           )
           .join("")}</div>`,
     )
@@ -290,5 +292,106 @@ export function defenderBody(p: ThemePalette, d: Dims): string {
     ${addableRow(p, d, "Picking his man")}
     ${addableRow(p, d, "Alignment and depth", `<div style="${ROW}gap:6px;">${scrubWell(p, d, "Depth", "4.5", "yd")}${scrubWell(p, d, "Shade", "Head up")}</div>`)}
     ${addableRow(p, d, "Appearance")}
+  `;
+}
+
+/** The head of a line's panel with one of its three tabs on (board 04, 50, 51). */
+function lineHead(p: ThemePalette, d: Dims, tab: number): string {
+  return section(
+    p,
+    d,
+    `<div style="${ROW}gap:8px;">
+       ${svgIcon(ICONS.back, p.muted, d.touch ? 16 : 13)}
+       <span style="${tx(d.title, p.ink, 600)}">Y · Stick</span>
+       <div style="margin-left:auto;">${pill("2 breaks", p.accentText, p.accentFill)}</div>
+     </div>
+     ${segmented(p, d, ["Route", "Motion", "Block"], tab)}`,
+    9,
+  );
+}
+
+function note(p: ThemePalette, d: Dims, text: string): string {
+  return `<span style="${tx(d.small, p.muted)}line-height:1.45;">${esc(text)}</span>`;
+}
+
+function lineRow(p: ThemePalette, d: Dims, label: string): string {
+  return `<div style="height:${d.ctl}px;padding:0 ${d.touch ? 12 : 9}px;border-radius:${R.control}px;background:${p.well};${ROW}box-sizing:border-box;flex-shrink:0;">
+    <span style="${tx(d.body, p.ink)}${CLIP}">${esc(label)}</span>
+  </div>`;
+}
+
+function dangerButton(p: ThemePalette, d: Dims, label: string): string {
+  return `<div style="height:${d.ctl}px;border-radius:${R.control}px;background:${p.well};${ROW}justify-content:center;${tx(d.body, p.error)}flex-shrink:0;">${esc(label)}</div>`;
+}
+
+/**
+ * Board 50: the route's Motion tab. What the same man does before the
+ * snap: his motion, whether he is moving or set when the ball is snapped,
+ * its type, and the way to take it off him.
+ */
+export function routeMotionBody(p: ThemePalette, d: Dims): string {
+  return `
+    ${lineHead(p, d, 1)}
+    ${section(
+      p,
+      d,
+      `${sectionTitle(p, d, "Motion")}
+       ${lineRow(p, d, "Jet · moving at the snap")}
+       ${segmented(p, d, ["Moving", "Set"], 0)}`,
+      8,
+    )}
+    ${section(
+      p,
+      d,
+      `${sectionTitle(p, d, "Motion type")}
+       ${quickGrid(p, d, [
+         [
+           ["Jet", true],
+           ["Orbit", false],
+           ["Across", false],
+         ],
+         [
+           ["Return", false],
+           ["Shift", false],
+           ["", false],
+         ],
+       ])}
+       ${dangerButton(p, d, "Take the motion off him")}`,
+    )}
+  `;
+}
+
+/**
+ * Board 51: the route's Block tab. A block sits beside his route, so the
+ * tab offers one without taking the route away: draw it, or pick a call.
+ */
+export function routeBlockBody(p: ThemePalette, d: Dims): string {
+  return `
+    ${lineHead(p, d, 2)}
+    ${section(
+      p,
+      d,
+      `${sectionTitle(p, d, "Block", "None yet")}
+       ${note(p, d, "A block sits beside his route rather than replacing it.")}
+       ${actionRow(p, d, "Draw block", k(d, "B"))}`,
+      8,
+    )}
+    ${section(
+      p,
+      d,
+      `${sectionTitle(p, d, "Quick blocks")}
+       ${quickGrid(p, d, [
+         [
+           ["Pull — kick", false],
+           ["Pull — wrap", false],
+           ["Trap", false],
+         ],
+         [
+           ["Cut", false],
+           ["Chip & release", false],
+           ["Drive", false],
+         ],
+       ])}`,
+    )}
   `;
 }

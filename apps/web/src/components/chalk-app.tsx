@@ -2,6 +2,17 @@ import { DefensiveAdjustmentsDialog } from "./defensive-adjustments-dialog";
 import { TipsPage, type DefensiveTip } from "../coaching/tips-page";
 import { SelectionToolbar } from "./selection-toolbar";
 import {
+  endingChoices,
+  lineStyleChoices,
+  playerFillChoices,
+  playerSymbolChoices,
+  quarterbackPassCalls,
+  quarterbackRunCalls,
+  quickBackBlockCalls,
+  quickBlockCalls,
+  routeColorChoices,
+} from "./inspector-choices";
+import {
   assignmentForPath,
   applyPlayCommand,
   diffPlayDocuments,
@@ -62,7 +73,6 @@ import {
   lineCallKeys,
   linePresetByKey,
   isQuarterback,
-  quarterbackCalls,
   quickCallName,
   routeCallsFor,
   routePresetNames,
@@ -259,6 +269,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type ComponentType,
   type ReactNode,
   type Ref,
@@ -1309,65 +1320,6 @@ function LabelInspector({
   );
 }
 
-const lineStyleChoices: ReadonlyArray<{
-  line: MovementPath["style"]["line"];
-  glyph: string;
-  name: string;
-}> = [
-  { line: "solid", glyph: "—", name: "Solid" },
-  { line: "dashed", glyph: "– –", name: "Dashed" },
-  { line: "dotted", glyph: "· · ·", name: "Dotted" },
-  { line: "zigzag", glyph: "∿", name: "Zigzag — motion" },
-];
-
-/** The original's words for what a line ends in, not the shape's own name. */
-const endingChoices: ReadonlyArray<{
-  ending: MovementPath["style"]["ending"];
-  name: string;
-}> = [
-  { ending: "arrow", name: "Arrow" },
-  { ending: "bar", name: "Stop" },
-  { ending: "dot", name: "Dot" },
-  { ending: "bubble", name: "Zone" },
-  { ending: "hook", name: "Curl" },
-  { ending: "diamond", name: "Read" },
-  { ending: "square", name: "Land" },
-  { ending: "chevron", name: "Cont" },
-  { ending: "none", name: "None" },
-];
-
-const routeColorChoices: ReadonlyArray<MovementPath["style"]["color"]> = [
-  "ink",
-  "blue",
-  "red",
-  "green",
-  "orange",
-  "gray",
-];
-
-/** The six shapes the original draws a man with, and its own glyphs for them. */
-const playerSymbolChoices: ReadonlyArray<{
-  symbol: Player["symbol"];
-  glyph: string;
-  name: string;
-}> = [
-  { symbol: "circle", glyph: "○", name: "Circle — receiver" },
-  { symbol: "square", glyph: "□", name: "Square — center" },
-  { symbol: "triangle", glyph: "△", name: "Triangle — defender" },
-  { symbol: "oval", glyph: "⬭", name: "Oval — back" },
-  { symbol: "x", glyph: "✕", name: "X" },
-  { symbol: "none", glyph: "A", name: "Letter only" },
-];
-
-const playerFillChoices: ReadonlyArray<{
-  fill: Player["fill"];
-  name: string;
-}> = [
-  { fill: "none", name: "None" },
-  { fill: "half", name: "Half" },
-  { fill: "solid", name: "Solid" },
-];
-
 /**
  * What the Coach calls each of a man's lines in his list (ADR 0080): what
  * it is, never how it is drawn — the field already shows that. A route is
@@ -1408,38 +1360,6 @@ function lineTitle(path: MovementPath, index: number): string {
     : lineKindWord(path);
 }
 
-/**
- * The catalogues the Player panel offers a man, reduced to what a button needs
- * to say and named once at the module rather than rebuilt each render. The
- * route tree already arrives in that shape, so it is used as it comes.
- */
-const quickBlockCalls: readonly {
-  readonly key: string;
-  readonly name: string;
-}[] = blockPresets.map(({ key, name }) => ({ key, name }));
-/**
- * What a back or a tight end blocks, the run game first: the pulls, the trap
- * and the cut lead his folded Quick blocks and its summary, so a Coach sees
- * they are there before he goes drawing them by hand (issue #164).
- */
-const runGameFirst = new Set(["kick", "wrap", "trap", "cut", "chip"]);
-const quickBackBlockCalls: readonly {
-  readonly key: string;
-  readonly name: string;
-}[] = [
-  ...quickBlockCalls.filter(({ key }) => runGameFirst.has(key)),
-  ...quickBlockCalls.filter(({ key }) => !runGameFirst.has(key)),
-];
-/**
- * A quarterback's calls, offered in place of the route tree: the throws he
- * sets up for, then the runs he hands off or keeps.
- */
-const quarterbackPassCalls = quarterbackCalls.filter(
-  ({ game }) => game === "pass",
-);
-const quarterbackRunCalls = quarterbackCalls.filter(
-  ({ game }) => game === "run",
-);
 /**
  * Every call a defender's line can be redrawn as, his own position's first:
  * the front's own calls first for a man on the line, then the gaps, then the
@@ -3171,6 +3091,10 @@ const localSyncSnapshot: SyncSnapshot = {
 };
 
 /** What Present draws, for a shell that draws Present its own way (#280). */
+/** Today's panels' props, which the new shell's panels take too (W-000015). */
+export type PlayerInspectorProps = ComponentProps<typeof PlayerInspector>;
+export type RouteInspectorProps = ComponentProps<typeof RouteInspector>;
+
 export interface PresentView {
   readonly playName: string;
   readonly positionLine: string;
@@ -7449,13 +7373,50 @@ export function ChalkApp({
 
   /** The play's own men and what each is asked to do (ADR 0058). */
   const roster = useMemo(() => rosterFor(editor.document), [editor.document]);
-  const selectedRosterRow = selectedPlayer
-    ? roster.rows.find(({ player }) => player.id === selectedPlayer.id)
+  /** The new shell's panels for each selection, on a desktop (W-000015). */
+  const nextPanels =
+    nextChrome !== undefined && !sidebarFloats
+      ? nextChrome.inspector
+      : undefined;
+  /**
+   * The man whose panel shows: the one picked, or in the new shell the one
+   * a line in hand is drawn from, as board 24 keeps his panel open.
+   */
+  const drawingFromId = interaction.drawing?.playerId;
+  const inspectedPlayer =
+    selectedPlayer ??
+    (nextPanels && drawingFromId !== undefined
+      ? editor.document.players.find(({ id }) => id === drawingFromId)
+      : undefined);
+  const RoutePanel = nextPanels?.route ?? RouteInspector;
+  /**
+   * How the new shell's panels edit: one undo entry each, or a drag's run of
+   * edits joined into one until it ends.
+   */
+  const panelEdits = {
+    edit: (
+      build: BuildEdit,
+      options?: { readonly coalesce?: boolean },
+    ): void => {
+      putInspectorAway();
+      if (options?.coalesce) queueEdit(build, { coalesce: true });
+      else runPanelEdit(build, {});
+    },
+    endGesture: (): void => editorStore.endCoalescing(),
+  };
+  const PlayerPanel = nextPanels?.player ?? PlayerInspector;
+  /** Two men or more picked out, which the new shell gives a panel (board 06). */
+  const groupPicked =
+    nextPanels !== undefined &&
+    !interaction.drawing &&
+    selection.filter(({ kind }) => kind === "player").length >= 2;
+  const selectedRosterRow = inspectedPlayer
+    ? roster.rows.find(({ player }) => player.id === inspectedPlayer.id)
     : undefined;
   /** A defender's own calls and the rest, for the panel that is about him. */
   const selectedAssignmentOffer =
-    selectedPlayer?.unit === "defense"
-      ? assignmentOfferFor(editor.document, selectedPlayer)
+    inspectedPlayer?.unit === "defense"
+      ? assignmentOfferFor(editor.document, inspectedPlayer)
       : undefined;
   const selectedLineOwner = selectedPath
     ? editor.document.players.find(({ id }) => id === selectedPath.playerId)
@@ -8986,7 +8947,21 @@ export function ChalkApp({
               data-drawing={interaction.drawing ? "true" : undefined}
               data-tool={activeTool}
             >
-              {nextDesktop && formationStatus ? (
+              {nextDesktop && interaction.drawing && nextPanels ? (
+                // While a line is in hand the chip says whose (board 24).
+                <div
+                  className="next-line-chip"
+                  data-unit={editor.document.unit}
+                >
+                  <span aria-hidden="true" className="next-line-chip-dot" />
+                  <span>
+                    Drawing a {drawingNoun(interaction.drawing.kind)} for{" "}
+                    {selectedRosterRow?.mark ||
+                      inspectedPlayer?.label.trim() ||
+                      "him"}
+                  </span>
+                </div>
+              ) : nextDesktop && formationStatus ? (
                 // The new shell's line chip (board 02): the set on the
                 // field and the count on the line, in the field's corner.
                 <div
@@ -9038,7 +9013,22 @@ export function ChalkApp({
                   </button>
                 </div>
               ) : null}
-              {interaction.drawing && !phoneWorkspace ? (
+              {interaction.drawing &&
+              nextDesktop &&
+              nextChrome.drawingCapsule ? (
+                <ChromeSlot
+                  draw={nextChrome.drawingCapsule}
+                  parts={{
+                    kind: interaction.drawing.kind,
+                    noun: drawingNoun(interaction.drawing.kind),
+                    breaks: Math.max(0, interaction.drawing.points.length - 1),
+                    freeDraw: interaction.drawing.mode === "free",
+                    setFreeDraw: setFreeDrawing,
+                    finish: () => dispatchField({ type: "finish-drawing" }),
+                    cancel: () => dispatchField({ type: "escape" }),
+                  }}
+                />
+              ) : interaction.drawing && !phoneWorkspace ? (
                 // A line in hand has its controls over the field, where the
                 // pointer already is: Done ends it without a double click or a
                 // reach for the keyboard, and the way it is drawn can change
@@ -9262,7 +9252,7 @@ export function ChalkApp({
                     type={selectedPath.preset}
                   />
                 ) : selectedPath ? (
-                  <RouteInspector
+                  <RoutePanel
                     bare={phoneWorkspace}
                     forks={
                       !selectedLineOwner ||
@@ -9410,34 +9400,58 @@ export function ChalkApp({
                           }
                         : undefined
                     }
+                    next={{
+                      ...panelEdits,
+                      document: editor.document,
+                      ...(selectedLineOwner
+                        ? { owner: selectedLineOwner }
+                        : {}),
+                      lines: selectedLineOwner
+                        ? playerLines(selectedLineOwner)
+                        : [],
+                      onSelectLine: (pathId) =>
+                        focusInteraction({
+                          pick: {
+                            kind: "items",
+                            items: [{ kind: "path", id: pathId }],
+                          },
+                        }),
+                      onDraw: (kind) => {
+                        if (selectedLineOwner)
+                          startDrawingFrom(selectedLineOwner.id, kind);
+                      },
+                    }}
                   />
-                ) : selectedPlayer ? (
-                  <PlayerInspector
+                ) : inspectedPlayer ? (
+                  <PlayerPanel
                     bare={phoneWorkspace}
-                    coverage={playerCoverage(selectedPlayer)}
+                    coverage={playerCoverage(inspectedPlayer)}
                     onCover={(receiverId) => {
                       setCoverPick(undefined);
                       putInspectorAway();
                       queueEdit((document) =>
                         coverReceiverCommand(
                           document,
-                          selectedPlayer.id,
+                          inspectedPlayer.id,
                           receiverId,
                         ),
                       );
                     }}
-                    onPickCover={() => startCoverPick(selectedPlayer.id)}
-                    pickingCover={coverPick === selectedPlayer.id}
-                    quarterback={isQuarterback(editor.document, selectedPlayer)}
+                    onPickCover={() => startCoverPick(inspectedPlayer.id)}
+                    pickingCover={coverPick === inspectedPlayer.id}
+                    quarterback={isQuarterback(
+                      editor.document,
+                      inspectedPlayer,
+                    )}
                     role={selectedRosterRow?.role ?? ""}
                     mark={selectedRosterRow?.mark}
                     onToggle={toggleDisclosure}
                     open={chrome.open}
-                    activePresets={playerPresets(selectedPlayer)}
+                    activePresets={playerPresets(inspectedPlayer)}
                     assignmentCalls={selectedAssignmentOffer?.own ?? []}
                     otherAssignmentCalls={selectedAssignmentOffer?.other ?? []}
                     scopeBadge={playbook.scopeBadge}
-                    lines={playerLines(selectedPlayer)}
+                    lines={playerLines(inspectedPlayer)}
                     onApplyPreset={runLinePreset}
                     onHoverLine={hoverLine}
                     onAddMotion={(key) => {
@@ -9446,7 +9460,7 @@ export function ChalkApp({
                         (document, createId) =>
                           applyMotionCallCommand(
                             document,
-                            selectedPlayer.id,
+                            inspectedPlayer.id,
                             key,
                             () => createId("path"),
                           ),
@@ -9462,7 +9476,7 @@ export function ChalkApp({
                         (document) =>
                           addAlternateRouteCommand(
                             document,
-                            selectedPlayer.id,
+                            inspectedPlayer.id,
                             () => id,
                           ),
                         // The new stem is his to shape, so he lands on it.
@@ -9479,7 +9493,7 @@ export function ChalkApp({
                       queueEdit((document) =>
                         setPlayerCommand(
                           document,
-                          selectedPlayer.id,
+                          inspectedPlayer.id,
                           appearance,
                         ),
                       );
@@ -9487,11 +9501,13 @@ export function ChalkApp({
                     freeDraw={freeDraw}
                     backLabel={backLabel}
                     onDeselect={stepBack}
-                    onDraw={(kind) => startDrawingFrom(selectedPlayer.id, kind)}
+                    onDraw={(kind) =>
+                      startDrawingFrom(inspectedPlayer.id, kind)
+                    }
                     onFreeDraw={setFreeDrawing}
                     onFlip={() =>
                       queueEdit((document) =>
-                        flipPlayerLinesCommand(document, selectedPlayer.id),
+                        flipPlayerLinesCommand(document, inspectedPlayer.id),
                       )
                     }
                     onQuickCall={runQuickCall}
@@ -9517,14 +9533,14 @@ export function ChalkApp({
                     }
                     onText={(field, value) => {
                       setPlayerDraft({
-                        playerId: selectedPlayer.id,
+                        playerId: inspectedPlayer.id,
                         field,
                         value,
                       });
                       void editorStore
                         .applyEdit(
                           (current) =>
-                            setPlayerCommand(current, selectedPlayer.id, {
+                            setPlayerCommand(current, inspectedPlayer.id, {
                               [field]: value,
                             }),
                           // Keystrokes merge into one undo entry until he leaves
@@ -9542,8 +9558,27 @@ export function ChalkApp({
                         draft?.field === field ? undefined : draft,
                       );
                     }}
-                    player={selectedPlayer}
-                    text={playerText(selectedPlayer)}
+                    player={inspectedPlayer}
+                    text={playerText(inspectedPlayer)}
+                    next={{
+                      ...panelEdits,
+                      document: editor.document,
+                      ...(interaction.drawing
+                        ? { drawing: interaction.drawing.kind }
+                        : {}),
+                      ...(editor.document.players.some(
+                        (man) => man.unit === "defense",
+                      )
+                        ? {
+                            adjustDefense: () =>
+                              setDefenseAdjustmentScope(
+                                inspectedPlayer.unit === "defense"
+                                  ? [inspectedPlayer.id]
+                                  : [],
+                              ),
+                          }
+                        : {}),
+                    }}
                   />
                 ) : selectedLabel ? (
                   <LabelInspector
@@ -9594,9 +9629,18 @@ export function ChalkApp({
                         : selectedLabel.text
                     }
                   />
+                ) : groupPicked && nextPanels ? (
+                  <nextPanels.group
+                    adjustDefense={(ids) => setDefenseAdjustmentScope(ids)}
+                    document={editor.document}
+                    {...panelEdits}
+                    selection={selection}
+                  />
                 ) : undefined
               }
               defensiveAdjustments={
+                // The new shell's panels carry their own way in (W-000015).
+                !(nextPanels && (inspectedPlayer || groupPicked)) &&
                 editor.document.players.some(
                   (man) => man.unit === "defense",
                 ) ? (

@@ -325,14 +325,24 @@ export function PanelSection({
 export function AddRow({
   title,
   defaultExpanded = false,
+  isExpanded,
+  onExpandedChange,
   children,
 }: {
   readonly title: string;
   readonly defaultExpanded?: boolean;
+  /** Open or folded when the caller remembers it, such as per device. */
+  readonly isExpanded?: boolean;
+  readonly onExpandedChange?: (isExpanded: boolean) => void;
   readonly children: ReactNode;
 }) {
   return (
-    <Disclosure className="kit-add-row" defaultExpanded={defaultExpanded}>
+    <Disclosure
+      className="kit-add-row"
+      defaultExpanded={defaultExpanded}
+      {...(isExpanded === undefined ? {} : { isExpanded })}
+      {...(onExpandedChange ? { onExpandedChange } : {})}
+    >
       {({ isExpanded }) => (
         <>
           <Heading className="kit-add-row-heading" level={3}>

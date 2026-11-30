@@ -25,6 +25,7 @@ export function Slider({
   isDisabled = false,
   formatOptions,
   onChange,
+  onChangeEnd,
 }: {
   readonly label: string;
   readonly value: number;
@@ -36,6 +37,8 @@ export function Slider({
   readonly isDisabled?: boolean;
   readonly formatOptions?: Intl.NumberFormatOptions;
   readonly onChange: (value: number) => void;
+  /** The drag or the key press is over. */
+  readonly onChangeEnd?: (value: number) => void;
 }) {
   const span = maxValue - minValue;
   const percent = (mark: number) =>
@@ -50,6 +53,9 @@ export function Slider({
       minValue={minValue}
       onChange={(next) => {
         if (typeof next === "number") onChange(next);
+      }}
+      onChangeEnd={(next) => {
+        if (typeof next === "number") onChangeEnd?.(next);
       }}
       step={step}
       value={value}

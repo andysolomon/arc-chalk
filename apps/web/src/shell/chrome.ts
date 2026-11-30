@@ -1,7 +1,17 @@
 import type { AuthSession } from "@chalk/contracts";
-import type { EditorUndoState } from "@chalk/editor";
-import type { ReactNode } from "react";
+import type { PlayDocument } from "@chalk/domain";
+import type {
+  BuildEdit,
+  EditorUndoState,
+  FieldDrawingKind,
+  FieldItemRef,
+} from "@chalk/editor";
+import type { ComponentType, ReactNode } from "react";
 
+import type {
+  PlayerInspectorProps,
+  RouteInspectorProps,
+} from "../components/chalk-app";
 import type {
   ActionMap,
   MenuEntry,
@@ -101,6 +111,80 @@ export interface SidebarParts {
   readonly actions: ActionMap;
 }
 
+/**
+ * What the new shell's panels need beyond today's props (W-000015). Every
+ * edit goes through `edit`, so it is one entry in the undo history.
+ */
+export interface PanelEdits {
+  /**
+   * One edit, built from the Play its turn in the save queue finds. A
+   * coalesced edit joins the ones before it until `endGesture`, so a drag
+   * across a well or a slider undoes as one.
+   */
+  readonly edit: (
+    build: BuildEdit,
+    options?: { readonly coalesce?: boolean },
+  ) => void;
+  /** Ends a drag or a run of keys on one control. */
+  readonly endGesture: () => void;
+}
+
+/** A man's panel: today's props, and what boards 03, 24 and 27 add. */
+export type PlayerPanelProps = PlayerInspectorProps & {
+  readonly next: PanelEdits & {
+    readonly document: PlayDocument;
+    /** The kind of line in hand from him, while one is being drawn. */
+    readonly drawing?: FieldDrawingKind;
+    /** Opens Defensive adjustments on him, while a defense is on the field. */
+    readonly adjustDefense?: () => void;
+  };
+};
+
+/** A line's panel: today's props, and the tabs board 04 adds. */
+export type RoutePanelProps = RouteInspectorProps & {
+  readonly next: PanelEdits & {
+    readonly document: PlayDocument;
+    /** The man whose line it is: his Motion and Block tabs read his lines. */
+    readonly owner?: PlayDocument["players"][number];
+    readonly lines: readonly {
+      readonly id: string;
+      readonly kind: PlayDocument["paths"][number]["kind"];
+      readonly name: string;
+    }[];
+    readonly onSelectLine: (pathId: string) => void;
+    /** Starts a line of this kind by hand from his stance. */
+    readonly onDraw: (kind: FieldDrawingKind) => void;
+  };
+};
+
+/** Two men or more picked out (board 06). */
+export interface GroupPanelProps extends PanelEdits {
+  readonly document: PlayDocument;
+  readonly selection: readonly FieldItemRef[];
+  /** Opens Defensive adjustments on the defenders picked, or the defense. */
+  readonly adjustDefense?: (playerIds: readonly string[]) => void;
+}
+
+/** The inspector's panels for each selection. */
+export interface InspectorPanels {
+  readonly player: ComponentType<PlayerPanelProps>;
+  readonly route: ComponentType<RoutePanelProps>;
+  readonly group: ComponentType<GroupPanelProps>;
+}
+
+/** A line in hand (board 24): what the capsule over the field shows and does. */
+export interface DrawingCapsuleParts {
+  readonly kind: FieldDrawingKind;
+  /** The line in words: route, motion, block, zone drop. */
+  readonly noun: string;
+  /** Breaks placed so far, past the man's stance. */
+  readonly breaks: number;
+  readonly freeDraw: boolean;
+  readonly setFreeDraw: (on: boolean) => void;
+  readonly finish: () => void;
+  readonly cancel: () => void;
+}
+
 /** The new shell's chrome, drawn in place of today's header, sidebar and rail. */
 export interface NextChrome {
   readonly tabBar: (parts: TabBarParts) => ReactNode;
@@ -111,4 +195,8 @@ export interface NextChrome {
   readonly empty?: (parts: TabBarParts) => ReactNode;
   /** The command palette, drawn in place of today's. */
   readonly palette?: (parts: PaletteParts) => ReactNode;
+  /** The inspector's panels, drawn in place of today's (W-000015). */
+  readonly inspector?: InspectorPanels;
+  /** The capsule over the field while a line is drawn (W-000015). */
+  readonly drawingCapsule?: (parts: DrawingCapsuleParts) => ReactNode;
 }

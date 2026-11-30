@@ -271,20 +271,24 @@ test("the offline notice, playback, a toast and the drawing capsule never overla
   await context.setOffline(true);
   await expect(saveState(page)).toHaveText("Offline");
 
+  // Before anything is in hand, playback sits at the field's foot.
+  await expect(page.locator(".timeline-dock")).toBeVisible();
+
   // A toast says what was added, and a route goes in hand while it shows.
+  // The drawing capsule takes the playback bar's place (board 24).
   await addDefense(page);
   await selectPlayers(page, ["z"]);
   await page
-    .getByRole("group", { name: "Draw by hand" })
-    .getByRole("button", { name: /^Route/ })
+    .getByRole("complementary", { name: "Play inspector" })
+    .getByRole("button", { name: "Draw route" })
     .click();
+  await expect(page.locator(".timeline-dock")).toBeHidden();
 
   const parts = [
     await boxOf(
       "offline notice",
       page.locator(".lifecycle-notices .notice.offline"),
     ),
-    await boxOf("playback", page.locator(".timeline-dock")),
     await boxOf("toast", page.locator(".field-wrap > .toast")),
     await boxOf(
       "drawing capsule",
@@ -300,4 +304,9 @@ test("the offline notice, playback, a toast and the drawing capsule never overla
   await page.screenshot({
     path: testInfo.outputPath("offline-bottom-edge.png"),
   });
+
+  // Put down, the route gives the foot back to playback.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("group", { name: "Route in hand" })).toBeHidden();
+  await expect(page.locator(".timeline-dock")).toBeVisible();
 });
