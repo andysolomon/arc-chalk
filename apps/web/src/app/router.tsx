@@ -5,6 +5,9 @@ import {
 } from "@tanstack/react-router";
 
 import { ChalkApp } from "../components/chalk-app";
+import { kitSpikeRoute } from "../spikes/kit/route";
+import { spikeFromLocation } from "../spikes/spike-flag";
+import { AtomSpike } from "../spikes/spike-route";
 import { createBrowserLifecycle } from "./browser-lifecycle";
 import { CloudGate } from "./cloud-gate";
 import { createBrowserRuntime } from "./editor-runtime";
@@ -13,22 +16,27 @@ import { createBrowserRuntime } from "./editor-runtime";
 const lifecycle = createBrowserLifecycle();
 const runtime = await createBrowserRuntime();
 
-const rootRoute = createRootRoute();
+const spike = spikeFromLocation(window.location);
+
+const rootRoute = createRootRoute(kitSpikeRoute());
 const editorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: () => (
-    <CloudGate runtime={runtime}>
-      {(session) => (
-        <ChalkApp
-          identity={session.identity}
-          lifecycle={lifecycle}
-          runtime={runtime}
-          sync={session.sync}
-        />
-      )}
-    </CloudGate>
-  ),
+  component: () =>
+    spike === "atom" ? (
+      <AtomSpike editorStore={runtime.editorStore} />
+    ) : (
+      <CloudGate runtime={runtime}>
+        {(session) => (
+          <ChalkApp
+            identity={session.identity}
+            lifecycle={lifecycle}
+            runtime={runtime}
+            sync={session.sync}
+          />
+        )}
+      </CloudGate>
+    ),
 });
 
 const routeTree = rootRoute.addChildren([editorRoute]);

@@ -1,0 +1,80 @@
+.atom-spike {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16rem;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  height: 100dvh;
+  padding: 12px 16px;
+  box-sizing: border-box;
+  background: #14171c;
+  color: #e8eaed;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+
+.atom-spike > header {
+  grid-column: 1 / -1;
+}
+
+.atom-spike h1 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.atom-spike h2 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.atom-spike-field {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.atom-spike-field .field-diagram {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.atom-spike aside {
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.atom-spike-roster ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 2;
+}
+
+.atom-spike-frames dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.atom-spike-frames dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 700px) {
+  .atom-spike {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .atom-spike aside {
+    max-height: 40dvh;
+  }
+}
