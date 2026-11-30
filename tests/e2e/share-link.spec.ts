@@ -88,13 +88,8 @@ const CI_RASTERIZATION_DELTA = 0.02;
 const redrawn = (page: Page) => page.locator(".share-next");
 const today = (page: Page) => page.locator(".present-mode.share-shell");
 
-test("draws the shared Play as board 38 under the flag", async ({
-  page,
-}, testInfo) => {
-  test.skip(
-    testInfo.project.name !== "chromium",
-    "The board 38 baseline is drawn in Chromium.",
-  );
+/** Boards 38 and 76: the shared Play, dark and light. */
+async function drawsSharedPlay(page: Page, name: string) {
   await answerShare(page, { outcome: "granted" });
   await page.goto(shareLink("shell=next"));
   const shared = page.getByRole("main", { name: "Share Link" });
@@ -104,11 +99,22 @@ test("draws the shared Play as board 38 under the flag", async ({
   await expect(shared.getByText(`1 / 1 · ${TITLE}`)).toBeVisible();
 
   await pinFonts(page);
-  await expect(page).toHaveScreenshot("share-link-board-38.png", {
+  await expect(page).toHaveScreenshot(name, {
     animations: "disabled",
     caret: "hide",
     maxDiffPixelRatio: process.env.CI ? CI_RASTERIZATION_DELTA : 0,
   });
+}
+
+test("draws the shared Play as board 38 under the flag", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "chromium",
+    "The board 38 baseline is drawn in Chromium.",
+  );
+  await page.emulateMedia({ colorScheme: "dark" });
+  await drawsSharedPlay(page, "share-link-board-38.png");
 });
 
 test("plays the shared Play and offers nothing to edit", async ({
@@ -238,20 +244,52 @@ test("says why a link opens nothing, in board 40's words", async ({
   );
 });
 
-test("draws a revoked link as board 40 does", async ({ page }, testInfo) => {
-  test.skip(
-    testInfo.project.name !== "chromium",
-    "The revoked baseline is drawn in Chromium.",
-  );
+/** Boards 40 and 78: a revoked link, dark and light. */
+async function drawsRevoked(page: Page, name: string) {
   await answerShare(page, { outcome: "revoked" });
   await page.goto(shareLink("shell=next"));
   await expect(page.getByRole("alert")).toHaveText(
     "This Share Link has been revoked.",
   );
   await pinFonts(page);
-  await expect(page).toHaveScreenshot("share-link-revoked.png", {
+  await expect(page).toHaveScreenshot(name, {
     animations: "disabled",
     maxDiffPixelRatio: process.env.CI ? CI_RASTERIZATION_DELTA : 0,
+  });
+}
+
+test("draws a revoked link as board 40 does", async ({ page }, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "chromium",
+    "The revoked baseline is drawn in Chromium.",
+  );
+  await page.emulateMedia({ colorScheme: "dark" });
+  await drawsRevoked(page, "share-link-revoked.png");
+});
+
+test.describe("in the light theme", () => {
+  test.use({ colorScheme: "light" });
+
+  test("draws the shared Play as board 76, board 38 in light", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "chromium",
+      "The board 76 baseline is drawn in Chromium.",
+    );
+    await drawsSharedPlay(page, "share-link-board-76.png");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  });
+
+  test("draws a revoked link as board 78 does, board 40 in light", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "chromium",
+      "The board 78 baseline is drawn in Chromium.",
+    );
+    await drawsRevoked(page, "share-link-revoked-board-78.png");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   });
 });
 

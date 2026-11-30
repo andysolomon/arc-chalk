@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { expect as baseExpect, test } from "./fixtures";
 import {
   answerShare,
@@ -18,7 +20,8 @@ const expect = baseExpect.configure({ timeout: 15_000 });
  * 39 of the Paper kit behind `?shell=next`. The Play's name sits at the top,
  * the timeline and the attachments in two bars under the field, and the
  * note about the link last. Every control takes a finger. Ends on
- * share-link-board-39.png, a baseline at 390 by 844. The desktop checks are
+ * share-link-board-39.png and share-link-board-77.png, its light version,
+ * baselines at 390 by 844. The desktop checks are
  * in share-link.spec.ts.
  */
 test.use({ viewport: { width: 390, height: 844 } });
@@ -26,7 +29,8 @@ test.use({ viewport: { width: 390, height: 844 } });
 /** The baselines are drawn on Linux; CI's runners draw text a little differently. */
 const CI_RASTERIZATION_DELTA = 0.02;
 
-test("draws the shared Play as board 39 under the flag", async ({ page }) => {
+/** Boards 39 and 77: the shared Play on a phone, dark and light. */
+async function drawsSharedPlay(page: Page, name: string) {
   await answerShare(page, { outcome: "granted" });
   await page.goto(shareLink("shell=next"));
 
@@ -75,10 +79,26 @@ test("draws the shared Play as board 39 under the flag", async ({ page }) => {
   expect(overflow).toEqual({ x: 0, y: 0 });
 
   await pinFonts(page);
-  await expect(page).toHaveScreenshot("share-link-board-39.png", {
+  await expect(page).toHaveScreenshot(name, {
     animations: "disabled",
     caret: "hide",
     maxDiffPixelRatio: process.env.CI ? CI_RASTERIZATION_DELTA : 0,
+  });
+}
+
+test("draws the shared Play as board 39 under the flag", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await drawsSharedPlay(page, "share-link-board-39.png");
+});
+
+test.describe("in the light theme", () => {
+  test.use({ colorScheme: "light" });
+
+  test("draws the shared Play as board 77, board 39 in light", async ({
+    page,
+  }) => {
+    await drawsSharedPlay(page, "share-link-board-77.png");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   });
 });
 
