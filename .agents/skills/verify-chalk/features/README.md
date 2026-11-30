@@ -52,6 +52,7 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 - [Conflict Inbox](./conflict-inbox.md) covers a Play changed on two devices, the new shell's inbox, and keeping one version.
 - [Playbooks in the new shell](./next-playbooks.md) covers the card grid, its search and filters, the library list, and deleting a Play from its card.
 - [Game Plans in the new shell](./next-game-plans.md) covers the plan page, its packet, a plan behind its Prepared Revision, and the Game Day reader.
+- [Menus, Share, Zoom and the command palette](./menus.md) covers the new shell's app, New Play, Zoom and Account menus, the Share panel, "Versions…", Focus mode and the palette.
 
 ## Not mapped yet
 

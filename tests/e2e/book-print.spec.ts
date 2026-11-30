@@ -200,9 +200,8 @@ test.describe("Print & export in the new shell (W-000024)", () => {
       .getByRole("dialog", { name: "Command palette" })
       .getByPlaceholder("Type a command — formation, defense, export, clear…")
       .fill("print preview");
-    await page
-      .getByRole("button", { name: "Print preview", exact: true })
-      .click();
+    // Enter runs the first command the palette found (W-000016).
+    await page.keyboard.press("Enter");
     const screen = page.getByRole("region", { name: "Print & export" });
     await expect(screen).toBeVisible();
     return screen;

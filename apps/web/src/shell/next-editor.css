@@ -103,28 +103,6 @@
 .next-tab-new {
   flex: none;
 }
-.next-tab-new .new-play.icon-button {
-  width: var(--dim-ctl);
-  height: var(--dim-ctl);
-  display: grid;
-  place-items: center;
-  margin: 0;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--color-muted);
-}
-.next-tab-new .new-play.icon-button:hover,
-.next-tab-new .new-play.icon-button.open {
-  background: var(--color-well);
-  color: var(--color-ink);
-}
-.next-tab-new .menu-panel {
-  top: calc(100% + 4px);
-  right: auto;
-  left: 0;
-}
 .next-zoom {
   height: var(--dim-ctl);
   flex: none;
@@ -214,39 +192,6 @@
 .next-avatar-face .kit-icon {
   width: 13px;
   height: 13px;
-}
-
-/* The menus the tab bar opens, until the menus are redrawn. */
-.next-menu {
-  min-width: 216px;
-}
-.next-menu .kit-list-row {
-  justify-content: space-between;
-  gap: 16px;
-}
-.next-menu .kit-list-row[data-disabled] {
-  color: var(--color-faint);
-}
-.next-menu-sep {
-  height: 1px;
-  margin: 4px 2px;
-  border: 0;
-  background: var(--color-border);
-}
-.next-share-panel {
-  width: 320px;
-  padding: 12px;
-}
-.next-share-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  outline: none;
-}
-.next-share-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 /* The left sidebar. */

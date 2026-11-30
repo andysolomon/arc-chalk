@@ -265,8 +265,8 @@ test("keeps twelve tabs with 60-character Play names on one row", async ({
   for (let index = 2; index <= 12; index += 1) {
     await tabBar(page).getByRole("button", { name: "New play" }).click();
     await page
-      .getByRole("group", { name: "New play" })
-      .getByRole("button", { name: /^New offensive play/ })
+      .getByRole("menu", { name: "New play" })
+      .getByRole("menuitem", { name: "Offensive Play" })
       .click();
     await closeNewPlayBrowser(page, "offensive");
     await renameOpenPlay(page, longName(index));

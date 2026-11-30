@@ -5074,6 +5074,11 @@ export function ChalkApp({
     void editorStore.redo().catch(() => undefined);
   };
   const focused = !railOpen && !inspectorOpen && !sidebarOpen;
+  /** What ⌘. reads: on in Focus mode, so the key brings the panels back. */
+  const focusedRef = useRef(focused);
+  useEffect(() => {
+    focusedRef.current = focused;
+  });
   const toggleMenu = (menu: Exclude<Menu, null>) =>
     setOpenMenu((current) => (current === menu ? null : menu));
   const setPanels = (shown: boolean) => {
@@ -6017,6 +6022,12 @@ export function ChalkApp({
   const startVariation = () => {
     askToType("variation-name");
     playbook.startVariation();
+    if (nextChrome && !sidebarFloats) {
+      // The new shell names a Variation in the sidebar's Library popover, so
+      // "Duplicate this Play" and "Save as variant" open it (W-000016).
+      setSidebarOpen(true);
+      setSidebarPopover("library");
+    }
   };
   const actions: ActionMap = {
     toolSelect: () => selectTool("select"),
@@ -6449,6 +6460,22 @@ export function ChalkApp({
         askToType("command-palette");
         setOpenMenu(null);
         setOverlay("palette");
+        return;
+      }
+      if (hasChrome && meta && !event.shiftKey && event.code === "Period") {
+        // ⌘. turns Focus mode on and off in the new shell (board 26).
+        event.preventDefault();
+        const show = focusedRef.current;
+        setRailOpen(show);
+        setInspectorOpen(show);
+        setSidebarOpen(show);
+        return;
+      }
+      if (hasChrome && meta && key === ",") {
+        // ⌘, opens Settings, as the app menu says (board 25).
+        event.preventDefault();
+        setOpenMenu(null);
+        setOverlay("settings");
         return;
       }
       if (meta && key === "s") {
@@ -7033,21 +7060,32 @@ export function ChalkApp({
     />
   );
 
-  const paletteOverlay = (
+  const commands = paletteCommands({
+    defenses: stockDefensiveCalls.map((call) => ({
+      id: call.formation.id,
+      name: call.formation.name,
+    })),
+    formations: allFormations,
+    savedPlays: playbook.snapshot.members.map((member) => ({
+      id: member.playId,
+      name: member.name,
+    })),
+    zonesHidden,
+  });
+  const paletteOverlay = nextChrome?.palette ? (
+    <ChromeSlot
+      draw={nextChrome.palette}
+      parts={{
+        actions,
+        commands,
+        focused,
+        onClose: () => setOverlay(null),
+      }}
+    />
+  ) : (
     <CommandPalette
       actions={actions}
-      commands={paletteCommands({
-        defenses: stockDefensiveCalls.map((call) => ({
-          id: call.formation.id,
-          name: call.formation.name,
-        })),
-        formations: allFormations,
-        savedPlays: playbook.snapshot.members.map((member) => ({
-          id: member.playId,
-          name: member.name,
-        })),
-        zonesHidden,
-      })}
+      commands={commands}
       onClose={() => setOverlay(null)}
     />
   );
@@ -7194,6 +7232,9 @@ export function ChalkApp({
       ) : null}
     </>
   );
+  const canResetPositions =
+    animationPlan.items.length > 0 &&
+    (visibleClock.playing || visibleClock.timeMs !== animationPlan.startMs);
   const tabBarParts: TabBarParts = {
     page:
       // Print & export is the open Play's, so its tab stays open (board 35).
@@ -7229,15 +7270,6 @@ export function ChalkApp({
       commit: commitPlayName,
       reset: editorStore.resetPlayNameDraft,
     },
-    newPlayMenu: (icon) => (
-      <NewPlayMenu
-        actions={actions}
-        icon={icon}
-        onDismiss={() => setOpenMenu(null)}
-        onToggle={() => toggleMenu("new")}
-        open={openMenu === "new"}
-      />
-    ),
     zoom: {
       percent: zoomPercentage,
       zoomIn: () =>
@@ -7251,6 +7283,16 @@ export function ChalkApp({
       toggleSnapping: () => setSnapEnabled((enabled) => !enabled),
     },
     session: identitySession,
+    // Board 26 draws Focus mode on a desktop; a narrower screen keeps its bar.
+    focused: focused && !sidebarFloats,
+    ...(canResetPositions ? { resetPositions: resetPlay } : {}),
+    versions: {
+      open: openMenu === "versions",
+      onOpenChange: (open) => setOpenMenu(open ? "versions" : null),
+      list: editor.versions,
+      snapshot: createVersion,
+      restore: restoreVersion,
+    },
   };
   const header = nextChrome ? (
     <ChromeSlot draw={nextChrome.tabBar} parts={tabBarParts} />
@@ -7258,10 +7300,7 @@ export function ChalkApp({
     <Header
       actions={actions}
       activeView={activeView}
-      canResetPositions={
-        animationPlan.items.length > 0 &&
-        (visibleClock.playing || visibleClock.timeMs !== animationPlan.startMs)
-      }
+      canResetPositions={canResetPositions}
       classification={classification}
       commitPlayName={commitPlayName}
       demoPlayName={demoPlayName}
@@ -8862,7 +8901,10 @@ export function ChalkApp({
           {nextDesktop ? (
             <>
               {nextSidebar}
-              <ChromeSlot draw={nextChrome.rail} parts={railTools} />
+              {/* Focus mode leaves the field alone (board 26). */}
+              {focused ? null : (
+                <ChromeSlot draw={nextChrome.rail} parts={railTools} />
+              )}
             </>
           ) : (
             <>

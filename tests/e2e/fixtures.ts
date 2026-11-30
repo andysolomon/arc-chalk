@@ -171,10 +171,20 @@ export async function startNewPlay(
     .getByRole("banner")
     .getByRole("button", { name: "New play", exact: true })
     .click();
-  await page
-    .getByRole("group", { name: "New play" })
-    .getByRole("button", { name: new RegExp(`^New ${unit} play`) })
-    .click();
+  if (shellUnderTest === "next") {
+    // The new shell's "+" opens board 25's New Play menu.
+    await page
+      .getByRole("menu", { name: "New play" })
+      .getByRole("menuitem", {
+        name: unit === "offensive" ? "Offensive Play" : "Defensive Play",
+      })
+      .click();
+  } else {
+    await page
+      .getByRole("group", { name: "New play" })
+      .getByRole("button", { name: new RegExp(`^New ${unit} play`) })
+      .click();
+  }
   await closeNewPlayBrowser(page, unit);
 }
 
