@@ -26,6 +26,16 @@ function makeEditorAtoms(store: EditorStore) {
 
   const players = Atom.make((get) => get(document)?.players ?? []);
 
+  /** The open Play's name and side, for its tab. */
+  const playName = Atom.make((get) => get(document)?.name);
+  const playUnit = Atom.make((get) => get(document)?.unit);
+
+  /** Whether the open Play is stored on this device: saving, saved or failed. */
+  const localSave = Atom.make((get) => {
+    const result = get(snapshot);
+    return AsyncResult.isSuccess(result) ? result.value.localSave : undefined;
+  });
+
   /**
    * One edit, run through the store's save queue when a gesture ends. The
    * builder travels in an object: a setter given a bare function calls it
@@ -42,7 +52,16 @@ function makeEditorAtoms(store: EditorStore) {
       }),
   );
 
-  return { runtime, snapshot, document, players, applyEdit };
+  return {
+    runtime,
+    snapshot,
+    document,
+    players,
+    playName,
+    playUnit,
+    localSave,
+    applyEdit,
+  };
 }
 
 export type EditorAtoms = ReturnType<typeof makeEditorAtoms>;

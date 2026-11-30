@@ -13,7 +13,7 @@ const productionURL = `http://127.0.0.1:${productionPort}`;
 
 export default defineConfig({
   testDir: import.meta.dirname,
-  testMatch: /(original-prototype|production-shell)\.spec\.ts/,
+  testMatch: /(original-prototype|next-shell)\.spec\.ts/,
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -39,10 +39,10 @@ export default defineConfig({
       use: { baseURL: "http://127.0.0.1:4174" },
     },
     {
-      // The production shell is compared against the original's own goldens,
-      // so the recorded difference is the parity gap itself.
-      name: "production",
-      testMatch: "production-shell.spec.ts",
+      // The new shell is checked against its own baseline at the boards'
+      // desktop size (#280).
+      name: "next-shell",
+      testMatch: "next-shell.spec.ts",
       use: { baseURL: productionURL },
     },
   ],
