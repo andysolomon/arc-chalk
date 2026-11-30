@@ -1,0 +1,429 @@
+/*
+ * The page a Share Link opens (#280, W-000012), drawn to boards 38 (1440 px),
+ * 39 (390 px) and 40 (its states) of the Paper kit. Every size and colour
+ * comes from the kit's tokens.
+ */
+
+html:has(.share-next),
+html:has(.share-next) body,
+html:has(.share-next) #root {
+  height: 100%;
+  margin: 0;
+  background: var(--color-desk);
+}
+
+.share-next {
+  height: 100%;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-desk);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--dim-body);
+  box-sizing: border-box;
+}
+.share-next[data-layout="phone"] {
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+
+/* The field: a card on the desk. */
+.share-next-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  box-sizing: border-box;
+}
+@media (max-width: 667px) {
+  .share-next-stage {
+    padding: 8px;
+  }
+}
+.share-next-card.field-wrap {
+  flex: 1;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-field);
+  box-shadow: var(--shadow-card);
+}
+
+/* The field's paper is the card itself, and a reader has nothing to draw. */
+.share-next-card .field-diagram {
+  cursor: default;
+}
+.share-next-card .field-diagram .field-paper {
+  fill: var(--color-field);
+  stroke: none;
+}
+
+/* The note over the field's corner. */
+.share-next-note {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-popover);
+  color: var(--color-ink-soft);
+  font-size: var(--dim-small);
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+@media (pointer: coarse) {
+  .share-next-note {
+    top: 12px;
+    left: 12px;
+    height: 28px;
+  }
+}
+.share-next-note-icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--color-muted);
+}
+
+/* The bars under the field. */
+.share-next-bar {
+  height: var(--dim-bar);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+  box-sizing: border-box;
+}
+@media (pointer: coarse) {
+  .share-next-bar {
+    gap: 8px;
+    padding: 0 12px 0 4px;
+  }
+}
+.share-next[data-layout="phone"] .share-next-bar {
+  gap: 8px;
+  padding: 0 12px 0 4px;
+}
+.share-next[data-layout="phone"] .share-next-assets {
+  padding: 0 12px;
+}
+.share-next-assets .share-next-button {
+  flex: 1;
+}
+
+.share-next-lead {
+  width: 320px;
+  min-width: 0;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (pointer: coarse) {
+  .share-next-lead {
+    width: 300px;
+    gap: 4px;
+  }
+}
+
+.share-next-logo {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  background: var(--color-ink);
+}
+.share-next-logo svg {
+  width: 8px;
+  height: 8px;
+  fill: var(--color-chrome);
+}
+@media (pointer: coarse) {
+  .share-next-logo {
+    width: 22px;
+    height: 22px;
+  }
+  .share-next-logo svg {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+.share-next-name {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.share-next-title,
+.share-next-position {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.share-next-title {
+  color: var(--color-ink);
+  font-size: var(--dim-title);
+  font-weight: 600;
+}
+.share-next-position {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+
+.share-next-head {
+  height: var(--dim-bar);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+  box-sizing: border-box;
+}
+
+.share-next-divider {
+  width: 1px;
+  height: 16px;
+  flex: none;
+  background: var(--color-border-strong);
+}
+.share-next-spacer {
+  flex: 1;
+}
+
+/* The timeline. */
+.share-next-scrubber {
+  flex: 1;
+  min-width: 0;
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+}
+.share-next-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-active);
+}
+.share-next-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-text);
+}
+.share-next-snap {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 12px;
+  background: var(--color-muted);
+}
+.share-next-thumb {
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  box-sizing: border-box;
+}
+.share-next-thumb[data-focus-visible] {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .share-next-thumb {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.share-next-clock {
+  flex: none;
+  color: var(--color-ink-soft);
+  font-family: var(--font-mono);
+  font-size: var(--dim-small);
+  white-space: nowrap;
+}
+
+.share-next-speeds {
+  width: 132px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+@media (pointer: coarse) {
+  .share-next-speeds {
+    width: 168px;
+  }
+}
+
+/* A button with a label: the speed on a phone, an attachment, a film. */
+.share-next-button {
+  height: var(--dim-ctl);
+  min-width: 0;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .share-next-button {
+    padding: 0 16px;
+  }
+}
+.share-next-button .kit-icon {
+  color: var(--color-muted);
+}
+.share-next-button[data-hovered],
+.share-next-button:hover {
+  background: var(--color-well-hover);
+}
+.share-next-button[data-focus-visible],
+.share-next-button:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.share-next-button-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The phone's last row: what the link lets anyone do. */
+.share-next-note-row {
+  height: 40px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 14px;
+  background: var(--color-chrome-alt);
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+/* An attached image, over the page. */
+.share-next-popover {
+  max-width: min(480px, calc(100vw - 32px));
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+}
+.share-next-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  outline: none;
+}
+.share-next-dialog img {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  border-radius: var(--radius-control);
+  object-fit: contain;
+}
+.share-next-caption {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: var(--dim-small);
+  font-weight: 400;
+}
+
+/* Board 40: one sentence, centred where the field would be. */
+.share-next-message {
+  width: 320px;
+  max-width: calc(100% - 36px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.share-next-message p {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-md);
+  font-weight: 500;
+  text-align: center;
+}
+.share-next-message .share-next-opening {
+  color: var(--color-ink-soft);
+  font-weight: 400;
+}
+.share-next-badge {
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-well);
+  color: var(--color-muted);
+  box-sizing: border-box;
+}
+.share-next-badge[data-tone="error"] {
+  border-color: var(--color-status-error);
+  background: var(--color-status-error-tint);
+  color: var(--color-status-error);
+}
+.share-next-badge-icon {
+  width: 20px;
+  height: 20px;
+}
+.share-next-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--color-active);
+  border-top-color: var(--color-accent-text);
+  border-radius: var(--radius-pill);
+  box-sizing: border-box;
+  animation: share-next-spin 0.9s linear infinite;
+}
+@keyframes share-next-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-next-spinner {
+    animation: none;
+  }
+}
