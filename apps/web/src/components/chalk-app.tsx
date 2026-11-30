@@ -7986,6 +7986,7 @@ export function ChalkApp({
       tabBar: nextChrome ? header : tabBar,
       currentPlay: editor.document,
       formations: allFormations,
+      initial: outputSpec,
       onClose: () => goToView("Editor"),
       onRan: rememberOutput,
       ports: outputPorts,

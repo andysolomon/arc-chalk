@@ -1,20 +1,30 @@
 import {
   formatClassification,
+  revisionRows,
   unitName,
   type Formation,
   type PlayDocument,
 } from "@chalk/domain";
 import {
   acceptSource,
+  bookEntriesOf,
   detailPresets,
   outputFormat,
   outputFormats,
   outputGroups,
   paperLabel,
+  previewCss,
   standaloneSvg,
+  withPreviewCss,
+  wristbandFit,
+  type Acceptance,
+  type BookConfigs,
   type OutputFormat,
+  type OutputFormatId,
+  type OutputPaper,
   type OutputPreset,
   type OutputSourceKind,
+  type PageMap,
 } from "@chalk/exports";
 import {
   pageKindCatalog,
@@ -23,6 +33,7 @@ import {
 } from "@chalk/render";
 import {
   Fragment,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -32,15 +43,9 @@ import {
 } from "react";
 import {
   Button,
-  Checkbox,
   CheckboxGroup,
-  ListBox,
-  ListBoxItem,
-  Popover,
   Radio,
   RadioGroup,
-  Select,
-  SelectValue,
 } from "react-aria-components";
 
 import type { LibrarySnapshot } from "../../app/editor-runtime";
@@ -50,14 +55,35 @@ import {
   outputRenderer,
   type OutputOptions,
 } from "../../output/output-documents";
-import { defaultOutputSpec, type OutputPorts } from "../../output/output-spec";
 import {
+  defaultOutputSpec,
+  type OutputPorts,
+  type OutputSpec,
+  type SourceChoice,
+} from "../../output/output-spec";
+import { measureBookPages, samePageMap } from "../../output/paginate";
+import {
+  estimatePages,
   printInFrame,
   printInWindow,
+  type PageEstimate,
   type PrintOutcome,
 } from "../../output/print-frame";
 import { SegmentedControl } from "../kit/controls";
+import { documentPdf } from "./document-pdf";
 import { fieldSheetPdf } from "./field-sheet-pdf";
+import { useFormatConfigs } from "./format-configs";
+import {
+  BinderOptions,
+  CallSheetOptions,
+  HandoutOptions,
+  OrderBlock,
+  PlanBlock,
+  WristbandOptions,
+} from "./format-options";
+import { PreviewFrame } from "./preview-frame";
+import { Check, Labelled, Note, PrintIcon, WellPicker } from "./print-parts";
+import { usePrintSource } from "./print-source";
 import "./print-export.css";
 
 /** What ChalkApp hands the new shell's Print & export. */
@@ -72,13 +98,9 @@ export interface PrintExportProps {
   readonly onClose: () => void;
   /** An output went out; the shell keeps it under Recent. */
   readonly onRan: (preset: Omit<OutputPreset, "id" | "atMs">) => void;
+  /** Where the screen opens: a format and a source a Recent entry names. */
+  readonly initial?: OutputSpec;
 }
-
-type Source =
-  | { readonly kind: "current" }
-  | { readonly kind: "selection"; readonly playIds: readonly string[] }
-  | { readonly kind: "plan" }
-  | { readonly kind: "book" };
 
 type Outcome = PrintOutcome | { readonly ok: "saved" };
 
@@ -90,9 +112,23 @@ const SOURCE_NAMES: Record<OutputSourceKind, string> = {
 };
 const SOURCE_KINDS = ["current", "selection", "plan", "book"] as const;
 
-/** The boards draw the Field sheet only; W-000025 brings the other formats. */
+/**
+ * The formats this screen prints: the Field sheet (W-000024) and the four
+ * W-000025 brings. The rest wait for their own boards.
+ */
+const PRINTS = [
+  "field",
+  "callSheet",
+  "wristband",
+  "binder",
+  "handout",
+] as const satisfies readonly OutputFormatId[];
+type PrintFormatId = (typeof PRINTS)[number];
+
+function prints(id: OutputFormatId): id is PrintFormatId {
+  return (PRINTS as readonly OutputFormatId[]).includes(id);
+}
 const FIELD = outputFormat("field");
-const PAGES = "1 page";
 
 type Layout = "desktop" | "tablet" | "phone";
 
@@ -120,22 +156,52 @@ function useLayout(): Layout {
   return useSyncExternalStore(subscribeLayout, readLayout, () => "desktop");
 }
 
-/** The note at a format's right, as board 35 writes it. */
+/** The note at a format's right, as boards 35 and 50 to 53 write it. */
 function formatNote(format: OutputFormat, source: OutputSourceKind): string {
-  if (!format.sources.includes(source) && format.sources.includes("plan")) {
-    return "Needs a plan";
+  if (!format.sources.includes(source)) {
+    return format.sources.includes("plan") ? "Needs a plan" : "One play";
   }
   if (!format.paper) return "File";
   return format.paper.size === "a4" ? "A4" : "Letter";
 }
 
+/** A book's paper is the book's own choice; the catalogue's is the default. */
+function formatPaper(
+  format: OutputFormat,
+  books: BookConfigs,
+): OutputPaper | undefined {
+  if (format.id === "binder") {
+    return {
+      size: books.binder.paper,
+      orientation: "portrait",
+      marginIn: 0.5,
+      // The punch-side gutter narrows the printed column; the preview
+      // wraps and paginates at that width.
+      gutterIn: books.binder.gutterIn,
+    };
+  }
+  if (format.id === "handout") {
+    return {
+      size: books.handout.paper,
+      orientation: books.handout.orientation,
+      marginIn: 0.5,
+    };
+  }
+  return format.paper;
+}
+
+const plural = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+
 /**
- * Print & export in the new shell (#280, W-000024), drawn from the Paper
- * kit's boards 35 to 37. The paper sits where the field sits and its
- * Options sit where the inspector sits. On a desktop, Source and Format
- * sit where the Play sidebar sits; on an iPad they move into the Options
- * panel, which slides over the paper; on an iPhone each is a row under the
- * paper. The Field sheet prints through the browser and saves as a PDF.
+ * Print & export in the new shell (#280), drawn from the Paper kit's
+ * boards 35 to 37 (W-000024) and 50 to 54 (W-000025). The paper sits where
+ * the field sits and its Options sit where the inspector sits. On a
+ * desktop, Source and Format sit where the Play sidebar sits; on an iPad
+ * they move into the Options panel, which slides over the paper; on an
+ * iPhone each is a row under the paper. The Field sheet, the coordinator
+ * call sheet, the wristband, the binder and the handout each print through
+ * the browser and save as a PDF built here.
  */
 export function PrintExport({
   tabBar,
@@ -146,48 +212,54 @@ export function PrintExport({
   snapshot,
   onClose,
   onRan,
+  initial,
 }: PrintExportProps) {
   const layout = useLayout();
-  const [source, setSource] = useState<Source>({ kind: "current" });
-  const [options, setOptions] = useState<OutputOptions>(
-    () => defaultOutputSpec(presentation).options,
+  const [formatId, setFormatId] = useState<PrintFormatId>(() =>
+    initial && prints(initial.format) ? initial.format : "field",
   );
-  const [library, setLibrary] = useState<readonly PlayDocument[]>();
+  const [source, setSource] = useState<SourceChoice>(
+    () => initial?.source ?? { kind: "current" },
+  );
+  const [options, setOptions] = useState<OutputOptions>(
+    () => initial?.options ?? defaultOutputSpec(presentation).options,
+  );
   const [outcome, setOutcome] = useState<Outcome>();
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    void ports.loadLibrary().then((loaded) => {
-      if (!cancelled) setLibrary(loaded.plays);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [ports]);
-
-  const plays = useMemo<readonly PlayDocument[]>(() => {
-    switch (source.kind) {
-      case "current":
-        return [currentPlay];
-      case "selection": {
-        const byId = new Map(
-          (library ?? [currentPlay]).map((play) => [play.id, play]),
-        );
-        return source.playIds.flatMap((id) => byId.get(id) ?? []);
-      }
-      case "plan":
-        return [];
-      case "book":
-        return library ?? [];
-    }
-  }, [currentPlay, library, source]);
-  const acceptance = acceptSource(FIELD, {
-    kind: source.kind,
-    playCount: plays.length,
+  const read = usePrintSource({ ports, currentPlay, snapshot, source });
+  const { resolved, plan, revision, loading } = read;
+  const format = outputFormat(formatId);
+  const isField = formatId === "field";
+  // The plan the sheet is laid out from: the Prepared Revision's own copy
+  // when the packet prints, so a section renamed in the live plan since
+  // still prints as it was prepared.
+  const sheetPlan =
+    source.kind === "plan" && source.copy === "revision" && revision
+      ? revision.plan
+      : plan;
+  const configs = useFormatConfigs({
+    ports,
+    plan,
+    sheetPlan,
+    packet: resolved.revision,
   });
-  const play = acceptance.ok ? plays[0] : undefined;
+  const paper = formatPaper(format, configs.books);
 
+  const factsFor = (candidate: OutputFormat): Acceptance =>
+    loading
+      ? { ok: false, reason: "Reading the plan…" }
+      : acceptSource(candidate, {
+          kind: source.kind,
+          playCount: resolved.plays.length,
+          ...(source.kind === "plan"
+            ? { prepared: source.copy === "current" || revision !== undefined }
+            : {}),
+        });
+  const acceptance = factsFor(format);
+
+  /* The Field sheet: one Play, drawn in the page. */
+  const play = isField && acceptance.ok ? resolved.plays[0] : undefined;
   const svg = useMemo(
     () => (play ? standaloneSvg(outputRenderer(options)(play)) : undefined),
     [options, play],
@@ -197,25 +269,117 @@ export function PrintExport({
       ({ id }) => id === (options.mono ? "print" : options.typePreset),
     )?.name ?? "Coach";
 
+  /* The other four: a document, previewed as it prints. */
+  const [pageMap, setPageMap] = useState<{
+    readonly key: string;
+    readonly map: PageMap;
+  }>();
+  // The binder's page numbers depend on the layout they are measured in; a
+  // map measured for another source, layout or paper is not reused.
+  const bookKey = `${formatId}:${resolved.label}:${resolved.plays.length}:${resolved.order}:${JSON.stringify(configs.books.binder)}:${options.detail}:${options.mono}`;
+  const optionsInUse = useMemo<OutputOptions>(() => {
+    if (formatId === "callSheet" && configs.sheet) {
+      return { ...options, callSheet: configs.sheet };
+    }
+    if (formatId === "wristband" && configs.band) {
+      return { ...options, wristband: configs.band };
+    }
+    if (formatId === "binder" || formatId === "handout") {
+      return {
+        ...options,
+        books: configs.books,
+        ...(pageMap && pageMap.key === bookKey ? { pageMap: pageMap.map } : {}),
+      };
+    }
+    return options;
+  }, [
+    bookKey,
+    configs.band,
+    configs.books,
+    configs.sheet,
+    formatId,
+    options,
+    pageMap,
+  ]);
+  const document = useMemo(
+    () =>
+      !isField && acceptance.ok
+        ? buildOutputDocument(formatId, resolved, optionsInUse, {
+            concepts: read.concepts,
+            formations,
+            year: new Date().getFullYear(),
+          })
+        : undefined,
+    [
+      acceptance.ok,
+      formatId,
+      formations,
+      isField,
+      optionsInUse,
+      read.concepts,
+      resolved,
+    ],
+  );
+  const documentHtml = document?.kind === "html" ? document.html : undefined;
+  const previewHtml = useMemo(
+    () =>
+      documentHtml && paper
+        ? withPreviewCss(documentHtml, previewCss(paper, options.mono))
+        : undefined,
+    [documentHtml, options.mono, paper],
+  );
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const [measured, setMeasured] = useState<{
+    readonly html: string;
+    readonly estimate: PageEstimate;
+  }>();
+  const estimate =
+    measured && measured.html === previewHtml ? measured.estimate : undefined;
+  // The page count is read off the preview's own layout once it has one.
+  const measure = useCallback(() => {
+    const doc = frameRef.current?.contentDocument;
+    if (!doc?.body || !paper || !previewHtml) return;
+    setMeasured({ html: previewHtml, estimate: estimatePages(doc, paper) });
+    if (formatId === "binder") {
+      // Page numbers as laid out; a second pass writes them into the book.
+      const map = measureBookPages(doc, paper);
+      setPageMap((current) =>
+        current?.key === bookKey && samePageMap(current.map, map)
+          ? current
+          : { key: bookKey, map },
+      );
+    }
+  }, [bookKey, formatId, paper, previewHtml]);
+
+  const ready = isField ? Boolean(play) : Boolean(documentHtml);
+  const pages = isField
+    ? play
+      ? "1 page"
+      : ""
+    : estimate
+      ? plural(estimate.pages, "page", "pages")
+      : "";
+  const blocked = !acceptance.ok
+    ? acceptance.reason
+    : document?.kind === "empty"
+      ? document.reason
+      : undefined;
+
   const remember = () =>
     onRan({
-      name: `${FIELD.name} — ${SOURCE_NAMES[source.kind].toLowerCase()}`,
-      format: FIELD.id,
+      name: `${format.name} — ${SOURCE_NAMES[source.kind].toLowerCase()}`,
+      format: format.id,
       sourceKind: source.kind,
       detail: options.detail,
       mono: options.mono,
     });
 
-  const printHtml = () => {
+  const printHtml = (): string | undefined => {
+    if (!isField) return documentHtml;
     if (!play) return undefined;
-    const document = buildOutputDocument(
+    const built = buildOutputDocument(
       FIELD.id,
-      {
-        kind: source.kind,
-        label: play.name,
-        plays: [play],
-        order: "",
-      },
+      { kind: source.kind, label: play.name, plays: [play], order: "" },
       options,
       {
         concepts: snapshot.concepts,
@@ -223,7 +387,7 @@ export function PrintExport({
         year: new Date().getFullYear(),
       },
     );
-    return document.kind === "html" ? document.html : undefined;
+    return built.kind === "html" ? built.html : undefined;
   };
 
   const print = async (how: "frame" | "window") => {
@@ -239,16 +403,29 @@ export function PrintExport({
   };
 
   const savePdf = async () => {
-    if (!play) return;
+    if (!ready) return;
     setOutcome(undefined);
     setBusy(true);
     try {
-      const pdf = await fieldSheetPdf({
-        playName: play.name,
-        category: formatClassification(play),
-        fieldSvg: svg ?? standaloneSvg(outputRenderer(options)(play)),
-      });
-      downloadBlob(`${play.name || "Play"}.pdf`, pdf);
+      if (isField && play) {
+        const pdf = await fieldSheetPdf({
+          playName: play.name,
+          category: formatClassification(play),
+          fieldSvg: svg ?? standaloneSvg(outputRenderer(options)(play)),
+        });
+        downloadBlob(`${play.name || "Play"}.pdf`, pdf);
+      } else if (documentHtml && paper) {
+        const title = `${resolved.label} — ${format.name}`;
+        const pdf = await documentPdf({
+          html: documentHtml,
+          paper,
+          mono: options.mono,
+          title,
+        });
+        downloadBlob(`${title}.pdf`, pdf);
+      } else {
+        return;
+      }
       setOutcome({ ok: "saved" });
       remember();
     } catch {
@@ -271,7 +448,8 @@ export function PrintExport({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const pickSource = (kind: OutputSourceKind) =>
+  const pickSource = (kind: OutputSourceKind) => {
+    setOutcome(undefined);
     setSource(
       kind === "selection"
         ? {
@@ -279,42 +457,143 @@ export function PrintExport({
             playIds:
               source.kind === "selection" ? source.playIds : [currentPlay.id],
           }
-        : { kind },
+        : kind === "plan"
+          ? {
+              kind,
+              planId:
+                source.kind === "plan"
+                  ? source.planId
+                  : (read.plans[0]?.id ?? ""),
+              copy: "revision",
+            }
+          : { kind },
     );
+  };
+  const pickFormat = (id: OutputFormatId) => {
+    if (!prints(id)) return;
+    setOutcome(undefined);
+    setFormatId(id);
+  };
   const sourceNote = (kind: OutputSourceKind): string =>
     kind === "current"
       ? currentPlay.name
       : kind === "book"
-        ? String(library?.length ?? snapshot.members.length)
+        ? String(read.library?.length ?? snapshot.members.length)
         : kind === "selection" && source.kind === "selection"
           ? `${source.playIds.length} picked`
-          : "";
+          : kind === "plan" && plan
+            ? plan.name
+            : "";
   const setOption = <K extends keyof OutputOptions>(
     key: K,
     value: OutputOptions[K],
   ) => setOptions((current) => ({ ...current, [key]: value }));
 
-  const picker =
+  // What the chosen source needs under it: the plays a selection prints,
+  // the plan a Game plan prints, the order a Full playbook prints in.
+  const sourceBlock =
     source.kind === "selection" ? (
       <PlayPicker
         chosen={source.playIds}
         onChange={(playIds) => setSource({ kind: "selection", playIds })}
-        plays={library ?? [currentPlay]}
+        plays={read.library ?? [currentPlay]}
+      />
+    ) : source.kind === "plan" ? (
+      <PlanBlock
+        onChange={(next) => setSource({ ...source, ...next })}
+        plan={plan}
+        plans={read.plans}
+        revision={revision}
+        source={source}
+      />
+    ) : source.kind === "book" ? (
+      <OrderBlock
+        hasInstallOrder={read.hasInstallOrder}
+        onChange={(order) => setSource({ kind: "book", order })}
+        order={source.order ?? read.startingOrder}
       />
     ) : null;
 
-  const stage = (
+  const caption = isField
+    ? `${paperLabel(FIELD.paper).toLowerCase()} · ${typeName} type`
+    : paper
+      ? `${paperLabel(paper).toLowerCase()} · ${captionTail()}`
+      : "";
+  function captionTail(): string {
+    switch (formatId) {
+      case "callSheet":
+        return resolved.revision
+          ? plural(
+              revisionRows(resolved.revision).reduce(
+                (sum, section) => sum + section.calls.length,
+                0,
+              ),
+              "call",
+              "calls",
+            )
+          : plural(resolved.plays.length, "play", "plays");
+      case "wristband":
+        return resolved.revision && configs.band
+          ? plural(
+              wristbandFit(resolved.revision, configs.band).inserts,
+              "insert",
+              "inserts",
+            )
+          : plural(resolved.plays.length, "play", "plays");
+      case "binder": {
+        const gutter = configs.books.binder.gutterIn;
+        return `${gutter === 0.5 ? "half-inch" : `${gutter} in`} gutter`;
+      }
+      case "field":
+        return "";
+      case "handout":
+        return `${configs.books.handout.up}-up`;
+    }
+  }
+
+  const stage = isField ? (
     <Stage
-      caption={`${paperLabel(FIELD.paper).toLowerCase()} · ${typeName} type`}
+      caption={caption}
       chip={layout !== "phone"}
+      pages={pages}
       play={play}
       reason={acceptance.ok ? undefined : acceptance.reason}
       svg={svg}
     />
+  ) : (
+    <div
+      aria-label="Paper"
+      className="pe-stage"
+      data-kind="document"
+      role="region"
+    >
+      {layout !== "phone" ? (
+        <div className="pe-chip">
+          <PrintIcon name="print" />
+          {format.name}
+          {pages ? ` · ${pages}` : ""}
+        </div>
+      ) : null}
+      {previewHtml && paper ? (
+        <>
+          <PreviewFrame
+            frameRef={frameRef}
+            html={previewHtml}
+            onLoad={measure}
+            paper={paper}
+          />
+          <span className="pe-caption">{caption}</span>
+        </>
+      ) : (
+        <p className="pe-blocked" role="alert">
+          {blocked ?? "There is nothing to print here yet."}
+        </p>
+      )}
+    </div>
   );
 
   const detail = (
-    <Labelled label="Detail" hidden={layout === "phone"}>
+    <Labelled label="Detail" hidden={layout === "phone" && isField}>
       <SegmentedControl
         label="Detail"
         onChange={(name) =>
@@ -332,23 +611,75 @@ export function PrintExport({
     </Labelled>
   );
   const mono = (
-    <Checkbox
-      className="pe-check"
-      isSelected={options.mono}
-      onChange={(on) => setOption("mono", on)}
-    >
-      <span aria-hidden="true" className="pe-check-box">
-        <PrintIcon name="check" />
-      </span>
+    <Check isSelected={options.mono} onChange={(on) => setOption("mono", on)}>
       Monochrome — for a copier
-    </Checkbox>
+    </Check>
   );
+
+  /* Each format's own Options. */
+  const formatOptions = (() => {
+    switch (formatId) {
+      case "field":
+        return null;
+      case "callSheet":
+        return source.kind === "plan" &&
+          sheetPlan &&
+          resolved.revision &&
+          configs.sheet ? (
+          <CallSheetOptions
+            config={configs.sheet}
+            onChange={configs.setSheet}
+            plan={sheetPlan}
+            revision={resolved.revision}
+          />
+        ) : (
+          <Note>
+            This format fixes its own detail and colour. From a Game plan&apos;s
+            prepared copy, it is laid out by the plan&apos;s sections.
+          </Note>
+        );
+      case "wristband":
+        return (
+          <>
+            {detail}
+            {mono}
+            {source.kind === "plan" && resolved.revision && configs.band ? (
+              <WristbandOptions
+                config={configs.band}
+                onChange={configs.setBand}
+                revision={resolved.revision}
+              />
+            ) : null}
+          </>
+        );
+      case "binder":
+        return (
+          <BinderOptions
+            configs={configs.books}
+            detail={detail}
+            mono={mono}
+            onChange={configs.setBooks}
+          />
+        );
+      case "handout":
+        return (
+          <HandoutOptions
+            configs={configs.books}
+            detail={detail}
+            entries={bookEntriesOf(resolved)}
+            mono={mono}
+            onChange={configs.setBooks}
+          />
+        );
+    }
+  })();
+
   const actions = (
     <div className="pe-actions-row">
       <Button
         className="pe-button"
         data-kind="secondary"
-        isDisabled={!play || busy}
+        isDisabled={!ready || busy}
         onPress={() => void savePdf()}
       >
         Save as PDF…
@@ -356,7 +687,7 @@ export function PrintExport({
       <Button
         className="pe-button"
         data-kind="primary"
-        isDisabled={!play}
+        isDisabled={!ready}
         onPress={() => void print("frame")}
       >
         Print…
@@ -367,6 +698,35 @@ export function PrintExport({
     </div>
   );
   const said = outcome ? <OutcomeLine outcome={outcome} /> : null;
+  const formatPicker = (variant: "well" | "row") => (
+    <WellPicker
+      aside={formatNote(format, source.kind)}
+      label="Format"
+      rowLabel="2 · Format"
+      onChange={(id) => pickFormat(id as OutputFormatId)}
+      options={outputFormats.map((candidate) => ({
+        id: candidate.id,
+        name: candidate.name,
+        disabled: !prints(candidate.id),
+      }))}
+      value={format.id}
+      variant={variant}
+    />
+  );
+  const sourcePicker = (variant: "well" | "row") => (
+    <WellPicker
+      aside={sourceNote(source.kind)}
+      label="Source"
+      rowLabel="1 · Source"
+      onChange={(id) => pickSource(id as OutputSourceKind)}
+      options={SOURCE_KINDS.map((kind) => ({
+        id: kind,
+        name: SOURCE_NAMES[kind],
+      }))}
+      value={source.kind}
+      variant={variant}
+    />
+  );
 
   if (layout === "phone") {
     return (
@@ -383,25 +743,25 @@ export function PrintExport({
           <div className="pe-page-title">
             <h1>Print &amp; export</h1>
             <span>
-              {FIELD.name}
-              {play ? ` · ${PAGES}` : ""}
+              {format.name}
+              {pages ? ` · ${pages}` : ""}
             </span>
           </div>
         </div>
         {stage}
-        <SourcePicker
-          kinds={SOURCE_KINDS}
-          note={sourceNote}
-          onChange={pickSource}
-          value={source.kind}
-          variant="row"
-        />
-        <FormatPicker variant="row" />
+        {sourcePicker("row")}
+        {formatPicker("row")}
         <div className="pe-phone-options">
-          {picker}
+          {sourceBlock}
           <h2 className="pe-step">3 · Options</h2>
-          {detail}
-          {mono}
+          {isField ? (
+            <>
+              {detail}
+              {mono}
+            </>
+          ) : (
+            formatOptions
+          )}
           {said}
         </div>
         <div className="pe-foot">{actions}</div>
@@ -409,108 +769,134 @@ export function PrintExport({
     );
   }
 
+  const summary = isField ? (
+    <>
+      <Summary label="Format" value={FIELD.name} />
+      <Summary
+        label="Source"
+        value={
+          play
+            ? `${play.name} · ${unitName(play.unit)}`
+            : SOURCE_NAMES[source.kind]
+        }
+      />
+      <Summary label="Paper" value={paperLabel(FIELD.paper)} />
+    </>
+  ) : (
+    <>
+      <Summary label="Format" value={format.name} />
+      <Summary
+        label="Source"
+        value={[
+          resolved.label,
+          resolved.unit,
+          plural(resolved.plays.length, "play", "plays"),
+          resolved.kind === "book" ? resolved.order : undefined,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      />
+      {resolved.copy ? <Summary label="Copy" value={resolved.copy} /> : null}
+      <Summary label="Paper" value={paperLabel(paper)} />
+    </>
+  );
+
   const optionsPanel = (
     <aside aria-label="Options" className="pe-options">
-      {layout === "tablet" ? (
-        <>
-          <PanelHead onClose={onClose} />
-          <div className="pe-options-section">
-            <Labelled label="1 · Source">
-              <SourcePicker
-                kinds={SOURCE_KINDS}
-                note={sourceNote}
-                onChange={pickSource}
-                value={source.kind}
-                variant="well"
-              />
-            </Labelled>
-            {picker}
-            <Labelled label="2 · Format">
-              <FormatPicker variant="well" />
-            </Labelled>
-          </div>
-        </>
-      ) : (
-        <div className="pe-options-head">
-          <h2 className="pe-step">3 · Options</h2>
-          <span className="pe-pill">{FIELD.name}</span>
-        </div>
-      )}
-      <div className="pe-options-section">
+      <div className="pe-options-scroll">
         {layout === "tablet" ? (
-          <h2 className="pe-section-title">3 · Options</h2>
-        ) : null}
-        {detail}
-        <Labelled label="Page">
-          <WellPicker
-            aside={pageKindCatalog
-              .filter(({ id }) => id !== options.pageKind)
-              .slice(0, 2)
-              .map(({ name }) => name)
-              .join(", ")
-              .concat("…")}
-            label="Page"
-            onChange={(id) =>
-              setOption(
-                "pageKind",
-                pageKindCatalog.find((kind) => kind.id === id)?.id ??
-                  options.pageKind,
-              )
-            }
-            options={pageKindCatalog.map(({ id, name }) => ({ id, name }))}
-            value={options.pageKind}
-          />
-        </Labelled>
-        <Labelled label="Type">
-          <SegmentedControl
-            label="Type"
-            onChange={(name) =>
-              setOption(
-                "typePreset",
-                typePresetCatalog.find((preset) => preset.name === name)?.id ??
-                  options.typePreset,
-              )
-            }
-            options={typePresetCatalog.map(({ name }) => name)}
-            value={
-              typePresetCatalog.find(({ id }) => id === options.typePreset)
-                ?.name ?? ""
-            }
-          />
-        </Labelled>
-        {mono}
-      </div>
-      <section aria-label="What prints" className="pe-options-section">
-        <div className="pe-section-head">
-          <h2 className="pe-section-title">What prints</h2>
-          {play ? <span>{PAGES}</span> : null}
+          <>
+            <PanelHead onClose={onClose} />
+            <div className="pe-options-section">
+              <Labelled label="1 · Source">{sourcePicker("well")}</Labelled>
+              {sourceBlock}
+              <Labelled label="2 · Format">{formatPicker("well")}</Labelled>
+            </div>
+          </>
+        ) : (
+          <div className="pe-options-head">
+            <h2 className="pe-step">3 · Options</h2>
+            <span className="pe-pill">{format.name}</span>
+          </div>
+        )}
+        <div className="pe-options-section">
+          {layout === "tablet" ? (
+            <h2 className="pe-section-title">3 · Options</h2>
+          ) : null}
+          {isField ? (
+            <>
+              {detail}
+              <Labelled label="Page">
+                <WellPicker
+                  aside={pageKindCatalog
+                    .filter(({ id }) => id !== options.pageKind)
+                    .slice(0, 2)
+                    .map(({ name }) => name)
+                    .join(", ")
+                    .concat("…")}
+                  label="Page"
+                  onChange={(id) =>
+                    setOption(
+                      "pageKind",
+                      pageKindCatalog.find((kind) => kind.id === id)?.id ??
+                        options.pageKind,
+                    )
+                  }
+                  options={pageKindCatalog.map(({ id, name }) => ({
+                    id,
+                    name,
+                  }))}
+                  value={options.pageKind}
+                />
+              </Labelled>
+              <Labelled label="Type">
+                <SegmentedControl
+                  label="Type"
+                  onChange={(name) =>
+                    setOption(
+                      "typePreset",
+                      typePresetCatalog.find((preset) => preset.name === name)
+                        ?.id ?? options.typePreset,
+                    )
+                  }
+                  options={typePresetCatalog.map(({ name }) => name)}
+                  value={
+                    typePresetCatalog.find(
+                      ({ id }) => id === options.typePreset,
+                    )?.name ?? ""
+                  }
+                />
+              </Labelled>
+              {mono}
+            </>
+          ) : (
+            formatOptions
+          )}
         </div>
-        <Summary label="Format" value={FIELD.name} />
-        <Summary
-          label="Source"
-          value={
-            play
-              ? `${play.name} · ${unitName(play.unit)}`
-              : SOURCE_NAMES[source.kind]
-          }
-        />
-        <Summary label="Paper" value={paperLabel(FIELD.paper)} />
-      </section>
-      <div className="pe-spacer" />
+        <section aria-label="What prints" className="pe-options-section">
+          <div className="pe-section-head">
+            <h2 className="pe-section-title">What prints</h2>
+            {pages ? <span>{pages}</span> : null}
+          </div>
+          {summary}
+        </section>
+        <div className="pe-spacer" />
+      </div>
       <div className="pe-foot">
         {actions}
         <Button
           className="pe-button"
           data-kind="quiet"
-          isDisabled={!play}
+          isDisabled={!ready}
           onPress={() => void print("window")}
         >
           Open in a new tab
         </Button>
         {said ?? (
           <span className="pe-note">
-            Save as PDF saves the sheet to your downloads. Print opens the
-            browser&apos;s print dialog.
+            {isField
+              ? "Save as PDF saves the sheet to your downloads. Print opens the browser's print dialog."
+              : "Save as PDF saves every page to your downloads. Print opens the browser's print dialog."}
           </span>
         )}
       </div>
@@ -541,8 +927,8 @@ export function PrintExport({
                       </span>
                       <span className="pe-radio-note">{sourceNote(kind)}</span>
                     </Radio>
-                    {/* The plays a selection prints, under its own choice. */}
-                    {kind === "selection" ? picker : null}
+                    {/* What the source needs, under its own choice. */}
+                    {kind === source.kind ? sourceBlock : null}
                   </Fragment>
                 ))}
               </RadioGroup>
@@ -550,24 +936,28 @@ export function PrintExport({
               <RadioGroup
                 aria-label="Format"
                 className="pe-radios"
-                value={FIELD.id}
+                onChange={(id) => pickFormat(id as OutputFormatId)}
+                value={format.id}
               >
                 <h2 className="pe-step-head">2 · Format</h2>
                 {outputGroups.map((group) => (
                   <div className="pe-format-group" key={group}>
                     <div className="pe-group-head">{group}</div>
                     {outputFormats
-                      .filter((format) => format.group === group)
-                      .map((format) => (
+                      .filter((candidate) => candidate.group === group)
+                      .map((candidate) => (
                         <Radio
                           className="pe-format"
-                          isDisabled={format.id !== FIELD.id}
-                          key={format.id}
-                          value={format.id}
+                          data-unfit={factsFor(candidate).ok ? undefined : ""}
+                          isDisabled={!prints(candidate.id)}
+                          key={candidate.id}
+                          value={candidate.id}
                         >
-                          <span className="pe-radio-label">{format.name}</span>
+                          <span className="pe-radio-label">
+                            {candidate.name}
+                          </span>
                           <span className="pe-radio-note">
-                            {formatNote(format, source.kind)}
+                            {formatNote(candidate, source.kind)}
                           </span>
                         </Radio>
                       ))}
@@ -611,16 +1001,18 @@ function PanelHead({
   );
 }
 
-/** The paper where the field sits: the sheet as it prints, or why nothing does. */
+/** The paper where the field sits: the Field sheet as it prints, or why nothing does. */
 function Stage({
   caption,
   chip,
+  pages,
   play,
   reason,
   svg,
 }: {
   readonly caption: string;
   readonly chip: boolean;
+  readonly pages: string;
   readonly play: PlayDocument | undefined;
   readonly reason: string | undefined;
   readonly svg: string | undefined;
@@ -638,7 +1030,7 @@ function Stage({
         <div className="pe-chip">
           <PrintIcon name="print" />
           {FIELD.name}
-          {play ? ` · ${PAGES}` : ""}
+          {pages ? ` · ${pages}` : ""}
         </div>
       ) : null}
       {play && src ? (
@@ -661,27 +1053,6 @@ function Stage({
           {reason ?? "There is nothing to print here yet."}
         </p>
       )}
-    </div>
-  );
-}
-
-function Labelled({
-  label,
-  hidden = false,
-  children,
-}: {
-  readonly label: string;
-  readonly hidden?: boolean;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div className="pe-labelled">
-      {hidden ? null : (
-        <span aria-hidden="true" className="pe-label">
-          {label}
-        </span>
-      )}
-      {children}
     </div>
   );
 }
@@ -746,176 +1117,10 @@ function PlayPicker({
       value={[...chosen]}
     >
       {plays.map((play) => (
-        <Checkbox className="pe-check" key={play.id} value={play.id}>
-          <span aria-hidden="true" className="pe-check-box">
-            <PrintIcon name="check" />
-          </span>
+        <Check key={play.id} value={play.id}>
           <span className="pe-pick-name">{play.name}</span>
-        </Checkbox>
+        </Check>
       ))}
     </CheckboxGroup>
-  );
-}
-
-interface PickOption {
-  readonly id: string;
-  readonly name: string;
-  readonly disabled?: boolean;
-}
-
-/** The theme and density a popover takes from its trigger, as the kit's Picker does. */
-function scopeOf(element: Element | null) {
-  return {
-    theme: element?.closest<HTMLElement>("[data-theme]")?.dataset.theme,
-    density: element?.closest<HTMLElement>("[data-density]")?.dataset.density,
-  };
-}
-
-/**
- * A list that opens from a well (the iPad's pickers) or from a row (the
- * iPhone's): the value, what it notes, and a chevron.
- */
-function WellPicker({
-  label,
-  options,
-  value,
-  onChange,
-  aside,
-  rowLabel,
-  variant = "well",
-}: {
-  readonly label: string;
-  /** What a row shows at its left, such as "1 · Source". */
-  readonly rowLabel?: string;
-  readonly options: readonly PickOption[];
-  readonly value: string;
-  readonly onChange: (id: string) => void;
-  readonly aside: string;
-  readonly variant?: "well" | "row";
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [scope, setScope] = useState(() => scopeOf(null));
-  return (
-    <Select
-      aria-label={label}
-      className="kit-picker"
-      disabledKeys={options.filter((o) => o.disabled).map(({ id }) => id)}
-      onChange={(key) => {
-        if (typeof key === "string") onChange(key);
-      }}
-      onOpenChange={(isOpen) => {
-        if (isOpen) setScope(scopeOf(ref.current));
-      }}
-      ref={ref}
-      value={value}
-    >
-      {variant === "row" ? (
-        <Button className="pe-value-row">
-          <span className="pe-value-label">{rowLabel ?? label}</span>
-          <SelectValue className="pe-value" />
-          <PrintIcon name="chevronRight" />
-        </Button>
-      ) : (
-        <Button className="kit-control">
-          <SelectValue className="kit-control-label" />
-          <span className="kit-control-aside">
-            {aside}
-            <PrintIcon name="chevronDown" />
-          </span>
-        </Button>
-      )}
-      <Popover
-        className="kit-popover"
-        data-density={scope.density}
-        data-theme={scope.theme}
-        offset={4}
-        placement="bottom start"
-      >
-        <ListBox className="kit-list">
-          {options.map((option) => (
-            <ListBoxItem
-              className="kit-list-row"
-              id={option.id}
-              key={option.id}
-              textValue={option.name}
-            >
-              {option.name}
-            </ListBoxItem>
-          ))}
-        </ListBox>
-      </Popover>
-    </Select>
-  );
-}
-
-function SourcePicker({
-  kinds,
-  note,
-  value,
-  onChange,
-  variant,
-}: {
-  readonly kinds: readonly OutputSourceKind[];
-  readonly note: (kind: OutputSourceKind) => string;
-  readonly value: OutputSourceKind;
-  readonly onChange: (kind: OutputSourceKind) => void;
-  readonly variant: "well" | "row";
-}) {
-  return (
-    <WellPicker
-      aside={note(value)}
-      label="Source"
-      rowLabel="1 · Source"
-      onChange={(id) => onChange(id as OutputSourceKind)}
-      options={kinds.map((kind) => ({ id: kind, name: SOURCE_NAMES[kind] }))}
-      value={value}
-      variant={variant}
-    />
-  );
-}
-
-function FormatPicker({ variant }: { readonly variant: "well" | "row" }) {
-  return (
-    <WellPicker
-      aside={formatNote(FIELD, "current")}
-      label="Format"
-      rowLabel="2 · Format"
-      onChange={() => undefined}
-      options={outputFormats.map((format) => ({
-        id: format.id,
-        name: format.name,
-        disabled: format.id !== FIELD.id,
-      }))}
-      value={FIELD.id}
-      variant={variant}
-    />
-  );
-}
-
-const ICON_PATHS = {
-  print:
-    "M4.5 5.5V2.5h7v3M4.5 11H3a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1h-1.5M4.5 9h7v4.5h-7V9z",
-  check: "M3.5 8.5l3 3 6-6.5",
-  chevronDown: "M4.5 6.5L8 10l3.5-3.5",
-  chevronRight: "M6.5 4.5L10 8l-3.5 3.5",
-  back: "M9.5 4L5.5 8l4 4",
-} as const;
-
-/** The kit's marks this screen draws beyond the controls' own (`primitives.ts`). */
-function PrintIcon({ name }: { readonly name: keyof typeof ICON_PATHS }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className="kit-icon pe-icon"
-      data-icon={name}
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={1.45}
-      viewBox="0 0 16 16"
-    >
-      <path d={ICON_PATHS[name]} />
-    </svg>
   );
 }

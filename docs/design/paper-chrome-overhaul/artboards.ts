@@ -12,7 +12,7 @@ import {
 } from "./field";
 import { DEV, READ, board, phoneFrame, type ArtboardSpec } from "./board";
 import { defenderBody, idleBody, multiBody, playerBody, routeBlockBody, routeBody, routeMotionBody } from "./panels";
-import { ACCOUNT_SUB, accountBody, accountStates, conflictInboxDialog, phoneAccount, phoneConflictInbox, present, printExport, sharePanel, shareStates } from "./screens";
+import { ACCOUNT_SUB, BINDER_LOOK, CALL_SHEET_LOOK, HANDOUT_LOOK, PHONE_HANDOUT_LOOK, WRISTBAND_LOOK, accountBody, accountStates, conflictInboxDialog, phoneAccount, phoneConflictInbox, present, printExport, sharePanel, shareStates } from "./screens";
 import {
   ICONS,
   OPEN_TABS,
@@ -1171,5 +1171,23 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
     board("49", "conflict-inbox-dark", "Conflict Inbox (Dark)", "Both copies of a Play side by side in a dialog on a desktop and in a full sheet on an iPhone, each with the button that keeps it", D, 1914, 1070, conflictInbox(D)),
     desktop("50", "editor-route-motion-tab-dark", "Editor, route selected, Motion tab (Dark)", "The same man's motion beside his route: moving or set at the snap, its type, and the way to take it off", D, editor(D, "desktop", { sidebarSel: "Y", field: { selRoute: "Y", read: READ }, body: routeMotionBody(D, P) })),
     desktop("51", "editor-route-block-tab-dark", "Editor, route selected, Block tab (Dark)", "A block beside his route: draw one or pick a call, and the route stays", D, editor(D, "desktop", { sidebarSel: "Y", field: { selRoute: "Y", read: READ }, body: routeBlockBody(D, P) })),
+    ...printFormatBoards(D),
+  ];
+}
+
+/**
+ * The four print formats W-000025 adds to Print & export, numbered from one
+ * constant so another story's boards can land before them by changing it.
+ */
+const PRINT_FORMATS_FROM = 52;
+
+function printFormatBoards(D: ThemePalette): ArtboardSpec[] {
+  const n = (offset: number) => String(PRINT_FORMATS_FROM + offset).padStart(2, "0");
+  return [
+    board(n(0), "print-call-sheet-dark", "Print & export, Coordinator call sheet (Dark)", "A Game plan's call sheet from its prepared copy: template, sections in print order, columns, density and sides", D, 1440, 960, printExport(D, "desktop", CALL_SHEET_LOOK)),
+    board(n(1), "print-wristband-dark", "Print & export, Wristband (Dark)", "The insert's size and cell layout, and the calls on the band in order, each with a short name", D, 1440, 960, printExport(D, "desktop", WRISTBAND_LOOK)),
+    board(n(2), "print-binder-dark", "Print & export, Binder playbook (Dark)", "The full playbook in install order: paper, the punch-side gutter, dividers, contents and page numbers", D, 1440, 960, printExport(D, "desktop", BINDER_LOOK)),
+    board(n(3), "print-handout-dark", "Print & export, Handout (Dark)", "Plays to a sheet, paper and orientation, assignments and notes on each card", D, 1440, 960, printExport(D, "desktop", HANDOUT_LOOK)),
+    board(n(4), "phone-print-handout-dark", "Print & export on iPhone, Handout (Dark)", "The same Options under the paper as rows of 44 px controls, with Print pinned to the bottom", D, 390, 844, phoneFrame(D, printExport(D, "phone", PHONE_HANDOUT_LOOK))),
   ];
 }

@@ -1,6 +1,6 @@
 # Chalk: Paper chrome overhaul, design kit
 
-51 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
+56 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
 
 ## Pasting into Paper
 
@@ -93,7 +93,7 @@ No state rests on fill alone. The active tab, segment, tile or row carries a 1 p
 bun docs/design/paper-chrome-overhaul/build-kit.ts
 ```
 
-It writes the 51 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
+It writes the 56 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
 
 The build stops, and writes nothing, when:
 
@@ -160,6 +160,11 @@ The build stops, and writes nothing, when:
 | 49 | 1914×1070 | Conflict Inbox: the dialog over the editor at 1440, the full sheet on an iPhone, and the iPhone tab bar while two copies differ |
 | 50 | 1440×960 | Editor, route selected, on its Motion tab: the same man's motion, moving or set at the snap, and its type |
 | 51 | 1440×960 | Editor, route selected, on its Block tab: a block drawn or picked beside his route |
+| 52 | 1440×960 | Print & export, "Coordinator call sheet": a Game plan's prepared copy, its template, sections, columns, density and sides |
+| 53 | 1440×960 | Print & export, "Wristband": the insert's size and cell layout, and the calls on the band in order |
+| 54 | 1440×960 | Print & export, "Binder playbook": the full playbook in its order, paper, the punch-side gutter, dividers, contents and page numbers |
+| 55 | 1440×960 | Print & export, "Handout": paper, orientation, plays to a sheet, assignments and notes |
+| 56 | 390×844 | Print & export on iPhone, "Handout": its Options under the paper |
 
 ## Files
 
@@ -169,9 +174,9 @@ The build stops, and writes nothing, when:
 | `primitives.ts` | Controls, tab bar, tool rail, sidebar, field stage, inspector shell, menus |
 | `panels.ts` | Inspector bodies: nothing selected, player, route and its Motion and Block tabs, two players, defender |
 | `field.ts` | The field renderer and nine Plays |
-| `screens.ts` | Present, Print & export, the Share Link page, sign-in, the Conflict Inbox |
+| `screens.ts` | Present, Print & export and its five formats, the Share Link page, sign-in, the Conflict Inbox |
 | `board.ts` | What a board is, the four device sizes, and the iPhone's safe areas |
-| `artboards.ts` | The 51 boards |
+| `artboards.ts` | The 56 boards |
 | `check.ts` | Scale checks, and contrast measured where each colour sits |
 | `build-kit.ts` | Writes `artboards/`, `tokens.css` and `index.html` |
 | `artboards/` | The built boards, one `.html` each. Also the canvas-mcp workspace. |
@@ -184,9 +189,10 @@ Each keeps the editor's shape. Present is the field with one bar. Print & export
 
 Their labels are the ones the app shows today.
 
+Boards 52 to 56 add the other four print formats to Print & export. Each keeps the Field sheet's screen: the paper on the desk, Source and Format at the left, and its own Options where the Field sheet's are. Under the chosen source sits what it needs: the plan, its section and which copy prints for a Game plan, and the print order for the full playbook. `PRINT_FORMATS_FROM` in `artboards.ts` numbers them, so a story that adds boards before them changes one constant.
+
 ## Not drawn yet
 
-- Print & export shows the "Field sheet" format only. "Coordinator call sheet", "Wristband", "Binder playbook" and "Handout" each have Options of their own.
 - Light versions of boards 32 to 49.
 - The Share panel on an iPhone, as a sheet from More.
 - The text tool's panel and the formation picker in the new editor.
