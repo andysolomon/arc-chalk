@@ -2,7 +2,8 @@
  * The Playbooks page's cards (#280, W-000019) on a virtual grid: only the
  * rows in view, and a few either side, are in the page, so a book of 500
  * Plays scrolls as one of nine does. Each card carries its own menu, and
- * deleting a Play from it asks first.
+ * deleting a Play from it asks first. A card's ring, its menu's "Select"
+ * or a ⌘-click picks it for a move (W-000021, boards 60 and 62).
  */
 import type { Formation } from "@chalk/domain";
 import type { PlaySearchProjection } from "@chalk/local-db";
@@ -25,6 +26,8 @@ import {
   Modal,
   ModalOverlay,
   Popover,
+  ToggleButton,
+  type PressEvent,
 } from "react-aria-components";
 
 import type { ChalkLibrary } from "../../app/editor-runtime";
@@ -69,7 +72,7 @@ type UrlFor = (
   signal?: AbortSignal,
 ) => Promise<string | undefined>;
 
-function Thumbnail({
+export function Thumbnail({
   play,
   urlFor,
 }: {
@@ -110,21 +113,35 @@ function MoreIcon() {
   );
 }
 
+/** A press with ⌘, Ctrl or Shift held picks a card instead of opening it. */
+const picksOnPress = (event: PressEvent) =>
+  event.metaKey || event.ctrlKey || event.shiftKey;
+
 function PlayCard({
   play,
   current,
   formation,
+  book,
   canDelete,
+  picking,
+  picked,
   onOpen,
   onDelete,
+  onPick,
   urlFor,
 }: {
   readonly play: PlaySearchProjection;
   readonly current: boolean;
   readonly formation?: string;
+  /** The Playbook it is kept in, which the list shows. */
+  readonly book?: string;
   readonly canDelete: boolean;
+  /** Whether a press picks the card rather than opening it. */
+  readonly picking: boolean;
+  readonly picked: boolean;
   readonly onOpen: () => void;
   readonly onDelete: () => void;
+  readonly onPick: () => void;
   readonly urlFor: UrlFor;
 }) {
   const type =
@@ -137,9 +154,16 @@ function PlayCard({
     <div
       className="pb-card"
       data-current={current ? "true" : undefined}
+      data-picked={picked ? "true" : undefined}
       data-play-id={play.playId}
     >
-      <Button className="pb-card-open" onPress={onOpen}>
+      <Button
+        className="pb-card-open"
+        onPress={(event) => {
+          if (picking || picksOnPress(event)) onPick();
+          else onOpen();
+        }}
+      >
         <Thumbnail play={play} urlFor={urlFor} />
         <span className="pb-card-info">
           <span className="pb-card-line">
@@ -150,10 +174,21 @@ function PlayCard({
           </span>
           <span className="pb-card-line pb-card-meta">
             <span className="pb-card-set">{formation ?? ""}</span>
+            <span className="pb-card-book">{book ?? ""}</span>
             <span className="pb-card-when">{agoStamp(play.updatedAtMs)}</span>
           </span>
         </span>
       </Button>
+      <ToggleButton
+        aria-label={`Select ${play.name}`}
+        className="pb-card-check"
+        isSelected={picked}
+        onChange={onPick}
+      >
+        <svg aria-hidden="true" className="kit-icon" viewBox="0 0 16 16">
+          <path d="M3.5 8.5l3 3 6-6.5" />
+        </svg>
+      </ToggleButton>
       <MenuTrigger>
         <Button
           aria-label={`Actions for ${play.name}`}
@@ -167,11 +202,15 @@ function PlayCard({
             className="pb-menu"
             onAction={(key) => {
               if (key === "open") onOpen();
+              if (key === "pick") onPick();
               if (key === "delete") onDelete();
             }}
           >
             <MenuItem className="pb-menu-row" id="open">
               {current ? "Back to the editor" : "Open in editor"}
+            </MenuItem>
+            <MenuItem className="pb-menu-row" id="pick">
+              {picked ? "Deselect" : "Select"}
             </MenuItem>
             {canDelete ? (
               <MenuItem className="pb-menu-row" data-danger id="delete">
@@ -238,6 +277,10 @@ export function PlayGrid({
   onOpen,
   onDelete,
   empty,
+  picking = false,
+  picked,
+  onPick,
+  bookName,
 }: {
   readonly plays: readonly PlaySearchProjection[];
   readonly layout: PageLayout;
@@ -251,6 +294,12 @@ export function PlayGrid({
   readonly onDelete: (playId: string) => void;
   /** What the page shows when no card is left to show. */
   readonly empty: ReactNode;
+  /** Whether a press on a card picks it for a move. */
+  readonly picking?: boolean;
+  readonly picked?: ReadonlySet<string>;
+  readonly onPick?: (playId: string) => void;
+  /** The name of the Playbook each Play is kept in, for the list. */
+  readonly bookName?: (playbookId: string) => string | undefined;
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -305,6 +354,7 @@ export function PlayGrid({
       data-columns={columns}
       data-grid={grid}
       data-count={plays.length}
+      data-picking={picking ? "true" : undefined}
       ref={scrollerRef}
       style={
         {
@@ -330,12 +380,16 @@ export function PlayGrid({
           >
             {(rows[row.index] ?? []).map((play) => (
               <PlayCard
+                book={bookName?.(play.playbookId)}
                 canDelete={deletable(play)}
                 current={play.playId === currentPlayId}
                 formation={playFacets(play, formationsById).formation?.name}
                 key={play.playId}
                 onDelete={() => setDeleting(play)}
                 onOpen={() => onOpen(play.playId)}
+                onPick={() => onPick?.(play.playId)}
+                picked={picked?.has(play.playId) ?? false}
+                picking={picking}
                 play={play}
                 urlFor={thumbnails.urlFor}
               />

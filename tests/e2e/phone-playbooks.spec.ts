@@ -154,7 +154,9 @@ for (const viewport of VIEWPORTS) {
  * Playbooks in the new shell on an iPhone (#280, W-000019), drawn from the
  * Paper kit's board 18 at 390×844: search and "+ New" on one row, the
  * filters in a row that scrolls, and the cards in one column. A card's
- * menu asks before it deletes the Play.
+ * menu asks before it deletes the Play. W-000021: the library button opens
+ * the library list, and a card's menu picks Plays to move in one step that
+ * the toast's Undo takes back.
  */
 test.describe("phone playbooks in the new shell at 390×844", () => {
   test.use({
@@ -242,5 +244,114 @@ test.describe("phone playbooks in the new shell at 390×844", () => {
     await confirm.getByRole("button", { name: "Cancel" }).tap();
     await expect(confirm).toBeHidden();
     await expect(card).toHaveCount(1);
+  });
+
+  test("picks Plays from a card's menu, moves them, and Undo puts them back", async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(60_000);
+    await page.addInitScript(() => {
+      if (window !== window.top) return;
+      if (localStorage.getItem("w21.cleared") !== "1") {
+        localStorage.clear();
+        indexedDB.deleteDatabase("chalk-production-beta");
+        localStorage.setItem("w21.cleared", "1");
+      }
+      localStorage.setItem("chalk.theme", "dark");
+    });
+    await page.goto("/?shell=next&seed=starter&page=playbooks");
+    const main = page.getByRole("main", { name: "Playbooks" });
+    await expect(main.locator(".pb-scroll")).toHaveAttribute(
+      "data-count",
+      "8",
+      { timeout: 30_000 },
+    );
+    // A second book, "Red Zone", written as the shelf keeps one.
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open("chalk-production-beta");
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(new Error("No device database."));
+      });
+      const store = db
+        .transaction("playbooks", "readwrite")
+        .objectStore("playbooks");
+      const read = store.getAll();
+      await new Promise((resolve) => (read.onsuccess = resolve));
+      const [starter] = read.result as Record<string, unknown>[];
+      store.put({
+        ...starter,
+        id: "playbook_red_zone",
+        name: "Red Zone",
+        playOrder: [],
+      });
+      await new Promise((resolve) => (store.transaction.oncomplete = resolve));
+      db.close();
+    });
+    await page.reload();
+    await expect(main.locator(".pb-scroll")).toHaveAttribute(
+      "data-count",
+      "8",
+      { timeout: 30_000 },
+    );
+
+    const counts = async () => {
+      await main.getByRole("button", { name: "Library" }).tap();
+      const drawer = page.getByRole("dialog", { name: "Library" });
+      const count = (name: string) =>
+        drawer
+          .locator(".pb-library-row")
+          .filter({ has: page.getByText(name, { exact: true }) })
+          .locator(".pb-library-count")
+          .innerText();
+      await expect(drawer.locator(".pb-library-row")).toHaveCount(5);
+      const read = [
+        await count("Chalk Starter Playbook"),
+        await count("Red Zone"),
+      ];
+      await page.keyboard.press("Escape");
+      await expect(drawer).toBeHidden();
+      return read;
+    };
+    expect(await counts()).toEqual(["8", "0"]);
+
+    const cards = main.locator(".pb-card");
+    const names = [
+      await cards.nth(0).locator(".pb-card-name").innerText(),
+      await cards.nth(1).locator(".pb-card-name").innerText(),
+    ];
+    await cards
+      .nth(0)
+      .getByRole("button", { name: `Actions for ${names[0]}` })
+      .tap();
+    await page.getByRole("menuitem", { name: "Select" }).tap();
+    await cards.nth(1).locator(".pb-card-open").tap();
+    const capsule = page.getByRole("toolbar", { name: "Selected plays" });
+    await expect(capsule).toContainText("2 selected");
+    await capsule.getByRole("button", { name: "Move to" }).tap();
+    await page.getByRole("menuitem", { name: /^Red Zone/ }).tap();
+    const toast = main.locator(".pb-toast");
+    await expect(toast.getByRole("status")).toHaveText(
+      "2 plays moved to Red Zone",
+    );
+    await page.screenshot({
+      path: testInfo.outputPath("phone-playbooks-moved.png"),
+      mask: [page.locator(".pb-card-when")],
+    });
+    await expect(main.locator(".pb-scroll")).toHaveAttribute("data-count", "8");
+    expect(await counts()).toEqual(["6", "2"]);
+
+    await toast.getByRole("button", { name: "Undo" }).tap();
+    await expect(toast).toBeHidden();
+    expect(await counts()).toEqual(["8", "0"]);
+    for (const name of names) {
+      await expect(
+        cards.filter({ has: page.getByText(name, { exact: true }) }),
+      ).toHaveCount(1);
+    }
+    await page.screenshot({
+      path: testInfo.outputPath("phone-playbooks-move-undone.png"),
+      mask: [page.locator(".pb-card-when")],
+    });
   });
 });
