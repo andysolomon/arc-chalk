@@ -299,3 +299,391 @@ test("keeps twelve tabs with 60-character Play names on one row", async ({
     animations: "disabled",
   });
 });
+
+/*
+ * W-000015 (#289): the inspector for each selection and the capsule over
+ * the field while a route is drawn, from boards 03, 04, 06, 24, 27, 50 and
+ * 51. Each panel ends on a baseline named after its board, at 1440×960.
+ */
+
+const field = (page: Page) => page.locator("svg.field-diagram").first();
+const inspector = (page: Page) =>
+  page.getByRole("complementary", { name: "Play inspector" });
+
+/** Picks men on the field by their scene ids, the second and later with Shift. */
+async function pickMen(page: Page, ids: readonly string[]): Promise<void> {
+  await page.keyboard.press("Escape");
+  for (const [index, id] of ids.entries()) {
+    await pickAt(page, page.locator(`[data-scene-player="${id}"]`), index > 0);
+  }
+}
+
+async function pickAt(page: Page, man: Locator, shift = false): Promise<void> {
+  const point = await man.evaluate((node) => {
+    const matrix = (node as SVGGraphicsElement).getScreenCTM();
+    if (!matrix) throw new Error("The man is not drawn.");
+    const at = new DOMPoint(0, 0).matrixTransform(matrix);
+    return { x: at.x, y: at.y };
+  });
+  if (shift) await page.keyboard.down("Shift");
+  await page.mouse.click(point.x, point.y);
+  if (shift) await page.keyboard.up("Shift");
+}
+
+/** A point on the field, as fractions of its width and height. */
+async function onField(
+  page: Page,
+  across: number,
+  down: number,
+): Promise<{ x: number; y: number }> {
+  const box = await field(page).boundingBox();
+  if (!box) throw new Error("The field is not on screen.");
+  return { x: box.x + box.width * across, y: box.y + box.height * down };
+}
+
+interface SavedPath {
+  readonly id: string;
+  readonly kind: string;
+  readonly playerId: string;
+  readonly points: readonly { readonly depthYards: number }[];
+  readonly timing?: { readonly speedMultiplier?: number };
+}
+interface SavedPlay {
+  readonly name: string;
+  readonly players: readonly { readonly id: string; readonly label: string }[];
+  readonly paths: readonly SavedPath[];
+}
+
+/** The Play as this device stored it, read from IndexedDB. */
+async function savedPlay(page: Page, name = PLAY): Promise<SavedPlay> {
+  return page.evaluate(
+    (name) =>
+      new Promise<SavedPlay>((resolve, reject) => {
+        const open = indexedDB.open("chalk-production-beta");
+        open.onerror = () => reject(open.error ?? new Error("No database"));
+        open.onsuccess = () => {
+          const db = open.result;
+          const read = db
+            .transaction("plays", "readonly")
+            .objectStore("plays")
+            .getAll();
+          read.onerror = () => {
+            db.close();
+            reject(read.error ?? new Error("No plays"));
+          };
+          read.onsuccess = () => {
+            db.close();
+            const rows = read.result as { document: SavedPlay }[];
+            const row = rows.find(({ document }) => document.name === name);
+            if (row) resolve(row.document);
+            else reject(new Error(`${name} is not saved`));
+          };
+        };
+      }),
+    name,
+  );
+}
+
+const routesOf = (play: SavedPlay) =>
+  play.paths.filter(({ kind }) => kind === "route").length;
+const depthOf = (path: SavedPath | undefined) =>
+  Math.max(...(path?.points ?? []).map(({ depthYards }) => depthYards));
+
+async function boardShot(page: Page, name: string): Promise<void> {
+  await expect(page).toHaveScreenshot(name, {
+    animations: "disabled",
+    caret: "hide",
+    maxDiffPixelRatio: process.env.CI ? CI_RASTERIZATION_DELTA : 0,
+  });
+}
+
+/** Y's route, opened from his panel's "Alternate route" row. */
+async function openYRoute(page: Page): Promise<void> {
+  await pickMen(page, ["y"]);
+  const panel = inspector(page);
+  await panel.getByRole("button", { name: "Alternate route" }).click();
+  await panel.getByRole("button", { name: "Edit Route", exact: true }).click();
+  await expect(
+    panel.getByRole("heading", { name: "Y · Route", exact: true }),
+  ).toBeVisible();
+}
+
+test("draws a man's panel as board 03", async ({ page }, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "chromium",
+    "The board baselines are drawn in Chromium.",
+  );
+  await openEditor(page);
+  await pickMen(page, ["y"]);
+  const panel = inspector(page);
+  await expect(
+    panel.getByRole("heading", { name: "Tight end", exact: true }),
+  ).toBeVisible();
+  await expect(panel.getByRole("textbox", { name: "Letter" })).toHaveValue("Y");
+  await expect(
+    panel.getByRole("group", { name: "Quick routes" }).getByRole("button"),
+  ).toHaveCount(11);
+  await pinFonts(page);
+  await boardShot(page, "shell-editor-board-03.png");
+});
+
+test("draws a route's panel as board 04, and its Motion and Block tabs as boards 50 and 51", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  test.skip(
+    testInfo.project.name !== "chromium",
+    "The board baselines are drawn in Chromium.",
+  );
+  await openEditor(page);
+  await openYRoute(page);
+  const panel = inspector(page);
+  await expect(panel.getByRole("radio", { name: "Route" })).toBeChecked();
+  await expect(panel.getByRole("slider", { name: "Speed" })).toBeVisible();
+  await pinFonts(page);
+  await boardShot(page, "shell-editor-board-04.png");
+
+  // The Motion tab gives him a jet without leaving his route.
+  await panel.getByRole("radio", { name: "Motion" }).click();
+  await panel
+    .getByRole("group", { name: "Add a pre-snap motion" })
+    .getByRole("button", { name: "Jet" })
+    .click();
+  await expect(panel.getByRole("button", { name: /^Edit Jet/ })).toBeVisible();
+  await expect
+    .poll(async () =>
+      (await savedPlay(page)).paths.some(
+        ({ kind, playerId }) => kind === "motion" && playerId === "y",
+      ),
+    )
+    .toBe(true);
+  await page.mouse.move(0, 959);
+  await boardShot(page, "shell-editor-board-50.png");
+
+  await panel.getByRole("radio", { name: "Block" }).click();
+  await expect(panel.getByRole("button", { name: "Draw block" })).toBeVisible();
+  await page.mouse.move(0, 959);
+  await boardShot(page, "shell-editor-board-51.png");
+});
+
+test("draws two men picked as board 06, with the sidebar folded", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "chromium",
+    "The board baselines are drawn in Chromium.",
+  );
+  await openEditor(page);
+  // The key can land before the editor listens; press again until it folds.
+  await expect(async () => {
+    await page.keyboard.press("Shift+Period");
+    await expect(sidebar(page)).toHaveCount(0, { timeout: 2_000 });
+  }).toPass();
+  await pickMen(page, ["y", "z"]);
+  const panel = inspector(page);
+  await expect(
+    panel.getByRole("heading", { name: "2 players selected" }),
+  ).toBeVisible();
+  await expect(panel.getByRole("spinbutton", { name: "Split" })).toBeVisible();
+  await expect(panel.getByRole("spinbutton", { name: "Depth" })).toBeVisible();
+  await pinFonts(page);
+  await boardShot(page, "shell-editor-board-06.png");
+});
+
+test("draws a defender's panel as board 27", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
+  test.skip(
+    testInfo.project.name !== "chromium",
+    "The board baselines are drawn in Chromium.",
+  );
+  await openEditor(page);
+  await tabBar(page).getByRole("button", { name: "New play" }).click();
+  await page
+    .getByRole("menu", { name: "New play" })
+    .getByRole("menuitem", { name: "Defensive Play" })
+    .click();
+  const defenses = page.getByRole("dialog", { name: "Defenses" });
+  await defenses
+    .getByRole("button", { name: /^4-3 Cover 3/ })
+    .first()
+    .click();
+  await expect(defenses).toBeHidden();
+  await expect(page.locator(".toast")).toBeHidden({ timeout: 15_000 });
+  await pickAt(
+    page,
+    page.locator('[data-scene-player][aria-label="M defense player"]'),
+  );
+  const panel = inspector(page);
+  await expect(
+    panel.getByRole("heading", { name: "Mike", exact: true }),
+  ).toBeVisible();
+  await panel
+    .getByRole("group", { name: "Quick assignments" })
+    .getByRole("button", { name: "Hook", exact: true })
+    .click();
+  await expect(
+    panel
+      .getByRole("group", { name: "Quick assignments" })
+      .getByRole("button", { name: "Hook", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("spinbutton", { name: "Depth" })).toBeVisible();
+  await pinFonts(page);
+  await boardShot(page, "shell-editor-board-27.png");
+});
+
+test("draws a route in hand as board 24, with Free draw as a check box, and Escape leaves the Play as it was", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  test.skip(
+    testInfo.project.name !== "chromium",
+    "The board baselines are drawn in Chromium.",
+  );
+  await openEditor(page);
+  const routes = routesOf(await savedPlay(page));
+  await pinFonts(page);
+  await pickMen(page, ["y"]);
+  await page.keyboard.press("r");
+  for (const [across, down] of [
+    [0.62, 0.4],
+    [0.55, 0.3],
+  ] as const) {
+    const point = await onField(page, across, down);
+    await page.mouse.click(point.x, point.y);
+  }
+  const cursor = await onField(page, 0.5, 0.25);
+  await page.mouse.move(cursor.x, cursor.y);
+
+  const capsule = page.getByRole("group", { name: "Route in hand" });
+  await expect(capsule).toBeVisible();
+  await expect(capsule).toContainText("2 breaks");
+  const freeDraw = capsule.getByRole("checkbox", { name: "Free draw" });
+  await expect(freeDraw).toBeVisible();
+  await expect(freeDraw).not.toBeChecked();
+  await expect(page.locator(".next-line-chip")).toHaveText(
+    "Drawing a route for Y",
+  );
+  await expect(
+    inspector(page).getByRole("heading", { name: "Tight end", exact: true }),
+  ).toBeVisible();
+  await boardShot(page, "shell-editor-board-24.png");
+
+  // ⌥F ticks the box and the click puts it back.
+  await page.keyboard.press("Alt+KeyF");
+  await expect(freeDraw).toBeChecked();
+  await capsule.getByText("Free draw").click();
+  await expect(freeDraw).not.toBeChecked();
+
+  await page.keyboard.press("Escape");
+  await expect(capsule).toBeHidden();
+  await expect.poll(async () => routesOf(await savedPlay(page))).toBe(routes);
+  await page.screenshot({
+    path: testInfo.outputPath("route-cancelled.png"),
+    animations: "disabled",
+  });
+});
+
+test("changes a man's letter in his panel, and one Ctrl+Z puts it back", async ({
+  page,
+}, testInfo) => {
+  await openEditor(page);
+  await pickMen(page, ["y"]);
+  const letter = inspector(page).getByRole("textbox", { name: "Letter" });
+  await expect(letter).toHaveValue("Y");
+  await letter.fill("K");
+  await letter.press("Enter");
+  await expect
+    .poll(
+      async () =>
+        (await savedPlay(page)).players.find(({ id }) => id === "y")?.label,
+    )
+    .toBe("K");
+  await expect(page.locator('[data-scene-player="y"]')).toHaveAttribute(
+    "aria-label",
+    "K offense player",
+  );
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(letter).toHaveValue("Y");
+  await expect
+    .poll(
+      async () =>
+        (await savedPlay(page)).players.find(({ id }) => id === "y")?.label,
+    )
+    .toBe("Y");
+  await page.screenshot({
+    path: testInfo.outputPath("letter-undone.png"),
+    animations: "disabled",
+  });
+});
+
+test("drags the Speed slider and scrubs the Depth well, and the Play keeps both", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  await openEditor(page);
+  const before = (await savedPlay(page)).paths.find(({ id }) => id === "ry");
+  const depth = depthOf(before);
+  await openYRoute(page);
+  const panel = inspector(page);
+
+  // Speed: the handle dragged to the track's right end is the fastest, 2.0×.
+  const thumb = panel.locator(".kit-slider-thumb");
+  const track = panel.locator(".kit-slider-track");
+  const from = await thumb.boundingBox();
+  const rail = await track.boundingBox();
+  if (!from || !rail) throw new Error("The slider is not on screen.");
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rail.x + rail.width + 20, from.y + from.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await expect(panel.locator(".next-slider-value")).toHaveText("2.0×");
+
+  // Depth: dragging the well's letter 16 px to the right is four half-yard
+  // steps, two yards deeper.
+  const prefix = panel
+    .locator(".kit-scrub")
+    .filter({ has: page.getByRole("spinbutton", { name: "Depth" }) })
+    .locator(".kit-scrub-prefix");
+  const grip = await prefix.boundingBox();
+  if (!grip) throw new Error("The Depth well is not on screen.");
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    grip.x + grip.width / 2 + 16,
+    grip.y + grip.height / 2,
+    {
+      steps: 8,
+    },
+  );
+  await page.mouse.up();
+
+  await expect
+    .poll(async () => {
+      const route = (await savedPlay(page)).paths.find(({ id }) => id === "ry");
+      return {
+        speed: route?.timing?.speedMultiplier,
+        depth: Math.round(depthOf(route) * 2) / 2,
+      };
+    })
+    .toEqual({ speed: 2, depth: Math.round(depth * 2) / 2 + 2 });
+  await page.mouse.move(0, 959);
+  await page.screenshot({
+    path: testInfo.outputPath("speed-and-depth.png"),
+    animations: "disabled",
+  });
+
+  // The whole scrub is one step back.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect
+    .poll(
+      async () =>
+        Math.round(
+          depthOf((await savedPlay(page)).paths.find(({ id }) => id === "ry")) *
+            2,
+        ) / 2,
+    )
+    .toBe(Math.round(depth * 2) / 2);
+});

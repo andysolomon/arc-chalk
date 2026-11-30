@@ -12,12 +12,17 @@ import { NextPresent } from "./present/next-present";
 import { NextSidebar } from "./next-sidebar";
 import { NextTabBar, NoPlayOpen } from "./next-tab-bar";
 import { allTabsClosedAtom } from "./open-tabs";
+import { DrawingCapsule } from "./inspector/drawing-capsule";
+import { GroupPanel } from "./inspector/group-panel";
+import { PlayerPanel } from "./inspector/player-panel";
+import { RoutePanel } from "./inspector/route-panel";
 import { PlaybooksPage } from "./playbooks/playbooks-page";
 import { GamePlansPage } from "./game-plans/game-plans-page";
 import { NextSettings } from "./settings/next-settings";
 import "./kit/tokens.css";
 import "./kit/controls.css";
 import "./next-editor.css";
+import "./inspector/inspector.css";
 
 type NextShellProps = Omit<
   ComponentProps<typeof ChalkApp>,
@@ -44,6 +49,13 @@ function initialView(): "Playbooks" | "Game Plans" | undefined {
       ? "Game Plans"
       : undefined;
 }
+
+/** The inspector's panels for each selection (W-000015). */
+const INSPECTOR_PANELS = {
+  player: PlayerPanel,
+  route: RoutePanel,
+  group: GroupPanel,
+} as const;
 
 /**
  * The redesign's shell (#280). Today's sidebar, field and inspector render
@@ -101,6 +113,8 @@ function NextShellBody(props: NextShellProps) {
             ? { empty: (parts) => <NoPlayOpen parts={parts} /> }
             : {}),
           palette: (parts) => <CommandPalette {...parts} />,
+          inspector: INSPECTOR_PANELS,
+          drawingCapsule: (parts) => <DrawingCapsule {...parts} />,
         }}
         runtime={runtime}
         settingsDialog={(settings) => (

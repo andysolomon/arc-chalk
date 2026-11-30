@@ -1,6 +1,6 @@
 # Chalk: Paper chrome overhaul, design kit
 
-49 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
+51 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
 
 ## Pasting into Paper
 
@@ -93,7 +93,7 @@ No state rests on fill alone. The active tab, segment, tile or row carries a 1 p
 bun docs/design/paper-chrome-overhaul/build-kit.ts
 ```
 
-It writes the 49 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
+It writes the 51 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
 
 The build stops, and writes nothing, when:
 
@@ -158,6 +158,8 @@ The build stops, and writes nothing, when:
 | 47 | 834×1194 | Save and sync at 834: the same states, with "Saved" drawn as a check |
 | 48 | 390×1220 | Save and sync at 390: each state after the Play's name, and the bottom edge while offline |
 | 49 | 1914×1070 | Conflict Inbox: the dialog over the editor at 1440, the full sheet on an iPhone, and the iPhone tab bar while two copies differ |
+| 50 | 1440×960 | Editor, route selected, on its Motion tab: the same man's motion, moving or set at the snap, and its type |
+| 51 | 1440×960 | Editor, route selected, on its Block tab: a block drawn or picked beside his route |
 
 ## Files
 
@@ -165,11 +167,11 @@ The build stops, and writes nothing, when:
 | --- | --- |
 | `tokens.ts` | Palettes, the scales, `POINTER` and `TOUCH`, `tokens.css` |
 | `primitives.ts` | Controls, tab bar, tool rail, sidebar, field stage, inspector shell, menus |
-| `panels.ts` | Inspector bodies: nothing selected, player, route, two players, defender |
+| `panels.ts` | Inspector bodies: nothing selected, player, route and its Motion and Block tabs, two players, defender |
 | `field.ts` | The field renderer and nine Plays |
 | `screens.ts` | Present, Print & export, the Share Link page, sign-in, the Conflict Inbox |
 | `board.ts` | What a board is, the four device sizes, and the iPhone's safe areas |
-| `artboards.ts` | The 49 boards |
+| `artboards.ts` | The 51 boards |
 | `check.ts` | Scale checks, and contrast measured where each colour sits |
 | `build-kit.ts` | Writes `artboards/`, `tokens.css` and `index.html` |
 | `artboards/` | The built boards, one `.html` each. Also the canvas-mcp workspace. |
@@ -187,3 +189,4 @@ Their labels are the ones the app shows today.
 - Print & export shows the "Field sheet" format only. "Coordinator call sheet", "Wristband", "Binder playbook" and "Handout" each have Options of their own.
 - Light versions of boards 32 to 49.
 - The Share panel on an iPhone, as a sheet from More.
+- The text tool's panel and the formation picker in the new editor.

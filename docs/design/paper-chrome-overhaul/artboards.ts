@@ -11,7 +11,7 @@ import {
   type Play,
 } from "./field";
 import { DEV, READ, board, phoneFrame, type ArtboardSpec } from "./board";
-import { defenderBody, idleBody, multiBody, playerBody, routeBody } from "./panels";
+import { defenderBody, idleBody, multiBody, playerBody, routeBlockBody, routeBody, routeMotionBody } from "./panels";
 import { ACCOUNT_SUB, accountBody, accountStates, conflictInboxDialog, phoneAccount, phoneConflictInbox, present, printExport, sharePanel, shareStates } from "./screens";
 import {
   ICONS,
@@ -1169,5 +1169,7 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
     board("47", "save-sync-834-dark", "Save and sync at 834 (Dark)", "The iPad upright bar in each state: Saved is a check, the rest keep their words", D, 834, 1194, saveStates(D, 834)),
     board("48", "save-sync-390-dark", "Save and sync at 390 (Dark)", "The iPhone bar in each state, after the Play's name, and the bottom edge while offline", D, 390, 1220, saveStates(D, 390)),
     board("49", "conflict-inbox-dark", "Conflict Inbox (Dark)", "Both copies of a Play side by side in a dialog on a desktop and in a full sheet on an iPhone, each with the button that keeps it", D, 1914, 1070, conflictInbox(D)),
+    desktop("50", "editor-route-motion-tab-dark", "Editor, route selected, Motion tab (Dark)", "The same man's motion beside his route: moving or set at the snap, its type, and the way to take it off", D, editor(D, "desktop", { sidebarSel: "Y", field: { selRoute: "Y", read: READ }, body: routeMotionBody(D, P) })),
+    desktop("51", "editor-route-block-tab-dark", "Editor, route selected, Block tab (Dark)", "A block beside his route: draw one or pick a call, and the route stays", D, editor(D, "desktop", { sidebarSel: "Y", field: { selRoute: "Y", read: READ }, body: routeBlockBody(D, P) })),
   ];
 }

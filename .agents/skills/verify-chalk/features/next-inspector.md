@@ -1,0 +1,45 @@
+# The inspector in the new shell
+
+With the new shell on (`?shell=next`) and a desktop window, the right panel draws the Paper kit's boards 03, 04, 06, 24, 27, 50 and 51 for what the Coach has picked: one man, one of his lines, two men or more, or a defender. While a route is in hand, a capsule over the field holds the count of breaks, "Free draw" as a check box, "Done" and "Cancel", and the man's panel stays open beside it.
+
+## Sub-features
+
+- `next-inspector-player` shows a man's panel: his letter and tag in wells, a strip that flips, mirrors, resets and clears him, his Draw rows with their keys, his quick calls and "+" rows for alternates, motion, blocks and appearance.
+- `next-inspector-defender` shows a defender's panel: Assign rows, quick assignments, "Picking his man", "Alignment and depth" with a Depth well and his shade.
+- `next-inspector-route` shows a line's panel: Depth and Delay in scrub wells, Speed on the kit's slider, "Add choice branch", Flip and Straighten, then the read, the note, the line style and the hold under "+" rows.
+- `next-inspector-route-tabs` gives a receiver's or back's route a Route, Motion and Block tab. Motion gives him a motion, says whether he moves at the snap and takes it off. Block draws or picks a block beside his route.
+- `next-inspector-group` shows two men or more picked: Split and Depth wells, a strip that lines them up, Group, Trips, Double team, Mirror selection, one colour for all their lines and Defensive adjustments.
+- `next-inspector-drawing` puts the capsule over the field while a line is in hand. ⌥F ticks "Free draw", and Escape puts the line down and leaves the Play as it was.
+- `next-inspector-undo` makes every panel edit one step back with Ctrl+Z, and a drag across a well or the slider one step for the whole drag.
+
+## How to get to it (user POV)
+
+- Click a man on the field, or press Tab through "Everything on the field" and Enter on him.
+- Click one of his lines on the field, or open "Alternate route" in his panel and press the line's row.
+- Shift-click a second man, or drag a box around two or more.
+- With a man picked, press R, M, B or Z, or press a Draw row in his panel, to put a line in hand.
+
+## Driving it with chalk-verify
+
+Preconditions:
+
+- `$V doctor` reads `ok` on every line.
+- The starter Playbook is open with `/?shell=next&seed=starter` in the dark theme, at 1440×960.
+
+`tests/e2e/shell-editor.spec.ts` drives every sub-feature in the tests after the W-000015 comment. `tests/e2e/shell-save-state.spec.ts` drives the drawing capsule against the offline notice and a toast.
+
+- **Pick a man.** Click the screen point of `[data-scene-player="y"]`. `getByRole("complementary", { name: "Play inspector" })` holds the heading "Tight end" and `getByRole("textbox", { name: "Letter" })` with the value "Y".
+- **Pick his route.** In the panel, press `getByRole("button", { name: "Alternate route" })`, then `getByRole("button", { name: "Edit Route", exact: true })`. The heading reads "Y · Route" and `getByRole("radio", { name: "Route" })` is checked.
+- **Speed and depth.** Drag `.kit-slider-thumb` past the track's right end. The value reads "2.0×". Drag the D well's `.kit-scrub-prefix` 16 px right for two yards deeper. The saved Play in IndexedDB has the route `ry` at speed 2 and its depth two yards more.
+- **Two men.** Press Shift+Period to fold the sidebar, then click Y and Shift-click Z. The panel's heading reads "2 players selected", with `getByRole("spinbutton", { name: "Split" })` and `{ name: "Depth" }`.
+- **A defender.** Press "New play" in the tab bar, then "New defensive play", then "4-3 Cover 3" in the Defenses dialog. Click `[data-scene-player][aria-label="M defense player"]`. The heading reads "Mike".
+- **Drawing.** With Y picked press R and click two points on the field. `getByRole("group", { name: "Route in hand" })` reads "2 breaks" and holds `getByRole("checkbox", { name: "Free draw" })`. The field's chip reads "Drawing a route for Y". Escape hides the capsule and the saved route count is unchanged.
+- **Undo.** Fill the Letter well with "K" and press Enter. `[data-scene-player="y"]` is named "K offense player". One ControlOrMeta+Z puts "Y" back in the well and in the saved Play.
+- **Proof.** The spec keeps the baselines `shell-editor-board-03.png`, `-04`, `-06`, `-24`, `-27`, `-50` and `-51`, and saves `route-cancelled.png`, `letter-undone.png` and `speed-and-depth.png`.
+
+## Gotchas
+
+- The panels show on a desktop only. On an iPad or an iPhone the new shell still draws today's panels.
+- A defender's Shade reads "Off the ball" when no man on offense stands within a yard and a half of him, as on a new defensive Play with the offense hidden.
+- The checkbox input is hidden behind its label. Click the label text "Free draw", not the input.
+- A toast after a defensive call covers the field's foot for a few seconds. Wait for `.toast` to hide before a picture.

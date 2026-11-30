@@ -1,0 +1,662 @@
+/*
+ * The new shell's inspector panels and drawing capsule (W-000015), drawn
+ * from `panels.ts` and boards 03, 04, 06, 24 and 27 of the Paper kit. Sizes
+ * and colours come from the kit's `tokens.css`, so each panel is 28 px a
+ * control under a mouse and 44 px under a finger.
+ */
+
+/* The panel fills the inspector, its body scrolls and its foot stays put. */
+.next-desktop .inspector:has(> .next-panel) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.next-panel {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--dim-body);
+}
+.next-panel-body {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+/* A section: the padding and the rule under it. */
+.next-section {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--dim-gap);
+  padding: var(--dim-pad);
+  border-bottom: 1px solid var(--color-border);
+}
+.next-section:first-child {
+  gap: 9px;
+}
+.next-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.next-section-title {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--dim-body);
+  font-weight: 500;
+}
+.next-section-aside {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.next-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  line-height: 1.45;
+}
+
+/* The head: back, the man's letter, what he plays and his unit. */
+.next-head {
+  min-height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.next-back {
+  width: 18px;
+  height: 22px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 -2px 0 -3px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: default;
+}
+.next-back .kit-icon {
+  width: 13px;
+  height: 13px;
+}
+.next-back[data-hovered] {
+  color: var(--color-ink);
+}
+.next-token {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.next-head-name {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: var(--dim-title);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-head-aside {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.next-pill {
+  flex: none;
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-fill);
+  color: var(--color-accent-text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.next-pill[data-unit="offense"] {
+  background: var(--color-unit-offense-tint);
+  color: var(--color-unit-offense);
+}
+.next-pill[data-unit="defense"] {
+  background: var(--color-unit-defense-tint);
+  color: var(--color-unit-defense);
+}
+
+/* Wells: a short name at the left, then the value. */
+.next-well-row {
+  display: flex;
+  gap: 6px;
+}
+.next-scrub {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.next-well {
+  flex: 1;
+  min-width: 0;
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--kit-scrub-inset);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  box-sizing: border-box;
+}
+.next-well[data-narrow] {
+  flex: 0 0 68px;
+}
+.next-well:hover {
+  background: var(--color-well-hover);
+}
+.next-well:focus-within {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.next-well-prefix {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.next-well-input,
+.next-well-value {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-well-input:focus {
+  outline: none;
+}
+.next-well-input::placeholder {
+  color: var(--color-muted);
+}
+.next-select {
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--kit-scrub-inset);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+}
+.next-select select {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+}
+
+/* A row of icon tiles across the panel. */
+.next-strip {
+  display: flex;
+  gap: 4px;
+}
+.next-strip-tile {
+  flex: 1;
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink-soft);
+  cursor: default;
+}
+.next-strip-tile .kit-icon {
+  width: var(--dim-icon);
+  height: var(--dim-icon);
+}
+.next-strip-tile[data-hovered] {
+  background: var(--color-well-hover);
+  color: var(--color-ink);
+}
+.next-strip-tile[data-disabled] {
+  color: var(--color-faint);
+}
+
+/* A row that does one thing, with its key at the right. */
+.next-action {
+  width: 100%;
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 0 var(--kit-inset);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  text-align: left;
+  box-sizing: border-box;
+  cursor: default;
+}
+.next-action[data-hovered] {
+  background: var(--color-well-hover);
+}
+.next-action[data-selected] {
+  border-color: var(--color-accent-text);
+  background: var(--color-accent-fill);
+  font-weight: 500;
+}
+.next-action[data-disabled] {
+  color: var(--color-muted);
+}
+.next-action-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Plain buttons that share a row, such as Flip and Straighten. */
+.next-button-row {
+  display: flex;
+  gap: 5px;
+}
+.next-panel-button {
+  flex: 1;
+  height: var(--dim-ctl);
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  cursor: default;
+}
+.next-panel-button[data-hovered] {
+  background: var(--color-well-hover);
+  color: var(--color-ink);
+}
+.next-panel-button[data-disabled] {
+  color: var(--color-faint);
+}
+.next-panel-button[data-tone="danger"] {
+  color: var(--color-status-error);
+}
+
+/* Quick calls, three to a row; the one he runs is blue. */
+.next-calls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 5px;
+}
+.next-call {
+  min-width: 0;
+  height: var(--dim-ctl);
+  margin: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+.next-call[data-hovered] {
+  background: var(--color-well-hover);
+  color: var(--color-ink);
+}
+.next-call[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+/* Shapes and line styles: square tiles in a row. */
+.next-symbols {
+  display: flex;
+  gap: 4px;
+}
+.next-symbol {
+  flex: 1;
+  height: var(--dim-ctl);
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  cursor: default;
+}
+.next-symbol[aria-pressed="true"] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+
+/* Colour swatches: the one in use carries a ring in the ink colour. */
+.next-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.next-swatch {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  box-sizing: border-box;
+  cursor: default;
+}
+.next-swatch[aria-pressed="true"] {
+  border: 2px solid var(--color-ink);
+}
+@media (pointer: coarse) {
+  .next-swatch {
+    width: var(--dim-ctl);
+    height: var(--dim-ctl);
+  }
+}
+
+/* A man's lines, each opening its own panel. */
+.next-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.next-line {
+  display: flex;
+  gap: 4px;
+}
+.next-line-open {
+  flex: 1;
+  min-width: 0;
+  height: var(--dim-ctl);
+  margin: 0;
+  padding: 0 var(--kit-inset);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+.next-line-open[data-hovered] {
+  background: var(--color-well-hover);
+}
+.next-line-remove {
+  width: var(--dim-ctl);
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: default;
+}
+.next-line-remove[data-hovered] {
+  background: var(--color-well);
+  color: var(--color-ink);
+}
+
+/* Speed: a label, the kit's slider and the value. */
+.next-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.next-slider-label {
+  width: 40px;
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.next-slider-value {
+  width: 30px;
+  flex: none;
+  color: var(--color-ink);
+  font-size: var(--dim-body);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The selection's colour at the panel's foot. */
+.next-colors {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px var(--dim-pad);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+}
+.next-colors-title {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.next-colors-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.next-colors-dot {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  box-sizing: border-box;
+}
+.next-colors-hex {
+  color: var(--color-ink-soft);
+  font-family: var(--font-mono);
+  font-size: var(--dim-small);
+}
+.next-colors-alpha {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+
+/* The capsule over the field: a line in hand, or men picked. It sits where
+   the playback bar sits, which a line in hand puts away. */
+.next-capsule {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 6;
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-ink-soft);
+  font-family: var(--font-sans);
+  font-size: var(--dim-small);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+}
+@media (pointer: coarse) {
+  .next-capsule {
+    height: var(--dim-bar);
+    gap: 6px;
+    padding: 0 4px;
+  }
+}
+.next-capsule-count {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-fill);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+.next-capsule-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-small);
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .next-capsule-chip {
+    height: var(--dim-ctl);
+    padding: 0 12px;
+  }
+}
+.next-capsule-chip[data-hovered] {
+  background: var(--color-well-hover);
+  color: var(--color-ink);
+}
+.next-capsule-chip[data-tone="primary"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+.next-capsule-chip[data-focus-visible] {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.next-capsule-keys {
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+}
+.next-check-box {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-control);
+  box-sizing: border-box;
+}
+.next-capsule-check[data-selected] .next-check-box {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.next-check-box .kit-icon {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2;
+}
+
+/* Today's selection bar, drawn as board 06's capsule over the field. */
+.next-desktop .selection-toolbar {
+  position: absolute;
+  top: auto;
+  left: 50%;
+  bottom: 14px;
+  z-index: 6;
+  min-height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-ink-soft);
+  font-family: var(--font-sans);
+  font-size: var(--dim-small);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.next-desktop .selection-toolbar > button,
+.next-desktop .selection-toolbar .arrange-toggle,
+.next-desktop .selection-toolbar-actions button {
+  height: auto;
+  margin: 0;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-small);
+}
+.next-desktop .selection-toolbar-heading {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-fill);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+/* A capsule takes the playback bar's place at the field's foot, as boards
+   06 and 24 draw it, and the bar comes back when the capsule goes. */
+.next-desktop
+  .editor-stage:has(.next-capsule, .selection-toolbar)
+  .timeline-dock {
+  display: none;
+}

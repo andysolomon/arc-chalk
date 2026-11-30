@@ -824,7 +824,13 @@ export function createEditorStore({
     },
     refreshVersions,
     endCoalescing() {
-      history = sealUndoCoalescing(history);
+      // A gesture's last edits may still be waiting in the queue when the
+      // pointer comes up, on a slow device most of all. The seal takes its
+      // turn behind them, so they join the gesture's one undo step.
+      void enqueue(() => {
+        history = sealUndoCoalescing(history);
+        return Promise.resolve();
+      });
     },
     getUndoHistory: () => history,
   };

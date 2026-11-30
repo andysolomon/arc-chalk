@@ -258,3 +258,83 @@ describe("EditorStore named versions", () => {
     });
   });
 });
+
+describe("EditorStore ends a gesture after the edits it made", () => {
+  const pathId = stickThunderPlay.paths[0]!.id;
+  const original = stickThunderPlay.paths[0]!.coachingNote;
+  const noteOf = (store: EditorStore) =>
+    store.getSnapshot().document.paths.find(({ id }) => id === pathId)!
+      .coachingNote;
+  const typeNote = (store: EditorStore, note: string) =>
+    store.applyEdit(
+      (document) => ({
+        kind: "update-path",
+        path: {
+          ...document.paths.find(({ id }) => id === pathId)!,
+          coachingNote: note,
+        },
+      }),
+      { coalesce: true },
+    );
+
+  /** A store whose first write waits until the test lets it land. */
+  async function storeWithSlowFirstWrite() {
+    const firstWrite = deferred<void>();
+    let writes = 0;
+    const store = createEditorStore({
+      initialDocument: stickThunderPlay,
+      initialDocumentHash: await hashPlayDocument(stickThunderPlay),
+      persistence: {
+        async commitPlay(input) {
+          writes += 1;
+          if (writes === 1) await firstWrite.promise;
+          return {
+            playId: input.play.id,
+            documentHash: await hashPlayDocument(input.play),
+            committedAtMs: 100,
+            mutationId: input.mutation.id,
+          };
+        },
+      },
+      createMutationId: () => `mutation_${Math.random()}`,
+      monotonicNow: () => 0,
+      wallClockNow: () => WORKED_ON_MS,
+    });
+    return {
+      store,
+      letFirstWriteLand: () => firstWrite.resolve(),
+      firstWriteStarted: () => vi.waitFor(() => expect(writes).toBe(1)),
+    };
+  }
+
+  it("keeps a drag's last edits in its one undo step when they were still queued as the pointer let go", async () => {
+    // A slow browser: the scrub's first write is still landing when the
+    // pointer comes up, so its last two edits wait in the queue behind it.
+    const { store, letFirstWriteLand, firstWriteStarted } =
+      await storeWithSlowFirstWrite();
+    const edits = [
+      typeNote(store, "a"),
+      typeNote(store, "ab"),
+      typeNote(store, "abc"),
+    ];
+    await firstWriteStarted();
+    store.endCoalescing();
+    letFirstWriteLand();
+    await Promise.all(edits);
+    expect(noteOf(store)).toBe("abc");
+
+    await store.undo();
+    expect(noteOf(store)).toBe(original);
+  });
+
+  it("starts a new undo step for an edit made after the gesture ended", async () => {
+    const { store, letFirstWriteLand } = await storeWithSlowFirstWrite();
+    letFirstWriteLand();
+    await typeNote(store, "a");
+    store.endCoalescing();
+    await typeNote(store, "ab");
+
+    await store.undo();
+    expect(noteOf(store)).toBe("a");
+  });
+});
