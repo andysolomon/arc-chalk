@@ -11,6 +11,7 @@ import { NextPresent } from "./present/next-present";
 import { NextSidebar } from "./next-sidebar";
 import { NextTabBar, NoPlayOpen } from "./next-tab-bar";
 import { allTabsClosedAtom } from "./open-tabs";
+import { PlaybooksPage } from "./playbooks/playbooks-page";
 import { NextSettings } from "./settings/next-settings";
 import "./kit/tokens.css";
 import "./kit/controls.css";
@@ -18,8 +19,21 @@ import "./next-editor.css";
 
 type NextShellProps = Omit<
   ComponentProps<typeof ChalkApp>,
-  "tabBar" | "present" | "conflictInbox" | "nextChrome"
+  | "tabBar"
+  | "present"
+  | "conflictInbox"
+  | "nextChrome"
+  | "nextPlaybooks"
+  | "initialView"
 >;
+
+/** `?page=playbooks` opens the new shell on Playbooks (W-000019). */
+function initialView(): "Playbooks" | undefined {
+  return new URLSearchParams(globalThis.location?.search ?? "").get("page") ===
+    "playbooks"
+    ? "Playbooks"
+    : undefined;
+}
 
 /**
  * The redesign's shell (#280). Today's sidebar, field and inspector render
@@ -39,10 +53,13 @@ function NextShellBody(props: NextShellProps) {
   const { sync } = props;
   const [inboxOpen, setInboxOpen] = useState(false);
   const allClosed = useAtomValue(allTabsClosedAtom);
+  const [opensOn] = useState(initialView);
   return (
     <>
       <ChalkApp
         {...props}
+        initialView={opensOn}
+        nextPlaybooks={PlaybooksPage}
         printExport={(screen) => <PrintExport {...screen} />}
         present={NextPresent}
         // Today's ways in, the status bar and Settings' Account page, open

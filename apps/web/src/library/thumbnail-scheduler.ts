@@ -18,6 +18,9 @@ export interface ThumbnailRequest {
   readonly theme?: PlayThumbnailTheme;
 }
 
+/** The longest a thumbnail waits for the page to go idle. */
+const IDLE_TIMEOUT_MS = 250;
+
 /**
  * Lazy, cancelable, revision-keyed thumbnails. Generation waits for idle time
  * and never holds a Play's geometry in the library list.
@@ -62,13 +65,23 @@ export function createThumbnailScheduler(library: ChalkLibrary): {
       };
       signal?.addEventListener("abort", onAbort, { once: true });
       const idle = (
-        globalThis as { requestIdleCallback?: (cb: () => void) => number }
+        globalThis as {
+          requestIdleCallback?: (
+            cb: () => void,
+            options?: { timeout: number },
+          ) => number;
+        }
       ).requestIdleCallback;
       if (typeof idle === "function") {
-        idle(() => {
-          signal?.removeEventListener("abort", onAbort);
-          finish();
-        });
+        // A page that draws no frames may never go idle in Chromium, so a
+        // thumbnail waits this long at most.
+        idle(
+          () => {
+            signal?.removeEventListener("abort", onAbort);
+            finish();
+          },
+          { timeout: IDLE_TIMEOUT_MS },
+        );
         return;
       }
       const timer = globalThis.setTimeout(() => {

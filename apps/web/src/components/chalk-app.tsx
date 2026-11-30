@@ -292,6 +292,7 @@ import { bookDefaultOrder, bookPlaysInOrder } from "../output/book-order";
 import { OutputWorkspace } from "../output/output-workspace";
 import type { PrintExportProps } from "../shell/print/print-export";
 import { usePlaybookLibrary } from "../library/use-playbook-library";
+import type { PlaybooksPageData } from "../shell/playbooks/playbooks-page";
 import { AccountPanel } from "./account-panel";
 import { LifecycleIndicator, LifecycleNotices } from "./lifecycle-notices";
 import { syncStatusLabel } from "./sync-status";
@@ -3206,6 +3207,8 @@ export function ChalkApp({
   present,
   conflictInbox,
   nextChrome,
+  nextPlaybooks: NextPlaybooks,
+  initialView = "Editor",
 }: {
   runtime: ChalkRuntime;
   identity?: IdentityPort;
@@ -3224,6 +3227,10 @@ export function ChalkApp({
   settingsDialog?: (settings: SettingsDialogProps) => ReactNode;
   /** The new shell's tab bar, sidebar and rail (#280, W-000014). */
   nextChrome?: NextChrome;
+  /** The new shell's Playbooks page, drawn in place of today's (W-000019). */
+  nextPlaybooks?: ComponentType<PlaybooksPageData>;
+  /** Where this load opens. */
+  initialView?: "Editor" | "Playbooks";
 }) {
   const { editorStore } = runtime;
   const hasChrome = nextChrome !== undefined;
@@ -3239,7 +3246,7 @@ export function ChalkApp({
       }),
     sync?.getSnapshot ?? (() => localSyncSnapshot),
   );
-  const [activeView, setActiveView] = useState<View>("Editor");
+  const [activeView, setActiveView] = useState<View>(initialView);
   const [defenseAdjustmentScope, setDefenseAdjustmentScope] = useState<
     readonly string[] | null
   >(null);
@@ -8299,6 +8306,33 @@ export function ChalkApp({
         ? "Its concept goes with it; the other versions stay as plays of their own. This can’t be undone."
         : "It will be removed from this Playbook. This can’t be undone.";
     };
+    // The new shell's "Playbooks" draws the card grid; its "Game Plans"
+    // still opens today's book page.
+    const gamePlansPage =
+      playbooksPage === "playbooks" && bookOpen && bookTab === "plans";
+    if (NextPlaybooks && !gamePlansPage) {
+      return (
+        <>
+          <NextPlaybooks
+            currentPlayId={editor.document.id}
+            deletable={inOpenBook}
+            deletePrompt={deletePlayPrompt}
+            formations={allFormations}
+            library={runtime.library}
+            onDelete={(playId) => playbook.removePlay(playId, true)}
+            onNewPlay={startPlay}
+            onOpen={openPlay}
+            onPrint={() => actions.printPlaybook?.()}
+            playbooks={playbookSummaries}
+            plays={everyPlay.length > 0 ? everyPlay : playbook.snapshot.members}
+            playTypes={playbook.snapshot.playbook.playTypes}
+            tabBar={header}
+          />
+          {overlay === "palette" ? paletteOverlay : null}
+          {sharedOverlays}
+        </>
+      );
+    }
     return (
       <div
         className={`chalk-shell view-playbooks${phoneWorkspace ? " phone-page" : ""}`}

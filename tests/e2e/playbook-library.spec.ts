@@ -378,3 +378,300 @@ test("organizes a library: empty books, saved fronts, copy and move, install ord
     fullPage: true,
   });
 });
+
+/**
+ * Playbooks in the new shell (#280, W-000019), drawn from the Paper kit's
+ * boards 07 at 1440×960 and 19 at 834×1194. The tab bar's "Playbooks"
+ * opens it from the editor, as the command palette's "Playbooks" does.
+ * The cards sit on a virtual grid, a search with no match says so, and
+ * deleting a Play from its card's menu asks first.
+ */
+const DATABASE = "chalk-production-beta";
+const CI_RASTERIZATION_DELTA = 0.02;
+
+/**
+ * The starter book on a clean device, in the dark theme the boards draw.
+ * The device is cleared once, so a reload keeps what a test wrote.
+ */
+const openNextPlaybooks = async (page: Page) => {
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    if (localStorage.getItem("w19.cleared") !== "1") {
+      localStorage.clear();
+      indexedDB.deleteDatabase("chalk-production-beta");
+      localStorage.setItem("w19.cleared", "1");
+    }
+    localStorage.setItem("chalk.theme", "dark");
+  });
+  return toNextPlaybooks(page);
+};
+
+/** The editor on "Stick — Thunder", then the tab bar's "Playbooks". */
+const toNextPlaybooks = async (page: Page, cards = 8) => {
+  await page.goto("/?shell=next&seed=starter");
+  await expect(
+    page.getByRole("img", { name: "Stick — Thunder football play" }),
+  ).toBeVisible({ timeout: 30_000 });
+  await page
+    .getByRole("banner", { name: "Tab bar" })
+    .getByRole("button", { name: "Playbooks", exact: true })
+    .click();
+  return nextPlaybooksShown(page, cards);
+};
+
+/** The page, once its cards and every card's diagram are drawn. */
+const nextPlaybooksShown = async (page: Page, cards: number) => {
+  const main = page.getByRole("main", { name: "Playbooks" });
+  await expect(main).toBeVisible({ timeout: 30_000 });
+  await expect(main.locator(".pb-card")).toHaveCount(cards);
+  await expect(main.locator(".pb-card-thumb img")).toHaveCount(cards, {
+    timeout: 15_000,
+  });
+  for (const image of await main.locator(".pb-card-thumb img").all()) {
+    await expect
+      .poll(() => image.evaluate((node: HTMLImageElement) => node.complete))
+      .toBe(true);
+  }
+  return main;
+};
+
+/** Geist is not bundled, so a baseline pins a font both Linux machines have. */
+const pinFonts = (page: Page) =>
+  page.addStyleTag({
+    content: `:root, [data-theme] { --font-sans: "Liberation Sans", sans-serif; --font-mono: "Liberation Mono", monospace; }`,
+  });
+
+const nextCard = (main: Locator, name: string) =>
+  main.locator(".pb-card").filter({
+    has: main.page().getByText(name, { exact: true }),
+  });
+
+test.describe("Playbooks in the new shell", () => {
+  test("matches board 07 at 1440×960, and a card opens its Play", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "A desktop baseline.");
+    const main = await openNextPlaybooks(page);
+    await expect(
+      main.getByRole("heading", { name: "All Plays" }),
+    ).toBeVisible();
+    await expect(main.getByText("8 plays across 1 Playbook")).toBeVisible();
+    await expect(main.locator(".pb-scroll")).toHaveAttribute(
+      "data-columns",
+      "3",
+    );
+    await expect(
+      page.getByRole("navigation", { name: "Library" }),
+    ).toBeVisible();
+
+    await pinFonts(page);
+    await page.evaluate(async () => document.fonts.ready);
+    await expect(page).toHaveScreenshot("next-playbooks-desktop-1440x960.png", {
+      animations: "disabled",
+      caret: "hide",
+      // "116 days ago" reads the clock; masked, a rerun draws the same.
+      mask: [page.locator(".pb-card-when")],
+      maxDiffPixelRatio: process.env.CI ? CI_RASTERIZATION_DELTA : 0,
+    });
+
+    // A card opens its Play in the editor, on its own tab beside the last.
+    const bar = page.getByRole("banner", { name: "Tab bar" });
+    const tabs = bar.getByRole("navigation", { name: "Open Plays" });
+    await expect(tabs.locator(".next-tab")).toHaveText(["Stick — Thunder"]);
+    await nextCard(main, "Four Verticals")
+      .getByRole("button", { name: /^Four Verticals/ })
+      .click();
+    await expect(
+      page.getByRole("img", { name: "Four Verticals football play" }),
+    ).toBeVisible();
+    await expect(tabs.locator(".next-tab")).toHaveText([
+      "Stick — Thunder",
+      "Four Verticals",
+    ]);
+    await expect(tabs.locator('.next-tab[aria-current="page"]')).toHaveText(
+      "Four Verticals",
+    );
+
+    // The command palette's "Playbooks" comes back to the grid.
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("Playbooks");
+    await page.keyboard.press("Enter");
+    await expect(main).toBeVisible();
+
+    // The open Play's tab goes back to it.
+    await tabs
+      .getByRole("button", { name: "Four Verticals", exact: true })
+      .click();
+    await expect(
+      page.getByRole("img", { name: "Four Verticals football play" }),
+    ).toBeVisible();
+  });
+
+  test("scrolls a Playbook of 500 Plays on the virtual grid", async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(60_000);
+    await openNextPlaybooks(page);
+
+    // 500 more Plays in the starter book, written as the library lists them.
+    await page.evaluate(async (database) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open(database);
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(new Error("No device database."));
+      });
+      const store = db
+        .transaction("searchProjections", "readwrite")
+        .objectStore("searchProjections");
+      const all = await new Promise<Record<string, unknown>[]>(
+        (resolve, reject) => {
+          const read = store.getAll();
+          read.onsuccess = () =>
+            resolve(read.result as Record<string, unknown>[]);
+          read.onerror = () => reject(new Error("No projections."));
+        },
+      );
+      const model = all.find(({ name }) => name === "Four Verticals");
+      if (!model) throw new Error("No Four Verticals to copy.");
+      for (let index = 1; index <= 500; index += 1) {
+        const number = String(index).padStart(3, "0");
+        store.put({
+          ...model,
+          playId: `bulk-${number}`,
+          name: `Bulk ${number}`,
+          // Older than the starter book, so Recent lists them after it.
+          updatedAtMs: index,
+        });
+      }
+      await new Promise<void>((resolve, reject) => {
+        store.transaction.oncomplete = () => resolve();
+        store.transaction.onerror = () => reject(new Error("Not written."));
+      });
+      db.close();
+    }, DATABASE);
+    // `?page=playbooks` opens the new shell straight on Playbooks.
+    await page.goto("/?shell=next&page=playbooks");
+
+    const main = page.getByRole("main", { name: "Playbooks" });
+    const scroller = main.locator(".pb-scroll");
+    await expect(scroller).toHaveAttribute("data-count", "508", {
+      timeout: 30_000,
+    });
+    await expect(main.getByText("508 plays across 1 Playbook")).toBeVisible();
+    await expect(nextCard(main, "Cover 3 — Fire Zone")).toBeVisible();
+
+    await scroller.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    // Recent lists the oldest last.
+    const last = nextCard(main, "Bulk 001");
+    await expect(last).toBeVisible();
+    await expect(nextCard(main, "Cover 3 — Fire Zone")).toHaveCount(0);
+    const inPage = await main.locator(".pb-card").count();
+    expect(inPage).toBeGreaterThan(0);
+    expect(inPage).toBeLessThan(100);
+
+    await page.screenshot({
+      path: testInfo.outputPath("next-playbooks-500-plays-end.png"),
+      mask: [page.locator(".pb-card-when")],
+    });
+  });
+
+  test("says when a search matches no Play, and clears it", async ({
+    page,
+  }, testInfo) => {
+    const main = await openNextPlaybooks(page);
+    await main.getByRole("searchbox", { name: "Search plays" }).fill("zzqx");
+    const none = main.getByRole("status").filter({ hasText: "No Plays match" });
+    await expect(none).toBeVisible();
+    await expect(none).toContainText('Nothing in All Plays matches "zzqx".');
+    await expect(main.locator(".pb-card")).toHaveCount(0);
+    await page.screenshot({
+      path: testInfo.outputPath("next-playbooks-no-match.png"),
+    });
+
+    await none
+      .getByRole("button", { name: "Clear search and filters" })
+      .click();
+    await expect(main.locator(".pb-card")).toHaveCount(8);
+    await expect(
+      main.getByRole("searchbox", { name: "Search plays" }),
+    ).toHaveValue("");
+  });
+
+  test("asks before a card's menu deletes its Play", async ({
+    page,
+  }, testInfo) => {
+    const main = await openNextPlaybooks(page);
+    const card = nextCard(main, "Four Verticals");
+    await card
+      .getByRole("button", { name: "Actions for Four Verticals" })
+      .click();
+    await page.getByRole("menuitem", { name: "Delete…" }).click();
+    const confirm = page.getByRole("alertdialog", {
+      name: 'Delete "Four Verticals"?',
+    });
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText(
+      "It will be removed from this Playbook. This can’t be undone.",
+    );
+    await page.screenshot({
+      path: testInfo.outputPath("next-playbooks-delete-asks.png"),
+      mask: [page.locator(".pb-card-when")],
+    });
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirm).toBeHidden();
+    await expect(card).toHaveCount(1);
+    await expect(main.locator(".pb-card")).toHaveCount(8);
+
+    // Confirmed, the Play goes.
+    await card
+      .getByRole("button", { name: "Actions for Four Verticals" })
+      .click();
+    await page.getByRole("menuitem", { name: "Delete…" }).click();
+    await confirm.getByRole("button", { name: "Delete play" }).click();
+    await expect(card).toHaveCount(0);
+    await expect(main.locator(".pb-card")).toHaveCount(7);
+  });
+
+  test.describe("on an iPad upright", () => {
+    test.use({
+      viewport: { width: 834, height: 1194 },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test("matches board 19 at 834×1194, with the library in a drawer", async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "chromium", "A Chromium baseline.");
+      const main = await openNextPlaybooks(page);
+      await expect(main.locator(".pb-scroll")).toHaveAttribute(
+        "data-columns",
+        "2",
+      );
+      await expect(
+        page.getByRole("navigation", { name: "Library" }),
+      ).toHaveCount(0);
+
+      await pinFonts(page);
+      await page.evaluate(async () => document.fonts.ready);
+      await expect(page).toHaveScreenshot("next-playbooks-ipad-834x1194.png", {
+        animations: "disabled",
+        caret: "hide",
+        mask: [page.locator(".pb-card-when")],
+        maxDiffPixelRatio: process.env.CI ? CI_RASTERIZATION_DELTA : 0,
+      });
+
+      // The library list slides in, and a book narrows the page to it.
+      await main.getByRole("button", { name: "Library" }).tap();
+      const drawer = page.getByRole("dialog", { name: "Library" });
+      await drawer
+        .getByRole("button", { name: /^Chalk Starter Playbook/ })
+        .tap();
+      await expect(
+        main.getByRole("heading", { name: "Chalk Starter Playbook" }),
+      ).toBeVisible();
+    });
+  });
+});
