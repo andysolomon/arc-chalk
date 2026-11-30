@@ -1,5 +1,12 @@
 import { type Page } from "@playwright/test";
-import { expect, headerCommand, test } from "./fixtures";
+import {
+  expect,
+  headerCommand,
+  savedOnDevice,
+  shellUnderTest,
+  test,
+  undoCommand,
+} from "./fixtures";
 
 /**
  * Drives real pointer gestures through the production field: the unified
@@ -92,11 +99,16 @@ async function revealInspector(page: Page): Promise<void> {
 
 async function openEditor(page: Page): Promise<void> {
   await page.goto("/");
+  // The first load of a cold dev server can take a while to serve.
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
 }
+
+/** What the field says once a step is done, with its own Undo. */
+const fieldToast = (page: Page) =>
+  page.locator(".editor-stage").getByRole("status");
 
 /**
  * The defensive call on an offensive play is the sidebar's Shadow defense
@@ -129,12 +141,10 @@ test("drags a Player and his route as one undoable step", async ({ page }) => {
     "d",
     routeBefore!,
   );
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await expect(savedOnDevice(page)).toBeVisible();
 
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Move Player");
+  const undo = undoCommand(page);
+  await undo.expectTitle("Undo Move Player");
   await undo.click();
   await expect(page.locator('[data-scene-player="x"]')).toHaveAttribute(
     "transform",
@@ -163,12 +173,12 @@ test("marquee selects the line, and Backspace leaves the men on the field", asyn
 
   // Eleven a side is the roster (ADR 0052): Backspace clears what the line
   // was given, and the linemen have nothing drawn, so the Play is untouched.
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toBeDisabled();
+  const undo = undoCommand(page);
+  await undo.expectNothing();
   await page.keyboard.press("Backspace");
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
   await expect(page.locator("[data-scene-path]")).toHaveCount(6);
-  await expect(undo).toBeDisabled();
+  await undo.expectNothing();
 });
 
 test("trashes the selection from the tool rail", async ({ page }) => {
@@ -192,8 +202,8 @@ test("trashes the selection from the tool rail", async ({ page }) => {
   await expect(page.locator("[data-scene-path]")).toHaveCount(5);
   await expect(trash).toBeDisabled();
 
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Clear his lines");
+  const undo = undoCommand(page);
+  await undo.expectTitle("Undo Clear his lines");
   await undo.click();
   await expect(page.locator("[data-scene-path]")).toHaveCount(6);
 });
@@ -206,8 +216,8 @@ test("Escape abandons a drag; arrows nudge as their keyboard alternative", async
   const before = await page
     .locator('[data-scene-player="q"]')
     .getAttribute("transform");
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toBeDisabled();
+  const undo = undoCommand(page);
+  await undo.expectNothing();
 
   const start = await playerCenter(page, "q");
   await page.mouse.move(start.x, start.y);
@@ -220,7 +230,7 @@ test("Escape abandons a drag; arrows nudge as their keyboard alternative", async
     "transform",
     before!,
   );
-  await expect(undo).toBeDisabled();
+  await undo.expectNothing();
 
   // The keyboard route to the same move: select, then nudge.
   await page.mouse.click(start.x, start.y);
@@ -230,7 +240,7 @@ test("Escape abandons a drag; arrows nudge as their keyboard alternative", async
     "transform",
     before!,
   );
-  await expect(undo).toHaveAttribute("title", "Undo Move Player");
+  await undo.expectTitle("Undo Move Player");
 });
 
 test("draws a route from the selected man's inspector and commits it once", async ({
@@ -268,9 +278,7 @@ test("draws a route from the selected man's inspector and commits it once", asyn
 
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
   await expect(page.locator("[data-scene-path]")).toHaveCount(7);
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await expect(savedOnDevice(page)).toBeVisible();
 
   // Finishing leaves the line picked out, ready to be shaped.
   await expect(page.locator(".field-wrap")).toHaveAttribute(
@@ -278,8 +286,8 @@ test("draws a route from the selected man's inspector and commits it once", asyn
     "select",
   );
 
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Draw route");
+  const undo = undoCommand(page);
+  await undo.expectTitle("Undo Draw route");
   await undo.click();
   await expect(page.locator("[data-scene-path]")).toHaveCount(6);
 });
@@ -351,7 +359,7 @@ test("draws from the blue dot and abandons a route on Escape", async ({
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
   await expect(page.locator("[data-scene-path]")).toHaveCount(6);
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await undoCommand(page).expectNothing();
 });
 
 test("retains a blue-dot drag on release, finishes on Enter, and undoes once", async ({
@@ -371,8 +379,8 @@ test("retains a blue-dot drag on release, finishes on Enter, and undoes once", a
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
   await expect(page.locator("[data-scene-path]")).toHaveCount(7);
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Draw route");
+  const undo = undoCommand(page);
+  await undo.expectTitle("Undo Draw route");
   await undo.click();
   await expect(page.locator("[data-scene-path]")).toHaveCount(6);
 });
@@ -426,8 +434,8 @@ test("draws a route by hand off the blue dot with Free draw off, and keeps it in
     "d",
     / Q /,
   );
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Draw route");
+  const undo = undoCommand(page);
+  await undo.expectTitle("Undo Draw route");
   await undo.click();
   await expect(page.locator("[data-scene-path]")).toHaveCount(6);
 });
@@ -551,8 +559,8 @@ test("ends a route from Done over the field, without Enter or a double click (AD
   await expect(bar).toHaveCount(0);
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
   await expect(page.locator("[data-scene-path]")).toHaveCount(7);
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Draw route");
+  const undo = undoCommand(page);
+  await undo.expectTitle("Undo Draw route");
 
   // Cancel is Escape: nothing drawn, nothing to undo past the first. The
   // finished route stands selected with a handle on the receiver's stance,
@@ -568,7 +576,7 @@ test("ends a route from Done over the field, without Enter or a double click (AD
     .click();
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
   await expect(page.locator("[data-scene-path]")).toHaveCount(7);
-  await expect(undo).toHaveAttribute("title", "Undo Draw route");
+  await undo.expectTitle("Undo Draw route");
 });
 
 test("traces a route with Free draw on, finishing the moment the pointer lifts (ADR 0054)", async ({
@@ -613,8 +621,8 @@ test("traces a route with Free draw on, finishing the moment the pointer lifts (
     "data-tool",
     "select",
   );
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Draw route");
+  const undo = undoCommand(page);
+  await undo.expectTitle("Undo Draw route");
   // The bend the hand drew arrives as a curve, not a fan of straight steps.
   await expect(page.locator("[data-scene-path]").last()).toHaveAttribute(
     "d",
@@ -656,8 +664,8 @@ test("edits a route through its handles", async ({ page }) => {
     "d",
     routeBefore,
   );
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Move route break");
+  const undo = undoCommand(page);
+  await undo.expectTitle("Undo Move route break");
   await undo.click();
   await expect(page.locator('[data-scene-path="rz"]')).toHaveAttribute(
     "d",
@@ -689,15 +697,15 @@ test("Backspace on a picked break removes the break, not the route", async ({
   await expect(route).toHaveCount(1);
   await expect(page.locator("[data-node-handle]")).toHaveCount(2);
   await expect(route).toHaveAttribute("d", straight);
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Remove route break");
+  const undo = undoCommand(page);
+  await undo.expectTitle("Undo Remove route break");
 
   // Pressing again walks back to the start, which stays: a route is never
   // what Backspace takes while one of its breaks is picked.
   await page.keyboard.press("Backspace");
   await expect(route).toHaveCount(1);
   await expect(page.locator("[data-node-handle]")).toHaveCount(2);
-  await expect(undo).toHaveAttribute("title", "Undo Remove route break");
+  await undo.expectTitle("Undo Remove route break");
 
   // Undo puts the break back where it was.
   await undo.click();
@@ -735,10 +743,7 @@ test("bends a segment with its curve handle", async ({ page }) => {
     "d",
     /Q/,
   );
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveAttribute(
-    "title",
-    "Undo Curve segment",
-  );
+  await undoCommand(page).expectTitle("Undo Curve segment");
 });
 
 test("writes a note with the text tool and types over it", async ({ page }) => {
@@ -767,13 +772,11 @@ test("writes a note with the text tool and types over it", async ({ page }) => {
   await expect(text).toHaveValue("MAX SPLIT");
   // The note on the field carries the words, not just the input.
   await expect(page.locator("svg.field-diagram")).toContainText("MAX SPLIT");
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await expect(savedOnDevice(page)).toBeVisible();
 
   // Every keystroke is one entry, so a single undo removes the whole word.
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Edit label");
+  const undo = undoCommand(page);
+  await undo.expectTitle("Undo Edit label");
   await undo.click();
   await expect(page.getByRole("textbox", { name: "Label text" })).toHaveValue(
     "5 Yds",
@@ -823,12 +826,16 @@ test("will not paste a twelfth man onto a full side", async ({ page }) => {
 
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
   await expect(page.locator('[data-scene-player="q"]')).toHaveClass("selected");
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await undoCommand(page).expectNothing();
 });
 
 test("mirrors the whole Play and back again from the More menu", async ({
   page,
 }) => {
+  test.skip(
+    shellUnderTest === "next",
+    "The new shell's app menu takes More's commands in W-000016 (#290).",
+  );
   await openEditor(page);
 
   const before = (await page
@@ -845,10 +852,7 @@ test("mirrors the whole Play and back again from the More menu", async ({
     "transform",
     before,
   );
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveAttribute(
-    "title",
-    "Undo Mirror Play",
-  );
+  await undoCommand(page).expectTitle("Undo Mirror Play");
 
   // Mirroring twice puts the Play back exactly as it was.
   await page.getByTitle("More actions").click();
@@ -882,7 +886,7 @@ test("narrows to one segment of a route, then to a branch", async ({
   await expect(page.locator('[data-line-highlight="segment"]')).toHaveCount(1);
   // Narrowing edits nothing, so the route still has the breaks it had.
   await expect(page.locator("[data-node-handle]")).toHaveCount(3);
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await undoCommand(page).expectNothing();
 
   // Z carries a branch, whose split shows as a marker on his stem.
   const onStem = await fieldPoint(page, 886, 374);
@@ -922,10 +926,7 @@ test("restyles a route, then one segment of it on its own", async ({
     "stroke-dasharray",
     "8 6",
   );
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveAttribute(
-    "title",
-    "Undo Edit route",
-  );
+  await undoCommand(page).expectTitle("Undo Edit route");
 
   // Narrowing to a segment and restyling leaves the rest of the line alone.
   // The point is measured again because the panel that opened on selection
@@ -951,6 +952,10 @@ test("restyles a route, then one segment of it on its own", async ({
 test("clears the concept and leaves the formation standing", async ({
   page,
 }) => {
+  test.skip(
+    shellUnderTest === "next",
+    "The new shell's app menu takes More's commands in W-000016 (#290).",
+  );
   await openEditor(page);
   const routes = page.locator("[data-scene-path]");
   const routesBefore = await routes.count();
@@ -974,6 +979,10 @@ test("clears the concept and leaves the formation standing", async ({
 });
 
 test("greys a Clear that would take nothing", async ({ page }) => {
+  test.skip(
+    shellUnderTest === "next",
+    "The new shell's app menu takes More's commands in W-000016 (#290).",
+  );
   await openEditor(page);
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Clear a layer" }).click();
@@ -1090,10 +1099,7 @@ test("takes the wording off a route when the Coach empties it", async ({
   // The mark leaving the field cannot tell an emptied Assignment from a
   // removed one, because both stop it drawing. What the Coach can undo says
   // which happened: emptying the words takes the whole Assignment with them.
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveAttribute(
-    "title",
-    "Undo Delete Assignment",
-  );
+  await undoCommand(page).expectTitle("Undo Delete Assignment");
 });
 
 test("gives a man a second line off his stance and keeps the first", async ({
@@ -1129,11 +1135,8 @@ test("gives a man a second line off his stance and keeps the first", async ({
   );
 
   // One press, one undo entry.
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveAttribute(
-    "title",
-    "Undo Add alternate route",
-  );
-  await page.getByRole("button", { name: "Undo" }).click();
+  await undoCommand(page).expectTitle("Undo Add alternate route");
+  await undoCommand(page).click();
   await expect(page.locator("[data-scene-path]")).toHaveCount(6);
 });
 
@@ -1173,7 +1176,7 @@ test("picks a choice out with one click, then the stem it forks from", async ({
   await expect(page.locator('[data-line-highlight="branch"]')).toHaveCount(1);
   await expect(page.locator("[data-node-handle]")).toHaveCount(1);
   await expect(remove).toBeVisible();
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await undoCommand(page).expectNothing();
 
   // A click on his stem goes back to the route, whole.
   await page.waitForTimeout(600);
@@ -1208,8 +1211,8 @@ test("Backspace on a picked choice removes the choice, not the route", async ({
   await page.keyboard.press("Backspace");
   await expect(choice).toHaveCount(0);
   await expect(route).toHaveCount(1);
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Remove choice");
+  const undo = undoCommand(page);
+  await undo.expectTitle("Undo Remove choice");
 
   // The route stays picked, whole.
   await expect(page.locator("[data-line-highlight]")).toHaveCount(0);
@@ -1272,10 +1275,7 @@ test("picks an alternate back out from the choice off its end", async ({
     page.locator(".label-heading").getByText("Alternate 1", { exact: true }),
   ).toBeVisible();
   // Picking out a line edits nothing; the last step is still the choice.
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveAttribute(
-    "title",
-    "Undo Add choice",
-  );
+  await undoCommand(page).expectTitle("Undo Add choice");
 
   await page.screenshot({
     path: testInfo.outputPath("alternate-picked-back-from-choice.png"),
@@ -1389,7 +1389,7 @@ test("turns every line a man has the other way, in one step", async ({
   const flipped = await tipOf();
   expect(flipped).toBeGreaterThan(before);
 
-  await page.getByRole("button", { name: "Undo" }).click();
+  await undoCommand(page).click();
   expect(await tipOf()).toBeCloseTo(before, 3);
 });
 
@@ -1413,10 +1413,7 @@ test("opens the menu on a route with a right-click and deletes it", async ({
   await menu.getByRole("button", { name: "Delete" }).click();
   await expect(menu).toBeHidden();
   await expect(page.locator("[data-scene-path]")).toHaveCount(5);
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveAttribute(
-    "title",
-    "Undo Delete route",
-  );
+  await undoCommand(page).expectTitle("Undo Delete route");
 });
 
 test("greys what a man cannot be sent behind, and closes on Escape", async ({
@@ -1574,7 +1571,7 @@ test("puts the men in another set, carries their routes, and takes it all back a
   expect(Math.abs(after.x - before.x)).toBeGreaterThan(1);
 
   // Said where he is already looking, with one undo within reach.
-  const toast = page.getByRole("status");
+  const toast = fieldToast(page);
   await expect(toast).toContainText("Gun Trips Right");
   await expect(toast).toContainText("carried");
 
@@ -1621,7 +1618,7 @@ test("puts a dragged man back in the set he picked, from under the picker (ADR 0
   await page.keyboard.press("Escape");
   await expect(reset).toBeEnabled();
   await reset.click();
-  await expect(page.getByRole("status")).toContainText("1 man back in place");
+  await expect(fieldToast(page)).toContainText("1 man back in place");
   await expect
     .poll(async () => Math.abs((await playerAt(page, "z")).x - home.x))
     .toBeLessThan(0.01);
@@ -1690,7 +1687,7 @@ test("puts a lineman dragged into the backfield back on the line when another se
 
   // He goes back to the guard's spot, and the back he was standing beside
   // keeps the back's.
-  const toast = page.getByRole("status");
+  const toast = fieldToast(page);
   await expect(toast).toContainText("Gun Trips Right");
   await expect(toast).not.toContainText("left in place");
   await expect
@@ -1762,7 +1759,7 @@ test("puts a call on the field as an alignment, then again with what each man ha
 
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
   await expect(page.locator("[data-scene-path]")).toHaveCount(routes);
-  await expect(page.getByRole("status")).toContainText("alignment only");
+  await expect(fieldToast(page)).toContainText("alignment only");
   await expect(opponentLook(page)).toContainText("Nickel Cover 2");
 
   // Asked for again with the assignments on, the same call arrives drawing
@@ -1773,9 +1770,7 @@ test("puts a call on the field as an alignment, then again with what each man ha
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
   // Seven drops, and the four linemen's contain and rush (issue #165).
   await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 11);
-  await expect(page.getByRole("status")).toContainText(
-    "alignment and assignments",
-  );
+  await expect(fieldToast(page)).toContainText("alignment and assignments");
 
   // All of it — the men and every line they draw — is one step back.
   await page.keyboard.press("Control+z");
@@ -1834,8 +1829,8 @@ test("draws a whole concept by position, and takes it off with the same button",
     .getByRole("button", { name: /^4 Verts/ })
     .first()
     .click();
-  await expect(page.getByRole("status")).toContainText("4 Verts");
-  await expect(page.getByRole("status")).toContainText("routes drawn");
+  await expect(fieldToast(page)).toContainText("4 Verts");
+  await expect(fieldToast(page)).toContainText("routes drawn");
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
 
   const drawn = await page.locator("[data-scene-path]").count();
@@ -1851,7 +1846,7 @@ test("draws a whole concept by position, and takes it off with the same button",
     .getByRole("button", { name: /^4 Verts/ })
     .first()
     .click();
-  await expect(page.getByRole("status")).toContainText("cleared");
+  await expect(fieldToast(page)).toContainText("cleared");
   await expect(summary).toContainText("No concept yet");
 
   // And the whole thing was one step, both ways.
@@ -2017,7 +2012,7 @@ test("spots the ball on a hash and takes the whole Play with it", async ({
   expect(after.x).not.toBeCloseTo(before.x, 1);
 
   // This set is too wide for the right hash, so it says what it had to do.
-  await expect(page.getByRole("status")).toContainText("tightened");
+  await expect(fieldToast(page)).toContainText("tightened");
 
   await page.keyboard.press("Control+z");
   await expect
@@ -2272,15 +2267,19 @@ test("lets a control the Coach tabbed to have its own Enter and Space", async ({
   await openEditor(page);
   // The field wants both keys — Enter finishes a route, Space pans it — and
   // swallowing them left every button in the app dead to anyone working
-  // without a pointer. Shortcuts is in the Help menu at the sidebar's foot (ADR 0074).
-  await page
-    .getByRole("navigation", { name: "Sidebar" })
-    .getByRole("button", { name: /^Help/ })
-    .click();
-  const shortcuts = page.getByRole("button", {
-    name: "Keyboard shortcuts ?",
-    exact: true,
-  });
+  // without a pointer. Shortcuts is in the Help menu at the sidebar's foot
+  // (ADR 0074); the new shell's sidebar names it at its foot.
+  const sidebar = page.getByRole("navigation", { name: "Sidebar" });
+  const openHelp = async () => {
+    if (shellUnderTest === "old") {
+      await sidebar.getByRole("button", { name: /^Help/ }).click();
+    }
+  };
+  await openHelp();
+  const shortcuts =
+    shellUnderTest === "old"
+      ? page.getByRole("button", { name: "Keyboard shortcuts ?", exact: true })
+      : sidebar.getByRole("button", { name: "Shortcuts", exact: true });
   await shortcuts.press("Enter");
   await expect(
     page.getByRole("dialog", { name: "Keyboard shortcuts" }),
@@ -2288,10 +2287,7 @@ test("lets a control the Coach tabbed to have its own Enter and Space", async ({
   await page.keyboard.press("Escape");
 
   // Choosing Shortcuts put the Help menu away; open it again for Space.
-  await page
-    .getByRole("navigation", { name: "Sidebar" })
-    .getByRole("button", { name: /^Help/ })
-    .click();
+  await openHelp();
   await shortcuts.press(" ");
   await expect(
     page.getByRole("dialog", { name: "Keyboard shortcuts" }),
@@ -2433,11 +2429,11 @@ test("does not draw with the hand holding the Pencil", async ({ page }) => {
   // Nor did the hand move the field out from under the line he was drawing.
   expect(await cameraOf(page)).toEqual(looking);
   // One stroke, one entry: the palm did not leave one of its own.
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Move Player");
+  const undo = undoCommand(page);
+  await undo.expectTitle("Undo Move Player");
   await undo.click();
   await expect.poll(async () => playerAt(page, "x")).toEqual(xBefore);
-  await expect(undo).toBeDisabled();
+  await undo.expectNothing();
 
   // And the hand the Pencil interrupted is off the books. The next finger
   // down is one finger moving the field, not the second half of a pinch with
@@ -2530,7 +2526,7 @@ test("keeps the field moving under the finger a pinch leaves behind", async ({
 
   // And through all of it, the man underneath was never picked up.
   expect(await playerAt(page, "q")).toEqual(qBefore);
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await undoCommand(page).expectNothing();
 });
 
 test("hands the field to the finger once the Pencil is out", async ({
@@ -2547,7 +2543,7 @@ test("hands the field to the finger once the Pencil is out", async ({
   await expect
     .poll(async () => (await playerAt(page, "q")).x)
     .toBeGreaterThan(qBefore.x);
-  await page.getByRole("button", { name: "Undo" }).click();
+  await undoCommand(page).click();
   await expect.poll(async () => playerAt(page, "q")).toEqual(qBefore);
 
   // A Pencil touches the field, and the hands change jobs: the tip draws,
@@ -2570,7 +2566,7 @@ test("hands the field to the finger once the Pencil is out", async ({
     .toBeGreaterThan(looking.x);
   // And the man he dragged across stayed exactly where he was.
   expect(await playerAt(page, "q")).toEqual(qBefore);
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await undoCommand(page).expectNothing();
 });
 
 test("boxes in a group under one finger on the grass, and moves the field under the Hand", async ({
@@ -2596,7 +2592,7 @@ test("boxes in a group under one finger on the grass, and moves the field under 
   await finger.up(to);
   await expect(page.locator("[data-scene-player].selected")).toHaveCount(5);
   expect(await cameraOf(page)).toEqual(looking);
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await undoCommand(page).expectNothing();
 
   // The Hand takes the same finger, on a man or on the grass, and moves the
   // field: the man stays where he stands and the five stay picked.
@@ -2616,7 +2612,7 @@ test("boxes in a group under one finger on the grass, and moves the field under 
   expect(moved.y).toBeGreaterThan(looking.y);
   expect(await playerAt(page, "q")).toEqual(qBefore);
   await expect(page.locator("[data-scene-player].selected")).toHaveCount(5);
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await undoCommand(page).expectNothing();
 
   // Back on Select, the same finger on a man picks him up and moves him, not
   // the view; a tap on the grass clears what was picked.
@@ -2643,6 +2639,10 @@ test("boxes in a group under one finger on the grass, and moves the field under 
  */
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+  test.skip(
+    shellUnderTest === "next",
+    "The new shell's phone editor is W-000018 (#292).",
+  );
 
   const phoneShell = (page: Page) =>
     page.locator(".chalk-shell.phone-workspace");

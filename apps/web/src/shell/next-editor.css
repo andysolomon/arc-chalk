@@ -1,0 +1,634 @@
+/*
+ * The new shell's editor (#280, W-000014), drawn from the Paper kit's
+ * boards 02, 13 and 28: the tab bar's tabs and right end, the sidebar,
+ * the tool rail and the field stage. Sizes and colours come from the kit's
+ * `tokens.css`.
+ */
+
+/* Today's panels take the kit's neutrals inside the new shell, so they sit
+   in its chrome until each one is redrawn. The field declares its own
+   ramp, so it keeps the colours it draws and prints with. */
+.chalk-shell.next-shell {
+  --canvas: var(--color-chrome);
+  --paper: var(--color-popover);
+  --raised: var(--color-well);
+  --wash: var(--color-well);
+  --hover: var(--color-well-hover);
+  --desk: var(--color-desk);
+  --ink: var(--color-ink);
+  --ink-soft: var(--color-ink-soft);
+  --muted: var(--color-muted);
+  --line: var(--color-border);
+  font-family: var(--font-sans);
+}
+
+/* The tab bar: a tab for each open Play, then "+". The tabs shrink and clip
+   their names before the bar ever takes a second row. */
+.next-tab-strip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.kit-tabs.next-tabs {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+.next-tab {
+  position: relative;
+  min-width: 52px;
+  gap: 4px;
+}
+.next-tab-open {
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+.next-tab-open:focus-visible,
+.next-tab-close:focus-visible,
+.next-zoom[data-focus-visible],
+.next-share[data-focus-visible],
+.next-avatar[data-focus-visible],
+.next-button[data-focus-visible],
+.next-sidebar-row:focus-visible,
+.next-sidebar-foot button:focus-visible,
+.next-rail button:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.next-tab-close {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: default;
+}
+.next-tab-close .kit-icon {
+  width: 10px;
+  height: 10px;
+}
+.next-tab-close:hover {
+  background: var(--color-well-hover);
+  color: var(--color-ink);
+}
+.next-tab-input {
+  width: 180px;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  padding: 0 4px;
+  border: 1px solid var(--color-accent-text);
+  border-radius: 4px;
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+}
+.next-tab-new {
+  flex: none;
+}
+.next-tab-new .new-play.icon-button {
+  width: var(--dim-ctl);
+  height: var(--dim-ctl);
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+}
+.next-tab-new .new-play.icon-button:hover,
+.next-tab-new .new-play.icon-button.open {
+  background: var(--color-well);
+  color: var(--color-ink);
+}
+.next-tab-new .menu-panel {
+  top: calc(100% + 4px);
+  right: auto;
+  left: 0;
+}
+.next-zoom {
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  cursor: default;
+}
+.next-zoom .kit-icon {
+  width: 11px;
+  height: 11px;
+  color: var(--color-muted);
+}
+.next-zoom[data-hovered],
+.next-zoom[data-pressed],
+.next-zoom[aria-expanded="true"] {
+  background: var(--color-well);
+}
+.next-zoom[aria-expanded="true"] {
+  border-color: var(--color-edge);
+}
+.next-share,
+.next-button {
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: default;
+}
+.next-share[data-hovered],
+.next-button[data-hovered] {
+  background: var(--color-well-hover);
+}
+.next-button-primary {
+  border-color: transparent;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.next-button-primary[data-hovered] {
+  background: var(--color-accent);
+  filter: brightness(1.08);
+}
+.next-avatar {
+  width: var(--dim-ctl);
+  height: var(--dim-ctl);
+  flex: none;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: default;
+}
+.next-avatar-face {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.next-avatar-face .kit-icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* The menus the tab bar opens, until the menus are redrawn. */
+.next-menu {
+  min-width: 216px;
+}
+.next-menu .kit-list-row {
+  justify-content: space-between;
+  gap: 16px;
+}
+.next-menu .kit-list-row[data-disabled] {
+  color: var(--color-faint);
+}
+.next-menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  border: 0;
+  background: var(--color-border);
+}
+.next-share-panel {
+  width: 320px;
+  padding: 12px;
+}
+.next-share-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  outline: none;
+}
+.next-share-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The left sidebar. */
+.next-sidebar {
+  position: relative;
+  z-index: 3;
+  width: var(--dim-sidebar);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-chrome);
+  color: var(--color-ink);
+  box-sizing: border-box;
+}
+.next-sidebar-top {
+  height: var(--dim-row);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+}
+.next-sidebar-mark {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--color-ink);
+}
+.next-sidebar-mark svg {
+  width: 8px;
+  height: 8px;
+  fill: var(--color-chrome);
+}
+.next-sidebar-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: var(--dim-title);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-sidebar-fold {
+  color: var(--color-muted);
+}
+.next-sidebar-switch {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px 10px;
+}
+.next-sidebar-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 8px 10px;
+}
+.next-sidebar-group {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+.next-sidebar-head {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 6px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.next-sidebar-row-wrap {
+  position: relative;
+}
+.next-sidebar-row {
+  width: 100%;
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  text-align: left;
+  box-sizing: border-box;
+  cursor: default;
+}
+.next-sidebar-row:hover {
+  background: var(--color-well);
+}
+.next-sidebar-row[data-active] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.next-sidebar-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-sidebar-value {
+  max-width: 55%;
+  flex: none;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-sidebar-layer .kit-icon {
+  width: 13px;
+  height: 13px;
+  color: var(--color-ink-soft);
+}
+.next-sidebar-layer[aria-pressed="false"] {
+  color: var(--color-muted);
+}
+.next-sidebar-layer[aria-pressed="false"] .kit-icon {
+  color: var(--color-faint);
+}
+.next-sidebar-popover {
+  color: var(--ink);
+}
+.next-sidebar-foot {
+  height: 38px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.next-sidebar-foot button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+.next-sidebar-foot button:hover {
+  color: var(--color-ink);
+}
+
+/* The tool rail: today's tools as the kit's tiles. */
+.tool-rail.next-rail {
+  width: var(--dim-rail);
+  gap: 4px;
+  padding: 6px 0;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+  box-shadow: none;
+}
+.next-rail > button,
+.next-rail .rail-pointer > button {
+  width: var(--dim-ctl);
+  height: var(--dim-ctl);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink-soft);
+  box-shadow: none;
+  box-sizing: border-box;
+}
+.next-rail > button:hover,
+.next-rail .rail-pointer > button:hover {
+  background: var(--color-well);
+  color: var(--color-ink);
+}
+.next-rail > button.active,
+.next-rail > button[aria-pressed="true"],
+.next-rail .rail-pointer > button[aria-pressed="true"],
+.next-rail .rail-pointer > button[aria-pressed="true"]:hover {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.next-rail > .rail-unit,
+.next-rail > .rail-unit:hover {
+  background: transparent;
+  box-shadow: none;
+}
+.next-rail svg,
+.next-rail .chalk-toolbar-icon {
+  width: 15px;
+  height: 15px;
+}
+.next-rail .unit-letter {
+  width: 15px;
+  height: 15px;
+}
+.next-rail .rail-pointer {
+  gap: 4px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.next-rail .rail-divider {
+  width: 18px;
+  background: var(--color-border-strong);
+}
+.next-rail .rail-spacer {
+  display: none;
+}
+.next-rail .rail-call:disabled,
+.next-rail .rail-clear:disabled,
+.next-rail .rail-trash:disabled,
+.next-rail .rail-call:disabled:hover,
+.next-rail .rail-clear:disabled:hover,
+.next-rail .rail-trash:disabled:hover {
+  background: transparent;
+  color: var(--color-faint);
+}
+
+/* The field stage: the field on a card over the desk, with the playback
+   pill floating at the card's bottom edge. */
+.next-desktop .editor-stage {
+  position: relative;
+  padding: 18px;
+  background: var(--color-desk);
+  box-shadow: none;
+}
+.next-desktop .field-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-field);
+  box-shadow: var(--shadow-card);
+}
+/* A dark field takes the card's colour, so no edge shows between them. A
+   field kept on paper stays white. */
+:root[data-theme="dark"]:not([data-field="paper"])
+  .next-desktop
+  .field-wrap
+  :is(.field-diagram, .minimap) {
+  --paper: var(--color-field);
+}
+.next-desktop .timeline-dock {
+  position: absolute;
+  bottom: 32px;
+  left: 50%;
+  z-index: 3;
+  width: min(520px, calc(100% - 96px));
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+  transform: translateX(-50%);
+}
+
+/* The line chip in the field's corner, and the toast lifted clear of the
+   playback pill, so neither covers the other. */
+.next-line-chip {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-popover);
+  color: var(--color-ink-soft);
+  font-size: var(--dim-small);
+  white-space: nowrap;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.next-line-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-unit-offense);
+}
+.next-line-chip[data-unit="defense"] .next-line-chip-dot {
+  background: var(--color-unit-defense);
+}
+.next-line-chip[data-illegal] {
+  border-color: var(--color-status-error);
+  background: var(--color-status-error-tint);
+  color: var(--color-status-error);
+  font-weight: 600;
+}
+.next-line-chip[data-illegal] .next-line-chip-dot {
+  background: var(--color-status-error);
+}
+.next-desktop .editor-stage:has(.timeline-dock) .toast {
+  bottom: 64px;
+}
+
+/* The right panel: today's inspector at the kit's width. */
+.next-desktop .inspector {
+  width: var(--dim-inspector);
+  border-left: 1px solid var(--color-border);
+  background: var(--color-chrome);
+  box-shadow: none;
+}
+
+/* Board 28's empty state, where the editor stands with no Play open. */
+.next-empty {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  background: var(--color-desk);
+  color: var(--color-ink);
+}
+.next-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.next-empty-mark {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-well);
+  color: var(--color-ink-soft);
+}
+.next-empty-mark .kit-icon {
+  width: 18px;
+  height: 18px;
+}
+.next-empty-title {
+  margin: 4px 0 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.next-empty-words {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.next-empty-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Under 668 px the bar keeps the open Play, its save state and the avatar,
+   until the phone's own bar (W-000018) folds the rest into the drawer. */
+@media (max-width: 667px) {
+  .kit-tab-bar .kit-nav,
+  .kit-tab-bar .kit-tab-bar-sep,
+  .kit-tab-bar .next-zoom,
+  .kit-tab-bar .next-share,
+  .next-tab:not([aria-current="page"]),
+  .next-tab-close,
+  .next-tab-new {
+    display: none;
+  }
+}

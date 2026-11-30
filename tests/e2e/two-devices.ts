@@ -122,9 +122,22 @@ export async function conflictOnSecondDevice(
   await addDefense(first);
   await expect(saveState(first)).toHaveText("Synced", { timeout: 15_000 });
 
+  const lines = () =>
+    second
+      .locator("[data-scene-path]")
+      .evaluateAll((paths) =>
+        paths.map((path) => path.getAttribute("data-scene-path")),
+      );
+  const before = await lines();
+  expect(before).toContain("rz");
   await selectPlayers(second, ["z"]);
   await second.keyboard.press("Delete");
-  await expect(second.locator(".status-count")).toHaveText("11P · 4R");
+  // Z's route and its branch are gone, Z stays, and every other line is as
+  // it was. The new shell has no status bar to count them, so the field says it.
+  await expect(second.locator("[data-scene-player]")).toHaveCount(11);
+  await expect
+    .poll(lines)
+    .toEqual(before.filter((id) => !id?.startsWith("rz")));
   await expect(saveState(second)).toHaveText("Offline");
 
   await secondContext.setOffline(false);

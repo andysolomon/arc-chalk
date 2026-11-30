@@ -98,6 +98,9 @@ test("Settings groups its tabs and picks Page and Type from labeled choices", as
 /** The baselines are drawn on Linux; CI's runners draw text a little differently. */
 const CI_RASTERIZATION_DELTA = 0.02;
 
+/** The new shell's dark field: the kit's field colour (board 02). */
+const DARK_FIELD = "rgb(20, 20, 21)";
+
 const fieldFill = (page: Page) =>
   page
     .locator(".field-paper")
@@ -137,7 +140,7 @@ test("the new shell's Settings sets the theme and the field ground under Appeara
     "The board 09 baseline is drawn in Chromium.",
   );
   await openNextShell(page, { width: 1440, height: 960 });
-  expect(await fieldFill(page)).toBe("rgb(24, 24, 24)");
+  expect(await fieldFill(page)).toBe(DARK_FIELD);
 
   const settings = await openSettings(page);
   await settings.getByRole("tab", { name: "Appearance" }).click();
@@ -176,7 +179,7 @@ test("the new shell's Settings sets the theme and the field ground under Appeara
   // Match theme darkens the field with the chrome.
   await ground.getByText("Match theme", { exact: true }).click();
   await expect.poll(() => rootData(page, "field")).toBeUndefined();
-  await expect.poll(() => fieldFill(page)).toBe("rgb(24, 24, 24)");
+  await expect.poll(() => fieldFill(page)).toBe(DARK_FIELD);
 
   // Put away and opened again, it keeps the page and both choices.
   await settings.getByRole("button", { name: "Close" }).click();
