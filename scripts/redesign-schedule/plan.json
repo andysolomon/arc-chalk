@@ -1,0 +1,39 @@
+{
+  "repo": { "owner": "andysolomon", "name": "arc-chalk" },
+  "spec": 280,
+  "draft": "kcqzog8pyvav",
+  "phases": {
+    "0": "Prove it",
+    "1": "Foundation",
+    "2": "Read-only screens",
+    "3": "Desktop editor",
+    "4": "iPad and iPhone",
+    "5": "Library",
+    "6": "The rest",
+    "7": "Flip"
+  },
+  "stories": [
+    { "issue": 281, "phase": 0, "short": "Atom read at drag speed" },
+    { "issue": 282, "phase": 0, "short": "Pick the headless kit" },
+    { "issue": 283, "phase": 1, "short": "New shell behind a flag" },
+    { "issue": 284, "phase": 1, "short": "Tokens and controls" },
+    { "issue": 285, "phase": 1, "short": "Save and sync states" },
+    { "issue": 286, "phase": 2, "short": "Share Link page" },
+    { "issue": 287, "phase": 2, "short": "Present" },
+    { "issue": 288, "phase": 3, "short": "Desktop editor frame" },
+    { "issue": 289, "phase": 3, "short": "Inspector and drawing" },
+    { "issue": 290, "phase": 3, "short": "Menus, Share, palette" },
+    { "issue": 291, "phase": 4, "short": "iPad slide-over" },
+    { "issue": 292, "phase": 4, "short": "iPhone editor" },
+    { "issue": 293, "phase": 5, "short": "Playbooks" },
+    { "issue": 294, "phase": 5, "short": "Game Plans and Game Day" },
+    { "issue": 295, "phase": 5, "short": "Playbooks, undrawn" },
+    { "issue": 296, "phase": 5, "short": "Game Plans, undrawn" },
+    { "issue": 297, "phase": 6, "short": "Settings and sign-in" },
+    { "issue": 298, "phase": 6, "short": "Print & export" },
+    { "issue": 299, "phase": 6, "short": "Four print formats" },
+    { "issue": 300, "phase": 6, "short": "Conflict Inbox" },
+    { "issue": 301, "phase": 7, "short": "Light versions" },
+    { "issue": 302, "phase": 7, "short": "Flip and delete" }
+  ]
+}
