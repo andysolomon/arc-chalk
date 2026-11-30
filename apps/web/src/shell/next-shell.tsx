@@ -4,7 +4,8 @@ import type { ComponentProps } from "react";
 import { ChalkApp } from "../components/chalk-app";
 import { editorAtoms } from "../state/editor-atoms";
 import { NextTabBar } from "./next-tab-bar";
-import "./next-shell.css";
+import "./kit/tokens.css";
+import "./kit/controls.css";
 
 /**
  * The redesign's shell (#280). Today's sidebar, field and inspector render

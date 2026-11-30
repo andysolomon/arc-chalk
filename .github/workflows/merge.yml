@@ -39,6 +39,11 @@ jobs:
       - name: Production build
         run: bun run build
 
+      # The build rewrites the new shell's tokens from the Paper kit's
+      # tokens.ts (#280, W-000010). A change here means the two disagree.
+      - name: Tokens match the kit
+        run: git diff --exit-code
+
   browser:
     name: Browser ${{ matrix.shard }}/4
     runs-on: ubuntu-latest

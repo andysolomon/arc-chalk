@@ -1,0 +1,519 @@
+/*
+ * The new shell's controls (#280, W-000010), from the Paper kit's
+ * `primitives.ts`. Every size comes from `tokens.css`: `--dim-ctl` is 28 px
+ * under POINTER and 44 px under TOUCH.
+ */
+
+/* The insets `primitives.ts` writes for each density. */
+:root,
+[data-density="pointer"] {
+  --kit-inset: 9px;
+  --kit-scrub-inset: 8px;
+  --kit-nav-inset: 10px;
+  --kit-tab-inset: 0 8px 0 10px;
+  --kit-bar-inset: 10px;
+  --kit-bar-gap: 6px;
+  --kit-rail-inset: 6px;
+  --kit-sign: 13px;
+}
+@media (pointer: coarse) {
+  :root {
+    --kit-inset: 12px;
+    --kit-scrub-inset: 12px;
+    --kit-nav-inset: 12px;
+    --kit-tab-inset: 0 12px;
+    --kit-bar-inset: 4px;
+    --kit-bar-gap: 4px;
+    --kit-rail-inset: 4px;
+    --kit-sign: 16px;
+  }
+}
+[data-density="touch"] {
+  --kit-inset: 12px;
+  --kit-scrub-inset: 12px;
+  --kit-nav-inset: 12px;
+  --kit-tab-inset: 0 12px;
+  --kit-bar-inset: 4px;
+  --kit-bar-gap: 4px;
+  --kit-rail-inset: 4px;
+  --kit-sign: 16px;
+}
+
+.kit-icon {
+  display: block;
+  flex: none;
+  width: var(--dim-icon);
+  height: var(--dim-icon);
+}
+
+/* Keyboard focus: a 2 px blue ring outside a 2 px gap. */
+.kit-control:focus-visible,
+.kit-segment:focus-visible,
+.kit-tile:focus-visible,
+.kit-nav:focus-visible,
+.kit-tab:focus-visible,
+.kit-add-row-trigger:focus-visible,
+.kit-scrub[data-focus-visible] {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.kit-scrub-input:focus-visible {
+  outline: none;
+}
+
+/* A control: a row in a well, a picker, an action. */
+.kit-control {
+  width: 100%;
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 0 var(--kit-inset);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  text-align: left;
+  box-sizing: border-box;
+  cursor: default;
+}
+.kit-control[data-hovered] {
+  background: var(--color-well-hover);
+}
+.kit-control[data-selected] {
+  border-color: var(--color-accent-text);
+  background: var(--color-accent-fill);
+  font-weight: 500;
+}
+.kit-control-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kit-control-aside {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.kit-control-aside .kit-icon {
+  width: 11px;
+  height: 11px;
+}
+.kit-keys {
+  flex: none;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--dim-small);
+}
+.kit-picker {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The list a picker opens. As in board 25's menus, the row under the
+   keyboard or the pointer takes the well's fill. */
+.kit-popover {
+  min-width: var(--trigger-width);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  padding: 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+  box-sizing: border-box;
+}
+.kit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  outline: none;
+}
+.kit-list-row {
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--color-ink-soft);
+  font-size: var(--dim-body);
+  outline: none;
+  box-sizing: border-box;
+  cursor: default;
+}
+.kit-list-row:focus-visible {
+  outline: none;
+}
+.kit-list-row[data-focused],
+.kit-list-row[data-hovered] {
+  background: var(--color-well);
+  color: var(--color-ink);
+}
+.kit-list-row[data-selected] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+
+/* A segmented control. */
+.kit-segmented {
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-panel);
+  background: var(--color-well);
+  box-sizing: border-box;
+}
+.kit-segment {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--dim-ctl) - 4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--dim-body);
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: default;
+}
+.kit-segment[data-hovered] {
+  color: var(--color-ink-soft);
+}
+.kit-segment[data-selected] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+/* A scrub number. */
+.kit-scrub-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.kit-scrub {
+  flex: 1;
+  min-width: 0;
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--kit-scrub-inset);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  box-sizing: border-box;
+}
+.kit-scrub[data-hovered] {
+  background: var(--color-well-hover);
+}
+.kit-scrub-prefix,
+.kit-scrub-unit {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  user-select: none;
+}
+.kit-scrub-prefix {
+  cursor: ew-resize;
+  touch-action: none;
+}
+.kit-scrub-input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A panel, its sections, and the rows that open with "+". */
+.kit-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-chrome);
+  box-sizing: border-box;
+}
+.kit-panel-head {
+  height: var(--dim-row);
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--dim-pad);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  box-sizing: border-box;
+}
+.kit-section {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--dim-gap);
+  padding: var(--dim-pad);
+  border-bottom: 1px solid var(--color-border);
+}
+.kit-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kit-section-title {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--dim-body);
+  font-weight: 500;
+}
+.kit-section-aside {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.kit-section-row {
+  display: flex;
+  gap: 6px;
+}
+.kit-add-row {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--color-border);
+}
+.kit-add-row-heading {
+  margin: 0;
+  font: inherit;
+}
+.kit-add-row-trigger {
+  width: 100%;
+  height: var(--dim-row);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0 var(--dim-pad);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 500;
+  text-align: left;
+  box-sizing: border-box;
+  cursor: default;
+}
+.kit-add-row-trigger[aria-expanded="true"] {
+  color: var(--color-ink);
+}
+.kit-add-row-trigger .kit-icon {
+  width: var(--kit-sign);
+  height: var(--kit-sign);
+  color: var(--color-muted);
+}
+.kit-add-row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 var(--dim-pad) var(--dim-pad);
+}
+
+/* A tile: an icon button the size of a control. */
+.kit-tile {
+  width: var(--dim-ctl);
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink-soft);
+  box-sizing: border-box;
+  cursor: default;
+}
+.kit-tile .kit-icon {
+  width: calc(var(--dim-icon) + 1px);
+  height: calc(var(--dim-icon) + 1px);
+}
+.kit-tile[data-hovered] {
+  background: var(--color-well);
+}
+.kit-tile[data-selected] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+
+/* The tab bar. */
+.kit-tab-bar {
+  position: relative;
+  z-index: 10;
+  height: var(--dim-bar);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--kit-bar-gap);
+  padding: 0 var(--kit-bar-inset);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  box-sizing: border-box;
+}
+.kit-tab-bar-pages,
+.kit-tabs {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.kit-tabs {
+  flex: 1;
+}
+.kit-tab-bar-sep {
+  width: 1px;
+  height: 16px;
+  flex: none;
+  margin: 0 2px;
+  background: var(--color-border-strong);
+}
+.kit-nav,
+.kit-tab {
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  font: inherit;
+  font-size: var(--dim-body);
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: default;
+}
+.kit-nav {
+  flex: none;
+  padding: 0 var(--kit-nav-inset);
+  color: var(--color-ink-soft);
+}
+.kit-tab {
+  min-width: 0;
+  flex: 0 1 auto;
+  gap: 7px;
+  padding: var(--kit-tab-inset);
+  color: var(--color-muted);
+}
+.kit-nav[data-hovered],
+.kit-tab[data-hovered] {
+  color: var(--color-ink);
+}
+.kit-nav[data-selected],
+.kit-tab[data-selected],
+.kit-tab[aria-current="page"] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.kit-tab-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-unit-offense);
+}
+.kit-tab[data-unit="defense"] .kit-tab-dot {
+  background: var(--color-unit-defense);
+}
+.kit-tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The save state at the bar's right end. */
+.kit-save {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  white-space: nowrap;
+}
+.kit-save .kit-icon {
+  width: 12px;
+  height: 12px;
+  color: var(--color-status-ready);
+  stroke-width: 2;
+}
+.kit-save[data-phase="error"] {
+  color: var(--color-status-error);
+}
+/* Under 1024 px "Saved" is a check; every other save state stays in words. */
+@media (max-width: 1023px) {
+  .kit-save[data-phase="saved"] .kit-save-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The tool rail. */
+.kit-tool-rail {
+  width: var(--dim-rail);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--kit-rail-inset) 0;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-chrome-alt);
+  box-sizing: border-box;
+}
+.kit-tool-rail-sep {
+  width: 18px;
+  height: 1px;
+  flex: none;
+  margin: 4px 0;
+  border: 0;
+  background: var(--color-border-strong);
+}

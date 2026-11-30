@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-router";
 
 import { ChalkApp } from "../components/chalk-app";
+import { controlGalleryRoute } from "../shell/gallery/route";
 import { deviceStorage, shellFromLocation } from "../shell/shell-flag";
 import { NextShell } from "../shell/shell-route";
 import { kitSpikeRoute } from "../spikes/kit/route";
@@ -21,7 +22,10 @@ const runtime = await createBrowserRuntime();
 const spike = spikeFromLocation(window.location);
 const shell = shellFromLocation(window.location, deviceStorage());
 
-const rootRoute = createRootRoute(kitSpikeRoute());
+const rootRoute = createRootRoute({
+  ...kitSpikeRoute(),
+  ...controlGalleryRoute(shell, window.location),
+});
 const editorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
