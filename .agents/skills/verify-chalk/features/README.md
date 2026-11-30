@@ -48,7 +48,8 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 - [Game plans](./game-plans.md) covers building a plan from the library, numbering calls, preparing it, and keeping it across a reload.
 - [Print and export](./print-export.md) covers choosing a source and a format, the preview, and sending to print.
 - [Save and sync state](./save-state.md) covers the new shell's tab bar saying "Saved", "save failed", "Synced", "Sync failed" and "Offline".
+- [Share Links](./share-links.md) covers the page a Share Link opens, its states, and the flag that redraws it.
 
 ## Not mapped yet
 
-Playback and Present, Share Links, Playbook pages, versions, appearance settings and the offline shell have specs in `tests/e2e` and no feature file. Add a file here when you first verify a change to one of them.
+Playback and Present, Playbook pages, versions, appearance settings and the offline shell have specs in `tests/e2e` and no feature file. Add a file here when you first verify a change to one of them.
