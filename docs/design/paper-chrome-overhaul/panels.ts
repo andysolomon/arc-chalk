@@ -128,7 +128,7 @@ export function playerBody(
   const swatches = [p.accent, "#ef4444", "#f59e0b", "#10b981", "#a855f7"]
     .map(
       (c, i) =>
-        `<div style="width:${d.touch ? 28 : 20}px;height:${d.touch ? 28 : 20}px;border-radius:${R.control}px;background:${c};border:${i === 0 ? `2px solid ${p.ink}` : `1px solid ${p.borderStrong}`};box-sizing:border-box;"></div>`,
+        `<div style="width:${d.touch ? d.ctl : 20}px;height:${d.touch ? d.ctl : 20}px;border-radius:${R.control}px;background:${c};border:${i === 0 ? `2px solid ${p.ink}` : `1px solid ${p.borderStrong}`};box-sizing:border-box;"></div>`,
     )
     .join("");
   return `
@@ -149,8 +149,7 @@ export function playerBody(
       `${sectionTitle(p, d, "Draw")}
        ${actionRow(p, d, "Draw route", k(d, "R"), true)}
        ${actionRow(p, d, "Draw motion", k(d, "M"))}
-       ${actionRow(p, d, "Draw block", k(d, "B"))}
-       ${checkRow(p, d, "Free draw", "⌥F")}`,
+       ${actionRow(p, d, "Draw block", k(d, "B"))}`,
     )}
     ${section(
       p,
@@ -269,8 +268,7 @@ export function defenderBody(p: ThemePalette, d: Dims): string {
       `${sectionTitle(p, d, "Assign")}
        ${actionRow(p, d, "Zone drop", k(d, "Z"), true)}
        ${actionRow(p, d, "Man coverage", k(d, "M"))}
-       ${actionRow(p, d, "Blitz", k(d, "B"))}
-       ${checkRow(p, d, "Free draw", "⌥F")}`,
+       ${actionRow(p, d, "Blitz", k(d, "B"))}`,
     )}
     ${section(
       p,

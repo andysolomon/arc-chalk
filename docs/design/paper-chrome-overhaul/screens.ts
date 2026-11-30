@@ -14,10 +14,12 @@ import {
   divider,
   esc,
   fieldStage,
+  menuRows,
   mono,
   pageTitle,
   pickerWell,
   pill,
+  rowEdge,
   sectionTitle,
   segmented,
   svgIcon,
@@ -56,7 +58,7 @@ function scrubber(p: ThemePalette, d: Dims, at = 34): string {
     <div style="flex:1;height:4px;border-radius:${R.pill}px;background:${p.active};position:relative;">
       <div style="position:absolute;left:0;top:0;width:${at}%;height:4px;border-radius:${R.pill}px;background:${p.accentText};"></div>
       <div style="position:absolute;left:22%;top:-4px;width:2px;height:12px;background:${p.muted};"></div>
-      <div style="position:absolute;left:calc(${at}% - 7px);top:-5px;width:14px;height:14px;border-radius:${R.pill}px;background:${p.ink};border:2px solid ${p.accent};box-sizing:border-box;"></div>
+      <div style="position:absolute;left:calc(${at}% - ${d.touch ? 11 : 7}px);top:${d.touch ? -9 : -5}px;width:${d.touch ? 22 : 14}px;height:${d.touch ? 22 : 14}px;border-radius:${R.pill}px;background:${p.ink};border:2px solid ${p.accent};box-sizing:border-box;"></div>
     </div>
   </div>`;
 }
@@ -92,7 +94,7 @@ function checkRow(p: ThemePalette, d: Dims, label: string, on: boolean): string 
 
 function radioRow(p: ThemePalette, d: Dims, label: string, right: string, on: boolean): string {
   const dot = `<div style="width:14px;height:14px;border-radius:${R.pill}px;border:1px solid ${on ? p.accentText : p.borderStrong};${ROW}justify-content:center;flex-shrink:0;box-sizing:border-box;">${on ? `<div style="width:6px;height:6px;border-radius:${R.pill}px;background:${p.accentText};"></div>` : ""}</div>`;
-  return `<div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;background:${on ? p.active : "transparent"};${ROW}gap:9px;flex-shrink:0;box-sizing:border-box;">
+  return `<div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;background:${on ? p.active : "transparent"};${rowEdge(p, on ? "active" : "none")}${ROW}gap:9px;flex-shrink:0;box-sizing:border-box;">
     ${dot}
     <span style="flex:1;${tx(d.body, on ? p.ink : p.inkSoft, on ? 500 : 400)}${CLIP}">${esc(label)}</span>
     ${right ? `<span style="${tx(d.small, p.muted)}flex-shrink:0;">${esc(right)}</span>` : ""}
@@ -214,7 +216,7 @@ const FORMATS: readonly (readonly [string, readonly (readonly [string, string, b
 ];
 
 function formatRow(p: ThemePalette, d: Dims, name: string, right: string, fits: boolean, on: boolean): string {
-  return `<div style="height:${d.ctl}px;padding:0 8px 0 20px;border-radius:${R.control}px;background:${on ? p.accentFill : "transparent"};${ROW}justify-content:space-between;gap:6px;flex-shrink:0;box-sizing:border-box;">
+  return `<div style="height:${d.ctl}px;padding:0 8px 0 20px;border-radius:${R.control}px;background:${on ? p.accentFill : "transparent"};${rowEdge(p, on ? "selected" : "none")}${ROW}justify-content:space-between;gap:6px;flex-shrink:0;box-sizing:border-box;">
     <span style="${tx(d.body, on ? p.ink : fits ? p.inkSoft : p.muted, on ? 500 : 400)}${CLIP}">${esc(name)}</span>
     <span style="${tx(d.small, p.muted)}flex-shrink:0;">${esc(fits ? right : "Needs a plan")}</span>
   </div>`;
@@ -391,14 +393,19 @@ function message(p: ThemePalette, icon: string, text: string, tone: "plain" | "e
   </div>`;
 }
 
-function panel(p: ThemePalette, width: number, inner: string): string {
-  return `<div style="width:${width}px;padding:14px;border-radius:${R.panel}px;background:${p.popover};border:1px solid ${p.borderStrong};box-shadow:${p.popoverShadow};${COL}gap:10px;box-sizing:border-box;">${inner}</div>`;
+function panel(p: ThemePalette, width: number, inner: string, extra = ""): string {
+  return `<div style="width:${width}px;padding:14px;border-radius:${R.panel}px;background:${p.popover};border:1px solid ${p.borderStrong};box-shadow:${p.popoverShadow};${COL}gap:10px;box-sizing:border-box;${extra}">${inner}</div>`;
 }
 
-export function shareStates(p: ThemePalette, d: Dims): string {
-  const sender = panel(
+/**
+ * What Share opens: one panel. The link comes first, because making it is
+ * what Share is for; Present, Print and the exports sit under it. Versions
+ * live in the app menu.
+ */
+export function sharePanel(p: ThemePalette, d: Dims, width = 360, extra = ""): string {
+  return panel(
     p,
-    360,
+    width,
     `<div style="${COL}gap:3px;">
        <span style="${tx(TEXT.md, p.ink, 600)}">Share Link</span>
        <span style="${tx(d.small, p.muted)}">Publishes a sanitized snapshot: notes, assignments, and Playbook ownership stay private.</span>
@@ -407,19 +414,31 @@ export function shareStates(p: ThemePalette, d: Dims): string {
      <div style="${ROW}gap:8px;justify-content:space-between;">
        <span style="${tx(d.body, p.error, 500)}">Revoke</span>
        <div style="${ROW}gap:8px;">${button(p, d, "Update shared version")}${button(p, d, "Copy link", "primary")}</div>
-     </div>`,
+     </div>
+     ${divider(p, "0 -14px")}
+     <div style="${COL}gap:2px;margin:-4px -10px -10px;">${menuRows(p, d, [
+       { label: "Present", key: "P", icon: ICONS.present },
+       { label: "Print…", key: "⌘P", icon: ICONS.print },
+       { label: "Export PNG", icon: ICONS.download },
+       { label: "Export SVG", icon: ICONS.download },
+     ])}</div>`,
+    extra,
   );
+}
+
+export function shareStates(p: ThemePalette, d: Dims): string {
+  const sender = sharePanel(p, d);
   const loading = `<div style="${COL}align-items:center;gap:12px;">
     <div style="width:22px;height:22px;border-radius:${R.pill}px;border:2px solid ${p.active};border-top:2px solid ${p.accentText};box-sizing:border-box;"></div>
     <span style="${tx(TEXT.md, p.inkSoft)}">Opening the publication…</span>
   </div>`;
-  return stateSheet(p, "The page a Share Link opens: its states", "One sentence each, centred where the field would be. The last tile is the panel that makes the link.", [
+  return stateSheet(p, "The page a Share Link opens: its states", "One sentence each, centred where the field would be. The last tile is the Share panel, where the link is made.", [
     ["Opening", "While the publication loads.", loading],
     ["Revoked", "The Coach took the link back.", message(p, ICONS.link, "This Share Link has been revoked.", "error")],
     ["Expired", "The link ran out.", message(p, ICONS.clock, "This Share Link has expired.")],
     ["Not valid", "No publication, or the wrong secret.", message(p, ICONS.warning, "This Share Link is not valid.", "error")],
     ["Address cut short", "The part after # is missing.", message(p, ICONS.link, "This Share Link needs its full address, including the part after #. Anyone with the complete link can view the publication.")],
-    ["Where the link comes from", "Share, in the inspector header, on the sender's side.", sender],
+    ["Where the link comes from", "Share, in the tab bar, opens this panel on the sender's side.", sender],
   ]);
 }
 
