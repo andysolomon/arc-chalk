@@ -25,6 +25,8 @@ export interface ThemePalette {
   readonly field: string;
   readonly border: string;
   readonly borderStrong: string;
+  /** The edge of the active tab, segment, tile or row. Reaches 3 : 1 on every ground, so a state never rests on fill alone. */
+  readonly edge: string;
   readonly ink: string;
   readonly inkSoft: string;
   /** Secondary text. Passes 4.5 : 1 on chrome, well and active. */
@@ -65,6 +67,7 @@ export const DARK: ThemePalette = {
   field: "#141415",
   border: "rgba(255, 255, 255, 0.08)",
   borderStrong: "rgba(255, 255, 255, 0.14)",
+  edge: "#76767e",
   ink: "#ececef",
   inkSoft: "#b8b8bf",
   muted: "#9c9ca4",
@@ -101,6 +104,7 @@ export const LIGHT: ThemePalette = {
   field: "#ffffff",
   border: "rgba(0, 0, 0, 0.08)",
   borderStrong: "rgba(0, 0, 0, 0.13)",
+  edge: "#84848c",
   ink: "#171719",
   inkSoft: "#4a4a52",
   muted: "#62626b",
@@ -154,6 +158,9 @@ export const SIZE = {
   sidebarTouch: 300,
   inspector: 276,
   inspectorTouch: 320,
+  /** The iPhone's status bar and home indicator: what the screen keeps clear. */
+  safeTop: 47,
+  safeBottom: 34,
 } as const;
 
 /** Any CSS height from 25 to 47 px on a board must be one of these. */
@@ -162,6 +169,8 @@ export const ALLOWED_MID_HEIGHTS: readonly number[] = [
   SIZE.tabbar,
   SIZE.row,
   SIZE.touch,
+  SIZE.safeTop,
+  SIZE.safeBottom,
 ];
 
 /** Widths where the layout changes, in px. */
@@ -235,6 +244,7 @@ function themeVars(p: ThemePalette): string {
   --color-field: ${p.field};
   --color-border: ${p.border};
   --color-border-strong: ${p.borderStrong};
+  --color-edge: ${p.edge};
   --color-ink: ${p.ink};
   --color-ink-soft: ${p.inkSoft};
   --color-muted: ${p.muted};
@@ -278,6 +288,8 @@ ${themeVars(DARK)}
   --spacing-sidebar-touch: ${SIZE.sidebarTouch}px;
   --spacing-inspector: ${SIZE.inspector}px;
   --spacing-inspector-touch: ${SIZE.inspectorTouch}px;
+  --spacing-safe-top: ${SIZE.safeTop}px;
+  --spacing-safe-bottom: ${SIZE.safeBottom}px;
 
   /* Radii: controls, panels, pills */
   --radius-control: ${RADIUS.control}px;
@@ -285,7 +297,8 @@ ${themeVars(DARK)}
   --radius-pill: ${RADIUS.pill}px;
 
   /* Where the layout changes. Under phone the tabs fold into the drawer;
-     under tablet the inspector slides over the field. */
+     under tablet the right panel slides over the field, and on a page with
+     no field it folds into the page. */
   --breakpoint-phone: ${BREAKPOINT.phone}px;
   --breakpoint-tablet: ${BREAKPOINT.tablet}px;
 }

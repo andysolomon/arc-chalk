@@ -1,6 +1,6 @@
 # Chalk: Paper chrome overhaul, design kit
 
-43 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
+45 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
 
 ## Pasting into Paper
 
@@ -64,11 +64,23 @@ CANVAS_WORKSPACE=$PWD/docs/design/paper-chrome-overhaul/artboards bun run --cwd 
 | Control height | 28 px under a mouse, 44 px under a finger |
 | Bars and rows | Tab bar 38 px (52 touch). Panel header and "+" row 40 px (52 touch). |
 | Widths | Sidebar 244 px (300 touch). Inspector 276 px (320 touch). Tool rail 40 px (52 touch). |
-| Layout changes | Under 668 px the tabs fold into the drawer. Under 1024 px the inspector slides over the field. |
+| Safe areas | Every iPhone board keeps 47 px clear for the status bar and 34 px for the home indicator. |
+| Layout changes | Under 668 px the tabs fold into the drawer. Under 1024 px the right panel slides over the field and leaves the field's width alone. On a page with no field, such as Game Plans, the panel folds into the page instead. |
 
-Every control takes `POINTER` or `TOUCH`, so one definition draws the desktop, iPad and iPhone versions of a screen.
+Every control takes `POINTER` or `TOUCH`, so one definition draws the desktop, iPad and iPhone versions of a screen. Under a finger every target is 44 px, even where the mark inside it is smaller: a tab's close mark, the avatar, an eye toggle, a swatch, a chip in a floating capsule, the timeline's handle.
 
-Colour: one blue, `#2563eb`, sits under white labels in both themes. On dark grounds blue text and blue lines use `#60a5fa`. `muted` is for secondary text. `faint` is for separators and handles only.
+## Where the chrome lives
+
+- The tab bar's right end holds the save state, Zoom, Share and the avatar, so they stay put when the right panel closes, on Playbooks and Game Plans, and on the iPad. Zoom and Share show only while a Play is open.
+- The right panel holds only what belongs to the selection.
+- On an iPhone the bar keeps the menu, the Play's name, Undo, Redo and More. More holds Share, Present, Print & export, Zoom and Account.
+- Share opens one panel: the Share Link first, then Present, Print and the exports. "Versions…" is in the app menu.
+- The iPhone has one sheet, and it never leaves the screen. It moves between four heights, each with a grabber: one row while drawing (board 17), the peek with the players' chips (11), "All 11" at half height (44), and one man's rows at full height (12).
+- Each setting has one control. Theme and field ground are set in Settings, under Appearance; the Field tab links there. Free draw is a check box in the drawing capsule.
+
+Colour: one blue, `#2563eb`, sits under white labels in both themes. On dark grounds blue text and blue lines use `#60a5fa`. `muted` is for secondary text. `faint` is for separators only.
+
+No state rests on fill alone. The active tab, segment, tile or row carries a 1 px `edge` that reaches 3 : 1 on every ground, and a selected row carries a blue edge. Keyboard focus is a 2 px blue ring outside a 2 px gap; boards 01 and 09 draw it.
 
 `tokens.css` carries the dark theme in `@theme` and the light theme under `[data-theme="light"]` with the same names.
 
@@ -78,14 +90,15 @@ Colour: one blue, `#2563eb`, sits under white labels in both themes. On dark gro
 bun docs/design/paper-chrome-overhaul/build-kit.ts
 ```
 
-It writes the 43 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
+It writes the 45 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
 
 The build stops, and writes nothing, when:
 
 - a board uses a text size or radius that is not on the scale
 - a board has a height from 25 to 47 px other than 28, 38, 40 or 44
 - a `style` attribute ends early (a double quote inside it)
-- a text colour falls under 4.5 : 1 on a ground it sits on, in either theme
+- a run of text falls under 4.5 : 1 against the ground it sits on. The check reads each board's markup, finds the nearest background, blends see-through fills and text over what is under them, and treats a filled circle or rectangle in a drawing as the ground of a letter drawn inside it
+- the `edge` or the focus ring falls under 3 : 1 on a ground an active item sits on
 
 `check.ts` holds these rules.
 
@@ -114,10 +127,10 @@ The build stops, and writes nothing, when:
 | 19 | 834×1194 | Playbooks on iPad |
 | 20 | 390×844 | Game Day reader on iPhone |
 | 21 | 1194×834 | Game Day reader on iPad |
-| 22 | 834×1194 | Game plans on iPad |
+| 22 | 834×1194 | Game plans on iPad, the packet folded into the page |
 | 23 | 390×844 | Settings on iPhone |
 | 24 | 1440×960 | Editor, drawing a route |
-| 25 | 1440×820 | Menus: app menu, new Play, account, Share, Zoom |
+| 25 | 1440×820 | Menus: app menu, new Play, Zoom, account, and the Share panel |
 | 26 | 1440×960 | Command palette over focus mode |
 | 27 | 1440×960 | Editor, defender selected |
 | 28 | 1440×820 | Warnings and empty states |
@@ -132,10 +145,12 @@ The build stops, and writes nothing, when:
 | 37 | 390×844 | Print & export on iPhone |
 | 38 | 1440×960 | The page a Share Link opens |
 | 39 | 390×844 | A Share Link on iPhone |
-| 40 | 1440×820 | Share Link states, and the panel that makes the link |
+| 40 | 1440×960 | Share Link states, and the Share panel that makes the link |
 | 41 | 1440×960 | Sign-in: Settings, Account |
 | 42 | 390×844 | Sign-in on iPhone, entering the code |
 | 43 | 1440×820 | Account states |
+| 44 | 390×844 | iPhone, the sheet at half height: "All 11" |
+| 45 | 390×844 | iPhone, More open |
 
 ## Files
 
@@ -146,9 +161,9 @@ The build stops, and writes nothing, when:
 | `panels.ts` | Inspector bodies: nothing selected, player, route, two players, defender |
 | `field.ts` | The field renderer and nine Plays |
 | `screens.ts` | Present, Print & export, the Share Link page, sign-in |
-| `board.ts` | What a board is, and the four device sizes |
-| `artboards.ts` | The 43 boards |
-| `check.ts` | Scale and contrast checks |
+| `board.ts` | What a board is, the four device sizes, and the iPhone's safe areas |
+| `artboards.ts` | The 45 boards |
+| `check.ts` | Scale checks, and contrast measured where each colour sits |
 | `build-kit.ts` | Writes `artboards/`, `tokens.css` and `index.html` |
 | `artboards/` | The built boards, one `.html` each. Also the canvas-mcp workspace. |
 | `canvas.ts` | Lays boards out in rows, for one paste and for `artboards/all.html` |
@@ -164,4 +179,5 @@ Their labels are the ones the app shows today.
 
 - Print & export shows the "Field sheet" format only. "Coordinator call sheet", "Wristband", "Binder playbook" and "Handout" each have Options of their own.
 - The Conflict Inbox.
-- Light versions of boards 32 to 43.
+- Light versions of boards 32 to 45.
+- The Share panel on an iPhone, as a sheet from More.

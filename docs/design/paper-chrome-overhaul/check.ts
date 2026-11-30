@@ -5,8 +5,13 @@
  * writes must be on the scale in tokens.ts, and no style attribute may hold a
  * double quote (which would end it early).
  *
- * checkContrast: text colours must reach 4.5 : 1 on the grounds they sit on,
- * in both themes.
+ * checkPlacements: every run of text on every board must reach 4.5 : 1
+ * against the ground it actually sits on. The check walks each board's
+ * markup, keeps the nearest background, blends see-through fills and text
+ * over what is under them, and measures what a Coach would see.
+ *
+ * checkContrast: the token pairs that no single placement proves. State
+ * edges must reach 3 : 1 on every ground an active item sits on.
  */
 import type { ArtboardSpec } from "./artboards";
 import { ALLOWED_MID_HEIGHTS, DARK, LIGHT, RADIUS, TEXT, type ThemePalette } from "./tokens";
@@ -74,37 +79,161 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-function pairs(p: ThemePalette): readonly (readonly [string, string, string])[] {
-  const onChrome = (tint: string) => over(tint, p.chrome);
+/** Token pairs a placement cannot prove: the edge an active item carries. */
+function pairs(p: ThemePalette): readonly (readonly [string, string, string, number])[] {
   return [
-    ["muted on chrome", p.muted, p.chrome],
-    ["muted on chromeAlt", p.muted, p.chromeAlt],
-    ["muted on desk", p.muted, p.desk],
-    ["muted on well", p.muted, p.well],
-    ["muted on active", p.muted, p.active],
-    ["muted on popover", p.muted, p.popover],
-    ["inkSoft on active", p.inkSoft, p.active],
-    ["ink on well", p.ink, p.well],
-    ["white on accent", p.onAccent, p.accent],
-    ["accentText on chrome", p.accentText, p.chrome],
-    ["accentText on well", p.accentText, p.well],
-    ["accentText on accentFill", p.accentText, onChrome(p.accentFill)],
-    ["ink on accentFill", p.ink, onChrome(p.accentFill)],
-    ["offense on its tint", p.offense, onChrome(p.offenseTint)],
-    ["defense on its tint", p.defense, onChrome(p.defenseTint)],
-    ["ready on its tint", p.ready, onChrome(p.readyTint)],
-    ["error on its tint", p.error, over(p.errorTint, p.field)],
-    ["warn on popover", p.warn, p.popover],
+    ["edge on well", p.edge, p.well, 3],
+    ["edge on chrome", p.edge, p.chrome, 3],
+    ["edge on chromeAlt", p.edge, p.chromeAlt, 3],
+    ["edge on desk", p.edge, p.desk, 3],
+    ["edge on popover", p.edge, p.popover, 3],
+    ["focus ring on chrome", p.accentText, p.chrome, 3],
+    ["selected edge on chrome", p.accentText, p.chrome, 3],
   ];
 }
 
 export function checkContrast(): string[] {
   const out: string[] = [];
   for (const p of [DARK, LIGHT]) {
-    for (const [name, fg, bg] of pairs(p)) {
+    for (const [name, fg, bg, min] of pairs(p)) {
       const c = contrast(fg, bg);
-      if (c < 4.5) out.push(`${p.mode}: ${name} is ${c.toFixed(2)} : 1 (${fg} on ${bg}), under 4.5`);
+      if (c < min) out.push(`${p.mode}: ${name} is ${c.toFixed(2)} : 1 (${fg} on ${bg}), under ${min}`);
     }
+  }
+  return out;
+}
+
+/* --------------------------------------------------------------------------
+ * Placements
+ * ------------------------------------------------------------------------ */
+
+interface Frame {
+  readonly tag: string;
+  /** The ground under this element, as an opaque hex. */
+  readonly bg: string;
+  /** Stops of a gradient ground; text over one must pass on every stop. */
+  readonly stops: readonly string[];
+  readonly color: string;
+  readonly fill: string;
+  readonly opacity: number;
+  readonly svg: boolean;
+  /** In SVG: the filled shapes drawn so far in this element, for the letters drawn over them. */
+  readonly shapes: Shape[];
+}
+
+interface Shape {
+  readonly fill: string;
+  readonly has: (x: number, y: number) => boolean;
+}
+
+/** Where a filled circle, ellipse or rectangle lies, so a letter can find the shape it sits on. */
+function shapeOf(tag: string, attrs: string, fill: string): Shape | undefined {
+  const n = (name: string) => Number(attr(attrs, name) ?? "0");
+  if (tag === "circle") {
+    const [cx, cy, r] = [n("cx"), n("cy"), n("r")];
+    return { fill, has: (x, y) => Math.hypot(x - cx, y - cy) <= r };
+  }
+  if (tag === "ellipse") {
+    const [cx, cy, rx, ry] = [n("cx"), n("cy"), n("rx"), n("ry")];
+    return { fill, has: (x, y) => rx > 0 && ry > 0 && ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 };
+  }
+  if (tag === "rect") {
+    const [x0, y0, w, h] = [n("x"), n("y"), n("width"), n("height")];
+    return { fill, has: (x, y) => x >= x0 && x <= x0 + w && y >= y0 && y <= y0 + h };
+  }
+  return undefined;
+}
+
+const VOID = new Set(["br", "img", "input", "hr", "meta", "link"]);
+const COLOR = /#[0-9a-fA-F]{6}\b|rgba?\([^)]*\)/g;
+/* Separators drawn as text, in a colour meant for decoration only. */
+const DECORATION = /^[\s|·•]+$/;
+
+function prop(style: string, name: string): string | undefined {
+  const m = style.match(new RegExp(`(?:^|;)\\s*${name}:([^;]+)`));
+  return m?.[1].trim();
+}
+
+function attr(attrs: string, name: string): string | undefined {
+  return attrs.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+}
+
+function solid(value: string, under: string): string | undefined {
+  if (value === "transparent" || value === "none") return undefined;
+  const m = value.match(COLOR);
+  if (!m || value.includes("gradient")) return undefined;
+  return over(m[0], under);
+}
+
+function decode(text: string): string {
+  return text.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#?\w+;/g, "x");
+}
+
+export function checkPlacements(boards: readonly ArtboardSpec[]): string[] {
+  const out: string[] = [];
+  for (const b of boards) {
+    const seen = new Map<string, number>();
+    const stack: Frame[] = [];
+    for (const m of b.html.matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:[^>"]|"[^"]*")*?)(\/?)>|([^<]+)/g)) {
+      const [, close, rawTag, attrs = "", selfClose, text] = m;
+      if (text !== undefined) {
+        const t = decode(text).trim();
+        const top = stack.at(-1);
+        if (!t || !top || DECORATION.test(t)) continue;
+        const fgRaw = top.svg && top.fill && top.fill !== "currentColor" ? top.fill : top.color;
+        const grounds = top.stops.length ? top.stops : [top.bg];
+        for (const ground of grounds) {
+          const p = parse(fgRaw);
+          const fg = over(`rgba(${p.rgb.join(", ")}, ${p.a * top.opacity})`, ground);
+          const c = contrast(fg, ground);
+          if (c < 4.5) {
+            const key = `${fg} on ${ground} (${c.toFixed(2)} : 1), "${t.slice(0, 28)}"`;
+            seen.set(key, (seen.get(key) ?? 0) + 1);
+          }
+        }
+        continue;
+      }
+      const tag = rawTag.toLowerCase();
+      if (close) {
+        const i = stack.map((f) => f.tag).lastIndexOf(tag);
+        if (i >= 0) stack.length = i;
+        continue;
+      }
+      const parent = stack.at(-1);
+      const style = attr(attrs, "style") ?? "";
+      /* A letter in an SVG: its ground is the last filled shape under its middle. */
+      let under = parent?.bg ?? "#000000";
+      if (tag === "text" && parent) {
+        const size = Number(attr(attrs, "font-size") ?? "11");
+        const x = Number(attr(attrs, "x") ?? "0");
+        const y = Number(attr(attrs, "y") ?? "0") - size * 0.35;
+        const hit = parent.shapes.findLast((sh) => sh.has(x, y));
+        if (hit) under = hit.fill;
+      }
+      if (parent?.svg && /^(circle|rect|ellipse)$/.test(tag)) {
+        const fill = attr(attrs, "fill");
+        const alpha = Number(attr(attrs, "fill-opacity") ?? "1");
+        const filled = fill && fill !== "none" && fill !== "currentColor" ? solid(fill, parent.bg) : undefined;
+        const shape = filled && shapeOf(tag, attrs, alpha < 1 ? over(`rgba(${parse(filled).rgb.join(", ")}, ${alpha})`, parent.bg) : filled);
+        if (shape) parent.shapes.push(shape);
+      }
+      const bgValue = prop(style, "background") ?? prop(style, "background-color");
+      const own = bgValue ? solid(bgValue, under) : undefined;
+      const stops = bgValue?.includes("gradient") ? (bgValue.match(COLOR) ?? []).map((c) => over(c, under)) : undefined;
+      const opacity = Number(prop(style, "opacity") ?? attr(attrs, "opacity") ?? "1");
+      const frame: Frame = {
+        tag,
+        bg: own ?? stops?.[0] ?? under,
+        stops: own ? [] : stops ?? parent?.stops ?? [],
+        color: prop(style, "color") ?? parent?.color ?? "#000000",
+        fill: attr(attrs, "fill") ?? parent?.fill ?? "",
+        opacity: (parent?.opacity ?? 1) * (Number.isFinite(opacity) ? opacity : 1),
+        svg: tag === "svg" || Boolean(parent?.svg),
+        shapes: tag === "g" && parent ? [...parent.shapes] : [],
+      };
+      if (!selfClose && !VOID.has(tag)) stack.push(frame);
+    }
+    for (const [what, n] of seen) out.push(`board ${b.number}: text ${what}${n > 1 ? ` ${n}×` : ""} is under 4.5 : 1`);
   }
   return out;
 }

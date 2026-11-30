@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { buildAllArtboards, type ArtboardSpec } from "./artboards";
 import { overviewPage } from "./canvas";
 import { esc } from "./primitives";
-import { checkBoards, checkContrast } from "./check";
+import { checkBoards, checkContrast, checkPlacements } from "./check";
 import { buildTokensCss, DARK, FONT_MONO, FONT_SANS } from "./tokens";
 
 const OUT_DIR = import.meta.dir;
@@ -313,7 +313,7 @@ async function main(): Promise<void> {
   const boards = buildAllArtboards();
   const tokensCss = buildTokensCss();
 
-  const problems = [...checkContrast(), ...checkBoards(boards)];
+  const problems = [...checkContrast(), ...checkPlacements(boards), ...checkBoards(boards)];
   if (problems.length > 0) {
     console.error(`${problems.length} problem(s). Nothing was written.`);
     for (const line of problems) console.error(`  ${line}`);

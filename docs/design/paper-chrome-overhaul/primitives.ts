@@ -48,6 +48,7 @@ export const ICONS = {
   minus: `<path d="M3.5 8h9"/>`,
   close: `<path d="M4 4l8 8M12 4l-8 8"/>`,
   chevronDown: `<path d="M4.5 6.5L8 10l3.5-3.5"/>`,
+  chevronUp: `<path d="M4.5 9.5L8 6l3.5 3.5"/>`,
   chevronRight: `<path d="M6.5 4.5L10 8l-3.5 3.5"/>`,
   back: `<path d="M9.5 4L5.5 8l4 4"/>`,
   check: `<path d="M3.5 8.5l3 3 6-6.5"/>`,
@@ -115,7 +116,7 @@ export function segmented(
   const btns = items
     .map((label, idx) => {
       const active = idx === activeIndex;
-      return `<div style="flex:1;height:${d.ctl - 4}px;${ROW}justify-content:center;border-radius:${R.control}px;${tx(d.body, active ? p.ink : p.muted, active ? 500 : 400)}background:${active ? p.active : "transparent"};${active ? `border:1px solid ${p.border};` : ""}white-space:nowrap;box-sizing:border-box;">${esc(label)}</div>`;
+      return `<div style="flex:1;height:${d.ctl - 4}px;${ROW}justify-content:center;border-radius:${R.control}px;${tx(d.body, active ? p.ink : p.muted, active ? 500 : 400)}background:${active ? p.active : "transparent"};${active ? `border:1px solid ${p.edge};` : ""}white-space:nowrap;box-sizing:border-box;">${esc(label)}</div>`;
     })
     .join("");
   return `<div style="${ROW}gap:2px;padding:2px;height:${d.ctl}px;border-radius:${R.panel}px;background:${p.well};box-sizing:border-box;flex-shrink:0;">${btns}</div>`;
@@ -150,7 +151,7 @@ export function actionRow(
   shortcut: string,
   highlighted = false,
 ): string {
-  return `<div style="height:${d.ctl}px;padding:0 ${d.touch ? 12 : 9}px;border-radius:${R.control}px;background:${highlighted ? p.accentFill : p.well};${highlighted ? `border:1px solid ${p.accentRing};` : ""}${ROW}justify-content:space-between;box-sizing:border-box;flex-shrink:0;">
+  return `<div style="height:${d.ctl}px;padding:0 ${d.touch ? 12 : 9}px;border-radius:${R.control}px;background:${highlighted ? p.accentFill : p.well};${highlighted ? `border:1px solid ${p.accentText};` : ""}${ROW}justify-content:space-between;box-sizing:border-box;flex-shrink:0;">
     <span style="${tx(d.body, p.ink, highlighted ? 500 : 400)}">${esc(label)}</span>
     ${shortcut ? mono(shortcut, d.small, p.muted) : ""}
   </div>`;
@@ -186,7 +187,7 @@ export function button(
 
 /** A square icon button the size of a control. */
 export function tile(p: ThemePalette, d: Dims, icon: string, active = false, color?: string): string {
-  return `<div style="width:${d.ctl}px;height:${d.ctl}px;border-radius:${R.control}px;${ROW}justify-content:center;background:${active ? p.active : "transparent"};${active ? `border:1px solid ${p.borderStrong};` : ""}box-sizing:border-box;flex-shrink:0;">${svgIcon(icon, color ?? (active ? p.ink : p.inkSoft), d.icon + 1)}</div>`;
+  return `<div style="width:${d.ctl}px;height:${d.ctl}px;border-radius:${R.control}px;${ROW}justify-content:center;background:${active ? p.active : "transparent"};${active ? `border:1px solid ${p.edge};` : ""}box-sizing:border-box;flex-shrink:0;">${svgIcon(icon, color ?? (active ? p.ink : p.inkSoft), d.icon + 1)}</div>`;
 }
 
 export function sectionTitle(p: ThemePalette, d: Dims, label: string, right = ""): string {
@@ -206,6 +207,19 @@ export function pageTitle(p: ThemePalette, title: string, sub: string): string {
 
 export function divider(p: ThemePalette, margin = "0"): string {
   return `<div style="height:1px;background:${p.border};margin:${margin};flex-shrink:0;"></div>`;
+}
+
+/**
+ * Keyboard focus: a 2 px blue ring outside a 2 px gap in the ground's colour.
+ * Drawn with box-shadow so it survives the paste into Paper.
+ */
+export function focusRing(p: ThemePalette, ground = p.chrome): string {
+  return `box-shadow:0 0 0 2px ${ground},0 0 0 4px ${p.accentText};`;
+}
+
+/** The edge an active or selected row carries, so it never rests on fill alone. */
+export function rowEdge(p: ThemePalette, state: "active" | "selected" | "none"): string {
+  return state === "selected" ? `border:1px solid ${p.accentText};` : state === "active" ? `border:1px solid ${p.edge};` : "border:1px solid transparent;";
 }
 
 export interface MenuItem {
@@ -265,61 +279,90 @@ export function tabBar(
   p: ThemePalette,
   d: Dims,
   opts: {
-    /** full: everything. compact: tabs clip, save state is a dot. phone: menu, one name, More. */
+    /** full: everything. compact: tabs clip, save state is a check. phone: menu, one name, Undo, Redo, More. */
     readonly layout?: "full" | "compact" | "phone";
-    readonly nav: "playbooks" | "gameday" | "tab";
+    readonly nav: "playbooks" | "gameplans" | "tab";
     readonly tab?: string;
     /** Phone only: the name in the bar. */
     readonly title?: string;
     readonly titleUnit?: "offense" | "defense" | "none";
     readonly status?: string;
+    readonly zoomLabel?: string;
+    /** Draws the Zoom menu open under its percentage. */
+    readonly zoomOpen?: boolean;
+    /** Phone only: draws More pressed. */
+    readonly moreOpen?: boolean;
   },
 ): string {
   const layout = opts.layout ?? "full";
-  const base = `height:${d.bar}px;background:${p.chromeAlt};border-bottom:1px solid ${p.border};${ROW}flex-shrink:0;box-sizing:border-box;`;
+  const base = `height:${d.bar}px;background:${p.chromeAlt};border-bottom:1px solid ${p.border};${ROW}flex-shrink:0;box-sizing:border-box;position:relative;z-index:20;`;
 
   if (layout === "phone") {
     const dot =
       opts.titleUnit === "none"
         ? ""
         : unitDot(opts.titleUnit === "defense" ? p.defense : p.offense, 7);
-    return `<div style="${base}padding:0 4px;gap:4px;">
+    const editing = opts.nav === "tab";
+    return `<div style="${base}padding:0 4px;gap:0;">
       ${tile(p, d, ICONS.menu)}
       <div style="flex:1;min-width:0;${ROW}gap:8px;padding:0 4px;">
         ${dot}
         <span style="${tx(d.title, p.ink, 600)}${CLIP}">${esc(opts.title ?? "Stick — Thunder")}</span>
       </div>
-      ${tile(p, d, ICONS.more)}
+      ${editing ? `${tile(p, d, ICONS.undo)}${tile(p, d, ICONS.redo, false, p.muted)}` : ""}
+      ${tile(p, d, ICONS.more, opts.moreOpen)}
     </div>`;
   }
 
   const navPill = (label: string, active: boolean) =>
-    `<div style="height:${d.ctl}px;padding:0 ${d.touch ? 12 : 10}px;border-radius:${R.control}px;${ROW}${tx(d.body, active ? p.ink : p.inkSoft, active ? 500 : 400)}background:${active ? p.active : "transparent"};${active ? `border:1px solid ${p.border};` : ""}white-space:nowrap;box-sizing:border-box;flex-shrink:0;">${esc(label)}</div>`;
+    `<div style="height:${d.ctl}px;padding:0 ${d.touch ? 12 : 10}px;border-radius:${R.control}px;${ROW}${tx(d.body, active ? p.ink : p.inkSoft, active ? 500 : 400)}background:${active ? p.active : "transparent"};${active ? `border:1px solid ${p.edge};` : ""}white-space:nowrap;box-sizing:border-box;flex-shrink:0;">${esc(label)}</div>`;
 
+  /* Under a finger only the active tab shows its close mark, in a full-size target. */
   const tabHtml = OPEN_TABS.map((t) => {
     const active = opts.nav === "tab" && opts.tab === t.id;
-    return `<div style="height:${d.ctl}px;padding:0 8px 0 10px;border-radius:${R.control}px;${ROW}gap:7px;background:${active ? p.active : "transparent"};${active ? `border:1px solid ${p.border};` : ""}${tx(d.body, active ? p.ink : p.muted, active ? 500 : 400)}min-width:0;flex:0 1 auto;box-sizing:border-box;">
+    const close = d.touch
+      ? active
+        ? `<div style="width:${d.ctl - 8}px;align-self:stretch;${ROW}justify-content:center;flex-shrink:0;">${svgIcon(ICONS.close, p.muted, 12)}</div>`
+        : ""
+      : svgIcon(ICONS.close, p.muted, 10);
+    return `<div style="height:${d.ctl}px;padding:0 ${d.touch ? (active ? 0 : 12) : 8}px 0 ${d.touch ? 12 : 10}px;border-radius:${R.control}px;${ROW}gap:7px;background:${active ? p.active : "transparent"};${active ? `border:1px solid ${p.edge};` : ""}${tx(d.body, active ? p.ink : p.muted, active ? 500 : 400)}min-width:0;flex:0 1 auto;box-sizing:border-box;">
         ${unitDot(t.unit === "defense" ? p.defense : p.offense, 6)}
         <span style="${CLIP}min-width:0;">${esc(t.title)}</span>
-        ${svgIcon(ICONS.close, p.muted, d.touch ? 12 : 10)}
+        ${close}
       </div>`;
   }).join("");
 
+  /* Compact keeps the save state as a shape, not a coloured dot alone. */
   const status =
     layout === "compact"
-      ? `<div style="padding:0 10px;${ROW}">${unitDot(p.ready, 7)}</div>`
-      : `<div style="${ROW}gap:6px;padding:0 6px;${tx(d.small, p.muted)}flex-shrink:0;">${unitDot(p.ready, 6)}<span>${esc(opts.status ?? "Saved")}</span></div>`;
+      ? `<div style="width:${d.touch ? 28 : 20}px;${ROW}justify-content:center;flex-shrink:0;">${svgIcon(ICONS.check, p.ready, d.icon, 2)}</div>`
+      : `<div style="${ROW}gap:6px;padding:0 6px;${tx(d.small, p.muted)}flex-shrink:0;">${svgIcon(ICONS.check, p.ready, 12, 2)}<span>${esc(opts.status ?? "Saved")}</span></div>`;
+
+  const editing = opts.nav === "tab";
+  const zoom = editing
+    ? `<div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;background:${opts.zoomOpen ? p.well : "transparent"};${opts.zoomOpen ? `border:1px solid ${p.edge};` : ""}${ROW}gap:4px;${tx(d.body, p.inkSoft)}box-sizing:border-box;flex-shrink:0;">
+        <span>${esc(opts.zoomLabel ?? "100%")}</span>
+        ${svgIcon(ICONS.chevronDown, p.muted, 11)}
+      </div>`
+    : "";
+  const zoomPop = opts.zoomOpen
+    ? menuList(p, d, ZOOM_MENU, 216, `position:absolute;top:${d.bar + 2}px;right:${d.touch ? 120 : 100}px;z-index:30;`)
+    : "";
 
   return `<div style="${base}padding:0 ${d.touch ? 4 : 10}px;gap:${d.touch ? 4 : 6}px;">
     ${tile(p, d, ICONS.menu)}
     ${navPill("Playbooks", opts.nav === "playbooks")}
-    ${navPill("Game Day", opts.nav === "gameday")}
+    ${navPill("Game Plans", opts.nav === "gameplans")}
     <div style="width:1px;height:16px;background:${p.borderStrong};margin:0 2px;flex-shrink:0;"></div>
     <div style="${ROW}gap:4px;flex:1;min-width:0;">
       ${tabHtml}
       ${tile(p, d, ICONS.plus, false, p.muted)}
     </div>
     ${status}
+    ${zoom}
+    ${editing ? button(p, d, "Share") : ""}
+    ${avatarButton(p, d)}
+    ${zoomPop}
   </div>`;
 }
 
@@ -367,7 +410,6 @@ export function sidebar(
     readonly mode: "play" | "field";
     readonly unit?: "offense" | "defense";
     readonly selected?: string;
-    readonly ground?: "theme" | "paper";
     /** Rows above the Play / Field switch: the phone drawer's destinations. */
     readonly top?: string;
     /** Drawn over the page, with a shadow. */
@@ -376,7 +418,7 @@ export function sidebar(
   },
 ): string {
   const row = (label: string, right = "", active = false, selected = false, indent = 0) =>
-    `<div style="height:${d.ctl}px;padding:0 8px 0 ${8 + indent}px;border-radius:${R.control}px;${ROW}justify-content:space-between;gap:6px;background:${selected ? p.accentFill : active ? p.active : "transparent"};${tx(d.body, active || selected ? p.ink : p.inkSoft, active ? 500 : 400)}flex-shrink:0;box-sizing:border-box;">
+    `<div style="height:${d.ctl}px;padding:0 8px 0 ${8 + indent}px;border-radius:${R.control}px;${ROW}justify-content:space-between;gap:6px;background:${selected ? p.accentFill : active ? p.active : "transparent"};${rowEdge(p, selected ? "selected" : active ? "active" : "none")}${tx(d.body, active || selected ? p.ink : p.inkSoft, active ? 500 : 400)}flex-shrink:0;box-sizing:border-box;">
       <span style="${CLIP}">${esc(label)}</span>
       ${right ? `<span style="${tx(d.small, p.muted)}flex-shrink:0;">${esc(right)}</span>` : ""}
     </div>`;
@@ -387,6 +429,9 @@ export function sidebar(
     </div>`;
   const group = (inner: string) => `<div style="${COL}gap:2px;flex-shrink:0;">${inner}</div>`;
   const line = divider(p, "4px");
+  /* The eye is its own target: a control-sized square, so 44 px under a finger. */
+  const eye = (on: boolean) =>
+    `<div style="width:${d.touch ? d.ctl : 20}px;height:${d.touch ? d.ctl : 20}px;margin-right:${d.touch ? -8 : 0}px;${ROW}justify-content:center;flex-shrink:0;">${svgIcon(ICONS.eye, on ? p.inkSoft : p.faint, d.touch ? 16 : 13)}</div>`;
   const is = (l: string) => opts.selected === l;
 
   const offenseBody = `
@@ -400,7 +445,7 @@ export function sidebar(
       ${row("Formation", "Doubles Rt")}
       <div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;${ROW}justify-content:space-between;gap:6px;${tx(d.body, p.inkSoft)}flex-shrink:0;box-sizing:border-box;">
         <span>Shadow defense</span>
-        <div style="${ROW}gap:6px;"><span style="${tx(d.small, p.muted)}">Cover 3</span>${svgIcon(ICONS.eye, p.inkSoft, 13)}</div>
+        <div style="${ROW}gap:6px;"><span style="${tx(d.small, p.muted)}">Cover 3</span>${eye(true)}</div>
       </div>
       ${row("Ball on", "Middle")}`)}
     ${line}
@@ -424,7 +469,7 @@ export function sidebar(
       ${row("Formation", "4-3 Over")}
       <div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;${ROW}justify-content:space-between;gap:6px;${tx(d.body, p.inkSoft)}flex-shrink:0;box-sizing:border-box;">
         <span>Shadow offense</span>
-        <div style="${ROW}gap:6px;"><span style="${tx(d.small, p.muted)}">Doubles Rt</span>${svgIcon(ICONS.eye, p.inkSoft, 13)}</div>
+        <div style="${ROW}gap:6px;"><span style="${tx(d.small, p.muted)}">Doubles Rt</span>${eye(true)}</div>
       </div>
       ${row("Ball on", "Middle")}`)}
     ${line}
@@ -440,7 +485,7 @@ export function sidebar(
   const layerRow = (label: string, on: boolean) =>
     `<div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;${ROW}justify-content:space-between;${tx(d.body, on ? p.ink : p.muted)}flex-shrink:0;box-sizing:border-box;">
       <span>${esc(label)}</span>
-      ${svgIcon(ICONS.eye, on ? p.inkSoft : p.faint, 13)}
+      ${eye(on)}
     </div>`;
   const labelled = (label: string, control: string) =>
     `<div style="${COL}gap:6px;padding:0 4px;flex-shrink:0;"><span style="${tx(d.small, p.muted, 500)}">${esc(label)}</span>${control}</div>`;
@@ -455,8 +500,7 @@ export function sidebar(
       ${layerRow("Text labels", false)}`)}
     ${line}
     ${labelled("Type density", segmented(p, d, ["Coach", "Player", "Print"], 0))}
-    ${labelled("Appearance", segmented(p, d, ["System", "Light", "Dark"], p.mode === "light" ? 1 : 2))}
-    ${labelled("Field ground", segmented(p, d, ["Match theme", "Paper"], opts.ground === "paper" ? 1 : 0))}`;
+    ${row("Theme and field ground", "Settings ›")}`;
 
   const body = opts.mode === "field" ? fieldBody : opts.unit === "defense" ? defenseBody : offenseBody;
 
@@ -489,13 +533,29 @@ export function sidebar(
 
 /** A floating pill over the field: playback, drawing, a selection. */
 export function capsule(p: ThemePalette, d: Dims, inner: string): string {
-  return `<div style="height:${d.ctl}px;padding:0 ${d.touch ? 8 : 10}px;border-radius:${R.pill}px;background:${p.popover};border:1px solid ${p.borderStrong};${ROW}gap:${d.touch ? 6 : 8}px;box-shadow:${p.popoverShadow};${tx(d.small, p.inkSoft)}box-sizing:border-box;white-space:nowrap;">${inner}</div>`;
+  return `<div style="height:${d.touch ? d.bar : d.ctl}px;padding:0 ${d.touch ? 4 : 10}px;border-radius:${R.pill}px;background:${p.popover};border:1px solid ${p.borderStrong};${ROW}gap:${d.touch ? 6 : 8}px;box-shadow:${p.popoverShadow};${tx(d.small, p.inkSoft)}box-sizing:border-box;white-space:nowrap;">${inner}</div>`;
 }
 
-export function capsuleChip(p: ThemePalette, d: Dims, label: string, tone: "plain" | "accent" | "primary" = "plain"): string {
-  const bg = tone === "accent" ? p.accentFill : tone === "primary" ? p.accent : p.well;
-  const color = tone === "accent" ? p.accentText : tone === "primary" ? p.onAccent : p.inkSoft;
-  return `<span style="padding:${d.touch ? "7px 12px" : "2px 8px"};border-radius:${tone === "accent" ? R.pill : R.control}px;background:${bg};${tx(d.small, color, tone === "plain" ? 400 : 600)}">${esc(label)}</span>`;
+export function capsuleChip(
+  p: ThemePalette,
+  d: Dims,
+  label: string,
+  tone: "plain" | "accent" | "primary" | "on" | "off" = "plain",
+): string {
+  /* A count reads as a status, not a button. */
+  if (tone === "accent") {
+    return `<span style="padding:2px 8px;margin:0 ${d.touch ? 4 : 0}px;border-radius:${R.pill}px;background:${p.accentFill};${tx(d.small, p.accentText, 600)}white-space:nowrap;">${esc(label)}</span>`;
+  }
+  const bg = tone === "primary" ? p.accent : p.well;
+  const color = tone === "primary" ? p.onAccent : p.inkSoft;
+  /* on / off: a toggle, with a box that is checked or empty, the same control as a check row. */
+  const box =
+    tone === "on"
+      ? `<span style="width:14px;height:14px;border-radius:${R.control}px;background:${p.accent};${ROW}justify-content:center;flex-shrink:0;">${svgIcon(ICONS.check, p.onAccent, 10, 2)}</span>`
+      : tone === "off"
+        ? `<span style="width:14px;height:14px;border-radius:${R.control}px;border:1px solid ${p.edge};flex-shrink:0;box-sizing:border-box;"></span>`
+        : "";
+  return `<span style="${d.touch ? `height:${d.ctl}px;padding:0 12px;` : "padding:2px 8px;"}border-radius:${R.control}px;background:${bg};${ROW}gap:6px;${tx(d.small, color, tone === "primary" ? 600 : 400)}white-space:nowrap;box-sizing:border-box;">${box}${esc(label)}</span>`;
 }
 
 export function playbackPill(p: ThemePalette, d: Dims): string {
@@ -503,7 +563,7 @@ export function playbackPill(p: ThemePalette, d: Dims): string {
   return capsule(
     p,
     d,
-    `<div style="width:18px;height:18px;border-radius:${R.pill}px;background:${p.well};${ROW}justify-content:center;">${svgIcon(ICONS.play, p.ink, 9, 1.8)}</div>
+    `<div style="width:${d.touch ? d.ctl : 18}px;height:${d.touch ? d.ctl : 18}px;border-radius:${R.pill}px;background:${p.well};${ROW}justify-content:center;flex-shrink:0;">${svgIcon(ICONS.play, p.ink, d.touch ? 14 : 9, 1.8)}</div>
      <span style="color:${p.ink};">0.0s</span>${sep}<span>1.0×</span>${sep}<span>Pre-snap</span>`,
   );
 }
@@ -566,16 +626,23 @@ export const ZOOM_MENU: readonly MenuItem[] = [
 
 export function avatar(p: ThemePalette, d: Dims): string {
   const s = d.touch ? 28 : 22;
-  return `<div style="width:${s}px;height:${s}px;border-radius:${R.pill}px;background:linear-gradient(135deg,${p.accent},${p.defense});${ROW}justify-content:center;${tx(TEXT.xs, "#ffffff", 700)}flex-shrink:0;">AS</div>`;
+  return `<div style="width:${s}px;height:${s}px;border-radius:${R.pill}px;background:${p.accent};${ROW}justify-content:center;${tx(TEXT.xs, p.onAccent, 700)}flex-shrink:0;">AS</div>`;
 }
 
+/** The avatar in a full-size target: it opens the Account menu. */
+export function avatarButton(p: ThemePalette, d: Dims): string {
+  return `<div style="width:${d.ctl}px;height:${d.ctl}px;${ROW}justify-content:center;flex-shrink:0;">${avatar(p, d)}</div>`;
+}
+
+/**
+ * The right panel. It holds only what belongs to the selection: Zoom, Share
+ * and the avatar live in the tab bar, so they stay put when the panel closes.
+ */
 export function inspectorShell(
   p: ThemePalette,
   d: Dims,
   body: string,
   opts: {
-    readonly zoomLabel?: string;
-    readonly zoomOpen?: boolean;
     readonly selectionHex?: string;
     /** Slides over the field instead of sitting beside it. */
     readonly overlay?: boolean;
@@ -583,9 +650,6 @@ export function inspectorShell(
   } = {},
 ): string {
   const hex = opts.selectionHex ?? p.accent;
-  const zoomPop = opts.zoomOpen
-    ? menuList(p, d, ZOOM_MENU, 216, `position:absolute;top:${d.row + 2}px;right:10px;z-index:20;`)
-    : "";
   const footer =
     opts.footer === false
       ? ""
@@ -599,15 +663,6 @@ export function inspectorShell(
     </div>`;
 
   return `<div style="width:${d.inspector}px;flex-shrink:0;background:${p.chrome};border-left:1px solid ${p.border};${COL}box-sizing:border-box;${opts.overlay ? `position:absolute;top:0;right:0;bottom:0;z-index:10;box-shadow:${p.popoverShadow};` : "position:relative;"}">
-    <div style="height:${d.row}px;padding:0 ${d.touch ? 12 : 10}px;border-bottom:1px solid ${p.border};${ROW}justify-content:space-between;gap:8px;flex-shrink:0;box-sizing:border-box;">
-      ${avatar(p, d)}
-      <div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;background:${opts.zoomOpen ? p.well : "transparent"};${ROW}gap:4px;${tx(d.body, p.inkSoft)}box-sizing:border-box;">
-        <span>${esc(opts.zoomLabel ?? "100%")}</span>
-        ${svgIcon(ICONS.chevronDown, p.muted, 11)}
-      </div>
-      ${button(p, d, "Share")}
-    </div>
-    ${zoomPop}
     <div style="flex:1;${COL}overflow:hidden;min-height:0;">
       ${body}
     </div>

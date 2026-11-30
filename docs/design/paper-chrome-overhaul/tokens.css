@@ -11,6 +11,7 @@
   --color-field: #141415;
   --color-border: rgba(255, 255, 255, 0.08);
   --color-border-strong: rgba(255, 255, 255, 0.14);
+  --color-edge: #76767e;
   --color-ink: #ececef;
   --color-ink-soft: #b8b8bf;
   --color-muted: #9c9ca4;
@@ -47,6 +48,8 @@
   --spacing-sidebar-touch: 300px;
   --spacing-inspector: 276px;
   --spacing-inspector-touch: 320px;
+  --spacing-safe-top: 47px;
+  --spacing-safe-bottom: 34px;
 
   /* Radii: controls, panels, pills */
   --radius-control: 6px;
@@ -54,7 +57,8 @@
   --radius-pill: 999px;
 
   /* Where the layout changes. Under phone the tabs fold into the drawer;
-     under tablet the inspector slides over the field. */
+     under tablet the right panel slides over the field, and on a page with
+     no field it folds into the page. */
   --breakpoint-phone: 668px;
   --breakpoint-tablet: 1024px;
 }
@@ -71,6 +75,7 @@
   --color-field: #ffffff;
   --color-border: rgba(0, 0, 0, 0.08);
   --color-border-strong: rgba(0, 0, 0, 0.13);
+  --color-edge: #84848c;
   --color-ink: #171719;
   --color-ink-soft: #4a4a52;
   --color-muted: #62626b;

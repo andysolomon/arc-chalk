@@ -10,9 +10,9 @@ import {
   type FieldOpts,
   type Play,
 } from "./field";
-import { DEV, READ, board, type ArtboardSpec } from "./board";
+import { DEV, READ, board, phoneFrame, type ArtboardSpec } from "./board";
 import { defenderBody, idleBody, multiBody, playerBody, routeBody } from "./panels";
-import { ACCOUNT_SUB, accountBody, accountStates, phoneAccount, present, printExport, shareStates } from "./screens";
+import { ACCOUNT_SUB, accountBody, accountStates, phoneAccount, present, printExport, sharePanel, shareStates } from "./screens";
 import {
   ICONS,
   OPEN_TABS,
@@ -28,6 +28,7 @@ import {
   divider,
   esc,
   fieldStage,
+  focusRing,
   inspectorShell,
   lineChip,
   menuList,
@@ -36,6 +37,8 @@ import {
   pageTitle,
   pickerWell,
   pill,
+  playbackPill,
+  rowEdge,
   scrim,
   scrubWell,
   sectionTitle,
@@ -76,7 +79,6 @@ interface EditorOpts {
   readonly play?: Play;
   readonly tab?: string;
   readonly sidebar?: "play" | "field" | "none";
-  readonly ground?: "theme" | "paper";
   readonly sidebarSel?: string;
   readonly inspector?: "docked" | "overlay" | "none";
   readonly body?: string;
@@ -95,9 +97,9 @@ function editor(p: ThemePalette, dev: "desktop" | "ipadL" | "ipadP", o: EditorOp
   const insp = o.inspector ?? (dev === "ipadP" ? "overlay" : "docked");
   const leftW = (side === "none" ? 0 : d.sidebar) + d.rail;
   const rightW = insp === "docked" ? d.inspector : 0;
-  return `${tabBar(p, d, { layout: dev === "ipadP" ? "compact" : "full", nav: "tab", tab: o.tab ?? "stick" })}
+  return `${tabBar(p, d, { layout: dev === "ipadP" ? "compact" : "full", nav: "tab", tab: o.tab ?? "stick", zoomOpen: o.zoomOpen })}
     <div style="flex:1;${ROW}align-items:stretch;min-height:0;position:relative;">
-      ${side === "none" ? "" : sidebar(p, d, { mode: side, unit: play.unit, selected: o.sidebarSel, ground: o.ground })}
+      ${side === "none" ? "" : sidebar(p, d, { mode: side, unit: play.unit, selected: o.sidebarSel })}
       ${toolRail(p, d, o.tool)}
       ${fieldStage(p, d, play, {
         w: w - leftW - rightW,
@@ -112,7 +114,6 @@ function editor(p: ThemePalette, dev: "desktop" | "ipadL" | "ipadP", o: EditorOp
           ? ""
           : inspectorShell(p, d, o.body ?? idleBody(p, d), {
               overlay: insp === "overlay",
-              zoomOpen: o.zoomOpen,
               selectionHex: o.hex,
             })
       }
@@ -136,7 +137,7 @@ function drawCapsule(p: ThemePalette, d: Dims): string {
     p,
     d,
     `${capsuleChip(p, d, "2 breaks", "accent")}
-     ${capsuleChip(p, d, "Free draw")}
+     ${capsuleChip(p, d, d.touch ? "Free draw" : "Free draw ⌥F", "off")}
      ${capsuleChip(p, d, d.touch ? "Done" : "Done ⏎", "primary")}
      ${capsuleChip(p, d, d.touch ? "Cancel" : "Cancel esc")}`,
   );
@@ -157,86 +158,146 @@ const DRAWING = {
 
 const SHEET_TOP = `${R.panel}px ${R.panel}px 0 0`;
 
-function peekSheet(p: ThemePalette, d: Dims): string {
-  const chips = [
-    ["X", "Fade", false],
-    ["H", "Flat", false],
-    ["Y", "Stick", true],
-    ["Z", "Slant", false],
-    ["Q", "Read", false],
-    ["F", "Check", false],
-  ] as const;
-  return `<div style="background:${p.chrome};border-top:1px solid ${p.borderStrong};border-radius:${SHEET_TOP};${COL}flex-shrink:0;">
-    <div style="padding:6px 0 0;${ROW}justify-content:center;"><div style="width:36px;height:4px;border-radius:${R.pill}px;background:${p.faint};"></div></div>
-    <div style="height:${d.ctl}px;padding:0 14px;${ROW}justify-content:space-between;">
-      <div style="${ROW}gap:8px;">
-        <span style="${tx(d.title, p.ink, 600)}">Assignments</span>
-        <span style="${tx(d.small, p.muted)}">6 of 11 · Stick</span>
-      </div>
-      ${svgIcon(ICONS.chevronDown, p.muted, 14)}
-    </div>
-    <div style="padding:0 12px 10px;${ROW}gap:7px;overflow:hidden;">
-      ${chips
-        .map(
-          ([ltr, word, sel]) =>
-            `<div style="width:54px;height:56px;border-radius:${R.panel}px;background:${sel ? p.accentFill : p.well};border:1px solid ${sel ? p.accentRing : p.border};${COL}align-items:center;justify-content:center;gap:2px;flex-shrink:0;box-sizing:border-box;">
-              <span style="${tx(TEXT.lg, sel ? p.accentText : p.ink, 700)}">${ltr}</span>
-              <span style="${tx(TEXT.xs, sel ? p.ink : p.muted, 500)}">${word}</span>
-            </div>`,
-        )
-        .join("")}
-    </div>
-  </div>`;
+/**
+ * The phone's one sheet. It never leaves the screen; it moves between four
+ * detents, and every detent keeps the grabber:
+ *   collapsed: while drawing, the grabber and one row
+ *   peek:      the chips of the players with a job
+ *   half:      "All 11", a row for every man
+ *   full:      one man's rows (board 12)
+ */
+type Detent = "collapsed" | "peek" | "half";
+
+function grabber(p: ThemePalette): string {
+  return `<div style="height:14px;${ROW}justify-content:center;flex-shrink:0;"><div style="width:36px;height:5px;border-radius:${R.pill}px;background:${p.edge};"></div></div>`;
 }
 
-const PEEK_H = 10 + SIZE.touch + 66;
+const ROSTER: readonly (readonly [string, string, string, boolean])[] = [
+  ["X", "Fade · 14 yd", "WR", true],
+  ["H", "Flat · 4 yd", "Slot", true],
+  ["Y", "Stick · 6 yd", "TE", true],
+  ["Z", "Slant · 5 yd", "WR", true],
+  ["Q", "Read Stick, then Flat", "QB", true],
+  ["F", "Check release", "RB", true],
+  ["LT", "Slide left", "Line", false],
+  ["LG", "Slide left", "Line", false],
+  ["C", "Slide left", "Line", false],
+  ["RG", "Slide left", "Line", false],
+  ["RT", "Slide left", "Line", false],
+];
 
-function phoneEditor(p: ThemePalette, mode: "peek" | "drawing" | "drawer"): string {
+function phoneSheet(p: ThemePalette, d: Dims, detent: Detent): string {
+  const head = (title: string, sub: string, icon: string) =>
+    `<div style="height:${d.ctl}px;padding:0 4px 0 14px;${ROW}justify-content:space-between;flex-shrink:0;">
+      <div style="${ROW}gap:8px;min-width:0;">
+        <span style="${tx(d.title, p.ink, 600)}">${esc(title)}</span>
+        <span style="${tx(d.small, p.muted)}${CLIP}">${esc(sub)}</span>
+      </div>
+      ${tile(p, d, icon, false, p.muted)}
+    </div>`;
+  const wrap = (inner: string, extra = "") =>
+    `<div style="background:${p.chrome};border-top:1px solid ${p.borderStrong};border-radius:${SHEET_TOP};${COL}flex-shrink:0;${extra}">${grabber(p)}${inner}</div>`;
+
+  if (detent === "collapsed") {
+    return wrap(head("Y · Tight end", "Drawing a route", ICONS.chevronUp));
+  }
+
+  if (detent === "half") {
+    const rows = ROSTER.map(
+      ([ltr, job, role, sel]) =>
+        `<div style="height:${d.ctl}px;padding:0 14px;${ROW}gap:12px;border-top:1px solid ${p.border};${ltr === "Y" ? `background:${p.accentFill};` : ""}flex-shrink:0;box-sizing:border-box;">
+          <div style="width:28px;height:28px;border-radius:${R.pill}px;${ltr === "Y" ? `background:${p.accent};` : `border:1.4px solid ${sel ? p.inkSoft : p.edge};`}${ROW}justify-content:center;${tx(TEXT.xs, ltr === "Y" ? p.onAccent : p.ink, 700)}flex-shrink:0;box-sizing:border-box;">${ltr}</div>
+          <span style="flex:1;${tx(d.body, sel ? p.ink : p.inkSoft)}${CLIP}">${esc(job)}</span>
+          <span style="${tx(d.small, p.muted)}">${role}</span>
+          ${svgIcon(ICONS.chevronRight, p.muted, 13)}
+        </div>`,
+    ).join("");
+    return wrap(`${head("All 11", "6 with a job · Stick", ICONS.chevronDown)}<div style="${COL}overflow:hidden;min-height:0;flex:1;">${rows}</div>`, `height:${HALF_H}px;`);
+  }
+
+  const chips = ROSTER.slice(0, 6);
+  return wrap(`${head("Assignments", "6 of 11 · Stick", ICONS.chevronUp)}
+    <div style="padding:0 12px 10px;${ROW}gap:7px;overflow:hidden;">
+      ${chips
+        .map(([ltr, job]) => {
+          const on = ltr === "Y";
+          return `<div style="width:54px;height:56px;border-radius:${R.panel}px;background:${on ? p.accentFill : p.well};border:1px solid ${on ? p.accentText : p.border};${COL}align-items:center;justify-content:center;gap:2px;flex-shrink:0;box-sizing:border-box;">
+              <span style="${tx(TEXT.lg, on ? p.accentText : p.ink, 700)}">${ltr}</span>
+              <span style="${tx(TEXT.xs, on ? p.ink : p.muted, 500)}">${esc(job.split(" ")[0])}</span>
+            </div>`;
+        })
+        .join("")}
+    </div>`);
+}
+
+const SHEET_H: Record<Detent, number> = { collapsed: 14 + SIZE.touch + 1, peek: 14 + SIZE.touch + 66 + 1, half: 0 };
+const HALF_H = 400;
+SHEET_H.half = HALF_H;
+
+/** What More holds on a phone: the tab bar's right end, and Present. */
+const PHONE_MORE: readonly MenuItem[] = [
+  { label: "Share…", icon: ICONS.link },
+  { label: "Present", icon: ICONS.present },
+  { label: "Print & export", icon: ICONS.print },
+  { sep: true },
+  { label: "Zoom to fit", icon: ICONS.search },
+  { label: "Zoom to selection", icon: ICONS.search },
+  { sep: true },
+  { label: "Account", key: "Synced", icon: ICONS.user },
+];
+
+function phoneEditor(p: ThemePalette, mode: "peek" | "drawing" | "drawer" | "half" | "more"): string {
   const { w, h, d } = DEV.phone;
   const drawing = mode === "drawing";
-  const stageH = h - d.bar - d.bar - (drawing ? 0 : PEEK_H);
+  const detent: Detent = drawing ? "collapsed" : mode === "half" ? "half" : "peek";
+  const stageH = h - d.bar - d.bar - SHEET_H[detent];
   const navRow = (icon: string, label: string) =>
     `<div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;${ROW}gap:10px;${tx(d.body, p.inkSoft)}">${svgIcon(icon, p.muted, d.icon)}<span>${label}</span></div>`;
   const openRow = (title: string, unit: "offense" | "defense", active: boolean) =>
-    `<div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;background:${active ? p.active : "transparent"};${ROW}gap:10px;${tx(d.body, active ? p.ink : p.inkSoft, active ? 500 : 400)}">
-      ${unitDot(unit === "defense" ? p.defense : p.offense, 7)}<span style="flex:1;${CLIP}">${esc(title)}</span>${svgIcon(ICONS.close, p.muted, 12)}
+    `<div style="height:${d.ctl}px;padding:0 0 0 8px;border-radius:${R.control}px;background:${active ? p.active : "transparent"};${rowEdge(p, active ? "active" : "none")}${ROW}gap:10px;${tx(d.body, active ? p.ink : p.inkSoft, active ? 500 : 400)}box-sizing:border-box;">
+      ${unitDot(unit === "defense" ? p.defense : p.offense, 7)}<span style="flex:1;${CLIP}">${esc(title)}</span>${tile(p, d, ICONS.close, false, p.muted)}
     </div>`;
   const drawerTop = `<div style="padding:0 8px 8px;${COL}gap:2px;flex-shrink:0;">
       ${navRow(ICONS.book, "Playbooks")}
-      ${navRow(ICONS.present, "Game Day")}
-      <div style="height:24px;padding:0 8px;${ROW}justify-content:space-between;margin-top:4px;"><span style="${tx(d.small, p.muted, 500)}">Open Plays</span>${svgIcon(ICONS.plus, p.muted, 15)}</div>
+      ${navRow(ICONS.present, "Game Plans")}
+      <div style="height:${d.ctl}px;padding:0 0 0 8px;${ROW}justify-content:space-between;margin-top:4px;"><span style="${tx(d.small, p.muted, 500)}">Open Plays</span>${tile(p, d, ICONS.plus, false, p.muted)}</div>
       ${OPEN_TABS.map((t) => openRow(t.title, t.unit, t.id === "stick")).join("")}
     </div>
     ${divider(p, "0 12px 10px")}`;
 
-  return `${tabBar(p, d, { layout: "phone", nav: "tab", title: "Stick — Thunder" })}
+  return `${tabBar(p, d, { layout: "phone", nav: "tab", title: "Stick — Thunder", moreOpen: mode === "more" })}
     ${fieldStage(p, d, STICK, {
       w,
       h: stageH,
       chip: drawing ? lineChip(p, d, "Drawing a route for Y") : undefined,
-      bottom: drawing ? drawCapsule(p, d) : "",
+      bottom: drawing ? drawCapsule(p, d) : mode === "half" ? "" : playbackPill(p, d),
       field: drawing ? { sel: ["Y"], drawing: DRAWING } : { sel: ["Y"], read: READ },
     })}
-    ${drawing ? "" : peekSheet(p, d)}
+    ${phoneSheet(p, d, detent)}
     ${toolRow(p, d, drawing ? "draw" : "select")}
+    ${mode === "more" ? menuList(p, d, PHONE_MORE, 240, `position:absolute;top:${d.bar + 4}px;right:8px;z-index:30;`) : ""}
     ${mode === "drawer" ? scrim(p, sidebar(p, d, { mode: "play", selected: "Y", floating: true, top: drawerTop }), "left") : ""}`;
 }
 
+/** The full detent: one man's rows, the grabber still on top. */
 function phonePlayerSheet(p: ThemePalette): string {
   const d = TOUCH;
-  return `<div style="height:${d.bar}px;padding:0 14px;background:${p.chromeAlt};border-bottom:1px solid ${p.border};${ROW}justify-content:space-between;flex-shrink:0;box-sizing:border-box;">
-      <span style="${tx(d.body, p.inkSoft)}">‹ All 11</span>
-      <div style="${ROW}gap:8px;">
-        <div style="width:28px;height:28px;border-radius:${R.pill}px;background:${p.accent};${ROW}justify-content:center;${tx(TEXT.xs, p.onAccent, 700)}">Y</div>
-        <span style="${tx(d.title, p.ink, 600)}">Tight end</span>
+  return `<div style="background:${p.chromeAlt};border-bottom:1px solid ${p.border};${COL}flex-shrink:0;">
+      ${grabber(p)}
+      <div style="height:${d.ctl}px;padding:0 14px 0 4px;${ROW}justify-content:space-between;box-sizing:border-box;">
+        <div style="height:${d.ctl}px;padding:0 10px;${ROW}gap:2px;${tx(d.body, p.inkSoft)}">${svgIcon(ICONS.back, p.inkSoft, 14)}<span>All 11</span></div>
+        <div style="${ROW}gap:8px;">
+          <div style="width:28px;height:28px;border-radius:${R.pill}px;background:${p.accent};${ROW}justify-content:center;${tx(TEXT.xs, p.onAccent, 700)}">Y</div>
+          <span style="${tx(d.title, p.ink, 600)}">Tight end</span>
+        </div>
+        <span style="${tx(d.body, p.accentText, 600)}">Done</span>
       </div>
-      <span style="${tx(d.body, p.accentText, 500)}">Field ⌄</span>
     </div>
     <div style="flex:1;${COL}overflow:hidden;min-height:0;">${playerBody(p, d, { header: false })}</div>
-    <div style="height:${d.bar}px;padding:0 16px;border-top:1px solid ${p.border};background:${p.chromeAlt};${ROW}justify-content:space-between;flex-shrink:0;box-sizing:border-box;">
-      <span style="${tx(d.body, p.inkSoft)}">‹ H · Flat</span>
+    <div style="height:${d.bar}px;padding:0 4px;border-top:1px solid ${p.border};background:${p.chromeAlt};${ROW}justify-content:space-between;flex-shrink:0;box-sizing:border-box;">
+      <div style="height:${d.ctl}px;padding:0 12px;${ROW}${tx(d.body, p.inkSoft)}">‹ H · Flat</div>
       ${mono("3 of 11", d.small, p.muted)}
-      <span style="${tx(d.body, p.inkSoft)}">Z · Slant ›</span>
+      <div style="height:${d.ctl}px;padding:0 12px;${ROW}${tx(d.body, p.inkSoft)}">Z · Slant ›</div>
     </div>`;
 }
 
@@ -324,7 +385,7 @@ function playbooks(p: ThemePalette, dev: "desktop" | "ipadP" | "phone"): string 
   }
 
   const navRow = (label: string, count: string, active = false) =>
-    `<div style="height:${d.ctl}px;padding:0 10px;border-radius:${R.control}px;background:${active ? p.active : "transparent"};${tx(d.body, active ? p.ink : p.inkSoft, active ? 500 : 400)}${ROW}justify-content:space-between;flex-shrink:0;">
+    `<div style="height:${d.ctl}px;padding:0 10px;border-radius:${R.control}px;background:${active ? p.active : "transparent"};${rowEdge(p, active ? "active" : "none")}box-sizing:border-box;${tx(d.body, active ? p.ink : p.inkSoft, active ? 500 : 400)}${ROW}justify-content:space-between;flex-shrink:0;">
       <span>${esc(label)}</span><span style="${tx(d.small, p.muted)}">${esc(count)}</span>
     </div>`;
   const cardW = (w - d.sidebar - 52 - 28) / 3;
@@ -452,12 +513,29 @@ function packetPanel(p: ThemePalette, d: Dims): string {
   </div>`;
 }
 
+/** Under 1024 px a page with no field folds its right panel into the page. */
+function packetCard(p: ThemePalette, d: Dims): string {
+  return `<div style="padding:${d.pad}px;border-radius:${R.panel}px;background:${p.chrome};border:1px solid ${p.border};${COL}gap:10px;flex-shrink:0;box-sizing:border-box;">
+    <div style="${ROW}justify-content:space-between;gap:10px;">
+      <div style="${COL}gap:2px;min-width:0;">
+        <span style="${tx(d.body, p.ink, 600)}">Prepared packet</span>
+        <span style="${tx(d.small, p.muted)}">Revision 3 is frozen for print and the Game Day reader.</span>
+      </div>
+      ${pill("Prepared", p.ready, p.readyTint)}
+    </div>
+    <div style="${ROW}gap:8px;">
+      <div style="flex:1;${COL}gap:${d.gap}px;min-width:0;">${actionRow(p, d, "Call sheet (2-col)", "PDF")}${actionRow(p, d, "QB wristband", "3×5")}</div>
+      <div style="flex:1;${COL}gap:${d.gap}px;min-width:0;">${actionRow(p, d, "Install handout", "Letter")}${actionRow(p, d, "Open Game Day reader", "", true)}</div>
+    </div>
+  </div>`;
+}
+
 const PLAN_SUB = "Offense · 9 calls · Revision 3 prepared 2h ago";
 
 function gamePlans(p: ThemePalette, dev: "desktop" | "ipadP"): string {
   const { d } = DEV[dev];
   if (dev === "ipadP") {
-    return `${tabBar(p, d, { layout: "compact", nav: "gameday" })}
+    return `${tabBar(p, d, { layout: "compact", nav: "gameplans" })}
       <div style="flex:1;${ROW}align-items:stretch;min-height:0;">
         <div style="flex:1;background:${p.desk};padding:18px;${COL}gap:18px;min-width:0;box-sizing:border-box;">
           <div style="${ROW}gap:10px;flex-shrink:0;">
@@ -465,9 +543,9 @@ function gamePlans(p: ThemePalette, dev: "desktop" | "ipadP"): string {
             ${pageTitle(p, "Week 4 vs Central", PLAN_SUB)}
           </div>
           <div style="${ROW}gap:8px;flex-shrink:0;">${button(p, d, "+ Add calls", "secondary", true)}${button(p, d, "Prepare for game", "primary", true)}</div>
+          ${packetCard(p, d)}
           ${callSections(p, d)}
         </div>
-        ${packetPanel(p, d)}
       </div>`;
   }
   const plans: readonly (readonly [string, string, boolean])[] = [
@@ -476,7 +554,7 @@ function gamePlans(p: ThemePalette, dev: "desktop" | "ipadP"): string {
     ["Week 2 vs Lincoln", "16 calls · Prepared", false],
     ["Two-Minute Package", "7 calls · Not prepared yet", false],
   ];
-  return `${tabBar(p, d, { nav: "gameday" })}
+  return `${tabBar(p, d, { nav: "gameplans" })}
     <div style="flex:1;${ROW}align-items:stretch;min-height:0;">
       <div style="width:${d.sidebar}px;flex-shrink:0;background:${p.chrome};border-right:1px solid ${p.border};padding:12px 10px;${COL}gap:8px;box-sizing:border-box;">
         <div style="padding:0 8px 4px;${ROW}justify-content:space-between;">
@@ -485,7 +563,7 @@ function gamePlans(p: ThemePalette, dev: "desktop" | "ipadP"): string {
         ${plans
           .map(
             ([t, s, active]) =>
-              `<div style="padding:8px 10px;border-radius:${R.control}px;background:${active ? p.active : "transparent"};border:1px solid ${active ? p.border : "transparent"};${COL}gap:2px;">
+              `<div style="padding:8px 10px;border-radius:${R.control}px;background:${active ? p.active : "transparent"};${rowEdge(p, active ? "active" : "none")}${COL}gap:2px;">
                 <span style="${tx(d.body, active ? p.ink : p.inkSoft, active ? 600 : 400)}">${t}</span>
                 <span style="${tx(d.small, p.muted)}">${s}</span>
               </div>`,
@@ -552,7 +630,7 @@ function reader(p: ThemePalette, dev: "phone" | "ipadL"): string {
   }
   const listW = d.sidebar;
   const callRow = (code: string, name: string, active: boolean) =>
-    `<div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;background:${active ? p.active : "transparent"};${active ? `border:1px solid ${p.border};` : ""}${ROW}gap:10px;box-sizing:border-box;flex-shrink:0;">
+    `<div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;background:${active ? p.active : "transparent"};${rowEdge(p, active ? "active" : "none")}${ROW}gap:10px;box-sizing:border-box;flex-shrink:0;">
       ${mono(code, d.small, active ? p.accentText : p.muted)}
       <span style="${tx(d.body, active ? p.ink : p.inkSoft, active ? 600 : 400)}${CLIP}">${esc(name)}</span>
     </div>`;
@@ -595,7 +673,8 @@ const SETTINGS_TABS: readonly (readonly [string, string, string, boolean])[] = [
 
 function groundCards(p: ThemePalette, d: Dims, stacked: boolean): string {
   const card = (name: string, text: string, bg: string, border: string, on: boolean) =>
-    `<div style="flex:1;padding:12px;border-radius:${R.panel}px;background:${p.well};border:1px solid ${on ? p.accentText : p.border};${stacked ? ROW : COL}gap:${stacked ? 12 : 8}px;box-sizing:border-box;">
+    `<div style="flex:1;padding:12px;border-radius:${R.panel}px;background:${p.well};border:${on ? 2 : 1}px solid ${on ? p.accentText : p.border};${stacked ? ROW : COL}gap:${stacked ? 12 : 8}px;box-sizing:border-box;position:relative;">
+      ${on ? `<div style="position:absolute;top:10px;right:10px;width:18px;height:18px;border-radius:${R.pill}px;background:${p.accent};${ROW}justify-content:center;">${svgIcon(ICONS.check, p.onAccent, 11, 2)}</div>` : ""}
       <div style="${stacked ? "width:96px;" : ""}height:64px;border-radius:${R.control}px;background:${bg};border:1px solid ${border};flex-shrink:0;box-sizing:border-box;"></div>
       <div style="${COL}gap:4px;min-width:0;">
         <span style="${tx(d.body, p.ink, 500)}">${name}</span>
@@ -625,7 +704,7 @@ function settingsModal(p: ThemePalette, page?: SettingsPage): string {
       <span style="${tx(TEXT.lg, p.ink, 600)}padding:2px 8px 10px;">Settings</span>
       ${SETTINGS_TABS.map(([name, val, ic]) => {
         const on = name === active;
-        return `<div style="height:${d.ctl}px;padding:0 9px;border-radius:${R.control}px;background:${on ? p.active : "transparent"};${ROW}gap:8px;flex-shrink:0;">
+        return `<div style="height:${d.ctl}px;padding:0 9px;border-radius:${R.control}px;background:${on ? p.active : "transparent"};${rowEdge(p, on ? "active" : "none")}${ROW}gap:8px;flex-shrink:0;box-sizing:border-box;">
             ${svgIcon(ic, on ? p.ink : p.muted, 14)}
             <span style="flex:1;${tx(d.body, on ? p.ink : p.inkSoft, on ? 500 : 400)}">${name}</span>
             <span style="${tx(d.small, p.muted)}">${name === "Account" && page?.account ? page.account : val}</span>
@@ -640,7 +719,7 @@ function settingsModal(p: ThemePalette, page?: SettingsPage): string {
       <div style="padding:20px 22px;${COL}gap:${page ? 14 : 18}px;">
         ${
           page?.body ??
-          `<div style="${COL}gap:8px;">${sectionTitle(p, d, "Chrome theme")}${segmented(p, d, ["System", "Light", "Dark"], 2)}</div>
+          `<div style="${COL}gap:8px;">${sectionTitle(p, d, "Chrome theme")}<div style="border-radius:${R.panel}px;${focusRing(p)}">${segmented(p, d, ["System", "Light", "Dark"], 2)}</div></div>
            <div style="${COL}gap:8px;">${sectionTitle(p, d, "Field ground in Dark mode")}${groundCards(p, d, false)}</div>`
         }
       </div>
@@ -729,7 +808,8 @@ function tokensColumn(p: ThemePalette, label: string): string {
          <div style="${ROW}gap:6px;">${scrubWell(p, POINTER, "D", "6", "yd")}${scrubWell(p, POINTER, "T", "0.0", "s")}</div>
          ${pickerWell(p, POINTER, "Stick", "Concept")}
          ${actionRow(p, POINTER, "Draw route", "R", true)}
-         ${actionRow(p, POINTER, "Minimize UI to rail", "⇧.")}`,
+         <div style="border-radius:${R.control}px;${focusRing(p)}">${actionRow(p, POINTER, "Minimize UI to rail", "⇧.")}</div>
+         <span style="${tx(TEXT.xs, p.muted)}">Active items carry an edge that reaches 3 : 1. Keyboard focus is a 2 px blue ring outside a 2 px gap.</span>`,
       )}
       ${sheetCard(
         p,
@@ -767,10 +847,10 @@ function headerWidths(p: ThemePalette): string {
     </div>`;
   return `<div style="flex:1;background:${p.desk};padding:28px;${COL}gap:18px;box-sizing:border-box;">
     ${pageTitle(p, "One tab bar at four widths", "The parts stay in the same order. Nothing is added as the bar narrows; parts fold away.")}
-    ${strip(1440, "1440 · desktop", "Menu, Playbooks, Game Day, a tab for each open Play, new Play, save state. 38 px tall, 28 px controls.", tabBar(p, POINTER, { nav: "tab", tab: "stick" }))}
-    ${strip(1194, "1194 · iPad sideways", "The same bar at 52 px, with 44 px targets.", tabBar(p, TOUCH, { nav: "tab", tab: "stick" }))}
-    ${strip(834, "834 · iPad upright", "Tabs shrink and clip their names when they run out of room. The save state is a dot.", tabBar(p, TOUCH, { layout: "compact", nav: "tab", tab: "stick" }))}
-    ${strip(390, "390 · iPhone", "Under 668 px the tabs and both destinations fold into the drawer. The bar keeps the menu, the Play's name and More.", tabBar(p, TOUCH, { layout: "phone", nav: "tab", title: "Stick — Thunder" }))}
+    ${strip(1440, "1440 · desktop", "Menu, Playbooks, Game Plans, a tab for each open Play, new Play, then save state, Zoom, Share and the avatar. 38 px tall, 28 px controls.", tabBar(p, POINTER, { nav: "tab", tab: "stick" }))}
+    ${strip(1194, "1194 · iPad sideways", "The same bar at 52 px, with 44 px targets. Only the active tab shows its close mark.", tabBar(p, TOUCH, { nav: "tab", tab: "stick" }))}
+    ${strip(834, "834 · iPad upright", "Tabs shrink and clip their names when they run out of room. The save state folds to a check.", tabBar(p, TOUCH, { layout: "compact", nav: "tab", tab: "stick" }))}
+    ${strip(390, "390 · iPhone", "Under 668 px the tabs and both destinations fold into the drawer. The bar keeps the menu, the Play's name, Undo, Redo and More, which holds Share, Present, Zoom and Account.", tabBar(p, TOUCH, { layout: "phone", nav: "tab", title: "Stick — Thunder" }))}
   </div>`;
 }
 
@@ -794,7 +874,7 @@ function menusSheet(p: ThemePalette): string {
     { label: "Versions…", icon: ICONS.clock },
     { sep: true },
     { label: "Command palette", key: "⌘K", icon: ICONS.search },
-    { label: "Hide the UI", key: "⌘.", icon: ICONS.eye },
+    { label: "Focus mode", key: "⌘.", icon: ICONS.eye },
     { label: "Minimize UI to rail", key: "⇧.", icon: ICONS.sidebar },
     { sep: true },
     { label: "Settings", key: "⌘,", icon: ICONS.gear },
@@ -817,25 +897,23 @@ function menusSheet(p: ThemePalette): string {
     { sep: true },
     { label: "Sign out", tone: "danger" },
   ];
-  const share: readonly MenuItem[] = [
-    { label: "Present", key: "P", icon: ICONS.present },
-    { label: "Copy link", icon: ICONS.link },
-    { sep: true },
-    { label: "Print…", key: "⌘P", icon: ICONS.print },
-    { label: "Export PNG", icon: ICONS.download },
-    { label: "Export SVG", icon: ICONS.download },
-    { sep: true },
-    { label: "Versions…", icon: ICONS.clock },
-  ];
   const zoomTrigger = `<div style="height:${d.ctl}px;padding:0 8px;border-radius:${R.control}px;background:${p.well};${ROW}gap:4px;${tx(d.body, p.inkSoft)}box-sizing:border-box;"><span>100%</span>${svgIcon(ICONS.chevronDown, p.muted, 11)}</div>`;
+  const shareCol = `<div style="width:340px;flex-shrink:0;${COL}gap:10px;">
+      <div style="${COL}gap:2px;">
+        <span style="${tx(TEXT.md, p.ink, 600)}">Share</span>
+        <span style="${tx(TEXT.xs, p.muted)}">Share, in the tab bar. One panel: the link, then Present, Print and the exports.</span>
+      </div>
+      <div style="height:${SIZE.row}px;padding:0 8px;border-radius:${R.panel}px;background:${p.chromeAlt};border:1px solid ${p.border};${ROW}justify-content:flex-end;gap:6px;box-sizing:border-box;">${button(p, d, "Share")}${avatar(p, d)}</div>
+      ${sharePanel(p, d, 340)}
+    </div>`;
   return `<div style="flex:1;background:${p.desk};padding:28px;${COL}gap:22px;box-sizing:border-box;">
-    ${pageTitle(p, "Menus", "Five menus hold what the old top bar and status bar showed all the time. Every row is 28 px; a menu is 240 px wide.")}
-    <div style="${ROW}align-items:flex-start;gap:22px;">
+    ${pageTitle(p, "Menus", "Four menus and the Share panel hold what the old top bar and status bar showed all the time. Every row is 28 px; a menu is 240 px wide.")}
+    <div style="${ROW}align-items:flex-start;gap:18px;">
       ${col("App menu", "The menu button, at the left of the tab bar", `${tile(p, d, ICONS.menu, true)}<span style="${tx(d.body, p.inkSoft)}">Playbooks</span>`, app)}
       ${col("New Play", "The + after the last tab", `<span style="${tx(d.body, p.muted)}">4-3 Cover 3 Sky</span>${tile(p, d, ICONS.plus, true)}`, newPlay)}
-      ${col("Account", "The avatar, at the left of the inspector header", `${avatar(p, d)}<span style="${tx(d.body, p.inkSoft)}">Synced</span>`, account)}
-      ${col("Share", "Share, at the right of the inspector header", `<div style="margin-left:auto;">${button(p, d, "Share")}</div>`, share)}
-      ${col("Zoom", "The percentage in the inspector header", zoomTrigger, ZOOM_MENU)}
+      ${col("Zoom", "The percentage, at the right of the tab bar", zoomTrigger, ZOOM_MENU)}
+      ${col("Account", "The avatar, at the right end of the tab bar", `<span style="${tx(d.body, p.inkSoft)}">Synced</span><div style="margin-left:auto;">${avatar(p, d)}</div>`, account)}
+      ${shareCol}
     </div>
   </div>`;
 }
@@ -878,7 +956,7 @@ function warningsSheet(p: ThemePalette): string {
       ${tileCard("Toast", "Bottom centre of the field, for five seconds.", toast)}
     </div>
     <div style="flex:1;${ROW}align-items:stretch;gap:18px;min-height:0;">
-      ${tileCard("A change from another device", "Opens from the avatar when two copies differ.", conflict)}
+      ${tileCard("A change from another device", "Opens from the avatar, in the tab bar, when two copies differ.", conflict)}
       ${tileCard("A Playbook with no Plays", "The Playbooks page before the first Play.", empty)}
     </div>
   </div>`;
@@ -895,7 +973,8 @@ function paletteFocus(p: ThemePalette): string {
     { label: "Counter GT · Trips Wing Rt", icon: ICONS.book },
     { head: "Actions" },
     { label: "Stack receivers", key: "⇧K", icon: ICONS.group },
-    { label: "Show the UI", key: "⌘.", icon: ICONS.eye },
+    { label: "Present", key: "P", icon: ICONS.present },
+    { label: "Show both panels", key: "⌘.", icon: ICONS.eye },
     { label: "Minimize UI to rail", key: "⇧.", icon: ICONS.sidebar },
   ];
   const palette = `<div style="position:absolute;top:120px;left:420px;width:600px;border-radius:${R.panel}px;background:${p.popover};border:1px solid ${p.borderStrong};box-shadow:${p.popoverShadow};${COL}overflow:hidden;box-sizing:border-box;z-index:20;">
@@ -908,7 +987,7 @@ function paletteFocus(p: ThemePalette): string {
     </div>
     <div style="padding:4px;${COL}gap:2px;">${menuRows(p, d, items)}</div>
   </div>`;
-  const hint = `<div style="position:absolute;top:14px;right:14px;">${capsule(p, d, `<span>Focus mode</span><span style="color:${p.faint};">|</span>${mono("⌘.", TEXT.xs, p.muted)}<span>shows the UI</span>`)}</div>`;
+  const hint = `<div style="position:absolute;top:14px;right:14px;">${capsule(p, d, `<span>Focus mode</span><span style="color:${p.faint};">|</span>${mono("⌘.", TEXT.xs, p.muted)}<span>shows both panels</span>`)}</div>`;
   return `${fieldStage(p, d, STICK, { w: 1440, h: 960, field: { read: READ } })}${hint}${palette}`;
 }
 
@@ -927,8 +1006,9 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
     board(n, slug, title, sub, p, 834, 1194, inner);
   const ipadL = (n: string, slug: string, title: string, sub: string, p: ThemePalette, inner: string) =>
     board(n, slug, title, sub, p, 1194, 834, inner);
+  /* Every phone board keeps the status bar and the home indicator clear. */
   const phone = (n: string, slug: string, title: string, sub: string, p: ThemePalette, inner: string) =>
-    board(n, slug, title, sub, p, 390, 844, inner);
+    board(n, slug, title, sub, p, 390, 844, phoneFrame(p, inner));
 
   return [
     board(
@@ -942,31 +1022,31 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
       `<div style="flex:1;${ROW}align-items:stretch;min-height:0;">${tokensColumn(D, "Dark")}<div style="width:1px;background:${D.borderStrong};"></div>${tokensColumn(L, "Light")}</div>`,
       "both",
     ),
-    desktop("02", "editor-idle-dark", "Editor, nothing selected (Dark)", "Tab bar, Play sidebar, tool rail, field, Assignments inspector", D, editor(D, "desktop", { hex: D.offense, field: { read: READ } })),
+    desktop("02", "editor-idle-dark", "Editor, nothing selected (Dark)", "Tab bar with Zoom, Share and the avatar; Play sidebar, tool rail, field, Assignments inspector", D, editor(D, "desktop", { hex: D.offense, field: { read: READ } })),
     desktop("03", "editor-player-selected-dark", "Editor, player Y selected (Dark)", "ID and Tag wells, icon strip, Draw rows with keys, quick routes, + rows", D, editor(D, "desktop", { sidebarSel: "Y", field: { sel: ["Y"], read: READ }, body: playerBody(D, P) })),
     desktop("04", "editor-route-selected-dark", "Editor, route selected (Dark)", "Break handles on the field, Depth and Delay wells, Speed, Read progression", D, editor(D, "desktop", { sidebarSel: "Y", field: { selRoute: "Y", read: READ }, body: routeBody(D, P) })),
-    desktop("05", "editor-field-mode-light", "Editor, Field tab (Light)", "Light palette with the sidebar on Field: hashes, layers, density, ground", L, editor(L, "desktop", { sidebar: "field", ground: "paper", field: { sel: ["Y"], read: READ }, body: playerBody(L, P) })),
+    desktop("05", "editor-field-mode-light", "Editor, Field tab (Light)", "Light palette with the sidebar on Field: hashes, layers, density, and a way to Settings", L, editor(L, "desktop", { sidebar: "field", field: { sel: ["Y"], read: READ }, body: playerBody(L, P) })),
     desktop("06", "editor-rail-multiselect-dark", "Editor, rail only, two selected (Dark)", "Sidebar folded to the rail (⇧.), selection capsule, Arrange strip, combination actions", D, editor(D, "desktop", { sidebar: "none", field: { sel: ["Y", "Z"], marquee: true }, bottom: multiCapsule(D, P), body: multiBody(D, P) })),
     desktop("07", "playbooks-dark", "Playbooks (Dark)", "Library list, filter chips, nine Play cards, each with its own diagram", D, playbooks(D, "desktop")),
     desktop("08", "game-plans-dark", "Game plans (Dark)", "Plan list, call sections, prepared packet and print outputs", D, gamePlans(D, "desktop")),
-    desktop("09", "settings-modal-dark", "Settings dialog (Dark)", "760 × 490 dialog over the dimmed editor, Appearance open", D, `${editor(D, "desktop", { field: { read: READ } })}${scrim(D, settingsModal(D))}`),
-    ipadP("10", "ipad-editor-dark", "iPad upright, player selected (Dark)", "The desktop tab bar at 52 px, 44 px rail, inspector slid over the field", D, editor(D, "ipadP", { field: { sel: ["Y"], read: READ }, body: playerBody(D, T) })),
-    phone("11", "phone-editor-dark", "iPhone editor, sheet peeking (Dark)", "Menu, name and More; field in its card; Assignments chips; tool row", D, phoneEditor(D, "peek")),
-    phone("12", "phone-player-sheet-dark", "iPhone, player Y sheet (Dark)", "The inspector's rows at 44 px, in the same order, with a pager", D, phonePlayerSheet(D)),
+    desktop("09", "settings-modal-dark", "Settings dialog (Dark)", "760 × 490 dialog over the dimmed editor, Appearance open, keyboard focus on the theme", D, `${editor(D, "desktop", { field: { read: READ } })}${scrim(D, settingsModal(D))}`),
+    ipadP("10", "ipad-editor-dark", "iPad upright, player selected (Dark)", "The desktop tab bar at 52 px, 44 px rail, inspector slid over the field; Zoom and Share stay in the bar", D, editor(D, "ipadP", { field: { sel: ["Y"], read: READ }, body: playerBody(D, T) })),
+    phone("11", "phone-editor-dark", "iPhone editor, sheet peeking (Dark)", "Menu, name, Undo, Redo and More; playback on the field; the sheet at its peek detent", D, phoneEditor(D, "peek")),
+    phone("12", "phone-player-sheet-dark", "iPhone, player Y sheet (Dark)", "The sheet at its full detent: grabber, All 11 and Done, the inspector's rows at 44 px, a pager", D, phonePlayerSheet(D)),
     board("13", "header-four-widths", "Tab bar at four widths", "1440, 1194, 834 and 390 px: what the bar keeps and what folds", D, 1496, 480, headerWidths(D)),
     ipadL("14", "ipad-landscape-player-dark", "iPad sideways, player selected (Dark)", "Sidebar, rail and docked inspector together with 44 px rows", D, editor(D, "ipadL", { sidebarSel: "Y", field: { sel: ["Y"], read: READ }, body: playerBody(D, T) })),
     ipadP("15", "ipad-editor-idle-dark", "iPad upright, nothing selected (Dark)", "Inspector closed, so the field has the full width", D, editor(D, "ipadP", { inspector: "none", field: { read: READ } })),
-    phone("16", "phone-drawer-dark", "iPhone, drawer open (Dark)", "Playbooks, Game Day and the open Plays, then the Play sidebar", D, phoneEditor(D, "drawer")),
-    phone("17", "phone-drawing-route-dark", "iPhone, drawing a route (Dark)", "Two breaks placed, the capsule with Done and Cancel, sheet out of the way", D, phoneEditor(D, "drawing")),
+    phone("16", "phone-drawer-dark", "iPhone, drawer open (Dark)", "Playbooks, Game Plans and the open Plays, then the Play sidebar", D, phoneEditor(D, "drawer")),
+    phone("17", "phone-drawing-route-dark", "iPhone, drawing a route (Dark)", "Two breaks placed, the capsule with Free draw, Done and Cancel; the sheet collapsed to one row", D, phoneEditor(D, "drawing")),
     phone("18", "phone-playbooks-dark", "Playbooks on iPhone (Dark)", "Search, filters in a row that scrolls, cards in one column", D, playbooks(D, "phone")),
     ipadP("19", "ipad-playbooks-dark", "Playbooks on iPad (Dark)", "Two columns of cards; the library list is a drawer", D, playbooks(D, "ipadP")),
     phone("20", "phone-game-day-reader-dark", "Game Day reader on iPhone (Dark)", "One call, large, with its note and next and previous", D, reader(D, "phone")),
     ipadL("21", "ipad-game-day-reader-dark", "Game Day reader on iPad (Dark)", "The call list beside the field", D, reader(D, "ipadL")),
-    ipadP("22", "ipad-game-plans-dark", "Game plans on iPad (Dark)", "The plan list becomes a drawer; calls and the packet stay", D, gamePlans(D, "ipadP")),
+    ipadP("22", "ipad-game-plans-dark", "Game plans on iPad (Dark)", "The plan list becomes a drawer; under 1024 px the packet folds into the page", D, gamePlans(D, "ipadP")),
     phone("23", "phone-settings-dark", "Settings on iPhone (Dark)", "The dialog as a full sheet: Appearance open, the other pages listed", D, settingsPhone(D)),
     desktop("24", "editor-drawing-route-dark", "Editor, drawing a route (Dark)", "Breaks placed on the field and the floating bar: Free draw, Done, Cancel", D, editor(D, "desktop", { sidebarSel: "Y", tool: "draw", chip: lineChip(D, P, "Drawing a route for Y"), field: { sel: ["Y"], drawing: DRAWING }, bottom: drawCapsule(D, P), body: playerBody(D, P) })),
-    board("25", "menus-dark", "Menus (Dark)", "App menu, new Play, account, Share and Zoom, each open", D, 1440, 820, menusSheet(D)),
-    desktop("26", "command-palette-focus-dark", "Command palette over focus mode (Dark)", "⌘. hides the UI; ⌘K searches Plays, formations and actions", D, paletteFocus(D)),
+    board("25", "menus-dark", "Menus (Dark)", "App menu, new Play, Zoom, account and the Share panel, each open", D, 1440, 820, menusSheet(D)),
+    desktop("26", "command-palette-focus-dark", "Command palette over focus mode (Dark)", "⌘. turns on Focus mode; ⌘K searches Plays, formations and actions", D, paletteFocus(D)),
     desktop("27", "editor-defender-selected-dark", "Editor, defender selected (Dark)", "A defensive Play: zone drop, man coverage and blitz rows, quick drops", D, editor(D, "desktop", { play: COVER3_SKY, tab: "cover3", sidebarSel: "M", field: { sel: ["M"] }, chip: lineChip(D, P, "4-3 Over · Cover 3 Sky", "defense"), body: defenderBody(D, P), hex: D.defense })),
     board("28", "warnings-empty-states-dark", "Warnings and empty states (Dark)", "The line chip in red, a toast, a change from another device, an empty Playbook", D, 1440, 820, warningsSheet(D)),
     desktop("29", "playbooks-light", "Playbooks (Light)", "Cards, chips and the library list on the light palette", L, playbooks(L, "desktop")),
@@ -980,9 +1060,11 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
     phone("37", "phone-print-export-dark", "Print & export on iPhone (Dark)", "The paper, then the three steps as rows, with Print pinned to the bottom", D, printExport(D, "phone")),
     desktop("38", "shared-link-dark", "The page a Share Link opens (Dark)", "Present without the way back: the Play, its timeline and what the Coach attached", D, present(D, "desktop", "share")),
     phone("39", "phone-shared-link-dark", "A Share Link on iPhone (Dark)", "Where most links open: name, field, timeline, attachments", D, present(D, "phone", "share")),
-    board("40", "shared-link-states-dark", "Share Link states (Dark)", "Opening, revoked, expired, not valid, a cut address, and the panel that makes the link", D, 1440, 820, shareStates(D, P)),
+    board("40", "shared-link-states-dark", "Share Link states (Dark)", "Opening, revoked, expired, not valid, a cut address, and the Share panel that makes the link", D, 1440, 960, shareStates(D, P)),
     desktop("41", "settings-account-dark", "Sign-in: Settings, Account (Dark)", "Signed out: an emailed code or a passkey, in the Settings dialog", D, `${editor(D, "desktop", { field: { read: READ } })}${scrim(D, settingsModal(D, { active: "Account", title: "Account", sub: ACCOUNT_SUB, body: accountBody(D, P, "email"), account: "Local" }))}`),
     phone("42", "phone-sign-in-dark", "Sign-in on iPhone (Dark)", "The Account page as a full sheet, entering the six-digit code", D, phoneAccount(D, T)),
     board("43", "account-states-dark", "Account states (Dark)", "Signed out, code sent, signed in, signing out, not configured, offline", D, 1440, 820, accountStates(D, P)),
+    phone("44", "phone-all-eleven-dark", "iPhone, sheet at half height (Dark)", "The half detent: All 11, a row for every man, the field above it", D, phoneEditor(D, "half")),
+    phone("45", "phone-more-menu-dark", "iPhone, More open (Dark)", "What the tab bar's right end holds on a phone: Share, Present, Print, Zoom, Account", D, phoneEditor(D, "more")),
   ];
 }
