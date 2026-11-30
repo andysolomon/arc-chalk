@@ -1,22 +1,14 @@
-import {
-  formatPlaybackClock,
-  formatPlaybackDuration,
-  type PlayAnimationPlan,
-} from "@chalk/domain";
-import {
-  PLAYBACK_RATES,
-  tickPlayback,
-  type PlaybackClock,
-  type PlaybackRate,
-} from "@chalk/editor";
+import { formatPlaybackClock, formatPlaybackDuration } from "@chalk/domain";
+import { PLAYBACK_RATES, type PlaybackRate } from "@chalk/editor";
 import type { SvgRenderScene } from "@chalk/render";
-import { useEffect, useMemo, useState, type Ref } from "react";
+import { useMemo, type Ref } from "react";
 import { Button } from "react-aria-components";
 
 import type { PresentView } from "../../components/chalk-app";
 import { FieldDiagram } from "../../components/field-diagram";
 import { SegmentedControl } from "../kit/controls";
 import { Slider } from "../kit/slider";
+import { useLiveClock } from "./live-clock";
 import { PLAYBACK_STEP_MS, playBreaks } from "./play-breaks";
 import "./present.css";
 
@@ -73,34 +65,6 @@ function PresentTile({
 const rateLabel = (rate: PlaybackRate) =>
   rate === 0.5 ? "0.5×" : rate === 1 ? "1×" : "2×";
 const RATE_LABELS: readonly string[] = PLAYBACK_RATES.map(rateLabel);
-
-/**
- * The clock as playback runs. The editor paints the field each frame without
- * React; the bar follows the same clock on its own frames, so the handle
- * and the time move while the Play runs and settle on the editor's clock
- * when it stops.
- */
-function useLiveClock(
-  clock: PlaybackClock,
-  plan: PlayAnimationPlan,
-): PlaybackClock {
-  const [live, setLive] = useState<{
-    readonly from: PlaybackClock;
-    readonly at: PlaybackClock;
-  }>();
-  useEffect(() => {
-    if (!clock.playing) return;
-    const bounds = { startMs: plan.startMs, endMs: plan.endMs };
-    let frame = 0;
-    const loop = (now: number) => {
-      setLive({ from: clock, at: tickPlayback(clock, now, bounds) });
-      frame = requestAnimationFrame(loop);
-    };
-    frame = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frame);
-  }, [clock, plan.startMs, plan.endMs]);
-  return clock.playing && live?.from === clock ? live.at : clock;
-}
 
 /**
  * The field on the desk, in its card (board 32). A Share Link's page shows

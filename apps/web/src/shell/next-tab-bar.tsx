@@ -1,19 +1,15 @@
 import { localSaveMessage } from "@chalk/editor";
-import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { useEffect, useRef, useState } from "react";
+import { useAtomValue } from "@effect/atom-react";
+import { useState } from "react";
 import { Button } from "react-aria-components";
 import { Atom } from "effect/reactivity";
 
-import {
-  cloudPhase,
-  type CloudPhase,
-  type HeardSync,
-} from "../state/cloud-atoms";
+import type { HeardSync } from "../state/cloud-atoms";
 import type { Connectivity } from "../app/app-lifecycle";
 import type { ChalkRuntime } from "../app/editor-runtime";
 import { askToType, useFocusWhenAsked } from "../components/ask-to-type";
-import { editFailed, type EditorAtoms } from "../state/editor-atoms";
-import type { ChromePage, ChromePlay, TabBarParts } from "./chrome";
+import type { EditorAtoms } from "../state/editor-atoms";
+import type { ChromePage, TabBarParts } from "./chrome";
 import { ChromeIcon } from "./chrome-icons";
 import { TabBar, TabBarSeparator, TabLabel } from "./kit/controls";
 import { Icon } from "./kit/icons";
@@ -26,40 +22,9 @@ import {
   NewPlayMenu,
   ZoomMenu,
 } from "./menus/tab-bar-menus";
-import {
-  allTabsClosedAtom,
-  openBeside,
-  openTabsAtom,
-  shownTabs,
-} from "./open-tabs";
-
-/** What the tab bar's right end says about the open Play (#280, story 3). */
-export type TabBarStatus =
-  "saving" | "saved" | "save-failed" | "offline" | "sync-failed" | "synced";
-
-/**
- * A save on this device comes first: until the Play is stored here the
- * cloud has nothing to say. Once it is, the cloud's news, if any, takes
- * over. Saved means stored on this device; Synced means it reached the
- * cloud.
- */
-function tabBarStatus(
-  save: "saving" | "saved" | "error",
-  cloud: CloudPhase | undefined,
-): TabBarStatus {
-  if (save === "error") return "save-failed";
-  if (save === "saving") return "saving";
-  return cloud ?? "saved";
-}
-
-const WORDS: Record<TabBarStatus, string> = {
-  saving: "Saving…",
-  saved: "Saved",
-  "save-failed": "save failed",
-  offline: "Offline",
-  "sync-failed": "Sync failed",
-  synced: "Synced",
-};
+import { allTabsClosedAtom } from "./open-tabs";
+import { usePlayTabs, useTrackOpenTabs } from "./play-tabs";
+import { saveWords, useSaveStatus, type TabBarStatus } from "./save-status";
 
 /** The kit's 16 px marks (its `ICONS`); "Saving…" has words alone. */
 const CLOUD =
@@ -73,7 +38,7 @@ const MARKS: Partial<Record<TabBarStatus, string>> = {
   "sync-failed": WARNING,
 };
 
-function SaveState({
+export function SaveState({
   atoms,
   sync,
   connectivity,
@@ -82,33 +47,12 @@ function SaveState({
   sync: Atom.Atom<HeardSync | undefined>;
   connectivity: Atom.Atom<Connectivity>;
 }) {
-  const save = useAtomValue(atoms.savePhase);
-  const local = useAtomValue(atoms.localSave);
-  const edit = useAtomValue(atoms.applyEdit);
-  const resetEdit = useAtomSet(atoms.applyEdit);
-  const heard = useAtomValue(sync);
-  const online = useAtomValue(connectivity);
-
-  // A failed edit stands until a later save is stored; then it is history,
-  // and the next save that has not landed reads "Saving…", not a failure.
-  const failedEditStored = local?.phase === "saved" && editFailed(edit);
-  useEffect(() => {
-    if (failedEditStored) resetEdit(Atom.Reset);
-  }, [failedEditStored, resetEdit]);
-
-  if (!save || !local) return null;
-  const status = tabBarStatus(
-    save,
-    cloudPhase(
-      heard,
-      online,
-      local.phase === "saved" ? local.savedAtMs : undefined,
-    ),
-  );
+  const status = useSaveStatus(atoms, sync, connectivity);
+  if (!status) return null;
   const mark = MARKS[status];
   return (
     <span
-      aria-label={WORDS[status]}
+      aria-label={saveWords(status)}
       className="kit-save"
       data-status={status}
       role="status"
@@ -118,7 +62,7 @@ function SaveState({
           <path d={mark} />
         </svg>
       ) : null}
-      <span className="kit-save-words">{WORDS[status]}</span>
+      <span className="kit-save-words">{saveWords(status)}</span>
     </span>
   );
 }
@@ -128,7 +72,7 @@ function SaveState({
  * (board 49): the amber cloud and the words the Account page uses. Under
  * 1024 px the cloud stands alone and the words name it.
  */
-function ConflictEntry({
+export function ConflictEntry({
   sync,
   onOpen,
 }: {
@@ -150,7 +94,7 @@ function ConflictEntry({
  * A write this device refused waits for the Coach: "Retry" stores it again,
  * where today's status bar offers the same retry.
  */
-function RetrySave({
+export function RetrySave({
   atoms,
   runtime,
 }: {
@@ -195,39 +139,11 @@ function TabNameInput({ rename }: { rename: TabBarParts["rename"] }) {
   );
 }
 
-/**
- * A tab for each open Play. The editor opening a Play opens its tab beside
- * the one it came from; closing the open Play's tab opens its neighbour,
- * and closing the last one leaves the editor's empty state.
- */
+/** A tab for each open Play, and "+" after the last. */
 function PlayTabs({ parts }: { parts: TabBarParts }) {
-  const [tabs, setTabs] = useAtom(openTabsAtom);
-  const [allClosed, setAllClosed] = useAtom(allTabsClosedAtom);
+  useTrackOpenTabs(parts);
+  const { shown, active, close } = usePlayTabs(parts);
   const [renaming, setRenaming] = useState(false);
-  const seen = useRef<{ page?: ChromePage; id?: string }>({});
-  const { page, play } = parts;
-
-  useEffect(() => {
-    const was = seen.current;
-    seen.current = { page, id: play.id };
-    if (page !== "editor") return;
-    if (was.page === "editor" && was.id === play.id) return;
-    setAllClosed(false);
-    setTabs((current) => openBeside(current, play.id, was.id));
-  }, [page, play.id, setAllClosed, setTabs]);
-
-  const shown = allClosed ? [] : shownTabs(tabs, play, parts.plays);
-  const active = page === "editor" && !allClosed ? play.id : undefined;
-
-  const close = (tab: ChromePlay) => {
-    const index = shown.findIndex(({ id }) => id === tab.id);
-    const rest = shown.filter(({ id }) => id !== tab.id);
-    setTabs(rest.map(({ id }) => id));
-    if (tab.id !== active) return;
-    const next = rest[Math.min(index, rest.length - 1)];
-    if (next) parts.openPlay(next.id);
-    else setAllClosed(true);
-  };
 
   return (
     <div className="next-tab-strip">

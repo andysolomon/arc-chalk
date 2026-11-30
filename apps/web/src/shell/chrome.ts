@@ -1,12 +1,14 @@
 import type { AuthSession } from "@chalk/contracts";
-import type { PlayDocument } from "@chalk/domain";
+import type { PlayAnimationPlan, PlayDocument } from "@chalk/domain";
 import type {
   BuildEdit,
   EditorUndoState,
   FieldDrawingKind,
   FieldItemRef,
+  PlaybackClock,
+  PlaybackRate,
 } from "@chalk/editor";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, ReactNode, Ref } from "react";
 
 import type {
   PlayerInspectorProps,
@@ -111,6 +113,11 @@ export interface SidebarParts {
   readonly drawer: boolean;
   readonly settings: (tab?: SettingsTab) => void;
   readonly actions: ActionMap;
+  /**
+   * On an iPhone the tabs fold into the drawer (board 16): Playbooks, Game
+   * Plans and the open Plays sit above the sidebar's own rows (W-000018).
+   */
+  readonly openPlays?: TabBarParts;
 }
 
 /**
@@ -194,6 +201,61 @@ export interface RailParts {
   readonly openSidebar?: () => void;
 }
 
+/** The heights an iPhone's sheet rests at, past the row it keeps while drawing (W-000018). */
+export type PhoneSheetHeight = "peek" | "all" | "man";
+
+/** One man in the sheet's chips and its "All 11" list. */
+export interface PhoneSheetRow {
+  readonly id: string;
+  /** His letter, or the spot he plays. */
+  readonly mark: string;
+  /** What he plays: Receiver, Tailback, Mike. */
+  readonly role: string;
+  /** What he is asked to do, when he has a job. */
+  readonly summary?: string;
+}
+
+/**
+ * The iPhone's one sheet (boards 11, 12, 17 and 44): it never leaves the
+ * screen, and moves between the peek, "All 11" and one man's rows. While a
+ * line is in hand it keeps one row.
+ */
+export interface PhoneSheetParts {
+  readonly height: PhoneSheetHeight;
+  readonly onHeight: (height: PhoneSheetHeight) => void;
+  /** Whose line is in hand, while one is drawn: the sheet keeps one row. */
+  readonly drawing?: {
+    readonly mark: string;
+    readonly role: string;
+    readonly noun: string;
+  };
+  readonly rows: readonly PhoneSheetRow[];
+  readonly assigned: number;
+  readonly total: number;
+  /** The play call, such as the concept: "Stick". */
+  readonly calls: string;
+  readonly selectedId?: string;
+  /** Picks a man from a chip or a row, and opens his rows. */
+  readonly onSelectPlayer: (playerId: string) => void;
+  /** What is picked, for the head of one man's rows. */
+  readonly picked?: {
+    readonly mark?: string;
+    readonly title: string;
+  };
+  /** The picked thing's rows, at the "man" height. */
+  readonly body?: ReactNode;
+  /** Puts the pick down and goes back to "All 11". */
+  readonly onBack: () => void;
+}
+
+/** Playback on an iPhone's field (board 11): play, the clock, the speed and the phase. */
+export interface PhonePlaybackParts {
+  readonly clock: PlaybackClock;
+  readonly plan: PlayAnimationPlan;
+  readonly onPlay: () => void;
+  readonly onRate: (rate: PlaybackRate) => void;
+}
+
 /** The new shell's chrome, drawn in place of today's header, sidebar and rail. */
 export interface NextChrome {
   readonly tabBar: (parts: TabBarParts) => ReactNode;
@@ -208,4 +270,17 @@ export interface NextChrome {
   readonly inspector?: InspectorPanels;
   /** The capsule over the field while a line is drawn (W-000015). */
   readonly drawingCapsule?: (parts: DrawingCapsuleParts) => ReactNode;
+  /**
+   * Under 668 px (W-000018): the bar with the menu, the Play's name, Undo,
+   * Redo and More, in place of the tab bar. The menu opens the drawer.
+   */
+  readonly phoneBar?: (
+    parts: TabBarParts & { readonly openDrawer: () => void },
+  ) => ReactNode;
+  /** Under 668 px, the one sheet in place of the inspector. */
+  readonly phoneSheet?: (
+    parts: PhoneSheetParts & { readonly ref: Ref<HTMLElement> },
+  ) => ReactNode;
+  /** Under 668 px, playback on the field in place of the status bar's. */
+  readonly phonePlayback?: (parts: PhonePlaybackParts) => ReactNode;
 }

@@ -1,0 +1,46 @@
+# The iPhone editor in the new shell
+
+With the new shell on (`?shell=next`) and a screen under 668 px, the editor draws the Paper kit's boards 11, 12, 16, 17, 44, 45 and 69. The bar holds the menu, the Play's name with its save state, Undo, Redo and More. The menu opens the drawer, where the open Plays sit above the sidebar. One sheet sits over the tools and never leaves the screen: it peeks, opens to "All 11", opens to one man's rows, and keeps one row while a line is drawn. Playback is a pill on the field. Nothing sits in the top 47 px or the bottom 34 px.
+
+## Sub-features
+
+- `next-iphone-bar` draws the bar with "Menu", the Play's name, "Undo", "Redo" and "More", and no tabs (board 11).
+- `next-iphone-drawer` opens the drawer from "Menu": "Playbooks", "Game Plans", "Open Plays" with a row and a close mark for each open Play, then the sidebar's Play and Field pages (board 16).
+- `next-iphone-sheet-heights` moves the sheet between one row while drawing (board 17), the peek with a chip for each man with a job (board 11), "All 11" (board 44) and one man's rows with a pager (board 12).
+- `next-iphone-sheet-scroll` scrolls the sheet's list under a drag, and moves the sheet down a height once the list is at its top.
+- `next-iphone-more` lists "Share…", "Present", "Print & export", "Zoom to fit", "Zoom to selection" and "Account" in More (board 45).
+- `next-iphone-share-sheet` opens the Share panel as a sheet from "Share…" in More, with "Done" to put it away (board 69).
+- `next-iphone-playback` plays the Play from the pill on the field, which reads "Pre-snap", then "Phase 1", "Phase 2".
+- `next-iphone-safe-areas` keeps every control clear of the status bar's 47 px and the home indicator's 34 px.
+
+## How to get to it (user POV)
+
+- Open Chalk with `?shell=next` on an iPhone, or any screen under 668 px wide.
+- Tap the menu at the left of the bar for the drawer. Tap its × or the dimmed field to close it.
+- Drag the sheet's grabber up or down. Tap a man's chip or his row in "All 11" for his rows. "Done" lowers the sheet to its peek, and "All 11" goes back to the list.
+- Tap "More" at the right of the bar, then "Share…".
+- Tap the play button in the pill at the foot of the field.
+
+## Driving it with chalk-verify
+
+Preconditions:
+
+- `$V doctor` reads `ok` on every line.
+- The starter Playbook is open with `/?shell=next&seed=starter` in the dark theme, at 390×844.
+
+`tests/e2e/phone-shell-editor.spec.ts` drives every sub-feature on `phone-chromium` and `phone-webkit`. Run it with `$V drive tests/e2e/phone-shell-editor.spec.ts --project all`.
+
+- **The bar.** `getByRole("banner", { name: "Tab bar" })` holds the heading `Stick — Thunder` and the buttons "Menu", "Undo", "Redo" and "More", and no navigation.
+- **The drawer.** Tap "Menu". `getByRole("navigation", { name: "Sidebar" })` holds the navigation "Open Plays", whose `[aria-current="page"]` row reads `Stick — Thunder`.
+- **The sheet.** `getByRole("complementary", { name: "Play inspector" })` carries `data-height`: `drawing`, `peek`, `all` or `man`. Tap the chip named `Y, Over` for `man`, then "Draw route" for `drawing`. Drag `.next-sheet-grabber` up 280 px from the peek for `all`. Hold still before lifting, or the drag reads as a fling.
+- **The scroll.** At `all`, drag up inside `getByRole("list", { name: "All 11" })`: its `scrollTop` grows and the grabber stays put. Drag down 400 px from the list's top: `data-height` reads `peek`.
+- **More and Share.** Tap "More". `getByRole("menu", { name: "More" })` lists the six rows. Tap "Share…": `getByRole("dialog", { name: "Share" })` is 390 px wide and holds the heading "Share Link".
+- **Playback.** `getByRole("group", { name: "Playback" })` has a status reading "Pre-snap". Tap its "Play": the status reads `Phase 1` or later, and `[data-scene-player="x"]` moves.
+- **Proof.** The spec keeps the baselines `phone-shell-board-11.png`, `-12`, `-16`, `-17`, `-44`, `-45` and `-69` for each project, and saves `phone-drawer.png`, `phone-man-rows.png`, `phone-list-scrolled.png`, `phone-sheet-lowered.png`, `phone-share-sheet.png`, `phone-playing.png` and `phone-insets.png`, with every control's box in `insets.json`.
+
+## Gotchas
+
+- WebKit may lack system libraries on this machine. The `mcr.microsoft.com/playwright` image of the repo's Playwright version runs `phone-webkit`; the WebKit baselines were taken there.
+- The sheet springs to each height. Wait until `getAnimations()` on the sheet is empty before you measure it or drag it again.
+- The field refits when the sheet changes height, so a man moves on the screen. Read his point again after each change.
+- "Cancel" in the drawing capsule puts down the man too. Tap him on the field to pick him again.

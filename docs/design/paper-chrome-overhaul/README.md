@@ -1,6 +1,6 @@
 # Chalk: Paper chrome overhaul, design kit
 
-68 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
+69 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
 
 ## Pasting into Paper
 
@@ -78,7 +78,7 @@ Every control takes `POINTER` or `TOUCH`, so one definition draws the desktop, i
 - The right panel holds only what belongs to the selection.
 - Upright on an iPad the sidebar is a drawer. The rail's first tile opens it, and its close mark or the scrim puts it away. Board 68 draws it open.
 - On an iPhone the bar keeps the menu, the Play's name, Undo, Redo and More. More holds Share, Present, Print & export, Zoom and Account.
-- Share opens one panel: the Share Link first, then Present, Print and the exports. "Versions…" is in the app menu.
+- Share opens one panel: the Share Link first, then Present, Print and the exports. "Versions…" is in the app menu. On an iPhone, Share in More opens the same panel as a sheet; board 69 draws it.
 - The iPhone has one sheet, and it never leaves the screen. It moves between four heights, each with a grabber: one row while drawing (board 17), the peek with the players' chips (11), "All 11" at half height (44), and one man's rows at full height (12).
 - Each setting has one control. Theme and field ground are set in Settings, under Appearance; the Field tab links there. Free draw is a check box in the drawing capsule.
 
@@ -94,7 +94,7 @@ No state rests on fill alone. The active tab, segment, tile or row carries a 1 p
 bun docs/design/paper-chrome-overhaul/build-kit.ts
 ```
 
-It writes the 68 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
+It writes the 69 boards into `artboards/`, plus two pages git ignores because they repeat every board: the gallery, `index.html`, and the overview, `artboards/all.html`.
 
 The build stops, and writes nothing, when:
 
@@ -178,6 +178,7 @@ The build stops, and writes nothing, when:
 | 66 | 1440×960 | Game plans, a new plan with no Calls |
 | 67 | 1440×960 | Game Day reader on a desktop, with "Up next" beside the field at 1280 px and wider |
 | 68 | 834×1194 | iPad upright, the sidebar open as a drawer over the tab bar and the field |
+| 69 | 390×844 | iPhone, Share from More: the Share panel as a sheet from the foot of the screen |
 
 ## Files
 
@@ -189,7 +190,7 @@ The build stops, and writes nothing, when:
 | `field.ts` | The field renderer and nine Plays |
 | `screens.ts` | Present, Print & export and its five formats, the Share Link page, sign-in, the Conflict Inbox |
 | `board.ts` | What a board is, the four device sizes, and the iPhone's safe areas |
-| `artboards.ts` | The 68 boards. `PLAYBOOK_PAGES_FROM` numbers boards 57 to 62, and `GAME_PLAN_PAGES_FROM` numbers boards 63 to 67. |
+| `artboards.ts` | The 69 boards. `PLAYBOOK_PAGES_FROM` numbers boards 57 to 62, and `GAME_PLAN_PAGES_FROM` numbers boards 63 to 67. |
 | `playbook-pages.ts` | Concepts, Formations, the list, picking several Plays, and the first load |
 | `game-plan-pages.ts` | "+ Add calls", a Call's menu, a Section's menu, a plan with no Calls, and the Game Day reader on a desktop |
 | `check.ts` | Scale checks, and contrast measured where each colour sits |

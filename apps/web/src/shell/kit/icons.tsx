@@ -1,6 +1,19 @@
 /** The icons the controls draw, copied from `primitives.ts` in the Paper kit. */
 const PATHS = {
   menu: <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />,
+  more: <path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth={2.6} />,
+  undo: (
+    <>
+      <path d="M4 6.5h5.5a3 3 0 0 1 0 6H6" />
+      <path d="M6.5 4L4 6.5 6.5 9" />
+    </>
+  ),
+  redo: (
+    <>
+      <path d="M12 6.5H6.5a3 3 0 0 0 0 6H10" />
+      <path d="M9.5 4L12 6.5 9.5 9" />
+    </>
+  ),
   pointer: <path d="M3.5 2.5l9 5.2-4.2 1.1-1.9 4.2-2.9-10.5z" />,
   hand: (
     <path d="M5.5 8.5V4.2a.9.9 0 0 1 1.8 0V7m0-3.5a.9.9 0 0 1 1.8 0V7m0-2.6a.9.9 0 0 1 1.8 0V7.5m0-1.6a.9.9 0 0 1 1.8 0v3.3c0 2.5-1.7 4.3-4.2 4.3h-.7c-1.8 0-3.1-1-3.8-2.6l-1.3-2.6a.9.9 0 0 1 1.6-.8l1.2 1.5" />

@@ -11,6 +11,9 @@ import { PrintExport } from "./print/print-export";
 import { NextPresent } from "./present/next-present";
 import { NextRail, NextSidebar } from "./next-sidebar";
 import { NextTabBar, NoPlayOpen } from "./next-tab-bar";
+import { NextPhoneBar } from "./phone/phone-bar";
+import { PhonePlayback } from "./phone/phone-playback";
+import { PhoneSheet } from "./phone/phone-sheet";
 import { allTabsClosedAtom } from "./open-tabs";
 import { DrawingCapsule } from "./inspector/drawing-capsule";
 import { GroupPanel } from "./inspector/group-panel";
@@ -111,6 +114,20 @@ function NextShellBody(props: NextShellProps) {
           palette: (parts) => <CommandPalette {...parts} />,
           inspector: INSPECTOR_PANELS,
           drawingCapsule: (parts) => <DrawingCapsule {...parts} />,
+          phoneBar: (parts) => (
+            <NextPhoneBar
+              atoms={atoms}
+              connectivity={connectivityAtom(props.lifecycle)}
+              onOpenConflicts={() => setInboxOpen(true)}
+              parts={parts}
+              runtime={runtime}
+              sync={syncAtom(sync)}
+            />
+          ),
+          phoneSheet: ({ ref, ...parts }) => (
+            <PhoneSheet parts={parts} sheetRef={ref} />
+          ),
+          phonePlayback: (parts) => <PhonePlayback parts={parts} />,
         }}
         runtime={runtime}
         settingsDialog={(settings) => (

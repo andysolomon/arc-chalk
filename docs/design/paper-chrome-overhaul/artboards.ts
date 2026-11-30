@@ -311,6 +311,26 @@ function phonePlayerSheet(p: ThemePalette): string {
     </div>`;
 }
 
+/**
+ * Share from More (W-000018): the Share panel's link and actions as a sheet
+ * from the foot of the screen, over the dimmed editor. "Done" or a tap on
+ * the field puts it away.
+ */
+function phoneShareSheet(p: ThemePalette): string {
+  const d = DEV.phone.d;
+  return `${phoneEditor(p, "peek")}
+    <div style="position:absolute;top:0;left:0;right:0;bottom:0;background:${p.scrim};z-index:30;${COL}justify-content:flex-end;">
+      <div style="padding:0 16px 8px;background:${p.popover};border-top:1px solid ${p.borderStrong};border-radius:${SHEET_TOP};${COL}box-sizing:border-box;">
+        ${grabber(p)}
+        <div style="height:${d.ctl}px;${ROW}justify-content:space-between;">
+          <span style="${tx(d.title, p.ink, 600)}">Share</span>
+          <span style="${tx(d.body, p.accentText, 600)}">Done</span>
+        </div>
+        ${sharePanel(p, d, 358, "width:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;")}
+      </div>
+    </div>`;
+}
+
 /* --------------------------------------------------------------------------
  * Playbooks
  * ------------------------------------------------------------------------ */
@@ -1185,6 +1205,7 @@ export function buildAllArtboards(): readonly ArtboardSpec[] {
     ...printFormatBoards(D),
     ...playbookPageBoards(PLAYBOOK_PAGES_FROM),
     ...gamePlanPageBoards(GAME_PLAN_PAGES_FROM),
+    phone("69", "phone-share-sheet-dark", "iPhone, Share from More (Dark)", "Share in More opens the Share panel as a sheet: the Share Link, then Present, Print and the exports", D, phoneShareSheet(D)),
     ipadP("68", "ipad-sidebar-drawer-dark", "iPad upright, sidebar drawer open (Dark)", "The rail's first tile opens the sidebar as a drawer over the tab bar and the field; its close mark or the scrim puts it away", D, `${editor(D, "ipadP", { inspector: "none", field: { read: READ } })}${scrim(D, sidebar(D, T, { mode: "play", floating: true }), "left")}`),
   ];
 }
