@@ -483,15 +483,18 @@ html:has(.pb-shell[data-scroll="page"]) #root {
 }
 .pb-shell[data-scroll="page"] .pb-sidebar {
   position: sticky;
-  top: 0;
+  /* Under the pinned tab bar, not behind it. */
+  top: var(--dim-bar);
   align-self: flex-start;
 }
 
-/* The chips wrap on a desk and scroll inside their row elsewhere. */
-.pb-shell[data-layout="desk"] .pb-filters {
+/* The chips wrap on a desk and an iPad, where a hidden scroll would leave
+   Sort off the edge with nothing to say so, and scroll inside their row on
+   a phone, where the row is a finger's swipe. */
+.pb-shell:not([data-layout="phone"]) .pb-filters {
   flex-wrap: wrap;
 }
-.pb-shell:not([data-layout="desk"]) .pb-filters {
+.pb-shell[data-layout="phone"] .pb-filters {
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;

@@ -168,6 +168,13 @@ export function ShelfSection({
     readonly id: string;
     readonly step: "rename" | "delete";
   }>();
+  /** A delete under way, or why the last one failed. */
+  const [deleting, setDeleting] = useState(false);
+  const [deleteProblem, setDeleteProblem] = useState<string>();
+  const stopActing = () => {
+    setActing(undefined);
+    setDeleteProblem(undefined);
+  };
   const sorted = sortShelf(books, sort);
   const live = sorted.filter(({ archivedAtMs }) => archivedAtMs === undefined);
   const archived = sorted.filter(
@@ -273,7 +280,7 @@ export function ShelfSection({
       {target && acting?.step === "delete" ? (
         <PageDialog
           alert
-          onClose={() => setActing(undefined)}
+          onClose={stopActing}
           title={`Delete “${target.name}”?`}
         >
           <p className="pb-confirm-text">
@@ -284,18 +291,35 @@ export function ShelfSection({
           {lastOnShelf(target) ? (
             <p className="pb-confirm-text">{KEEP_ONE}</p>
           ) : null}
+          {deleteProblem ? (
+            <p className="pb-confirm-text pb-confirm-problem" role="alert">
+              {deleteProblem}
+            </p>
+          ) : null}
           <div className="pb-confirm-actions">
-            <Button className="pb-button" onPress={() => setActing(undefined)}>
+            <Button className="pb-button" onPress={stopActing}>
               Keep it
             </Button>
             <Button
               className="pb-button"
               data-kind="danger"
-              isDisabled={lastOnShelf(target)}
+              isDisabled={lastOnShelf(target) || deleting}
               onPress={() => {
-                const id = target.id;
-                setActing(undefined);
-                void actions.onDelete(id);
+                // The dialog stays until the book is gone, and says why if
+                // it could not be deleted.
+                setDeleting(true);
+                actions.onDelete(target.id).then(
+                  () => {
+                    setDeleting(false);
+                    stopActing();
+                  },
+                  (error: unknown) => {
+                    setDeleting(false);
+                    setDeleteProblem(
+                      error instanceof Error ? error.message : String(error),
+                    );
+                  },
+                );
               }}
             >
               Delete playbook

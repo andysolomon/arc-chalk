@@ -693,7 +693,7 @@ export function PlaybooksPage({
         : section === "formations"
           ? [
               "Formations",
-              `${formations.length} formations${saved > 0 ? `, ${saved} you saved` : ""}`,
+              `${formations.length} formations, ${calls.length} defensive calls${saved > 0 ? `, ${saved} you saved` : ""}`,
             ]
           : chosenBook
             ? [chosenBook.name, playCount(chosenBook.playCount)]

@@ -592,13 +592,15 @@ async function organizeInNewShell(first: Page, testInfo: TestInfo) {
   page = await reopenNext(page);
   await toPlaybooks(page);
   await chooseInLibrary(page, /^4-3 Base Defense/);
-  await nextPick(
+  // The sort is kept on the device too, so the book reopens in that order
+  // without asking for it again.
+  await expect(
     page
       .getByRole("main", { name: "Playbooks" })
-      .getByRole("group", { name: "Filter plays" }),
-    "Sort",
-    "Install order",
-  );
+      .getByRole("group", { name: "Filter plays" })
+      .getByRole("button", { name: /Sort/ })
+      .first(),
+  ).toContainText("Install order");
   await expect(nextPlayNames(page)).toHaveText(installed);
   await chooseWorkspaceView(page, "Editor");
   await page.keyboard.press("ControlOrMeta+k");
