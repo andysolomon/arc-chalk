@@ -132,8 +132,12 @@ for (const [label, viewport] of [
         await expect(inspector.getByLabel("Delay")).toHaveCount(0);
         await inspector.getByRole("button", { name: /^Advanced/ }).click();
       } else {
-        // A closed "+" row keeps its controls on the page, hidden.
-        await expect(inspector.getByLabel("Dashed")).toBeHidden();
+        // A closed "+" row keeps its controls on the page, hidden until
+        // found, which WebKit and Chromium report differently. The row's
+        // own button says it is folded.
+        await expect(
+          inspector.getByRole("button", { name: "Line style and ending" }),
+        ).toHaveAttribute("aria-expanded", "false");
       }
       await expect(inspector.getByLabel("Delay")).toBeVisible();
       await inspectorFits(page);
