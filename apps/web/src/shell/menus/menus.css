@@ -241,6 +241,9 @@
   min-width: 0;
   padding: 14px;
   outline: none;
+  /* The images and Film References make the panel taller than a short window. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .nm-share-body {
   display: flex;
@@ -323,6 +326,81 @@
 }
 .nm-share-menu {
   margin: -4px -10px -10px;
+}
+/* "Attach image" and "Film Reference", each folded under its heading. */
+.nm-share-folds {
+  display: flex;
+  flex-direction: column;
+  margin: -4px 0;
+}
+.nm-share-fold-head {
+  margin: 0;
+  font: inherit;
+}
+.nm-share-fold-trigger {
+  width: 100%;
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 500;
+  outline: none;
+  cursor: default;
+}
+.nm-share-fold[data-expanded] .nm-share-fold-trigger {
+  color: var(--color-ink);
+}
+.nm-share-fold-trigger[data-focus-visible] {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.nm-share-fold-trigger .kit-icon {
+  width: 13px;
+  height: 13px;
+  color: var(--color-muted);
+}
+.nm-share-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 0 10px;
+}
+.nm-share-fold-body[hidden] {
+  display: none;
+}
+/* The images and Film References on the open Play, each with Remove. */
+.nm-asset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nm-asset {
+  min-height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nm-asset-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: var(--dim-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.nm-asset-name {
+  color: var(--color-accent-text);
 }
 
 /* The command palette over the editor or over Focus mode (board 26). */

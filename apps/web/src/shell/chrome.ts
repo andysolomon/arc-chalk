@@ -73,6 +73,11 @@ export interface TabBarParts {
   readonly resetPositions?: () => void;
   /** "Versions…" in the app menu, and ⌘S. */
   readonly versions: VersionsParts;
+  /**
+   * Outputs printed lately, newest first, under Recent in Share. Each id
+   * names the action in `actions` that opens Print & export on it again.
+   */
+  readonly recentOutputs?: readonly MenuEntry[];
 }
 
 /** The open Play's snapshots, and the two ways to keep a version of it. */

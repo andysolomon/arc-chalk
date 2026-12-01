@@ -212,7 +212,7 @@ test("draws the app menu, New Play, Zoom and the account menus as board 25 does"
       share,
       panel.locator("xpath=ancestor::*[@data-trigger]").first(),
       "Share",
-      "Share, in the tab bar. One panel: the link, then Present, Print and the exports.",
+      "Share, in the tab bar. One panel: the link, an image and a Film Reference, then Present, Print and the exports.",
     ),
   );
   await page.keyboard.press("Escape");

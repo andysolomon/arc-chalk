@@ -1,11 +1,16 @@
+import { useState, type ReactNode } from "react";
 import {
   Button,
   Dialog,
   DialogTrigger,
+  Disclosure,
+  DisclosurePanel,
+  FileTrigger,
   Heading,
   Input,
   Label,
   Menu,
+  MenuSection,
   Modal,
   ModalOverlay,
   Popover,
@@ -13,9 +18,14 @@ import {
 } from "react-aria-components";
 
 import type { ChalkRuntime } from "../../app/editor-runtime";
-import { useShareLink } from "../../components/use-share-link";
+import {
+  useAttachImage,
+  useFilmReferences,
+} from "../../components/use-play-assets";
+import { useShareLink, type PanelState } from "../../components/use-share-link";
 import type { TabBarParts } from "../chrome";
-import { KeepKeys, MenuRow } from "./menu-parts";
+import { Icon } from "../kit/icons";
+import { KeepKeys, MenuHead, MenuRow } from "./menu-parts";
 import "./menus.css";
 
 /**
@@ -110,12 +120,246 @@ function ShareLinkSection({
   );
 }
 
-/** Present, Print and the exports, under the Share Link. */
+/** What an attach or an add said, under its form. */
+function AssetStatus({ state }: { state: PanelState }) {
+  if (state.phase !== "done" && state.phase !== "error") return null;
+  return (
+    <p className="nm-share-status" data-phase={state.phase} role="status">
+      {state.message}
+    </p>
+  );
+}
+
+const IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+  ".heic",
+  ".heif",
+];
+
+/**
+ * A section of the panel that opens from its heading, so the Share Link
+ * and the actions stay in reach until the Coach wants it.
+ */
+function ShareFold({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <Disclosure className="nm-share-fold">
+      {({ isExpanded }) => (
+        <>
+          <Heading className="nm-share-fold-head" level={3}>
+            <Button className="nm-share-fold-trigger" slot="trigger">
+              <span>{title}</span>
+              <Icon name={isExpanded ? "minus" : "plus"} />
+            </Button>
+          </Heading>
+          <DisclosurePanel className="nm-share-fold-body">
+            {children}
+          </DisclosurePanel>
+        </>
+      )}
+    </Disclosure>
+  );
+}
+
+/**
+ * An image attached to the open Play, with a caption. The Share Link
+ * publishes it with the Play, and the page it opens shows it.
+ */
+function AttachImageSection({ runtime }: { runtime: ChalkRuntime }) {
+  const { attachments, state, attach, remove } = useAttachImage(runtime);
+  const [caption, setCaption] = useState("");
+  return (
+    <ShareFold title="Attach image">
+      <p className="nm-share-words">
+        JPEG, PNG, WebP or HEIC. Chalk strips the camera details on this device
+        before it stores the image.
+      </p>
+      <TextField
+        aria-label="Image caption"
+        className="nm-share-field"
+        maxLength={120}
+        onChange={setCaption}
+        value={caption}
+      >
+        <span aria-hidden="true" className="nm-share-label">
+          Caption
+        </span>
+        <Input className="nm-input" />
+      </TextField>
+      {attachments.length > 0 ? (
+        <ul aria-label="Attached images" className="nm-asset-list">
+          {attachments.map((attachment) => (
+            <li className="nm-asset" key={attachment.id}>
+              <span className="nm-asset-name">
+                {attachment.caption ?? "Attached image"}
+              </span>
+              <Button
+                aria-label={`Remove ${attachment.caption ?? "Attached image"}`}
+                className="nm-share-revoke"
+                onPress={() => remove(attachment.id)}
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="nm-share-row nm-share-end">
+        <FileTrigger
+          acceptedFileTypes={IMAGE_TYPES}
+          onSelect={(files) => {
+            const file = files?.[0];
+            if (!file) return;
+            void attach(file, caption).then((done) => {
+              if (done) setCaption("");
+            });
+          }}
+        >
+          <Button
+            className="next-button"
+            isDisabled={state.phase === "working"}
+          >
+            Choose image…
+          </Button>
+        </FileTrigger>
+      </div>
+      <AssetStatus state={state} />
+    </ShareFold>
+  );
+}
+
+/**
+ * A link to film of the Play that Chalk does not host. The Share Link's
+ * page opens it in a tab of its own.
+ */
+function FilmReferenceSection({ runtime }: { runtime: ChalkRuntime }) {
+  const { filmReferences, state, add, remove } = useFilmReferences(runtime);
+  const [url, setUrl] = useState("");
+  const [label, setLabel] = useState("");
+  return (
+    <ShareFold title="Film Reference">
+      <p className="nm-share-words">
+        An https link to film. Chalk does not host, proxy or cache it.
+      </p>
+      <TextField
+        aria-label="Film Reference address"
+        className="nm-share-field"
+        onChange={setUrl}
+        type="url"
+        value={url}
+      >
+        <span aria-hidden="true" className="nm-share-label">
+          Address
+        </span>
+        <Input className="nm-input" placeholder="https://" />
+      </TextField>
+      <TextField
+        aria-label="Film Reference label"
+        className="nm-share-field"
+        maxLength={80}
+        onChange={setLabel}
+        value={label}
+      >
+        <span aria-hidden="true" className="nm-share-label">
+          Label
+        </span>
+        <Input className="nm-input" />
+      </TextField>
+      {filmReferences.length > 0 ? (
+        <ul aria-label="Film References" className="nm-asset-list">
+          {filmReferences.map((film) => (
+            <li className="nm-asset" key={film.id}>
+              <a
+                className="nm-asset-name"
+                href={film.url}
+                referrerPolicy="no-referrer"
+                rel="noopener noreferrer nofollow"
+                target="_blank"
+              >
+                {film.label ?? film.url}
+              </a>
+              <Button
+                aria-label={`Remove ${film.label ?? film.url}`}
+                className="nm-share-revoke"
+                onPress={() => remove(film.id)}
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="nm-share-row nm-share-end">
+        <Button
+          className="next-button"
+          isDisabled={url.length === 0 || state.phase === "working"}
+          onPress={() =>
+            void add(url, label).then((done) => {
+              if (!done) return;
+              setUrl("");
+              setLabel("");
+            })
+          }
+        >
+          Add Film Reference
+        </Button>
+      </div>
+      <AssetStatus state={state} />
+    </ShareFold>
+  );
+}
+
+/** What the Share panel and the iPhone's Share sheet both hold. */
+function ShareBody({
+  link,
+  parts,
+  runtime,
+  then,
+}: {
+  link: ReturnType<typeof useShareLink>;
+  parts: TabBarParts;
+  runtime: ChalkRuntime;
+  then: (action: (() => void) | undefined) => () => void;
+}) {
+  const { actions } = parts;
+  return (
+    <>
+      <ShareLinkSection
+        link={link}
+        onAccount={actions.account ? then(actions.account) : undefined}
+      />
+      <hr className="nm-share-rule" />
+      <div className="nm-share-folds">
+        <AttachImageSection runtime={runtime} />
+        <FilmReferenceSection runtime={runtime} />
+      </div>
+      <hr className="nm-share-rule" />
+      <ShareActions
+        actions={actions}
+        recent={parts.recentOutputs ?? []}
+        then={then}
+      />
+    </>
+  );
+}
+
+/** Present, Print and the exports, then the outputs printed lately. */
 function ShareActions({
   actions,
+  recent,
   then,
 }: {
   actions: TabBarParts["actions"];
+  recent: NonNullable<TabBarParts["recentOutputs"]>;
   then: (action: (() => void) | undefined) => () => void;
 }) {
   return (
@@ -147,6 +391,21 @@ function ShareActions({
         label="Export SVG"
         onAction={then(actions.exportSvg)}
       />
+      {recent.length > 0 ? (
+        <MenuSection aria-label="Recent">
+          <MenuHead>Recent</MenuHead>
+          {recent.map((entry) => (
+            <MenuRow
+              icon="print"
+              id={entry.id}
+              isDisabled={!actions[entry.id]}
+              key={entry.id}
+              label={entry.label}
+              onAction={then(actions[entry.id])}
+            />
+          ))}
+        </MenuSection>
+      ) : null}
     </Menu>
   );
 }
@@ -167,7 +426,6 @@ export function ShareSheet({
   parts: TabBarParts;
   runtime: ChalkRuntime;
 }) {
-  const { actions } = parts;
   const link = useShareLink(runtime);
   return (
     <ModalOverlay
@@ -195,14 +453,12 @@ export function ShareSheet({
                       Done
                     </Button>
                   </div>
-                  <ShareLinkSection
+                  <ShareBody
                     link={link}
-                    onAccount={
-                      actions.account ? then(actions.account) : undefined
-                    }
+                    parts={parts}
+                    runtime={runtime}
+                    then={then}
                   />
-                  <hr className="nm-share-rule" />
-                  <ShareActions actions={actions} then={then} />
                 </>
               );
             }}
@@ -215,7 +471,9 @@ export function ShareSheet({
 
 /**
  * Share opens one panel (board 25, #279): the Share Link first, because
- * making it is what Share is for, then Present, Print and the exports.
+ * making it is what Share is for, then an image and a Film Reference to
+ * attach to the Play (W-000030), then Present, Print and the exports, and
+ * the outputs printed lately.
  */
 export function ShareButton({
   parts,
@@ -224,7 +482,6 @@ export function ShareButton({
   parts: TabBarParts;
   runtime: ChalkRuntime;
 }) {
-  const { actions } = parts;
   // Held here, past the panel, so the link made stays shown when Share opens again.
   const link = useShareLink(runtime);
   return (
@@ -243,16 +500,12 @@ export function ShareButton({
                 action?.();
               };
               return (
-                <>
-                  <ShareLinkSection
-                    link={link}
-                    onAccount={
-                      actions.account ? then(actions.account) : undefined
-                    }
-                  />
-                  <hr className="nm-share-rule" />
-                  <ShareActions actions={actions} then={then} />
-                </>
+                <ShareBody
+                  link={link}
+                  parts={parts}
+                  runtime={runtime}
+                  then={then}
+                />
               );
             }}
           </Dialog>
