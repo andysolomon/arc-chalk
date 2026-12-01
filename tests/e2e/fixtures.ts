@@ -16,6 +16,8 @@ export const shellUnderTest: "old" | "next" =
 export function inShellUnderTest(url: string): string {
   if (shellUnderTest === "old") return url;
   const [path = "", hash] = url.split("#");
+  // A spec that names its shell keeps it.
+  if (/[?&]shell=/.test(path)) return url;
   const joined = `${path}${path.includes("?") ? "&" : "?"}shell=next`;
   return hash === undefined ? joined : `${joined}#${hash}`;
 }

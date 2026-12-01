@@ -1,7 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
-import { pinchZoom } from "./next-phone";
+import { zoomField } from "./next-phone";
 
 /**
  * The field's map on a phone. Zoomed in, it sits over the field's lower
@@ -9,19 +9,19 @@ import { pinchZoom } from "./next-phone";
  * there to find. So it comes up while the view moves, fades once the view
  * has been still a moment, and stays up for as long as a finger holds it.
  * The zoomed field with the map rested away is the run's artifact. The new
- * shell (#280) has no zoom buttons on a phone, so a pinch zooms it, which
- * the test sends as a wheel with Control held, as a trackpad's pinch is.
+ * shell (#280) has no zoom buttons on a phone, so the test zooms it with
+ * the field's zoom shortcut.
  */
 
 const map = (page: Page) => page.locator(".minimap");
 const field = (page: Page) => page.locator("svg.field-diagram").first();
 
-/** Zooms in or out: today's buttons, or a pinch on the new shell's field. */
+/** Zooms in or out: today's buttons, or the new shell's zoom shortcut. */
 async function zoom(page: Page, way: "in" | "out"): Promise<void> {
   if (shellUnderTest === "old") {
     await page.getByRole("button", { name: `Zoom ${way}` }).tap();
   } else {
-    await pinchZoom(page, way);
+    await zoomField(page, way);
   }
 }
 

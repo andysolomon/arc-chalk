@@ -29,13 +29,24 @@ export async function expectSheetHeight(
   await expect(phoneSheet(page)).toHaveAttribute("data-height", height);
 }
 
-/** Waits for the sheet to stop springing to a new height. */
+/**
+ * Waits for the sheet to stop springing to a new height. WebKit can report
+ * no animation before the spring has started, so the sheet's top must also
+ * hold still for 150 ms.
+ */
 export async function sheetSettled(page: Page): Promise<void> {
   await expect
     .poll(() =>
-      phoneSheet(page).evaluate((node) => node.getAnimations().length),
+      phoneSheet(page).evaluate(async (node) => {
+        const top = node.getBoundingClientRect().top;
+        await new Promise((done) => setTimeout(done, 150));
+        return (
+          node.getAnimations().length === 0 &&
+          node.getBoundingClientRect().top === top
+        );
+      }),
     )
-    .toBe(0);
+    .toBe(true);
 }
 
 /** Where a man stands on the glass, by his scene id. */
@@ -71,9 +82,9 @@ export async function tapManOnPhone(page: Page, id: string): Promise<void> {
 
 /**
  * Raises the sheet to the picked thing's own rows. From the peek "Show
- * all 11" brings "All 11", and a drag up on the grabber brings the rows,
- * as phone-shell-editor.spec.ts drags it. A defender has no row in "All
- * 11", so the drag reaches him too.
+ * all 11" brings "All 11". The picked man's row there opens his rows. A
+ * defender has no row in "All 11", so a drag up on the grabber brings his,
+ * as phone-shell-editor.spec.ts drags it.
  */
 export async function sheetToRows(page: Page): Promise<Locator> {
   const sheet = phoneSheet(page);
@@ -83,6 +94,15 @@ export async function sheetToRows(page: Page): Promise<Locator> {
     await expectSheetHeight(page, "all");
   }
   await sheetSettled(page);
+  // The picked man's row in "All 11" opens his rows. On WebKit the list can
+  // fill the glass, which leaves no room to drag the grabber up.
+  const picked = sheet.locator('.next-sheet-row[aria-current="true"]');
+  if ((await picked.count()) > 0) {
+    await picked.click();
+    await expectSheetHeight(page, "man");
+    await sheetSettled(page);
+    return sheet;
+  }
   const grip = await page.locator(".next-sheet-grabber").boundingBox();
   if (!grip) throw new Error("The sheet has no grabber on screen.");
   const x = grip.x + grip.width / 2;
@@ -90,7 +110,9 @@ export async function sheetToRows(page: Page): Promise<Locator> {
   // Held still before the lift, so the sheet reads no fling.
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x, y - 400, { steps: 14 });
+  // The drag ends on the glass: a sheet already tall leaves little room
+  // above its grabber, and a finger that runs off the top lets go.
+  await page.mouse.move(x, Math.max(y - 400, 12), { steps: 14 });
   await page.waitForTimeout(120);
   await page.mouse.up();
   await expectSheetHeight(page, "man");
@@ -179,15 +201,13 @@ export const SIDEWAYS_BUG =
   "W-000030 (#329): held sideways the new shell leaves the field a strip under the playback control and the sheet's peek, too short to work on";
 
 /**
- * Zooms the field in or out the way a pinch does. The new shell has no zoom
- * buttons on a phone. A wheel with Control held is what a trackpad's pinch
- * sends, and the field reads it as a pinch.
+ * Zooms the field in or out by two steps of its zoom shortcut, Control and
+ * = or -. The new shell has no zoom buttons on a phone, and mobile WebKit
+ * has no mouse wheel to pinch with.
  */
-export async function pinchZoom(page: Page, way: "in" | "out"): Promise<void> {
-  const box = await page.locator("svg.field-diagram").first().boundingBox();
-  if (!box) throw new Error("The field is not on screen.");
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.keyboard.down("Control");
-  await page.mouse.wheel(0, way === "in" ? -300 : 150);
-  await page.keyboard.up("Control");
+export async function zoomField(page: Page, way: "in" | "out"): Promise<void> {
+  await expect(page.locator("svg.field-diagram").first()).toBeVisible();
+  for (let step = 0; step < 2; step += 1) {
+    await page.keyboard.press(way === "in" ? "Control+Equal" : "Control+Minus");
+  }
 }

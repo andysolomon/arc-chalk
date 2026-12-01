@@ -8,7 +8,7 @@ import {
   openPhoneSettings,
   phonePlaybooks,
   phoneSheet,
-  pinchZoom,
+  zoomField,
   sheetSettled,
   sheetToRows,
   SIDEWAYS_BUG,
@@ -313,8 +313,8 @@ async function expectRowsReachable(page: Page): Promise<void> {
 /**
  * The new shell's screens on a phone (#280, W-000018): its bar, drawer,
  * More, Share sheet, one sheet at "All 11" and at a man's rows, the tool
- * row's browsers, the Arrange menu, the Text panel, the field zoomed in by
- * a pinch, the Playbooks page and Settings. Today's header menus and its
+ * row's browsers, the Arrange menu, the Text panel, the field zoomed in with
+ * its shortcut, the Playbooks page and Settings. Today's header menus and its
  * Versions menu have no phone home in the new shell; More and the drawer
  * hold what they did.
  */
@@ -443,8 +443,8 @@ const NEXT_SCREENS: readonly Screen[] = [
       const before = await page
         .locator("svg.field-diagram")
         .getAttribute("viewBox");
-      await pinchZoom(page, "in");
-      await pinchZoom(page, "in");
+      await zoomField(page, "in");
+      await zoomField(page, "in");
       await expect(page.locator("svg.field-diagram")).not.toHaveAttribute(
         "viewBox",
         before!,

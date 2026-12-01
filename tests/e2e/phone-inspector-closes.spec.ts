@@ -126,7 +126,9 @@ async function picksInNewShell(page: Page, shot: string) {
 
   // Going somewhere in the sheet is not picking an option: the way back
   // keeps it up, and the field's own button puts it away.
-  await sheetToRows(page);
+  // His chip opens his rows; a tap on the field would pick his route.
+  await sheet.getByRole("button", { name: /^Q, / }).tap();
+  await expectSheetHeight(page, "man");
   await sheet.getByRole("button", { name: "All 11" }).tap();
   await expectSheetHeight(page, "all");
   await sheet.getByRole("button", { name: "Show the field" }).tap();
