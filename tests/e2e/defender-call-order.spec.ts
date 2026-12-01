@@ -74,7 +74,15 @@ async function expectFoldSummary(
   const said =
     shellUnderTest === "old"
       ? otherAssignments(page).locator(".disclosure-summary")
-      : page.locator(".kit-add-row-summary");
+      : manPanel(page)
+          .locator(".kit-add-row")
+          .filter({
+            has: page.getByRole("button", {
+              name: "Other assignments",
+              exact: true,
+            }),
+          })
+          .locator(".kit-add-row-summary");
   await expect(said, role).toHaveText(summary);
 }
 
@@ -232,7 +240,9 @@ test("keeps every other call his to be given, under Other assignments", async ({
   await expect(sent).toHaveAttribute("aria-pressed", "true");
   // His line's row names the call drawn. The new shell names its kind,
   // Blitz, before it.
-  await expect(await hisAssignments(page)).toContainText("D gap");
+  const row = await hisAssignments(page);
+  await expect(row).toContainText("D gap");
+  if (shellUnderTest === "next") await expect(row).toContainText("Blitz");
 
   // Folded again, the heading says the call he is running from it.
   await otherAssignmentsToggle(page).click();

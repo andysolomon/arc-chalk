@@ -58,7 +58,7 @@
 }
 .next-tab-open:focus-visible,
 .next-tab-close:focus-visible,
-.next-zoom:focus-visible,
+.next-retry:focus-visible,
 .next-zoom[data-focus-visible],
 .next-share[data-focus-visible],
 .next-avatar[data-focus-visible],
@@ -153,11 +153,17 @@
   height: 11px;
   color: var(--color-muted);
 }
-.next-zoom:hover,
 .next-zoom[data-hovered],
 .next-zoom[data-pressed],
 .next-zoom[aria-expanded="true"] {
   background: var(--color-well);
+}
+/* Retry is a plain button, so that its title reaches the page. A finger's
+   tap leaves no hover behind. */
+@media (hover: hover) {
+  .next-retry:hover {
+    background: var(--color-well);
+  }
 }
 .next-zoom[aria-expanded="true"] {
   border-color: var(--color-edge);

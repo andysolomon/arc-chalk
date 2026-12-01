@@ -113,7 +113,7 @@ export function RetrySave({
   return (
     <button
       aria-label={localSaveMessage(local)}
-      className="next-zoom"
+      className="next-zoom next-retry"
       onClick={() => {
         void runtime.editorStore.retryLocalSave().catch(() => undefined);
       }}
