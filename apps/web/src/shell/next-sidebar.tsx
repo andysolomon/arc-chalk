@@ -161,6 +161,9 @@ export function NextSidebar({ parts }: { parts: SidebarParts }) {
       <div className="next-sidebar-body">
         {page === "Play" ? (
           <>
+            {/* No board draws a Play type row. Today's header pill has
+                nowhere to go in the tab bar, so it heads the Play page as
+                a row of its own (W-000030). */}
             <Group title="This play">{row(parts.playType)}</Group>
             <Group title="Variations">{row(parts.library)}</Group>
             <Group title="On the field">{parts.onField.map(row)}</Group>

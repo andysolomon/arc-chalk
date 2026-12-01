@@ -384,7 +384,7 @@ export function PhoneSheet({
                   <div
                     aria-label="Unit calls"
                     className="next-sheet-calls"
-                    role="group"
+                    role="listitem"
                   >
                     {parts.unitCalls.map((call) => (
                       <button

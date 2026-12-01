@@ -8006,6 +8006,10 @@ export function ChalkApp({
         ? "out"
         : "fit",
     labelsTooSmall,
+    selectionCount: selection.length,
+    playerSelected: selection.length === 1 && selection[0]!.kind === "player",
+    drawing: interaction.drawing !== undefined,
+    animating: showAnimation,
   });
   const statusHint = picking
     ? COVER_PICK_HINT

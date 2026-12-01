@@ -119,6 +119,9 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-field);
+  /* The card hands a press past the field's box to the field, so the
+     browser must not take a drag that starts there as a page pan. */
+  touch-action: none;
 }
 :root[data-theme="dark"]:not([data-field="paper"])
   .next-phone
@@ -133,9 +136,11 @@
   right: 10px;
   bottom: max(10px, calc(50cqh - min(31cqw, 50cqh) - 90px));
 }
-/* Under 700 px high (and held sideways) the field fills its card, with no
-   grass under it for the map, which would stand over the men. */
-@media (max-height: 699px) {
+/* A card too short to leave grass under the fitted field for the map, as
+   on a short phone or one held sideways, hides it: it would stand over the
+   men. The card is a size container, so this reads the card, not the
+   window that Safari's bars shrink. */
+@container (max-height: 420px) {
   .next-phone .field-wrap > .minimap {
     display: none;
   }

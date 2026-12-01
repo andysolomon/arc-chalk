@@ -6,7 +6,9 @@
  */
 
 :root[data-season="thanksgiving"],
-[data-theme="dark"][data-season="thanksgiving"] {
+[data-theme="dark"][data-season="thanksgiving"],
+/* The kit's popovers copy data-theme onto themselves, not data-season. */
+[data-season="thanksgiving"] [data-theme="dark"] {
   --color-desk: #0d0a07;
   --color-chrome: #14100c;
   --color-chrome-alt: #110d0a;
@@ -27,7 +29,8 @@
   --color-accent-ring: rgba(240, 163, 92, 0.5);
 }
 
-[data-theme="light"][data-season="thanksgiving"] {
+[data-theme="light"][data-season="thanksgiving"],
+[data-season="thanksgiving"] [data-theme="light"] {
   --color-desk: #e6dccb;
   --color-chrome: #faf6ee;
   --color-chrome-alt: #f5efe4;
