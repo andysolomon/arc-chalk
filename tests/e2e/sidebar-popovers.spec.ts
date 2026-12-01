@@ -31,9 +31,9 @@ const popover = (page: Page) =>
     : page.locator(".next-sidebar-row-wrap .sidebar-popover");
 
 /**
- * The rows that open a popover. W-000030 (#329): the new shell's Show on
- * field is no popover, its eye toggles stand on the sidebar's Field page,
- * so the new shell checks the other three.
+ * The rows that open a popover. The new shell's Show on field is no
+ * popover: its eye toggles stand on the sidebar's Field page (board 05), so
+ * the new shell checks the other three.
  */
 const ROWS = [
   { id: "ball", title: "Ball on" },

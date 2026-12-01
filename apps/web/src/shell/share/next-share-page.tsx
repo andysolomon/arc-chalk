@@ -28,6 +28,7 @@ import {
   Speeds,
 } from "./share-timeline";
 import "../kit/tokens.css";
+import "../kit/season.css";
 import "../kit/controls.css";
 import "./share-page.css";
 

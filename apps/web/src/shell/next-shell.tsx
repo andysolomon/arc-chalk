@@ -23,6 +23,7 @@ import { PlaybooksPage } from "./playbooks/playbooks-page";
 import { GamePlansPage } from "./game-plans/game-plans-page";
 import { NextSettings } from "./settings/next-settings";
 import "./kit/tokens.css";
+import "./kit/season.css";
 import "./kit/controls.css";
 import "./next-editor.css";
 import "./inspector/inspector.css";

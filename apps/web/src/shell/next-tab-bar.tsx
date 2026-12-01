@@ -126,13 +126,19 @@ export function RetrySave({
 }
 
 /** The open Play's name, typed into its tab after a double click. */
-function TabNameInput({ rename }: { rename: TabBarParts["rename"] }) {
+export function TabNameInput({
+  rename,
+  className = "next-tab-input",
+}: {
+  rename: TabBarParts["rename"];
+  className?: string;
+}) {
   const focus = useFocusWhenAsked("play-name", { id: "tab", select: true });
   return (
     <input
       ref={focus}
       aria-label="Play name"
-      className="next-tab-input"
+      className={className}
       onBlur={rename.commit}
       onChange={(event) => rename.set(event.target.value)}
       onKeyDown={(event) => {
