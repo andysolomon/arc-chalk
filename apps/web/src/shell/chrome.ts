@@ -98,6 +98,8 @@ export interface PaletteParts {
 
 export interface SidebarParts {
   readonly playbookName: string;
+  /** What the Play is filed as: its unit, and the type inside it. */
+  readonly playType: SidebarRowSpec;
   /** Formation, Ball on and the shadow: what is on the field. */
   readonly onField: readonly SidebarRowSpec[];
   /** The Library row: this Play's versions and the Playbook's Plays. */
@@ -246,6 +248,23 @@ export interface PhoneSheetParts {
   readonly body?: ReactNode;
   /** Puts the pick down and goes back to "All 11". */
   readonly onBack: () => void;
+  /**
+   * A defense's unit calls (ADR 0075): Front, Coverage and the rest, at the
+   * head of "All 11". A row opens the calls of its kind.
+   */
+  readonly unitCalls?: readonly PhoneUnitCall[];
+}
+
+/** One of a defense's unit calls in the phone's sheet. */
+export interface PhoneUnitCall {
+  /** The kind of call, such as "coverage". */
+  readonly id: string;
+  readonly label: string;
+  /** The call on the field, or what the row says while there is none. */
+  readonly value: string;
+  readonly title: string;
+  readonly disabled: boolean;
+  readonly onOpen: () => void;
 }
 
 /** Playback on an iPhone's field (board 11): play, the clock, the speed and the phase. */

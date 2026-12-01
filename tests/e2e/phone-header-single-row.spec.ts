@@ -9,7 +9,8 @@ import {
   shellUnderTest,
   test,
 } from "./fixtures";
-import { phoneBar, phonePlaybooks } from "./next-phone";
+import { renamePlay } from "./next-inspector";
+import { openPhoneDrawer, phoneBar, phonePlaybooks } from "./next-phone";
 
 const VIEWPORTS = [
   { width: 360, height: 800 },
@@ -93,12 +94,10 @@ test("keeps one row through portrait, destinations and rotation", async ({
 /**
  * The new shell's phone bar (#280, W-000018) at the same four sizes: one
  * row a finger tall, every control on the glass and on the row's middle.
- * Undo and Redo sit on the row. Off the editor the narrow tab bar takes
- * its place, and a press on the Play's card goes back.
- *
- * W-000030 (#329): the new shell has no field to rename the open Play on a
- * phone and no Play type control, so this does not rename or type the
- * Play.
+ * A tap on the Play's name renames it in place, and Undo and Redo on the
+ * row take the rename back and forth. The drawer's Play type row opens
+ * the Play's classification. Off the editor the narrow tab bar takes its
+ * place, and a press on the Play's card goes back.
  */
 async function oneRowInNewShell(page: Page, info: TestInfo) {
   for (const viewport of VIEWPORTS) {
@@ -130,9 +129,26 @@ async function oneRowInNewShell(page: Page, info: TestInfo) {
       }
     };
     await check();
-    const name = (
-      await bar.getByRole("heading", { level: 1 }).innerText()
-    ).trim();
+    const title = bar.getByRole("heading", { level: 1 });
+    const original = (await title.innerText()).trim();
+    const name = `A long play name stays on the row at ${viewport.width}`;
+    await renamePlay(page, name);
+    await check();
+    const undoName = bar.locator('[data-command="undo"]');
+    await undoName.tap();
+    await expect(title).toHaveText(original);
+    await bar.locator('[data-command="redo"]').tap();
+    await expect(title).toHaveText(name);
+    await check();
+
+    const drawer = await openPhoneDrawer(page);
+    await drawer.locator('[data-row="play-type"] > button').tap();
+    await expect(
+      drawer.getByRole("group", { name: "Play classification" }),
+    ).toBeVisible();
+    await drawer.getByRole("button", { name: "Close the sidebar" }).tap();
+    await expect(drawer).toBeHidden();
+
     const lines = page.locator("[data-scene-path]");
     const drawn = await lines.count();
     await page

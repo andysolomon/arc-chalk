@@ -357,7 +357,11 @@ import {
   PresetPicker,
 } from "./inspector-sections";
 import type { PresetChoice } from "./preset-choices";
-import { editorStatusHint, SMALL_LABEL_PX } from "./editor-status-hint";
+import {
+  editorStatusHint,
+  fieldCameraNote,
+  SMALL_LABEL_PX,
+} from "./editor-status-hint";
 import {
   drawChoicesFor,
   drawKindForKey,
@@ -384,6 +388,7 @@ import { swallowRestOfPress, useDismissOnPressOutside } from "./page-press";
 import { PlaySidebar, SidebarIcon, type SidebarRowSpec } from "./play-sidebar";
 import { rosterFor, type Roster, type RosterRow } from "./assignments-roster";
 import {
+  ClassificationPanel,
   PlayClassificationControl,
   type AddPlayTypeOutcome,
 } from "./play-classification-control";
@@ -7003,17 +7008,40 @@ export function ChalkApp({
     await playbook.refresh();
     return { ok: true, playType: result.playType };
   };
+  const applyClassification = (
+    build: (document: PlayDocument) => PlayCommand | undefined,
+  ) => {
+    void editorStore
+      .applyEdit(build)
+      .then(() => playbook.refresh())
+      .catch(() => undefined);
+  };
+  /** The new shell's Play type row in the sidebar, which opens today's panel. */
+  const playTypeRow: SidebarRowSpec = {
+    id: "play-type",
+    icon: <UnitLetter size={16} unit={editor.document.unit} />,
+    label: "Play type",
+    value: formatClassification(editor.document),
+    title: `${unitName(editor.document.unit)} play — the type it is filed under`,
+    data: { unit: editor.document.unit },
+    detail: (
+      <ClassificationPanel
+        concepts={playbook.snapshot.concepts}
+        formations={allFormations}
+        onAddPlayType={addPlayType}
+        onApply={applyClassification}
+        onDismiss={() => setSidebarPopover(null)}
+        play={editor.document}
+        playbook={playbook.snapshot.playbook}
+      />
+    ),
+  };
   const classification = (
     <PlayClassificationControl
       concepts={playbook.snapshot.concepts}
       formations={allFormations}
       onAddPlayType={addPlayType}
-      onApply={(build) => {
-        void editorStore
-          .applyEdit(build)
-          .then(() => playbook.refresh())
-          .catch(() => undefined);
-      }}
+      onApply={applyClassification}
       onDismiss={() => setOpenMenu(null)}
       onToggle={() => toggleMenu("classify")}
       open={openMenu === "classify"}
@@ -7945,6 +7973,13 @@ export function ChalkApp({
       ))}
     </div>
   );
+  const labelsTooSmall =
+    labelDensity * (fieldWidthPx / camera.width) < SMALL_LABEL_PX;
+  const cameraNote = fieldCameraNote({
+    tool: activeTool,
+    atFit: isAtFit(camera, EDITOR_FRAME),
+    labelsTooSmall,
+  });
   const statusHint = picking
     ? COVER_PICK_HINT
     : editorStatusHint({
@@ -7965,8 +8000,7 @@ export function ChalkApp({
               mode: interaction.drawing.mode,
             }
           : undefined,
-        labelsTooSmall:
-          labelDensity * (fieldWidthPx / camera.width) < SMALL_LABEL_PX,
+        labelsTooSmall,
         animating: showAnimation,
         firstUse:
           playbook.snapshot.members.length === 0 &&
@@ -8068,6 +8102,7 @@ export function ChalkApp({
           initialTourId={demoTourId}
           onOpenInEditor={openDemoInEditor}
           onTourChange={(next) => setDemoPlayName(next.playName)}
+          titled={Boolean(nextChrome)}
         />
         <div className="statusbar">
           <span>{statusHint}</span>
@@ -8788,6 +8823,7 @@ export function ChalkApp({
         draw={nextChrome.sidebar}
         parts={{
           playbookName: playbook.snapshot.playbook.name,
+          playType: playTypeRow,
           onField: [formationRow, shadowRow, ballRow],
           library: sidebarFoldRows.find(({ id }) => id === "library")!,
           layers: fieldLayers,
@@ -9373,6 +9409,18 @@ export function ChalkApp({
       ? { selectedId: selectedThing.row.player.id }
       : {}),
     onSelectPlayer: selectRosterPlayer,
+    ...(editor.document.unit === "defense" && unitCallRows.length > 0
+      ? {
+          unitCalls: unitCallRows.map((row) => ({
+            id: row.group,
+            label: row.label,
+            value: row.current ?? row.empty,
+            title: row.title,
+            disabled: row.disabled ?? false,
+            onOpen: () => openPresets(row.group),
+          })),
+        }
+      : {}),
     ...(selectedThing
       ? {
           picked:
@@ -9534,18 +9582,48 @@ export function ChalkApp({
                       "him"}
                   </span>
                 </div>
-              ) : nextField && formationStatus ? (
+              ) : nextField && (formationStatus || lineStatus) ? (
                 // The new shell's line chip (board 02): the set on the
                 // field and the count on the line, in the field's corner.
+                // With a man picked the set's name gives way, and the count
+                // stays.
                 <div
                   className="next-line-chip"
                   data-illegal={lineCount?.legal === false ? "true" : undefined}
                   data-unit={editor.document.unit}
                 >
                   <span aria-hidden="true" className="next-line-chip-dot" />
-                  <span data-formation-status>{formationStatus}</span>
-                  {lineStatus ? <span>· {lineStatus}</span> : null}
+                  {formationStatus ? (
+                    <span data-formation-status>{formationStatus}</span>
+                  ) : null}
+                  {lineStatus ? (
+                    <>
+                      {formationStatus ? (
+                        <span aria-hidden="true">·</span>
+                      ) : null}
+                      <span
+                        data-line-status={
+                          lineCount?.legal ? "legal" : "illegal"
+                        }
+                        title={[
+                          "Men on the line of scrimmage and in the backfield — no more than four backs, and only the end man on the line can catch a pass",
+                          ...(lineCount
+                            ? lineFaultWords(lineCount, editor.document.players)
+                            : []),
+                        ].join("\n")}
+                      >
+                        {lineStatus}
+                      </span>
+                    </>
+                  ) : null}
                 </div>
+              ) : null}
+              {nextField && !phoneWorkspace && cameraNote ? (
+                // The new shell has no status bar; the camera's notes sit
+                // under the line chip.
+                <p className="next-field-note" role="status">
+                  {cameraNote}
+                </p>
               ) : null}
               <ScopeBar
                 badge={playbook.scopeBadge}
@@ -10247,9 +10325,15 @@ function DemoMode({
   initialTourId = "tools",
   onOpenInEditor,
   onTourChange,
+  titled = false,
 }: {
   /** The tour Help asked for; the panel's own tabs take over from there. */
   initialTourId?: DemoTour["id"];
+  /**
+   * The new shell's tab bar names no tour, so the tour names itself over
+   * its field, as today's header does beside the views.
+   */
+  titled?: boolean;
   onOpenInEditor: (tour: DemoTour) => void;
   onTourChange: (tour: DemoTour) => void;
 }) {
@@ -10333,6 +10417,12 @@ function DemoMode({
         })}
       </nav>
       <div className="demo-stage">
+        {titled ? (
+          <h2 className="demo-heading">
+            <span>{DEMO_HEADER_TITLE}</span>
+            <span className="demo-heading-play">{tour.playName}</span>
+          </h2>
+        ) : null}
         <div className="demo-canvas">
           <FieldDiagram
             overlay={

@@ -70,6 +70,34 @@
   white-space: nowrap;
 }
 /* Saved is a check; the other states keep their words. */
+.next-phone-title-button {
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-phone-title-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
 .next-phone-name .kit-save[data-status="saved"] .kit-save-words {
   display: none;
 }
@@ -529,6 +557,17 @@
 .next-sheet-row-role {
   color: var(--color-muted);
   font-size: var(--dim-small);
+}
+/* A unit call: its kind at the left, as wide as a man's mark, then the call. */
+.next-sheet-call .next-sheet-row-role {
+  width: 72px;
+  flex: none;
+}
+.next-sheet-call .next-sheet-row-job {
+  color: var(--color-ink);
+}
+.next-sheet-call:disabled {
+  opacity: 0.5;
 }
 .next-sheet-row-go {
   display: grid;

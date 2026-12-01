@@ -161,6 +161,7 @@ export function NextSidebar({ parts }: { parts: SidebarParts }) {
       <div className="next-sidebar-body">
         {page === "Play" ? (
           <>
+            <Group title="This play">{row(parts.playType)}</Group>
             <Group title="Variations">{row(parts.library)}</Group>
             <Group title="On the field">{parts.onField.map(row)}</Group>
           </>

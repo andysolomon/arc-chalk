@@ -86,3 +86,20 @@ export function editorStatusHint(input: EditorStatusHintInput): string {
     ? `labels are small — zoom in to read them   ·   ${hint}`
     : hint;
 }
+
+/**
+ * What the new shell says about the camera, under its line chip: it has
+ * no status bar, so it keeps only the notes a Coach needs to read the
+ * field. Labels too small to read, and a field zoomed past fit, which a
+ * drag across the grass moves. Nothing at fit with labels readable.
+ */
+export function fieldCameraNote(input: {
+  readonly tool: StatusHintTool;
+  readonly atFit: boolean;
+  readonly labelsTooSmall: boolean;
+}): string | undefined {
+  if (input.labelsTooSmall) return "labels are small — zoom in to read them";
+  if (!input.atFit && input.tool === "select")
+    return "drag the grass to move the view";
+  return undefined;
+}

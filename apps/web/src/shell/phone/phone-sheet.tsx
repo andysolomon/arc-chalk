@@ -380,6 +380,33 @@ export function PhoneSheet({
                 data-sheet-list=""
                 role="list"
               >
+                {parts.unitCalls?.length ? (
+                  <div
+                    aria-label="Unit calls"
+                    className="next-sheet-calls"
+                    role="group"
+                  >
+                    {parts.unitCalls.map((call) => (
+                      <button
+                        className="next-sheet-row next-sheet-call"
+                        data-unit-call={call.id}
+                        disabled={call.disabled}
+                        key={call.id}
+                        onClick={call.onOpen}
+                        title={call.title}
+                        type="button"
+                      >
+                        <span className="next-sheet-row-role">
+                          {call.label}
+                        </span>
+                        <span className="next-sheet-row-job">{call.value}</span>
+                        <span aria-hidden="true" className="next-sheet-row-go">
+                          <Icon name="back" />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 {parts.rows.map((row) => (
                   <div key={row.id} role="listitem">
                     <button
