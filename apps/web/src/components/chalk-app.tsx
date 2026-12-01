@@ -6560,11 +6560,10 @@ export function ChalkApp({
         spacePannedRef.current = false;
         return;
       }
-      if (event.key === "Enter" && (!activating || drawingRef.current)) {
-        // Enter ends the route being drawn. Mid-route it belongs to the
-        // field even when a tool button still holds focus — pressing the
-        // field does not move focus, so that button would otherwise keep a
-        // key the Coach is plainly aiming at the route.
+      if (event.key === "Enter" && !activating) {
+        // Enter ends the route being drawn. Mid-route on the editor the
+        // capture handler above takes it first, even from a focused button,
+        // so Enter in a dialog or a menu goes to its control.
         event.preventDefault();
         dispatchFieldRef.current({ type: "finish-drawing" });
         return;

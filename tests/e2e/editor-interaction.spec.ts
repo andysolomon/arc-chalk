@@ -340,6 +340,7 @@ test("leaves a half-drawn route alone when Enter is pressed in Present", async (
   await page.keyboard.press("Escape");
   await expect(present).toBeHidden();
   await expect(page.locator("[data-scene-path]")).toHaveCount(6);
+  await expect(page.locator("[data-drawing-preview]")).toHaveCount(1);
   await page
     .locator(".field-wrap")
     .screenshot({ path: testInfo.outputPath("route-still-in-hand.png") });
