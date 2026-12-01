@@ -1,5 +1,5 @@
 import { type Locator, type Page, type TestInfo } from "@playwright/test";
-import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { expect, openSeededEditor, test } from "./fixtures";
 import {
   inShell,
   inspector,
@@ -140,17 +140,15 @@ const schemeNote = (page: Page) => page.locator("[data-coverage-scheme]");
 
 /**
  * Checks the scheme the Covers row names for the selected defender, and
- * what it says he does in it. Only today's shell says it: the new shell's
- * "Picking his man" row has the list and Pick on field and no note, so
- * the check is left out there. The men's spots still show the scheme.
- * W-000030 (#329): the Covers row does not name the scheme.
+ * what it says he does in it. The new shell says it under his folded
+ * "Picking his man" row, so that row is opened first.
  */
 async function expectScheme(
   page: Page,
   name: string,
   says?: string,
 ): Promise<void> {
-  if (shellUnderTest === "next") return;
+  await openNextFold(inspector(page), "Picking his man");
   await expect(schemeNote(page)).toHaveAttribute("data-coverage-scheme", name);
   if (says !== undefined) await expect(schemeNote(page)).toContainText(says);
 }
@@ -278,15 +276,11 @@ test("gives a defender the man the Coach picks, on the field or from the list, a
   const safety = man(page, "$", "defense");
   const safetyWas = await spotOf(safety);
   await select(page, safety);
-  // The new shell keeps the list under his "Picking his man" row. Its
-  // Best match does not say whom it gives him. W-000030 (#329): Best
-  // match does not name the receiver.
+  // The new shell keeps the list under his "Picking his man" row.
   await openNextFold(inspector(page), "Picking his man");
   const covers = page.getByRole("combobox", { name: "Covers" });
   await expect(covers.locator("option:checked")).toHaveText(
-    shellUnderTest === "old"
-      ? "Best match — Y — tight end right"
-      : "Best match",
+    "Best match — Y — tight end right",
   );
 
   // Picked on the field, the way Arc Play Flag targets a man.

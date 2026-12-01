@@ -186,39 +186,15 @@ test("opens the original field-first editor shell and its modes", async ({
     page.getByRole("navigation", { name: "Drawing tools" }),
   ).toBeVisible();
 
-  if (shellUnderTest === "next") {
-    // W-000030 (#329): the new shell's save state carries no save
-    // duration, so the 50 ms budget is not checked here. The rename is
-    // still saved and still there after a reload.
-    await renamePlay(page, "Warm-up save");
-    await expect(savedOnDevice(page)).toBeVisible();
-    await renamePlay(page, "Mesh — Alert");
-    await expect(
-      page.getByRole("img", { name: "Mesh — Alert football play" }),
-    ).toBeVisible();
-    await expect(savedOnDevice(page)).toBeVisible();
-    await page.reload();
-    await expect(
-      page.getByRole("img", { name: "Mesh — Alert football play" }),
-    ).toBeVisible();
-    await expectPlayName(page, "Mesh — Alert");
-    return;
-  }
-
-  const playName = page.getByRole("textbox", { name: "Play name" });
-  const localSave = page.getByRole("button", {
-    name: "Saved on this device",
-  });
+  const localSave = savedOnDevice(page);
 
   // The first save of a session also pays for module evaluation and opening
   // IndexedDB. The budget describes ongoing editing, so warm up first and
   // measure the save after that.
-  await playName.fill("Warm-up save");
-  await playName.press("Enter");
+  await renamePlay(page, "Warm-up save");
   await expect(localSave).toBeVisible();
 
-  await playName.fill("Mesh — Alert");
-  await playName.press("Enter");
+  await renamePlay(page, "Mesh — Alert");
   // The renamed Play paints when its commit starts, so waiting for it and then
   // for Saved reads this save's acknowledgement rather than the warm-up's.
   await expect(
@@ -238,9 +214,7 @@ test("opens the original field-first editor shell and its modes", async ({
   expect(durationMs).toBeLessThan(acknowledgementCeilingMs);
 
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Mesh — Alert",
-  );
+  await expectPlayName(page, "Mesh — Alert");
   await expect(
     page.getByRole("img", { name: "Mesh — Alert football play" }),
   ).toBeVisible();

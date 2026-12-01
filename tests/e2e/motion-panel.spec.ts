@@ -339,11 +339,14 @@ test("a line clicked on the field opens its panel, and the alternate's help has 
   ).toHaveCount(0);
 
   if (shellUnderTest === "next") {
-    // W-000030 (#329): the new shell's man panel has no help for
-    // alternates. Its Alternate route row sits below Quick routes, as
-    // board 03 draws it, and adds an alternate from inside the row.
+    // The new shell's Alternate route row sits below Quick routes, as
+    // board 03 draws it. Opened, it says what an alternate and a choice
+    // are, and adds an alternate from inside the row.
     await pickZ(page);
     await openFold(panel, "Alternate route");
+    await expect(
+      panel.getByText(/^An alternate starts over at his stance/),
+    ).toBeVisible();
     await panel.getByRole("button", { name: "Add alternate route" }).click();
     await expect(linePanel(page)).toHaveAccessibleName("Z · Alternate 1 panel");
     await pickZ(page);

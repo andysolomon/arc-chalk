@@ -377,6 +377,12 @@
 }
 
 /* Colour swatches: the one in use carries a ring in the ink colour. */
+/* A control's name over it, such as Fill and Color in Appearance. */
+.next-field-label {
+  margin-bottom: -4px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
 .next-swatches {
   display: flex;
   flex-wrap: wrap;
@@ -418,6 +424,9 @@
 .next-line-open {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   height: var(--dim-ctl);
   margin: 0;
   padding: 0 var(--kit-inset);
@@ -432,6 +441,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: default;
+}
+.next-line-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The call a line was drawn as, such as "D gap", after its kind. */
+.next-line-call {
+  margin-left: auto;
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
 }
 .next-line-open[data-hovered] {
   background: var(--color-well-hover);

@@ -1,11 +1,6 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 
-import {
-  inShellUnderTest,
-  savedOnDevice,
-  shellUnderTest,
-  startNewPlay,
-} from "./fixtures";
+import { inShellUnderTest, savedOnDevice, startNewPlay } from "./fixtures";
 import { expectPlayName, renamePlay } from "./next-inspector";
 
 /**
@@ -204,12 +199,9 @@ test("asks before the tab is left while a save is failing, and says why in a coa
     name: "Local save failed — retry",
   });
   await expect(status).toBeVisible();
-  // W-000030 (#329): the new shell's Retry has no title that says why.
-  if (shellUnderTest === "old") {
-    await expect(status).toHaveAttribute("title", /only on this screen/);
-    await expect(status).toHaveAttribute("title", /stay on the page/);
-    await expect(status).not.toHaveAttribute("title", /"path"/);
-  }
+  await expect(status).toHaveAttribute("title", /only on this screen/);
+  await expect(status).toHaveAttribute("title", /stay on the page/);
+  await expect(status).not.toHaveAttribute("title", /"path"/);
   expect(await leavingIsQuestioned(page)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("save-failing.png") });
 

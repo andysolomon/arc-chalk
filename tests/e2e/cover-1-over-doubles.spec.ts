@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
-import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
-import { manPanel, quickCallButton } from "./next-inspector";
+import { expect, openSeededEditor, test } from "./fixtures";
+import { manPanel, openNextFold, quickCallButton } from "./next-inspector";
 
 /**
  * Cover 1 over a two-by-two set (#196, ADR 0060): 4-3 Cover 3's men put in
@@ -65,14 +65,13 @@ test("matches each man in Cover 1 to the receiver on his side of the ball over G
   ]) {
     await giveMan(page, man);
   }
-  // Only today's shell names the scheme beside the Covers list. W-000030
-  // (#329): the Covers row does not name the scheme.
-  if (shellUnderTest === "old") {
-    await expect(page.locator("[data-coverage-scheme]")).toHaveAttribute(
-      "data-coverage-scheme",
-      "Cover 1",
-    );
-  }
+  // The Covers row names the scheme. The new shell says it under his
+  // folded "Picking his man" row.
+  await openNextFold(manPanel(page), "Picking his man");
+  await expect(page.locator("[data-coverage-scheme]")).toHaveAttribute(
+    "data-coverage-scheme",
+    "Cover 1",
+  );
 
   // A new set, and the whole defense in man is matched against it at once.
   await page.keyboard.press("Control+Shift+f");

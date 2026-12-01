@@ -1,4 +1,4 @@
-import { localSaveMessage } from "@chalk/editor";
+import { localSaveDetail, localSaveMessage } from "@chalk/editor";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import { Button } from "react-aria-components";
@@ -47,6 +47,7 @@ export function SaveState({
   sync: Atom.Atom<HeardSync | undefined>;
   connectivity: Atom.Atom<Connectivity>;
 }) {
+  const local = useAtomValue(atoms.localSave);
   const status = useSaveStatus(atoms, sync, connectivity);
   if (!status) return null;
   const mark = MARKS[status];
@@ -54,6 +55,12 @@ export function SaveState({
     <span
       aria-label={saveWords(status)}
       className="kit-save"
+      data-save-duration-ms={
+        local && "durationMs" in local ? local.durationMs : undefined
+      }
+      data-save-within-budget={
+        local?.phase === "saved" ? local.withinBudget : undefined
+      }
       data-status={status}
       role="status"
     >
@@ -104,15 +111,17 @@ export function RetrySave({
   const local = useAtomValue(atoms.localSave);
   if (local?.phase !== "error") return null;
   return (
-    <Button
+    <button
       aria-label={localSaveMessage(local)}
-      className="next-zoom"
-      onPress={() => {
+      className="next-zoom next-retry"
+      onClick={() => {
         void runtime.editorStore.retryLocalSave().catch(() => undefined);
       }}
+      title={localSaveDetail(local)}
+      type="button"
     >
       Retry
-    </Button>
+    </button>
   );
 }
 

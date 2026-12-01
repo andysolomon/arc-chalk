@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { expect, openSeededEditor, test } from "./fixtures";
 import {
   meshFromGunTripsRight as meshPlay,
   openNextFold,
@@ -24,10 +24,6 @@ async function meshFromGunTripsRight(page: Page): Promise<void> {
 }
 
 test("lights the hovered line on the field", async ({ page }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): a line's row in the man's panel does not light the line on the field",
-  );
   test.setTimeout(60_000);
   await meshFromGunTripsRight(page);
   await inspector(page).getByRole("button", { name: "H: DIG — Slot" }).click();
