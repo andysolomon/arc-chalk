@@ -42,8 +42,8 @@ test("Settings groups its tabs and picks Page and Type from labeled choices", as
     await expect(settings.getByText("General", { exact: true })).toBeVisible();
   } else {
     // The new shell lists its pages in board 09's order, each tab named by
-    // its page. W-000030 (#329): it does not head them "This play" and
-    // "General", so that split is not checked here.
+    // its page. That order sets Playbook and History between the Play's own
+    // pages, so the board heads no "This play" and "General" groups.
     const names = await tabs.evaluateAll((nodes) =>
       nodes.map((node) => node.getAttribute("aria-label")),
     );

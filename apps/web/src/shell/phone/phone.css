@@ -126,8 +126,19 @@
   :is(.field-diagram, .minimap) {
   --paper: var(--color-field);
 }
+/* The map tucks into the grass under the fitted field's lower right, as
+   today's phone does, so it stays off the men while it shows: the field is
+   centred in the card at min(31cqw, 50cqh) either side of the middle. */
 .next-phone .field-wrap > .minimap {
-  display: none;
+  right: 10px;
+  bottom: max(10px, calc(50cqh - min(31cqw, 50cqh) - 90px));
+}
+/* Under 700 px high (and held sideways) the field fills its card, with no
+   grass under it for the map, which would stand over the men. */
+@media (max-height: 699px) {
+  .next-phone .field-wrap > .minimap {
+    display: none;
+  }
 }
 
 /* The tools, in a row above the home indicator, over the sheet's foot. */
@@ -345,7 +356,11 @@
   bottom: calc(var(--next-phone-bottom) + var(--next-phone-tray));
   left: 0;
   z-index: 8;
+  /* Clip, not hidden: a hidden box can still be scrolled, and WebKit
+     scrolled it after a drag down the sheet's list, which left the sheet
+     drawn near the top while it read peek. */
   overflow: hidden;
+  overflow: clip;
   pointer-events: none;
 }
 .next-sheet {

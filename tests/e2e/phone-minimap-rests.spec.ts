@@ -35,10 +35,6 @@ test.use({
 test("the map comes up as the view moves and rests away when it stops", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): the field's map on a phone; the new shell's phone.css hides it",
-  );
   await openSeededEditor(page);
   await expect(page.locator(".chalk-shell.phone-workspace")).toBeVisible();
 

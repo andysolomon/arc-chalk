@@ -1,0 +1,50 @@
+/*
+ * Thanksgiving week (ADR 0082) on the new shell's tokens. Today's shell
+ * warms its own tokens in styles/app.css; this does the same for the kit's,
+ * which scripts/build-kit-tokens.ts writes into tokens.css. The field keeps
+ * its everyday colours, so --color-field is left alone.
+ */
+
+:root[data-season="thanksgiving"],
+[data-theme="dark"][data-season="thanksgiving"] {
+  --color-desk: #0d0a07;
+  --color-chrome: #14100c;
+  --color-chrome-alt: #110d0a;
+  --color-well: #29221b;
+  --color-well-hover: #322a21;
+  --color-active: #3a3027;
+  --color-popover: #231d17;
+  --color-border: rgba(255, 245, 230, 0.08);
+  --color-border-strong: rgba(255, 245, 230, 0.14);
+  --color-edge: #8a7a66;
+  --color-ink: #f1e9dc;
+  --color-ink-soft: #c2b39e;
+  --color-muted: #ab9b85;
+  --color-faint: #716453;
+  --color-accent: #c2410c;
+  --color-accent-text: #f0a35c;
+  --color-accent-fill: rgba(240, 163, 92, 0.2);
+  --color-accent-ring: rgba(240, 163, 92, 0.5);
+}
+
+[data-theme="light"][data-season="thanksgiving"] {
+  --color-desk: #e6dccb;
+  --color-chrome: #faf6ee;
+  --color-chrome-alt: #f5efe4;
+  --color-well: #f1eadd;
+  --color-well-hover: #e9e0d0;
+  --color-active: #fffdf8;
+  --color-popover: #fffdf8;
+  --color-border: rgba(40, 24, 10, 0.1);
+  --color-border-strong: rgba(40, 24, 10, 0.16);
+  --color-edge: #8f7f68;
+  --color-ink: #1f1710;
+  --color-ink-soft: #4e4032;
+  --color-muted: #76664f;
+  --color-faint: #b5a68e;
+  /* Pumpkin as a ground keeps white text, like the blue it stands in for. */
+  --color-accent: #b4510e;
+  --color-accent-text: #8f3f0a;
+  --color-accent-fill: rgba(180, 81, 14, 0.1);
+  --color-accent-ring: rgba(180, 81, 14, 0.45);
+}

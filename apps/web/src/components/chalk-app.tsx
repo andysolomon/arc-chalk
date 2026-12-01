@@ -4003,6 +4003,21 @@ export function ChalkApp({
       ...(path.preset === undefined ? {} : { preset: path.preset }),
     }));
   };
+  /**
+   * The new shell's line panel redraws a block or a defender's line as one
+   * of the calls it can be, as today's line rows do from their Quick call
+   * list. A route has its own quick calls, and a motion has none.
+   */
+  const redrawCalls = (path: MovementPath, owner: Player) => {
+    const calls =
+      playerLines(owner).find(({ id }) => id === path.id)?.presets ?? [];
+    if (calls.length === 0) return undefined;
+    return {
+      heading: path.kind === "block" ? "Quick blocks" : "Quick assignments",
+      calls,
+      columns: 3 as const,
+    };
+  };
   /** Whom a defender in man covers, and whom he could (ADR 0060). */
   const playerCoverage = (player: Player): PlayerCoverage | undefined => {
     if (player.unit !== "defense") return undefined;
@@ -4652,7 +4667,7 @@ export function ChalkApp({
       coverReceiverCommand(document, defenderId, receiverId),
     );
   };
-  const onFieldPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
+  const onFieldPointerDown = (event: React.PointerEvent<Element>) => {
     // The hand holding a Pencil rests on the glass. While the tip is down,
     // everything else touching the screen is that hand.
     if (stylusRejects(stylusRef.current, event.pointerType)) return;
@@ -4674,7 +4689,10 @@ export function ChalkApp({
     // is what offers the dot, not a hover left behind.
     setHoveredPlayerId(undefined);
     try {
-      event.currentTarget.setPointerCapture(event.pointerId);
+      // The field takes the gesture, even one pressed on the card around it.
+      (fieldSvgRef.current ?? event.currentTarget).setPointerCapture(
+        event.pointerId,
+      );
     } catch {
       // Capture is best-effort; the gesture survives without it.
     }
@@ -7492,6 +7510,11 @@ export function ChalkApp({
   const selectedLineOwner = selectedPath
     ? editor.document.players.find(({ id }) => id === selectedPath.playerId)
     : undefined;
+  /** The new shell's Redraw calls for a picked block or defender's line. */
+  const redrawGroup =
+    nextPanels && selectedPath && selectedLineOwner
+      ? redrawCalls(selectedPath, selectedLineOwner)
+      : undefined;
   /** The spot he plays, for a man with no letter of his own (LT, C). */
   const selectedLineMark = selectedLineOwner
     ? roster.rows.find(({ player }) => player.id === selectedLineOwner.id)?.mark
@@ -9141,7 +9164,12 @@ export function ChalkApp({
                     ],
                 onApply: (key) => runLinePreset(selectedPath.id, key),
               }
-            : undefined
+            : redrawGroup
+              ? {
+                  groups: [redrawGroup],
+                  onApply: (key) => runLinePreset(selectedPath.id, key),
+                }
+              : undefined
         }
         next={{
           ...panelEdits,
@@ -9567,6 +9595,19 @@ export function ChalkApp({
               data-busy={playbook.busy ? "true" : undefined}
               data-drawing={interaction.drawing ? "true" : undefined}
               data-tool={activeTool}
+              onPointerDown={
+                nextPhone
+                  ? (event) => {
+                      // Zoomed in on a phone, the field draws past its own
+                      // box onto the card, and WebKit gives a press there to
+                      // the card, not to the man drawn under it. The field
+                      // finds what was pressed by where, so it takes the
+                      // press as its own.
+                      if (event.target === event.currentTarget)
+                        onFieldPointerDown(event);
+                    }
+                  : undefined
+              }
             >
               {nextField && interaction.drawing && nextPanels ? (
                 // While a line is in hand the chip says whose (board 24).
@@ -9582,25 +9623,20 @@ export function ChalkApp({
                       "him"}
                   </span>
                 </div>
-              ) : nextField && (formationStatus || lineStatus) ? (
+              ) : nextField && formationStatus ? (
                 // The new shell's line chip (board 02): the set on the
-                // field and the count on the line, in the field's corner.
-                // With a man picked the set's name gives way, and the count
-                // stays.
+                // field and the count on the line, in the field's corner,
+                // while nothing is picked (board 11 draws none over a pick).
                 <div
                   className="next-line-chip"
                   data-illegal={lineCount?.legal === false ? "true" : undefined}
                   data-unit={editor.document.unit}
                 >
                   <span aria-hidden="true" className="next-line-chip-dot" />
-                  {formationStatus ? (
-                    <span data-formation-status>{formationStatus}</span>
-                  ) : null}
+                  <span data-formation-status>{formationStatus}</span>
                   {lineStatus ? (
-                    <>
-                      {formationStatus ? (
-                        <span aria-hidden="true">·</span>
-                      ) : null}
+                    <span>
+                      ·{" "}
                       <span
                         data-line-status={
                           lineCount?.legal ? "legal" : "illegal"
@@ -9614,7 +9650,7 @@ export function ChalkApp({
                       >
                         {lineStatus}
                       </span>
-                    </>
+                    </span>
                   ) : null}
                 </div>
               ) : null}

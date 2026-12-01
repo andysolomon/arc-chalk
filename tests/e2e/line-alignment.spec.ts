@@ -24,13 +24,15 @@ const field = (page: Page) => page.locator("svg.field-diagram").first();
 
 /**
  * Checks the count of men on the line and in the backfield: today's shell
- * says it in the status bar, the new shell in the chip over the field.
+ * says it in the status bar, the new shell in the chip over the field,
+ * which it draws while nothing is picked, so the pick is put down first.
  */
 async function expectLineStatus(
   page: Page,
   text: string,
   legal?: "legal" | "illegal",
 ): Promise<void> {
+  if (shellUnderTest === "next") await page.keyboard.press("Escape");
   const status = page.locator("[data-line-status]");
   await expect(status).toHaveText(text);
   if (legal) await expect(status).toHaveAttribute("data-line-status", legal);
