@@ -38,7 +38,7 @@ import { fileURLToPath } from "node:url";
 const TLA_TOOLS = {
   version: "1.8.0",
   url: "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar",
-  sha256: "607ef32cc10405104aecbec6c985e867115baa2f2825b55be52a133a423c1ef1",
+  sha256: "71c10e61d3ffe3b55549a9915142f5e2da106449d83119ee5418524ac719aae7",
 } as const;
 
 const root = fileURLToPath(new URL("../", import.meta.url));
