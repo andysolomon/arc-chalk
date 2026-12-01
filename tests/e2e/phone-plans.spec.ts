@@ -279,7 +279,7 @@ for (const viewport of VIEWPORTS) {
  * The same plan on the new shell's Game Plans page (#280, W-000020), from
  * the drawer: the New Game Plan dialog, the Add calls picker, each call's
  * number, a Section's menu, Prepare for game and the print outputs, then
- * the plan renamed from its "More" menu on the list of plans (W-000030).
+ * the plan renamed from its "More" menu on the list of plans (#329).
  * Each is inside the glass and a finger's size, none over another.
  */
 async function planInNewShell(

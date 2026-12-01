@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { shellUnderTest } from "./fixtures";
 
 /**
- * Print & export in either shell (W-000030), for the specs that print from
+ * Print & export in either shell (#329), for the specs that print from
  * it in both. Today's shell opens it from the header's "Print & export"
  * menu and lists each format as a button. The new shell opens it from
  * Share's "Print…" and lists each format as a radio under "Format".

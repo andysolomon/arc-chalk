@@ -124,7 +124,7 @@ test.describe("game-plan notes on a phone", () => {
 });
 
 /**
- * The same story on the new shell's Game Plans page on a phone (W-000030).
+ * The same story on the new shell's Game Plans page on a phone (#329).
  * Each Call has its number, its note across the row and its "More" menu,
  * which moves it to another Section. The plan opens again on its own after
  * a reload, as the page opens the newest plan.
