@@ -90,12 +90,14 @@ for (const viewport of VIEWPORTS) {
     test("opens a filter as a sheet from the bottom", async ({
       page,
     }, testInfo) => {
-      test.fixme(
-        shellUnderTest === "next",
-        "W-000030 (#329): a Personnel filter on the Playbooks page",
-      );
-      const pages = await openPlaybooks(page);
-      await pages.getByRole("button", { name: "Plays", exact: true }).tap();
+      if (shellUnderTest === "next") {
+        // The new shell's Playbooks opens on every Play.
+        await page.goto("/");
+        await phonePlaybooks(page);
+      } else {
+        const pages = await openPlaybooks(page);
+        await pages.getByRole("button", { name: "Plays", exact: true }).tap();
+      }
       const filters = page.getByRole("group", { name: "Filter plays" });
       const personnel = filters.getByRole("button", { name: "Personnel" });
       await personnel.scrollIntoViewIfNeeded();
@@ -114,7 +116,12 @@ for (const viewport of VIEWPORTS) {
         fullPage: false,
       });
       const first = sheet.getByRole("option").nth(1);
-      const label = (await first.locator(".choice-name").textContent()) ?? "";
+      const label =
+        (await first
+          .locator(
+            shellUnderTest === "next" ? ".pb-choice-name" : ".choice-name",
+          )
+          .textContent()) ?? "";
       await first.tap();
       await expect(sheet).toBeHidden();
       await expect(

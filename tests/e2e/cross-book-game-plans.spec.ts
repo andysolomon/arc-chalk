@@ -64,7 +64,7 @@ test("calls plays from another book, prepares them, and reports one deleted late
 }, testInfo) => {
   test.fixme(
     shellUnderTest === "next",
-    "W-000030 (#329): saving a new Playbook from the shelf, which this test needs for its second book",
+    "W-000030 (#329): the new shell's shelf saves this test's second book now; its Game Plans steps read today's workspace, and the new shell's Prepare doesn't say how many calls it froze or carried (\"Prepared 3 calls · 1 carried\")",
   );
   // Two books, a plan, a packet, a reload and a deletion: one
   // story, longer than the default allows.

@@ -1,6 +1,26 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 
-import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import {
+  chooseWorkspaceView,
+  expect,
+  openSeededEditor,
+  shellUnderTest,
+  test,
+} from "./fixtures";
+import {
+  chooseInLibrary,
+  nextPick,
+  nextPlayAction,
+  nextPlayNames,
+  nextShelfAction,
+  nextShelfCard,
+  nextShelfNames,
+  nextSubtitle,
+  nextTitle,
+  renameOpenPlay,
+  toNextShelf,
+  toPlaybooks,
+} from "./next-library";
 
 /**
  * Organizing a real library (issue #166), the way a Coach reorganizes over a
@@ -99,11 +119,11 @@ const openDefenses = async (page: Page) => {
 test("organizes a library: empty books, saved fronts, copy and move, install order, and the shelf", async ({
   page: first,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): the shelf, which makes, renames, duplicates, archives, deletes and sorts Playbooks, and a Play's Copy to and install order",
-  );
   test.setTimeout(90_000);
+  if (shellUnderTest === "next") {
+    await organizeInNewShell(first, testInfo);
+    return;
+  }
   let page = first;
   await openSeededEditor(page);
   let shelf = await openShelf(page);
@@ -382,6 +402,330 @@ test("organizes a library: empty books, saved fronts, copy and move, install ord
     fullPage: true,
   });
 });
+
+/**
+ * A defensive front built on the field and saved under Mine, then put on
+ * the next Play in one pick: the editor's Defenses browser, the same in
+ * both shells. `name` names the Play on the field.
+ */
+const saveAFront = async (
+  page: Page,
+  name: (text: string) => Promise<void>,
+) => {
+  let defenses = await openDefenses(page);
+  await expect(defenses.getByRole("tab", { name: "Mine" })).toBeVisible();
+  await defenses
+    .getByRole("textbox", { name: "Search defenses" })
+    .fill("4-3 Cover 3");
+  await defenses.getByText("4-3 Cover 3", { exact: true }).click();
+  await expect(defenses).toBeHidden();
+  await expect(page.locator("[data-scene-player]")).toHaveCount(11);
+  await name("Base Cover 3");
+  const defender = await page
+    .locator("[data-scene-player]")
+    .first()
+    .boundingBox();
+  if (!defender) throw new Error("No defender on the field.");
+  const from = {
+    x: defender.x + defender.width / 2,
+    y: defender.y + defender.height / 2,
+  };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 30, from.y + 20, { steps: 4 });
+  await page.mouse.move(from.x + 60, from.y + 40, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.press("Escape");
+  defenses = await openDefenses(page);
+  await defenses
+    .getByRole("textbox", { name: "Save the defense on the field as" })
+    .fill("Goal Line 6-2");
+  await defenses.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(defenses.getByRole("tab", { name: "Mine" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  const mine = defenses.locator(".browser-card");
+  await expect(mine).toHaveCount(1);
+  await expect(mine).toContainText("Goal Line 6-2");
+  await expect(mine).toContainText("11 men");
+  await page.keyboard.press("Escape");
+};
+
+/** Puts the saved front on the Play on the field, from Mine. */
+const pickTheFront = async (page: Page) => {
+  let defenses = await openDefenses(page);
+  await defenses.getByRole("tab", { name: "Mine" }).click();
+  await defenses
+    .getByRole("button", { name: "Goal Line 6-2", exact: true })
+    .click();
+  await expect(defenses).toBeHidden();
+  await expect(page.locator("[data-scene-player]")).toHaveCount(11);
+  defenses = await openDefenses(page);
+  await defenses.getByRole("tab", { name: "Mine" }).click();
+  await expect(defenses.locator(".browser-card.on-field")).toContainText(
+    "Goal Line 6-2",
+  );
+  await page.keyboard.press("Escape");
+};
+
+/**
+ * The same organizing in the new shell: the shelf opens from the
+ * library list's "Playbooks", a Play's Copy to, Move to, Move earlier and
+ * Move later are in its card's menu, and a book's Install order is a Sort
+ * on its own page.
+ */
+async function organizeInNewShell(first: Page, testInfo: TestInfo) {
+  let page = first;
+  await openSeededEditor(page);
+  let shelf = await toNextShelf(page);
+
+  // Every card counts its units, whichever book is open.
+  await expect(
+    nextShelfCard(shelf, "Chalk Starter Playbook").locator(".pb-book-units"),
+  ).toHaveText("8 plays · 7 offense · 1 defense");
+
+  // A new book starts empty, with a start for either side.
+  await shelf
+    .getByRole("textbox", { name: "New playbook name" })
+    .fill("4-3 Base Defense");
+  await shelf.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(nextTitle(page)).toHaveText("4-3 Base Defense");
+  await expect(nextSubtitle(page)).toHaveText("0 plays");
+  const main = page.getByRole("main", { name: "Playbooks" });
+  const empty = main.locator(".pb-empty");
+  await expect(empty).toContainText("No Plays yet");
+  await empty.getByRole("button", { name: "+ New play" }).click();
+  await page
+    .getByRole("menu", { name: "New play" })
+    .getByRole("menuitem", { name: "Defensive Play" })
+    .click();
+
+  // A front built on the field is saved under Mine…
+  await saveAFront(page, (name) => renameOpenPlay(page, name));
+
+  // …and is one pick away on the next Play.
+  await toPlaybooks(page);
+  await main.getByRole("button", { name: "+ New play" }).click();
+  await page
+    .getByRole("menu", { name: "New play" })
+    .getByRole("menuitem", { name: "Defensive Play" })
+    .click();
+  await expect(page.getByRole("dialog", { name: "Defenses" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Defenses" })).toBeHidden();
+  await renameOpenPlay(page, "Goal Line Pinch");
+  await pickTheFront(page);
+
+  // Plays are copied and moved between books from All Plays.
+  await toPlaybooks(page);
+  await chooseInLibrary(page, /^All Plays/);
+  await nextPlayAction(page, "Stick — Thunder", "Copy to…");
+  await page
+    .getByRole("group", { name: "Copy to" })
+    .getByRole("button", { name: /^4-3 Base Defense/ })
+    .click();
+  await expect(
+    main.getByRole("status").filter({ hasText: "copied" }),
+  ).toHaveText("Stick — Thunder copied to 4-3 Base Defense.");
+  await nextPlayAction(page, "Cover 3 — Fire Zone", "Move to…");
+  await page
+    .getByRole("group", { name: "Move to" })
+    .getByRole("button", { name: /^4-3 Base Defense/ })
+    .click();
+  await expect(
+    main.getByRole("status").filter({ hasText: "moved" }),
+  ).toHaveText("Cover 3 — Fire Zone moved to 4-3 Base Defense.");
+
+  // The copy kept its Concept: the book it landed in now holds Stick.
+  await chooseInLibrary(page, /^4-3 Base Defense/);
+  await expect(nextSubtitle(page)).toHaveText("4 plays");
+  const filters = main.getByRole("group", { name: "Filter plays" });
+  await filters.getByRole("button", { name: "Advanced" }).click();
+  await main
+    .getByRole("group", { name: "More filters" })
+    .getByRole("button", { name: /^Concept/ })
+    .click();
+  await expect(page.getByRole("option", { name: /^Stick\b/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // The book's own page puts its Plays in install order.
+  await main
+    .getByRole("radiogroup", { name: "Layout" })
+    .getByRole("radio", { name: "List" })
+    .click();
+  await nextPick(filters, "Sort", "Install order");
+  await expect(nextPlayNames(page)).toHaveText([
+    "Base Cover 3",
+    "Cover 3 — Fire Zone",
+    "Goal Line Pinch",
+    "Stick — Thunder",
+  ]);
+  await nextPlayAction(page, "Goal Line Pinch", "Move earlier");
+  await expect(nextPlayNames(page)).toHaveText([
+    "Base Cover 3",
+    "Goal Line Pinch",
+    "Cover 3 — Fire Zone",
+    "Stick — Thunder",
+  ]);
+  // A card drags into place, where the browser can drag natively.
+  if (testInfo.project.name === "chromium") {
+    await main
+      .locator("[data-play-id]", { hasText: "Stick — Thunder" })
+      .dragTo(main.locator("[data-play-id]", { hasText: "Base Cover 3" }), {
+        targetPosition: { x: 20, y: 4 },
+      });
+  } else {
+    for (let step = 0; step < 3; step += 1) {
+      await nextPlayAction(page, "Stick — Thunder", "Move earlier");
+    }
+  }
+  const installed = [
+    "Stick — Thunder",
+    "Base Cover 3",
+    "Goal Line Pinch",
+    "Cover 3 — Fire Zone",
+  ];
+  await expect(nextPlayNames(page)).toHaveText(installed);
+
+  // The order is kept with the book, and its full-playbook print reads in it.
+  page = await reopenNext(page);
+  await toPlaybooks(page);
+  await chooseInLibrary(page, /^4-3 Base Defense/);
+  await nextPick(
+    page
+      .getByRole("main", { name: "Playbooks" })
+      .getByRole("group", { name: "Filter plays" }),
+    "Sort",
+    "Install order",
+  );
+  await expect(nextPlayNames(page)).toHaveText(installed);
+  await chooseWorkspaceView(page, "Editor");
+  await page.keyboard.press("ControlOrMeta+k");
+  await page
+    .getByRole("dialog", { name: "Command palette" })
+    .getByRole("textbox", { name: "Command palette" })
+    .fill("print preview");
+  await page.keyboard.press("Enter");
+  const output = page.getByRole("region", { name: "Print & export" });
+  await output
+    .getByRole("radiogroup", { name: "Source" })
+    .getByText("Full playbook", { exact: true })
+    .click();
+  await output
+    .getByRole("radiogroup", { name: "Format" })
+    .getByText("Binder playbook", { exact: true })
+    .click();
+  await expect(
+    output.getByRole("region", { name: "What prints" }),
+  ).toContainText(/4-3 Base Defense · (\w+ · )?4 plays · in install order/);
+  await page.keyboard.press("Escape");
+
+  // The shelf: rename, duplicate, archive and restore, delete, and sort.
+  shelf = await toNextShelf(page);
+  await expect(
+    nextShelfCard(shelf, "4-3 Base Defense").locator(".pb-book-units"),
+  ).toHaveText("4 plays · 1 offense · 3 defense");
+  await expect(
+    nextShelfCard(shelf, "Chalk Starter Playbook").locator(".pb-book-units"),
+  ).toHaveText("7 plays · 7 offense · 0 defense");
+  await nextShelfAction(shelf, "Chalk Starter Playbook", "Rename…");
+  const renameField = page
+    .getByRole("dialog", { name: "Rename “Chalk Starter Playbook”" })
+    .getByRole("textbox", { name: "Playbook name" });
+  await renameField.fill("4-3 base defense");
+  await expect(renameField).toHaveAttribute("aria-invalid", "true");
+  await renameField.fill("Base Offense");
+  await renameField.press("Enter");
+  await expect(nextShelfCard(shelf, "Base Offense")).toHaveCount(1);
+
+  await nextShelfAction(shelf, "4-3 Base Defense", "Duplicate");
+  await expect(
+    page
+      .getByRole("main", { name: "Playbooks" })
+      .getByRole("status")
+      .filter({ hasText: "a copy of" }),
+  ).toHaveText(
+    "4-3 Base Defense copy — a copy of 4-3 Base Defense, on the shelf.",
+  );
+  await expect(
+    nextShelfCard(shelf, "4-3 Base Defense copy").locator(".pb-book-units"),
+  ).toHaveText("4 plays · 1 offense · 3 defense");
+
+  // The open book is put away by opening the next one first.
+  await nextShelfAction(shelf, "4-3 Base Defense", "Archive");
+  const archived = shelf.getByRole("region", { name: "Archived playbooks" });
+  await expect(
+    archived.getByRole("button", { name: /Archived/ }),
+  ).toHaveAttribute("aria-expanded", "false");
+  await expect(nextShelfCard(shelf, "4-3 Base Defense")).toHaveCount(0);
+  await expect(shelf.locator(".pb-book[data-open] .pb-card-name")).toHaveText(
+    "4-3 Base Defense copy",
+  );
+  await archived.getByRole("button", { name: /Archived/ }).click();
+  await archived
+    .getByRole("button", { name: "Restore 4-3 Base Defense" })
+    .click();
+  await expect(
+    shelf.getByRole("region", { name: "Archived playbooks" }),
+  ).toHaveCount(0);
+
+  await nextShelfAction(shelf, "Base Offense", "Delete…");
+  const confirm = page.getByRole("alertdialog", {
+    name: "Delete “Base Offense”?",
+  });
+  await expect(confirm).toContainText(
+    "Its 7 plays go to the Trash, and its game plans and saved sets are removed with it.",
+  );
+  await confirm.getByRole("button", { name: "Keep it" }).click();
+  await expect(confirm).toBeHidden();
+  await nextShelfAction(shelf, "Base Offense", "Delete…");
+  await confirm.getByRole("button", { name: "Delete playbook" }).click();
+  await expect(nextShelfCard(shelf, "Base Offense")).toHaveCount(0);
+
+  await nextPick(
+    shelf.getByRole("group", { name: "Sort playbooks" }),
+    "Sort",
+    "Name",
+  );
+  await expect(nextShelfNames(shelf)).toHaveText([
+    "4-3 Base Defense",
+    "4-3 Base Defense copy",
+  ]);
+
+  // Chalk opened again keeps the shelf's sort and the saved front.
+  page = await reopenNext(page);
+  shelf = await toNextShelf(page);
+  await expect(
+    shelf
+      .getByRole("group", { name: "Sort playbooks" })
+      .getByRole("button", { name: "Sort: Name" }),
+  ).toBeVisible();
+  await expect(nextShelfNames(shelf)).toHaveText([
+    "4-3 Base Defense",
+    "4-3 Base Defense copy",
+  ]);
+  await page.screenshot({
+    path: testInfo.outputPath("playbook-library-shelf.png"),
+    // "Edited 3 days ago" reads the clock; masked, a rerun draws the same.
+    mask: [page.locator(".pb-book-when")],
+    fullPage: true,
+  });
+}
+
+/** Chalk opened again in a new tab, in the new shell. */
+const reopenNext = async (page: Page): Promise<Page> => {
+  const context = page.context();
+  const size = page.viewportSize();
+  await page.close();
+  const again = await context.newPage();
+  if (size) await again.setViewportSize(size);
+  await again.goto("/?shell=next");
+  await expect(again.getByRole("img", { name: /football play$/ })).toBeVisible({
+    timeout: 30_000,
+  });
+  return again;
+};
 
 /**
  * Playbooks in the new shell (#280, W-000019), drawn from the Paper kit's

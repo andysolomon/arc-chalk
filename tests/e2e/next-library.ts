@@ -110,3 +110,101 @@ export async function renameOpenPlay(page: Page, name: string): Promise<void> {
     page.getByRole("img", { name: `${name} football play` }),
   ).toBeVisible();
 }
+
+/** The new shell's Playbooks page. */
+const nextMain = (page: Page) => page.getByRole("main", { name: "Playbooks" });
+
+/**
+ * Opens a place in the new shell's library list: its sidebar on a desk, its
+ * drawer on an iPad or a phone. `name` is a row's name, or "Playbooks on
+ * this device" for the shelf.
+ */
+export async function chooseInLibrary(page: Page, name: string | RegExp) {
+  const list = page.getByRole("navigation", { name: "Library" });
+  if (await list.isVisible()) {
+    await list.getByRole("button", { name }).first().click();
+    return;
+  }
+  await nextMain(page)
+    .getByRole("button", { name: "Library", exact: true })
+    .click();
+  const drawer = page.getByRole("dialog", { name: "Library" });
+  await drawer.getByRole("button", { name }).first().click();
+  await expect(drawer).toBeHidden();
+}
+
+/** The new shell's shelf, from the library list's "Playbooks". */
+export async function toNextShelf(page: Page): Promise<Locator> {
+  if (!(await nextMain(page).isVisible())) await toPlaybooks(page);
+  await chooseInLibrary(page, "Playbooks on this device");
+  const shelf = nextMain(page).getByRole("region", { name: "Shelf" });
+  await expect(shelf).toBeVisible();
+  return shelf;
+}
+
+/** A book's card on the new shell's shelf. */
+export const nextShelfCard = (shelf: Locator, name: string): Locator =>
+  shelf.locator(".pb-book").filter({
+    has: shelf.page().getByText(name, { exact: true }),
+  });
+
+/** The names on the new shell's shelf, archived books aside. */
+export const nextShelfNames = (shelf: Locator): Locator =>
+  shelf.locator(".pb-books").first().locator(".pb-book .pb-card-name");
+
+/** Picks one of a book's actions from its menu on the new shell's shelf. */
+export async function nextShelfAction(
+  shelf: Locator,
+  book: string,
+  action: string,
+): Promise<void> {
+  await shelf
+    .getByRole("button", { name: `Actions for ${book}`, exact: true })
+    .click();
+  await shelf
+    .page()
+    .getByRole("menu", { name: `Actions for ${book}`, exact: true })
+    .getByRole("menuitem", { name: action, exact: true })
+    .click();
+}
+
+/** The new shell's Playbooks heading and the line under it. */
+export const nextTitle = (page: Page): Locator =>
+  nextMain(page).getByRole("heading", { level: 1 });
+export const nextSubtitle = (page: Page): Locator =>
+  nextMain(page).locator(".pb-title-sub");
+
+/** The names of the Plays the new shell's Playbooks page shows, in order. */
+export const nextPlayNames = (page: Page): Locator =>
+  nextMain(page).locator(".pb-scroll [data-play-id] .pb-card-name");
+
+/** Picks one of a Play's actions from its card's menu in the new shell. */
+export async function nextPlayAction(
+  page: Page,
+  play: string,
+  action: string,
+): Promise<void> {
+  await nextMain(page)
+    .getByRole("button", { name: `Actions for ${play}`, exact: true })
+    .first()
+    .click();
+  await page
+    .getByRole("menu", { name: `Actions for ${play}`, exact: true })
+    .getByRole("menuitem", { name: action, exact: true })
+    .click();
+}
+
+/** Picks a choice from one of the new shell's filter chips. */
+export async function nextPick(
+  group: Locator,
+  chip: string,
+  option: string | RegExp,
+): Promise<void> {
+  await group.getByRole("button", { name: chip }).first().click();
+  await group
+    .page()
+    .getByRole("dialog", { name: `Filter ${chip.toLowerCase()}` })
+    .getByRole("option", { name: option })
+    .first()
+    .click();
+}
