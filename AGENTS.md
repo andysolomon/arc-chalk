@@ -12,6 +12,8 @@ These rules supersede any skill in `.agents/skills` or `.claude/skills` that say
   - Reserve this for what E2E can't practically reach, such as IndexedDB migrations from released schemas, interrupted-write recovery, sync retries and cursors, geometry edge cases, and output pagination limits.
   - Each failure mode on the list becomes one Vitest test, written before the code, that names the bug it catches.
 
+Locally, run the specs your change touches (`bun run test:e2e tests/e2e/<name>.spec.ts`). The Merge Gate runs the whole suite in four CI shards, so do not run all of `tests/e2e` on this machine to check a pull request. Local runs use two workers; set `CHALK_E2E_WORKERS` to change that.
+
 Playwright specs in `tests/e2e`, `tests/parity`, and `tests/pwa` are the tests that count. A unit test that restates the implementation, freezes UI copy, or repeats a behavior those specs already cover does not catch a bug they would miss. Do not add one.
 
 ## Verifying in a browser
