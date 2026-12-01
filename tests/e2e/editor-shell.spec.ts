@@ -464,7 +464,7 @@ async function newShellCamera(
     .poll(async () => (await cameraOf(page)).width)
     .toBeLessThan(fit.width!);
   await expect(zoom).toHaveAccessibleName("Zoom, 125%");
-  await expect(page.locator(".next-field-note")).toHaveText(
+  await expect(page.locator(".next-field-note")).toContainText(
     "drag the grass to move the view",
   );
   await expect(page.locator(".minimap")).toHaveAttribute("data-shown", "true");

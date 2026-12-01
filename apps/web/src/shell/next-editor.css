@@ -230,10 +230,11 @@
   height: 13px;
 }
 
-/* The left sidebar. */
+/* The left sidebar. Its popovers open over the field, so it stands above
+   what the field floats, such as the playback dock (also 3). */
 .next-sidebar {
   position: relative;
-  z-index: 3;
+  z-index: 4;
   width: var(--dim-sidebar);
   flex: none;
   display: flex;

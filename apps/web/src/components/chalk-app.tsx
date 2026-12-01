@@ -9657,9 +9657,7 @@ export function ChalkApp({
               {nextField && !phoneWorkspace && cameraNote ? (
                 // The new shell has no status bar; the camera's notes sit
                 // under the line chip.
-                <p className="next-field-note" role="status">
-                  {cameraNote}
-                </p>
+                <p className="next-field-note">{cameraNote}</p>
               ) : null}
               <ScopeBar
                 badge={playbook.scopeBadge}

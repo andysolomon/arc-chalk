@@ -184,7 +184,7 @@ async function labelNoteInNewShell(page: Page, testInfo: TestInfo) {
     if (said?.includes("labels")) break;
     await zoomMenu(page, "Zoom out");
   }
-  await expect(note).toHaveText("labels are small — zoom in to read them");
+  await expect(note).toContainText("labels are small — zoom in to read them");
   await expect(note).not.toContainText("hidden");
   await expect(page.locator("[data-scene-label]").first()).toBeVisible();
   await page
