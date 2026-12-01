@@ -86,3 +86,39 @@ export function editorStatusHint(input: EditorStatusHintInput): string {
     ? `labels are small — zoom in to read them   ·   ${hint}`
     : hint;
 }
+
+/**
+ * What the new shell says about the camera, in the field's top corner: it
+ * has no status bar, so it keeps only the notes a Coach needs to read the
+ * field once the camera has moved off fit, said when the status bar says
+ * them. Zoomed out, labels too small to read; zoomed in, that and that a
+ * drag across the grass moves the field. Nothing at fit, as the boards draw
+ * the field, even where a narrow screen leaves the labels small.
+ */
+export function fieldCameraNote(input: {
+  readonly tool: StatusHintTool;
+  /** Whether the camera shows less than the whole field, all of it, or more. */
+  readonly zoom: "in" | "fit" | "out";
+  readonly labelsTooSmall: boolean;
+  readonly selectionCount: number;
+  readonly playerSelected: boolean;
+  /** A line in hand, where a press on the grass adds a break. */
+  readonly drawing: boolean;
+  readonly animating: boolean;
+}): string | undefined {
+  if (input.zoom === "fit") return undefined;
+  // The status bar's own hint takes over while a line is drawn, the Play
+  // plays or a group is picked, and says nothing about the camera.
+  if (input.drawing || input.animating) return undefined;
+  if (input.selectionCount > 1 && input.tool !== "pan") return undefined;
+  const notes = [
+    ...(input.labelsTooSmall
+      ? ["labels are small — zoom in to read them"]
+      : []),
+    ...(input.zoom === "in" && input.tool === "select" && !input.playerSelected
+      ? ["drag the grass to move the view"]
+      : []),
+  ];
+  // Both can be true at once, as the status bar's two parts were.
+  return notes.length > 0 ? notes.join("   ·   ") : undefined;
+}

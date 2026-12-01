@@ -1,6 +1,7 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { expect, shellUnderTest, test } from "./fixtures";
+import { zoomMenu } from "./next-chrome";
 
 /**
  * Issue #167: the smaller readability items a Coach comparing Chalk with his
@@ -135,10 +136,10 @@ const statusHint = (page: Page) => page.locator(".statusbar > span").first();
 test("the status bar only calls labels small when they are, and never hidden", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): a note that the route labels are small once the field is zoomed out; the new shell has no status bar",
-  );
+  if (shellUnderTest === "next") {
+    await labelNoteInNewShell(page, testInfo);
+    return;
+  }
   await page.goto("/");
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
@@ -164,3 +165,29 @@ test("the status bar only calls labels small when they are, and never hidden", a
     .locator(".statusbar")
     .screenshot({ path: testInfo.outputPath("status-bar.png") });
 });
+
+/**
+ * The new shell has no status bar. Its note under the line chip says
+ * nothing at fit, and calls the labels small once the field is zoomed
+ * out far enough that they are, without ever calling them hidden.
+ */
+async function labelNoteInNewShell(page: Page, testInfo: TestInfo) {
+  await page.goto("/");
+  await expect(
+    page.getByRole("img", { name: "Stick — Thunder football play" }),
+  ).toBeVisible();
+  const note = page.locator(".next-field-note");
+  await expect(note).toHaveCount(0);
+
+  for (let step = 0; step < 6; step += 1) {
+    const said = (await note.count()) > 0 ? await note.textContent() : "";
+    if (said?.includes("labels")) break;
+    await zoomMenu(page, "Zoom out");
+  }
+  await expect(note).toContainText("labels are small — zoom in to read them");
+  await expect(note).not.toContainText("hidden");
+  await expect(page.locator("[data-scene-label]").first()).toBeVisible();
+  await page
+    .locator(".field-wrap")
+    .screenshot({ path: testInfo.outputPath("status-bar.png") });
+}

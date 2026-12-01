@@ -101,8 +101,11 @@ export function PlayClassificationControl({
   );
 }
 
-/** The pill's panel: the header pill is its one home (ADR 0074). */
-function ClassificationPanel({
+/**
+ * The pill's panel. Today's header pill is its home (ADR 0074); the new
+ * shell opens it from the sidebar's Play type row.
+ */
+export function ClassificationPanel({
   concepts,
   formations,
   onAddPlayType,

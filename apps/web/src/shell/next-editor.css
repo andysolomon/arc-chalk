@@ -230,10 +230,11 @@
   height: 13px;
 }
 
-/* The left sidebar. */
+/* The left sidebar. Its popovers open over the field, so it stands above
+   what the field floats, such as the playback dock (also 3). */
 .next-sidebar {
   position: relative;
-  z-index: 3;
+  z-index: 4;
   width: var(--dim-sidebar);
   flex: none;
   display: flex;
@@ -547,6 +548,25 @@
   white-space: nowrap;
   box-sizing: border-box;
   pointer-events: none;
+}
+/* The camera's note in the field's top corner, under the line chip when
+   there is one (the new shell has no status bar). */
+.next-field-note {
+  position: absolute;
+  top: 18px;
+  left: 16px;
+  z-index: 2;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.next-line-chip ~ .next-field-note {
+  top: 46px;
 }
 .next-line-chip-dot {
   width: 6px;

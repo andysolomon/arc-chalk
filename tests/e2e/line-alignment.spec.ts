@@ -23,17 +23,16 @@ const OFF_THE_LINE_Y = 460;
 const field = (page: Page) => page.locator("svg.field-diagram").first();
 
 /**
- * Checks the status bar's count of men on the line and in the backfield.
- * The new shell has no status bar; the chip over the field carries the
- * call there, so this checks nothing in it. W-000030 (#329) gives the
- * count a home in the new shell.
+ * Checks the count of men on the line and in the backfield: today's shell
+ * says it in the status bar, the new shell in the chip over the field,
+ * which it draws while nothing is picked, so the pick is put down first.
  */
 async function expectLineStatus(
   page: Page,
   text: string,
   legal?: "legal" | "illegal",
 ): Promise<void> {
-  if (shellUnderTest === "next") return;
+  if (shellUnderTest === "next") await page.keyboard.press("Escape");
   const status = page.locator("[data-line-status]");
   await expect(status).toHaveText(text);
   if (legal) await expect(status).toHaveAttribute("data-line-status", legal);

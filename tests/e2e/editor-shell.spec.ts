@@ -17,6 +17,7 @@ import {
   openTabBarMenu,
   openVersions,
   paletteCommand,
+  sidebarRow,
   tabBar,
   zoomMenu,
 } from "./next-chrome";
@@ -173,13 +174,11 @@ test("opens the original field-first editor shell and its modes", async ({
   const demo = await openDemo(page);
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(demo.getByText("Player tool")).toBeVisible();
+  await expect(page.getByText("Drawing tools — guided tour")).toBeVisible();
   if (shellUnderTest === "old") {
-    await expect(page.getByText("Drawing tools — guided tour")).toBeVisible();
     await page.getByRole("button", { name: "Editor", exact: true }).click();
   } else {
-    // The Play's tab leaves the tour. W-000030 (#329): the new shell's
-    // tour has no title over its tools, so the words
-    // "Drawing tools — guided tour" are not checked here.
+    // The Play's tab leaves the tour.
     await backToEditor(page, "Stick — Thunder");
   }
   await expect(
@@ -399,8 +398,8 @@ test("changes the markings and the words from the inspector without moving the P
 /**
  * The same camera in the new shell, from its Zoom menu at the tab bar's
  * right end, whose trigger reads the zoom and whose Snap to grid row reads
- * the snap. W-000030 (#329): the new shell has no status bar, so its line
- * telling the Coach to drag the grass is not checked here.
+ * the snap. Zoomed in, the note under the line chip says the grass moves
+ * the view.
  */
 async function newShellCamera(
   page: import("@playwright/test").Page,
@@ -465,6 +464,9 @@ async function newShellCamera(
     .poll(async () => (await cameraOf(page)).width)
     .toBeLessThan(fit.width!);
   await expect(zoom).toHaveAccessibleName("Zoom, 125%");
+  await expect(page.locator(".next-field-note")).toContainText(
+    "drag the grass to move the view",
+  );
   await expect(page.locator(".minimap")).toHaveAttribute("data-shown", "true");
   const zoomed = await cameraOf(page);
 
@@ -859,10 +861,10 @@ test("opens a library variation, searches the Playbook, and restores browser scr
 test("shows a defensive play's real unit in the header and keeps a chosen type across reload", async ({
   page,
 }) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): a Play type control that shows the Play's unit and changes its type",
-  );
+  if (shellUnderTest === "next") {
+    await newShellPlayType(page);
+    return;
+  }
   await page.goto("/");
   await unfoldLibrary(page);
   const pill = page.getByRole("button", { name: "Play type" });
@@ -912,6 +914,37 @@ test("shows a defensive play's real unit in the header and keeps a chosen type a
     "Defense · Coverage",
   );
 });
+
+/**
+ * The same in the new shell, from the Play type row at the head of the
+ * sidebar's Play page. A new defensive Play reads "Defense", its panel
+ * offers only defensive types, and the type chosen is kept on a reload.
+ */
+async function newShellPlayType(page: import("@playwright/test").Page) {
+  await page.goto("/");
+  const side = await openLibraryControls(page);
+  const row = sidebarRow(page, "play-type");
+  await expect(row.locator(".next-sidebar-value")).toHaveText("Offense · Pass");
+
+  await startNewPlay(page, "defensive");
+  await openLibraryControls(page);
+  await expect(row.locator(".next-sidebar-value")).toHaveText("Defense");
+  await row.click();
+  const panel = side.getByRole("group", { name: "Play classification" });
+  await expect(panel.getByRole("button", { name: "Run" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Coverage" }).click();
+  await expect(panel).toBeHidden();
+  await expect(row.locator(".next-sidebar-value")).toHaveText(
+    "Defense · Coverage",
+  );
+  await expect(savedOnDevice(page)).toBeVisible();
+
+  await page.reload();
+  await openLibraryControls(page);
+  await expect(
+    sidebarRow(page, "play-type").locator(".next-sidebar-value"),
+  ).toHaveText("Defense · Coverage", { timeout: 30_000 });
+}
 
 test("keeps undo and redo inside the Play after saving it and starting a new one", async ({
   page,
