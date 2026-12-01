@@ -109,6 +109,12 @@
     width: 12px;
     height: 12px;
   }
+  /* The tab's name reaches over its 1 px border too, so the whole 44 px
+     takes the finger. */
+  .next-tab-open {
+    height: calc(100% + 2px);
+    margin: -1px 0;
+  }
 }
 .next-tab-input {
   width: 180px;
@@ -393,6 +399,15 @@
 .next-sidebar-foot button:hover {
   color: var(--color-ink);
 }
+/* Under a finger Settings, Shortcuts and Demo are a finger tall. */
+@media (pointer: coarse) {
+  .next-sidebar-foot {
+    height: auto;
+  }
+  .next-sidebar-foot button {
+    min-height: var(--dim-ctl);
+  }
+}
 
 /* The tool rail: today's tools as the kit's tiles. */
 .tool-rail.next-rail {
@@ -545,6 +560,12 @@
 }
 .next-desktop .editor-stage:has(.timeline-dock) .toast {
   bottom: 64px;
+}
+/* The line call sits in the same lower band as the playback pill, which
+   is 36 px tall 32 px off the bottom. It stands on top of the pill so the
+   pill never covers its Fix formation button. */
+.next-desktop .editor-stage:has(.timeline-dock) .line-count {
+  bottom: 80px;
 }
 
 /* The right panel: today's inspector at the kit's width. */

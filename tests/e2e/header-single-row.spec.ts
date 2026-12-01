@@ -31,10 +31,6 @@ for (const touch of [false, true]) {
       test("keeps the editor and destination headers on one row", async ({
         page,
       }, info) => {
-        test.fixme(
-          shellUnderTest === "next" && touch,
-          "W-000030 (#329): under a finger the open tab's button is 42 px high, not 44, because it fills a 44 px tab inside its 1 px border",
-        );
         await page.goto("/");
         const long =
           "A very long play name that must never push Save onto another row";

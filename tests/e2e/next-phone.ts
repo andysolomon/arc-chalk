@@ -193,14 +193,6 @@ export async function phoneGamePlans(page: Page): Promise<Locator> {
 }
 
 /**
- * Why a sideways phone test is fixme in the new shell: at 844×390 the bar,
- * the playback control and the sheet's peek leave the field a strip about
- * 60 px tall.
- */
-export const SIDEWAYS_BUG =
-  "W-000030 (#329): held sideways the new shell leaves the field a strip under the playback control and the sheet's peek, too short to work on";
-
-/**
  * Zooms the field in or out by two steps of its zoom shortcut, Control and
  * = or -. The new shell has no zoom buttons on a phone, and mobile WebKit
  * has no mouse wheel to pinch with.

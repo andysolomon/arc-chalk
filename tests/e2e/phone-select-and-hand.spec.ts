@@ -131,10 +131,6 @@ for (const viewport of VIEWPORTS) {
       browserName,
     }, testInfo) => {
       test.fixme(
-        shellUnderTest === "next" && viewport.height < 700,
-        "W-000030 (#329): on a short phone the playback control floats over the drawn field, and covers the man the Hand is pressed on",
-      );
-      test.fixme(
         shellUnderTest === "next" && browserName === "webkit",
         "W-000030 (#329): the field's svg is shorter than the field it draws, and WebKit can't press a man drawn below its box once the field is zoomed in",
       );

@@ -19,7 +19,7 @@ import {
   sheetSettled,
   sheetToPeek,
   sheetToRows,
-  SIDEWAYS_BUG,
+  tapManOnPhone,
 } from "./next-phone";
 
 /**
@@ -287,10 +287,6 @@ for (const viewport of VIEWPORTS) {
     });
 
     test("fits the whole field inside the stage", async ({ page }) => {
-      test.fixme(
-        shellUnderTest === "next" && viewport.width > viewport.height,
-        SIDEWAYS_BUG,
-      );
       await enterEditor(page);
       // A formation comes from the sidebar drawer (ADR 0058).
       if (shellUnderTest === "next") {
@@ -398,10 +394,6 @@ for (const viewport of WORKSPACES) {
     test("puts every action within reach and gives the field the glass", async ({
       page,
     }) => {
-      test.fixme(
-        shellUnderTest === "next" && viewport.width > viewport.height,
-        SIDEWAYS_BUG,
-      );
       await enterEditor(page);
       if (shellUnderTest === "next") {
         await withinReachInNewShell(page, viewport);
@@ -524,10 +516,6 @@ for (const viewport of WORKSPACES) {
     test("edits by touch and keeps the draft through the sheet and a turn", async ({
       page,
     }) => {
-      test.fixme(
-        shellUnderTest === "next" && viewport.width > viewport.height,
-        SIDEWAYS_BUG,
-      );
       await enterEditor(page);
       if (shellUnderTest === "next") {
         await draftInNewShell(page, viewport);
@@ -643,10 +631,6 @@ for (const viewport of WORKSPACES) {
     test("picks the man a finger taps, shoulder to shoulder on the line", async ({
       page,
     }) => {
-      test.fixme(
-        shellUnderTest === "next" && viewport.width > viewport.height,
-        SIDEWAYS_BUG,
-      );
       await enterEditor(page);
       await expect(page.locator("[data-scene-player]")).toHaveCount(11);
       const ids = await page
@@ -714,19 +698,35 @@ for (const viewport of WORKSPACES) {
       await page.keyboard.press("Escape");
     });
 
-    test("gives a picked man his routes from a tray above the tools", async ({
-      page,
-    }) => {
-      test.fixme(
-        shellUnderTest === "next",
-        "W-000030 (#329): today's Quick calls tray still draws in the new shell, under the sheet's chips, so a finger cannot reach its calls",
-      );
+    test("gives a picked man his routes in one tap", async ({ page }) => {
       await enterEditor(page);
       const tray = page.getByRole("navigation", { name: "Quick calls" });
       await expect(tray).toHaveCount(0);
 
       // Tap the quarterback, who carries no route in the seeded Play.
       const routes = await page.locator("[data-scene-path]").count();
+      if (shellUnderTest === "next") {
+        // The new shell draws no tray. His calls are in his rows of the
+        // sheet, and one tap there draws his line.
+        await tapManOnPhone(page, "q");
+        await expect(tray).toHaveCount(0);
+        const sheet = await sheetToRows(page);
+        const drop = sheet
+          .getByRole("group", { name: "Quick pass calls" })
+          .getByRole("button", { name: "3-step drop" });
+        const dropBox = await insideViewport(page, drop, viewport);
+        expect(dropBox.height).toBeGreaterThanOrEqual(44);
+        await drop.tap();
+        await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 1);
+        await expectSavedOnThisDevice(page);
+        // The call puts the sheet down to the field (ADR 0058). His rows,
+        // raised again, mark it as his.
+        await expectSheetHeight(page, "peek");
+        await sheetToRows(page);
+        await expect(drop).toHaveAttribute("aria-pressed", "true");
+        await expect(tray).toHaveCount(0);
+        return;
+      }
       const symbol = page
         .locator("[data-scene-player='q']")
         .locator("circle, rect, path")
@@ -773,10 +773,6 @@ for (const viewport of WORKSPACES) {
     test("moves a picked man under a finger that lands a little high, and still draws from his dot", async ({
       page,
     }) => {
-      test.fixme(
-        shellUnderTest === "next" && viewport.width > viewport.height,
-        SIDEWAYS_BUG,
-      );
       await enterEditor(page);
       const routes = await page.locator("[data-scene-path]").count();
       // The Z, split out alone: nobody stands within a finger's reach of
@@ -838,10 +834,6 @@ for (const viewport of WORKSPACES) {
     test("puts the blue dot away when a tap on the grass clears the field", async ({
       page,
     }) => {
-      test.fixme(
-        shellUnderTest === "next" && viewport.width > viewport.height,
-        SIDEWAYS_BUG,
-      );
       await enterEditor(page);
       const routes = await page.locator("[data-scene-path]").count();
       // The Y, not the quarterback: held sideways, the tray that opens for a

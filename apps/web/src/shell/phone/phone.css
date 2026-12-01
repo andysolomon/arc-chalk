@@ -201,6 +201,33 @@
   max-width: 88vw;
   box-shadow: var(--shadow-popover);
 }
+/* A drawer taller than the glass, held sideways or with a popover open,
+   scrolls its body. The head and the foot keep their height, so nothing
+   is squeezed under the next. */
+.next-phone .next-sidebar[data-drawer] > * {
+  flex-shrink: 0;
+}
+.next-phone .next-sidebar[data-drawer] > .next-sidebar-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* A row's popover opens in the drawer's column and pushes the rows under
+   it down; its action is a finger tall. */
+.next-phone .next-sidebar[data-drawer] .next-sidebar-popover {
+  position: static;
+  width: auto;
+  margin: 4px 0 8px;
+}
+.next-phone .next-sidebar-popover .sidebar-popover-action {
+  min-height: var(--dim-ctl);
+}
+/* What the ? says opens on a line under the head, and the head's own line
+   stays where it was. */
+.next-phone .next-sidebar-popover .sidebar-popover-head {
+  align-content: flex-start;
+}
 .next-phone .sidebar-scrim {
   z-index: 14;
   background: var(--color-scrim);
@@ -683,4 +710,60 @@
 }
 .next-phone .next-capsule-keys {
   display: none;
+}
+
+/*
+ * On a short phone, such as Safari's 390×664, playback on the card would
+ * cover the field at Fit and the men under it once zoomed in. It takes a
+ * strip of its own under the card, 52 px with 8 px either side, and the
+ * peek leaves out its chips to give the field the room back.
+ */
+@media (max-height: 699px) {
+  .next-phone .next-sheet-chips {
+    display: none;
+  }
+  .next-phone .editor-stage {
+    padding-bottom: calc(68px + var(--next-sheet-rest, 125px));
+  }
+  .next-phone-playback {
+    bottom: calc(8px + var(--next-sheet-rest, 125px));
+  }
+}
+
+/*
+ * Held sideways, about 390 px high. The status bar and the home indicator
+ * move to the sides and shrink, and playback joins the tool row. The field
+ * keeps the rest.
+ */
+@media (max-height: 450px) {
+  .chalk-shell.next-phone {
+    --next-phone-top: env(safe-area-inset-top, 0px);
+    --next-phone-bottom: max(env(safe-area-inset-bottom), 21px);
+    padding-right: env(safe-area-inset-right);
+    padding-left: env(safe-area-inset-left);
+  }
+  .next-phone .editor-stage {
+    padding: 4px 8px calc(4px + var(--next-sheet-rest, 59px));
+  }
+  .next-phone-playback {
+    right: 56px;
+    bottom: calc((var(--next-phone-tray) - 44px) / 2 - var(--next-phone-tray));
+    left: auto;
+    z-index: 10;
+    height: 44px;
+    transform: none;
+  }
+  .next-phone .editor-stage .toast {
+    bottom: calc(14px + var(--next-sheet-rest, 59px));
+  }
+  /* The head and the open Plays alone nearly fill the glass, so the whole
+     drawer scrolls, and the body keeps its height. */
+  .next-phone .next-sidebar[data-drawer] {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .next-phone .next-sidebar[data-drawer] > .next-sidebar-body {
+    flex: 1 0 auto;
+    overflow-y: visible;
+  }
 }

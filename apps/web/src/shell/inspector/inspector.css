@@ -297,6 +297,8 @@
 .next-panel-button {
   flex: 1;
   height: var(--dim-ctl);
+  /* In a column, such as Picking his man, flex would squeeze it. */
+  min-height: var(--dim-ctl);
   margin: 0;
   padding: 0 8px;
   border: 1px solid transparent;

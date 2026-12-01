@@ -11,7 +11,6 @@ import {
   zoomField,
   sheetSettled,
   sheetToRows,
-  SIDEWAYS_BUG,
   tapManOnPhone,
 } from "./next-phone";
 import { expectReachable } from "./reachable";
@@ -50,16 +49,6 @@ interface Screen {
 }
 
 type Viewport = (typeof VIEWPORTS)[number];
-
-const sideways = (viewport: Viewport) => viewport.width > viewport.height;
-
-/** At 844×390 the new shell leaves the field a strip; see SIDEWAYS_BUG. */
-const sidewaysBug = (viewport: Viewport) =>
-  sideways(viewport) ? SIDEWAYS_BUG : undefined;
-
-/** Held sideways, the new shell's drawer is taller than the glass. */
-const DRAWER_BUG =
-  "W-000030 (#329): held sideways the new shell's drawer runs past the bottom of the glass and does not scroll, so its foot and its last rows are out of reach";
 
 const tool = (page: Page, name: string | RegExp) =>
   page.getByRole("navigation", { name: "Drawing tools" }).getByRole("button", {
@@ -323,15 +312,10 @@ const NEXT_SCREENS: readonly Screen[] = [
     name: "the editor at rest",
     open: () => Promise.resolve(null),
     atRest: true,
-    nextBug: (viewport) =>
-      sideways(viewport) || viewport.height < 700
-        ? "W-000030 (#329): on a short phone, 390×664 or held sideways, the playback control floats over the drawn field at Fit"
-        : undefined,
   },
   {
     name: "the drawer",
     open: openPhoneDrawer,
-    nextBug: (viewport) => (sideways(viewport) ? DRAWER_BUG : undefined),
   },
   {
     name: "the drawer's Library popover",
@@ -364,7 +348,6 @@ const NEXT_SCREENS: readonly Screen[] = [
       // The rows are checked above; the head is checked as any screen is.
       return phoneSheet(page).locator(".next-sheet-head");
     },
-    nextBug: sidewaysBug,
   },
   {
     name: "a man's rows",
@@ -372,18 +355,20 @@ const NEXT_SCREENS: readonly Screen[] = [
       await tapManOnPhone(page, "z");
       return sheetToRows(page);
     },
-    nextBug: sidewaysBug,
   },
   {
     name: "a man's quick calls",
+    // The new shell draws no tray: his calls are a block of his rows.
     open: async (page) => {
       await tapManOnPhone(page, "z");
-      const tray = page.getByRole("navigation", { name: "Quick calls" });
-      await expect(tray).toBeVisible();
-      return tray;
+      await expect(
+        page.getByRole("navigation", { name: "Quick calls" }),
+      ).toHaveCount(0);
+      const sheet = await sheetToRows(page);
+      const calls = sheet.getByRole("group", { name: "Quick routes" });
+      await calls.scrollIntoViewIfNeeded();
+      return calls;
     },
-    nextBug: () =>
-      "W-000030 (#329): today's Quick calls tray still draws in the new shell, under the sheet's chips, so a finger cannot reach its calls",
   },
   {
     name: "the Formations browser",
@@ -435,7 +420,6 @@ const NEXT_SCREENS: readonly Screen[] = [
       await sheetSettled(page);
       return phoneSheet(page);
     },
-    nextBug: sidewaysBug,
   },
   {
     name: "the field zoomed in",
@@ -451,7 +435,6 @@ const NEXT_SCREENS: readonly Screen[] = [
       );
       return null;
     },
-    nextBug: sidewaysBug,
   },
   {
     name: "the Playbooks page",
@@ -465,7 +448,6 @@ const NEXT_SCREENS: readonly Screen[] = [
   {
     name: "Settings",
     open: openPhoneSettings,
-    nextBug: (viewport) => (sideways(viewport) ? DRAWER_BUG : undefined),
   },
 ];
 

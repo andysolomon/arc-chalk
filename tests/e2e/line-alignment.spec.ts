@@ -233,10 +233,6 @@ test("calls a covered receiver and a fifth back as the line changes", async ({
 test("fixes an illegal formation from the call, and undoes the fix", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): the playback dock's Play button covers the line call's Fix formation button",
-  );
   await openSeededEditor(page);
   const fix = page.locator("[data-line-fix]");
   const toast = page.locator(".toast");
