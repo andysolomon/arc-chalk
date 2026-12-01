@@ -29,7 +29,7 @@ import {
   formationCards,
   groupRank,
   type FormationCard,
-} from "../../library/formations-page";
+} from "../../library/formation-cards";
 import {
   countBy,
   personnelChoices,

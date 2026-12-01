@@ -25,7 +25,7 @@ const SORTS = [
 ];
 
 /** "8 plays · 7 offense · 1 defense", as today's shelf counts a book. */
-export function bookUnits(book: PlaybookSummary): string {
+function bookUnits(book: PlaybookSummary): string {
   return book.playCount > 0
     ? `${playCount(book.playCount)} · ${book.offenseCount} offense · ${book.defenseCount} defense`
     : playCount(book.playCount);

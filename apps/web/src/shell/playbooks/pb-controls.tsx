@@ -8,7 +8,7 @@
  * filter a long list by, as today's pickers do. On a phone it rises from
  * the bottom as a sheet.
  */
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import {
   Button,
   Dialog,
@@ -26,6 +26,7 @@ import {
 
 import { ANY } from "../../library/filter-chip";
 import { Icon } from "../kit/icons";
+import { PickerSheet } from "./picker-sheet";
 
 export interface Option {
   readonly value: string;
@@ -35,9 +36,6 @@ export interface Option {
   /** How many Plays or sets the choice finds. */
   readonly count?: number;
 }
-
-/** Whether a chip's list rises from the bottom, as it does on a phone. */
-export const PickerSheet = createContext(false);
 
 /** Enough choices that a line to filter them by earns its place. */
 const SEARCH_FROM = 8;

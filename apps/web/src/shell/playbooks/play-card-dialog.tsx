@@ -21,10 +21,10 @@ import type { ChalkLibrary } from "../../app/editor-runtime";
 import { askToType } from "../../components/ask-to-type";
 import { PlayCardDiagram } from "../../library/play-card";
 import { PlaybookNameForm } from "../../library/playbooks-shelf";
-import { PickerSheet } from "./pb-controls";
+import { PickerSheet } from "./picker-sheet";
 
 /** "Offense · Dropback · Gun Trips Right": what the Play is, as its card says. */
-export function playKind(play: PlaySearchProjection, set?: string): string {
+function playKind(play: PlaySearchProjection, set?: string): string {
   const unit = play.unit === "defense" ? "Defense" : "Offense";
   const type =
     play.playTypeId === undefined
@@ -105,124 +105,128 @@ export function PlayCardDialog({
       }}
     >
       <Modal className={sheet ? "pb-sheet pb-playcard" : "pb-playcard"}>
-        <Dialog
-          aria-label={play.name}
-          className="pb-playcard-body"
-          data-play-id={play.playId}
+        <div
+          className="pb-playcard-frame"
+          onKeyDown={(event) => {
+            // The arrows move the caret while the name is being typed.
+            if (event.target instanceof HTMLInputElement) return;
+            const step =
+              event.key === "ArrowLeft"
+                ? -1
+                : event.key === "ArrowRight"
+                  ? 1
+                  : 0;
+            if (step === 0 || (step < 0 ? first : last)) return;
+            event.preventDefault();
+            onStep(step);
+          }}
         >
-          <div
-            className="pb-playcard-keys"
-            onKeyDown={(event) => {
-              // The arrows move the caret while the name is being typed.
-              if (event.target instanceof HTMLInputElement) return;
-              const step =
-                event.key === "ArrowLeft"
-                  ? -1
-                  : event.key === "ArrowRight"
-                    ? 1
-                    : 0;
-              if (step === 0 || (step < 0 ? first : last)) return;
-              event.preventDefault();
-              onStep(step);
-            }}
+          <Dialog
+            aria-label={play.name}
+            className="pb-playcard-body"
+            data-play-id={play.playId}
           >
-            <div className="pb-playcard-head">
-              {renaming === play.playId && onRename ? (
-                <PlaybookNameForm
-                  className="pb-name-form"
-                  field="play-name"
-                  initial={play.name}
-                  label="Play name"
-                  onCancel={() => setRenaming(undefined)}
-                  onSave={async (name) => {
-                    await onRename(name);
-                    setRenaming(undefined);
-                  }}
-                  placeholder="Name this play…"
-                  taken={[]}
-                />
-              ) : (
-                <div className="pb-playcard-title">
-                  <Heading className="pb-confirm-title" slot="title">
-                    {play.name}
-                  </Heading>
-                  {onRename ? (
-                    <Button
-                      aria-label={`Rename ${play.name}`}
-                      className="pb-button"
-                      data-kind="quiet"
-                      onPress={() => {
-                        askToType("play-name");
-                        setRenaming(play.playId);
-                      }}
-                    >
-                      Rename
-                    </Button>
-                  ) : null}
-                </div>
-              )}
-              <span className="pb-card-type">{playKind(play, set)}</span>
-            </div>
-            <div className="pb-playcard-art">
-              {document ? (
-                <PlayCardDiagram play={document} presentation={presentation} />
-              ) : waiting ? null : (
-                <span className="pb-empty-text">
-                  This play could not be read on this device.
-                </span>
-              )}
-            </div>
-            {play.personnelLabel || play.tags.length > 0 || notes ? (
-              <div className="pb-playcard-facts">
-                {play.personnelLabel ? (
-                  <span>Personnel {play.personnelLabel}</span>
-                ) : null}
-                {play.tags.map((tag) => (
-                  <span className="pb-pill" key={tag}>
-                    {tag}
+            <div className="pb-playcard-keys">
+              <div className="pb-playcard-head">
+                {renaming === play.playId && onRename ? (
+                  <PlaybookNameForm
+                    className="pb-name-form"
+                    field="play-name"
+                    initial={play.name}
+                    label="Play name"
+                    onCancel={() => setRenaming(undefined)}
+                    onSave={async (name) => {
+                      await onRename(name);
+                      setRenaming(undefined);
+                    }}
+                    placeholder="Name this play…"
+                    taken={[]}
+                  />
+                ) : (
+                  <div className="pb-playcard-title">
+                    <Heading className="pb-confirm-title" slot="title">
+                      {play.name}
+                    </Heading>
+                    {onRename ? (
+                      <Button
+                        aria-label={`Rename ${play.name}`}
+                        className="pb-button"
+                        data-kind="quiet"
+                        onPress={() => {
+                          askToType("play-name");
+                          setRenaming(play.playId);
+                        }}
+                      >
+                        Rename
+                      </Button>
+                    ) : null}
+                  </div>
+                )}
+                <span className="pb-card-type">{playKind(play, set)}</span>
+              </div>
+              <div className="pb-playcard-art">
+                {document ? (
+                  <PlayCardDiagram
+                    play={document}
+                    presentation={presentation}
+                  />
+                ) : waiting ? null : (
+                  <span className="pb-empty-text">
+                    This play could not be read on this device.
                   </span>
-                ))}
-                {notes ? <p className="pb-confirm-text">{notes}</p> : null}
+                )}
               </div>
-            ) : null}
-            <div className="pb-playcard-foot">
-              <div
-                aria-label="Plays"
-                className="pb-playcard-steps"
-                role="group"
-              >
-                <Button
-                  aria-label="Previous play"
-                  className="pb-tile"
-                  isDisabled={first}
-                  onPress={() => onStep(-1)}
+              {play.personnelLabel || play.tags.length > 0 || notes ? (
+                <div className="pb-playcard-facts">
+                  {play.personnelLabel ? (
+                    <span>Personnel {play.personnelLabel}</span>
+                  ) : null}
+                  {play.tags.map((tag) => (
+                    <span className="pb-pill" key={tag}>
+                      {tag}
+                    </span>
+                  ))}
+                  {notes ? <p className="pb-confirm-text">{notes}</p> : null}
+                </div>
+              ) : null}
+              <div className="pb-playcard-foot">
+                <div
+                  aria-label="Plays"
+                  className="pb-playcard-steps"
+                  role="group"
                 >
-                  ‹
-                </Button>
-                <span className="pb-playcard-place">
-                  {place.index} of {place.total}
-                </span>
+                  <Button
+                    aria-label="Previous play"
+                    className="pb-tile"
+                    isDisabled={first}
+                    onPress={() => onStep(-1)}
+                  >
+                    ‹
+                  </Button>
+                  <span className="pb-playcard-place">
+                    {place.index} of {place.total}
+                  </span>
+                  <Button
+                    aria-label="Next play"
+                    className="pb-tile"
+                    isDisabled={last}
+                    onPress={() => onStep(1)}
+                  >
+                    ›
+                  </Button>
+                </div>
+                {more}
                 <Button
-                  aria-label="Next play"
-                  className="pb-tile"
-                  isDisabled={last}
-                  onPress={() => onStep(1)}
+                  className="pb-button pb-playcard-open"
+                  data-kind="primary"
+                  onPress={onOpen}
                 >
-                  ›
+                  {current ? "Back to the editor" : "Open in editor"}
                 </Button>
               </div>
-              {more}
-              <Button
-                autoFocus
-                className="pb-button pb-playcard-open"
-                data-kind="primary"
-                onPress={onOpen}
-              >
-                {current ? "Back to the editor" : "Open in editor"}
-              </Button>
             </div>
-          </div>
-        </Dialog>
+          </Dialog>
+        </div>
       </Modal>
     </ModalOverlay>
   );

@@ -392,9 +392,8 @@ function TransferDialog({
         className="pb-menu"
         role="group"
       >
-        {books.map((book, index) => (
+        {books.map((book) => (
           <Button
-            autoFocus={index === 0}
             className="pb-menu-row pb-choice"
             key={book.id}
             onPress={() => onPick(book.id)}

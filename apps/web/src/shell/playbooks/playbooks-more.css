@@ -122,7 +122,8 @@
   overflow: auto;
 }
 .pb-sheet > [role="dialog"],
-.pb-sheet > [role="alertdialog"] {
+.pb-sheet > [role="alertdialog"],
+.pb-sheet > .pb-playcard-frame > [role="dialog"] {
   padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
@@ -521,4 +522,23 @@ html:has(.pb-shell[data-scroll="page"]) #root {
 }
 .pb-book-spine {
   margin: -12px 0;
+}
+
+/* Off a desk, chips that share the search row take a line of their own. */
+.pb-shell:not([data-layout="desk"]) .pb-tools {
+  flex-wrap: wrap;
+}
+.pb-shell:not([data-layout="desk"]) .pb-tools > .pb-filters {
+  flex: 1 1 100%;
+}
+.pb-shell[data-layout="desk"] .pb-tools > .pb-filters {
+  min-width: 0;
+}
+
+/* On a phone, Open in editor takes a line of its own under the walk. */
+.pb-sheet .pb-playcard-foot {
+  flex-wrap: wrap;
+}
+.pb-sheet .pb-playcard-open {
+  flex: 1 1 100%;
 }
