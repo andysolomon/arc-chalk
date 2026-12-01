@@ -1,7 +1,6 @@
 import { type Page } from "@playwright/test";
 
-import { expect, shellUnderTest, test } from "./fixtures";
-import { SIDEWAYS_BUG } from "./next-phone";
+import { expect, test } from "./fixtures";
 
 /**
  * Lining a formation up on a phone (ADR 0073, ADR 0081). Zoomed out to fit
@@ -135,10 +134,6 @@ for (const viewport of VIEWPORTS) {
     test("calls a covered receiver and a fifth back on the glass", async ({
       page,
     }, testInfo) => {
-      test.fixme(
-        shellUnderTest === "next" && viewport.width > viewport.height,
-        SIDEWAYS_BUG,
-      );
       await page.goto("/");
       await expect(page.locator(".chalk-shell.phone-workspace")).toBeVisible({
         timeout: 30_000,

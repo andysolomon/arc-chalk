@@ -44,10 +44,6 @@ test.use({ viewport: { width: 390, height: 844 } });
 test("picks a defender's man with a tap on the field", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): under a finger Pick on field in a defender's Picking his man row is 21.5 px high, not 44",
-  );
   await page.goto("/");
   await expect(page.locator(".chalk-shell.phone-workspace")).toBeVisible({
     timeout: 30_000,

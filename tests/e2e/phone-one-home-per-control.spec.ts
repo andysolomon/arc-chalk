@@ -27,10 +27,6 @@ test.use({ viewport: { width: 390, height: 844 } });
 test("a phone reaches each control from one place", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): under a finger the drawer's Settings, Shortcuts and Demo are 18 px high, not 44",
-  );
   await openSeededEditor(page);
   if (shellUnderTest === "next") {
     await oneHomeInNewShell(page, testInfo);

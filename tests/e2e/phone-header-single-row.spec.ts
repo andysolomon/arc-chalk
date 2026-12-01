@@ -98,8 +98,7 @@ test("keeps one row through portrait, destinations and rotation", async ({
  *
  * W-000030 (#329): the new shell has no field to rename the open Play on a
  * phone and no Play type control, so this does not rename or type the
- * Play. Under a finger the open tab on the Playbooks page is 42 px high,
- * so the tab is left out of the 44 px check.
+ * Play.
  */
 async function oneRowInNewShell(page: Page, info: TestInfo) {
   for (const viewport of VIEWPORTS) {
@@ -117,15 +116,14 @@ async function oneRowInNewShell(page: Page, info: TestInfo) {
         .evaluateAll((nodes) =>
           nodes.map((node) => {
             const { x, y, width, height } = node.getBoundingClientRect();
-            const tab = node.closest("[aria-label='Open Plays']") !== null;
-            return { x, y, width, height, tab };
+            return { x, y, width, height };
           }),
         );
       expect(controls.length).toBeGreaterThanOrEqual(2);
       for (const control of controls) {
         expect(control.x).toBeGreaterThanOrEqual(0);
         expect(control.x + control.width).toBeLessThanOrEqual(viewport.width);
-        if (!control.tab) expect(control.height).toBeGreaterThanOrEqual(44);
+        expect(control.height).toBeGreaterThanOrEqual(44);
         expect(
           Math.abs(control.y + control.height / 2 - rect.y - rect.height / 2),
         ).toBeLessThanOrEqual(1);

@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { expect, openSeededEditor, test } from "./fixtures";
 import { drawLine, inShell, manPanel } from "./next-inspector";
 
 /**
@@ -75,10 +75,6 @@ function overlapping(men: { name: string; x: number; y: number }[]): string[] {
 test("motion goes round the men in its way, on both sides of the ball", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): after a Draw button in the man's panel, Enter presses the button again and the line is not finished",
-  );
   await openSeededEditor(page);
   await page.keyboard.press("Control+Shift+d");
   const browser = page.getByRole("dialog", { name: "Defenses" });

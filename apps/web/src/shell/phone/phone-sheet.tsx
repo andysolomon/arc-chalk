@@ -28,6 +28,12 @@ const PEEK_HEIGHT = GRABBER + HEAD + 66 + 1;
 const ALL_HEIGHT = 400;
 /** "All 11" leaves at least this much of the room to the field. */
 const ALL_SHARE = 0.6;
+/**
+ * Under 700 px high, such as Safari's 390×664 or a phone held sideways, the
+ * peek keeps the head and leaves the chips out, so the field keeps room to
+ * work on. phone.css hides the chips at the same height.
+ */
+const SHORT_GLASS = "(max-height: 699px)";
 
 /** A finger moves this far before the sheet or its list takes the drag. */
 const CLAIM_PX = 6;
@@ -42,12 +48,16 @@ const FLING_REST_MS = 50;
 
 type Shown = PhoneSheetHeight | "drawing";
 
-function heightPx(shown: Shown, room: number): number {
+function peekPx(short: boolean): number {
+  return short ? DRAWING_HEIGHT : PEEK_HEIGHT;
+}
+
+function heightPx(shown: Shown, room: number, short: boolean): number {
   switch (shown) {
     case "drawing":
       return DRAWING_HEIGHT;
     case "peek":
-      return PEEK_HEIGHT;
+      return peekPx(short);
     case "all":
       return Math.min(ALL_HEIGHT, Math.round(room * ALL_SHARE));
     case "man":
@@ -94,6 +104,7 @@ export function PhoneSheet({
   const sheet = useRef<HTMLElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
   const [room, setRoom] = useState(0);
+  const short = useShortGlass();
 
   useLayoutEffect(() => {
     const node = frame.current;
@@ -110,7 +121,7 @@ export function PhoneSheet({
     : parts.body
       ? ["peek", "all", "man"]
       : ["peek", "all"];
-  const rest = room - heightPx(shown, room);
+  const rest = room - heightPx(shown, room, short);
 
   /** Moves the sheet's top to an offset, springing there unless a finger holds it. */
   const place = useCallback((offset: number, spring: boolean) => {
@@ -128,10 +139,10 @@ export function PhoneSheet({
     const workspace = frame.current?.closest<HTMLElement>(".workspace");
     workspace?.style.setProperty(
       "--next-sheet-rest",
-      `${shown === "man" ? PEEK_HEIGHT : room - rest}px`,
+      `${shown === "man" ? peekPx(short) : room - rest}px`,
     );
     sheet.current?.style.setProperty("--next-sheet-hidden", `${rest}px`);
-  }, [place, rest, room, shown]);
+  }, [place, rest, room, short, shown]);
   useEffect(() => {
     const workspace = frame.current?.closest<HTMLElement>(".workspace");
     return () => {
@@ -216,8 +227,8 @@ export function PhoneSheet({
     } else {
       held.offset += dy;
     }
-    const top = room - heightPx(heights.at(-1) ?? shown, room);
-    const bottom = room - heightPx(heights[0] ?? shown, room);
+    const top = room - heightPx(heights.at(-1) ?? shown, room, short);
+    const bottom = room - heightPx(heights[0] ?? shown, room, short);
     held.offset = Math.min(Math.max(held.offset, top - 80), bottom + 80);
     // Past the highest and the lowest heights the sheet gives a little.
     place(
@@ -258,8 +269,8 @@ export function PhoneSheet({
     const aimed = held.offset + speed * FLING_MS;
     const near = (offset: number) =>
       heights.reduce((best, next) =>
-        Math.abs(room - heightPx(next, room) - offset) <
-        Math.abs(room - heightPx(best, room) - offset)
+        Math.abs(room - heightPx(next, room, short) - offset) <
+        Math.abs(room - heightPx(best, room, short) - offset)
           ? next
           : best,
       );
@@ -475,4 +486,20 @@ function Pager({ parts }: { parts: PhoneSheetParts }) {
       </button>
     </div>
   );
+}
+
+/** Whether the glass is as short as a phone held sideways. */
+function useShortGlass(): boolean {
+  const [short, setShort] = useState(
+    () => globalThis.matchMedia?.(SHORT_GLASS).matches ?? false,
+  );
+  useEffect(() => {
+    const query = globalThis.matchMedia?.(SHORT_GLASS);
+    if (!query) return;
+    const read = () => setShort(query.matches);
+    read();
+    query.addEventListener("change", read);
+    return () => query.removeEventListener("change", read);
+  }, []);
+  return short;
 }

@@ -267,10 +267,6 @@ test("Escape abandons a drag; arrows nudge as their keyboard alternative", async
 test("draws a route from the selected man's inspector and commits it once", async ({
   page,
 }) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): after a Draw button in the man's panel, Enter presses the button again and the line is not finished",
-  );
   await openEditor(page);
   await expect(page.locator("[data-scene-path]")).toHaveCount(6);
 

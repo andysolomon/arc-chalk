@@ -156,10 +156,6 @@ test("pulls on a power right go right, and the fullback kicks out upfield", asyn
 test("a jet motion leads into the sweep as one path", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): after a Draw button in the man's panel, Enter presses the button again and the line is not finished",
-  );
   await iFormRight(page);
   const motionEnd = { x: 560, y: 470 };
   const zId = await page
@@ -247,10 +243,6 @@ test("a jet motion leads into the sweep as one path", async ({
 test("a break in the box lands in the gap it is aimed at", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): after a Draw button in the man's panel, Enter presses the button again and the line is not finished",
-  );
   await iFormRight(page);
 
   // The backside guard's pull, drawn by hand with snap on: back off the

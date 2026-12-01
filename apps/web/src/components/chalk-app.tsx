@@ -6295,6 +6295,31 @@ export function ChalkApp({
   }, [editorStore]);
 
   useEffect(() => {
+    /*
+     * Mid-route, Enter ends the route even when the Draw button that started
+     * it still holds focus. The new shell's buttons press on keyup, after the
+     * window's keydown has finished the line, so that press would start the
+     * line over. Taking the key before it reaches the button stops both.
+     */
+    const onEnterWhileDrawing = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || !drawingRef.current) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      dispatchFieldRef.current({ type: "finish-drawing" });
+    };
+    globalThis.addEventListener("keydown", onEnterWhileDrawing, true);
+    return () =>
+      globalThis.removeEventListener("keydown", onEnterWhileDrawing, true);
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing =
@@ -7301,10 +7326,11 @@ export function ChalkApp({
    * What the phone's quick tray offers right now, or nothing. A line being
    * drawn has the Done button in the tools and nothing to be given yet; a
    * motion or a ball flight has no catalogue of its own, so they get no row
-   * rather than somebody else's.
+   * rather than somebody else's. The new shell's sheet carries a man's
+   * quick calls in his rows, so it draws no tray.
    */
   const quickTray = (() => {
-    if (!phoneWorkspace || interaction.drawing) return null;
+    if (!phoneWorkspace || nextPhone || interaction.drawing) return null;
     if (selectedPath) {
       const who = editor.document.players.find(
         ({ id }) => id === selectedPath.playerId,
