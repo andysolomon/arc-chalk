@@ -2,11 +2,14 @@ import type { Page } from "@playwright/test";
 
 import {
   chooseWorkspaceView,
+  closeNewPlayBrowser,
   expect,
   openSeededEditor,
   shellUnderTest,
   test,
 } from "./fixtures";
+import { chooseInLibrary } from "./next-library";
+import { phonePlaybooks } from "./next-phone";
 
 /**
  * On a phone the Playbooks pages scroll the document, not a box inside a
@@ -48,12 +51,15 @@ const toBottom = async (page: Page) => {
 test("scrolls the Playbooks page, not a box inside it, under a pinned header", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): on a phone the Playbooks page scrolls a box inside the shell, not the document, so the browser's bars never fold away",
-  );
   test.setTimeout(120_000);
   await openSeededEditor(page);
+  if (shellUnderTest === "next") {
+    await scrollsInNewShell(
+      page,
+      testInfo.outputPath("phone-plays-scrolled.png"),
+    );
+    return;
+  }
 
   // The editor keeps its shell: nothing to scroll, so the field takes the drag.
   let scroll = await documentScroll(page);
@@ -137,3 +143,89 @@ test("scrolls the Playbooks page, not a box inside it, under a pinned header", a
   scroll = await documentScroll(page);
   expect(scroll.height).toBeLessThanOrEqual(scroll.viewport);
 });
+
+/**
+ * The same page in the new shell: its Plays are cards in one
+ * column, each row virtual against the window, under the pinned tab bar.
+ */
+async function scrollsInNewShell(page: Page, shot: string) {
+  // The editor keeps its shell: nothing to scroll, so the field takes the drag.
+  let scroll = await documentScroll(page);
+  expect(scroll.height).toBeLessThanOrEqual(scroll.viewport);
+
+  for (let index = 0; index < EXTRA_PLAYS; index += 1) {
+    const main = await phonePlaybooks(page);
+    await main.getByRole("button", { name: "+ New", exact: true }).tap();
+    await page.getByRole("menuitem", { name: "Offensive Play" }).tap();
+    await closeNewPlayBrowser(page, "offensive");
+    await expect(main).toHaveCount(0);
+  }
+
+  const main = await phonePlaybooks(page);
+  const list = main.locator(".pb-scroll");
+  await expect(list).toHaveAttribute("data-windowed", "true");
+  const total = Number(await list.getAttribute("data-count"));
+  expect(total).toBeGreaterThanOrEqual(8 + EXTRA_PLAYS);
+
+  // The page is what scrolls; the list is laid out whole within it.
+  scroll = await documentScroll(page);
+  expect(scroll.top).toBe(0);
+  expect(scroll.height).toBeGreaterThan(scroll.viewport);
+  const own = await list.evaluate((node) => ({
+    client: node.clientHeight,
+    scroll: node.scrollHeight,
+  }));
+  expect(own.scroll).toBeLessThanOrEqual(own.client + 1);
+
+  // Still virtualized: fewer rows mounted than the list holds.
+  const rows = main.locator(".pb-row");
+  expect(await rows.count()).toBeLessThan(total);
+
+  await toBottom(page);
+  const header = page.getByRole("banner", { name: "Tab bar" });
+  const headerBox = (await header.boundingBox())!;
+  expect(Math.round(headerBox.y)).toBe(0);
+
+  // The last row is mounted, on screen, and clear of the header.
+  const last = main.locator(`.pb-row[data-index="${total - 1}"]`);
+  await expect(last).toBeVisible();
+  const lastBox = (await last.boundingBox())!;
+  expect(lastBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height);
+  expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(VIEWPORT.height + 1);
+  expect(await rows.count()).toBeLessThan(total);
+
+  // Rows sit one after another down the page, none over another.
+  const tops = await rows.evaluateAll((nodes) =>
+    nodes
+      .map((node) => node.getBoundingClientRect())
+      .sort((a, b) => a.top - b.top)
+      .map(({ top, height }) => ({ top, height })),
+  );
+  for (let index = 1; index < tops.length; index += 1) {
+    const above = tops[index - 1]!;
+    expect(Math.round(tops[index]!.top)).toBe(
+      Math.round(above.top + above.height),
+    );
+  }
+
+  await page.screenshot({ path: shot });
+
+  // Another page opens at its top, and so does the editor.
+  await chooseInLibrary(page, /^Formations/);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+    "Formations",
+  );
+  await expect.poll(async () => (await documentScroll(page)).top).toBe(0);
+  scroll = await documentScroll(page);
+  expect(scroll.height).toBeGreaterThan(scroll.viewport);
+  await toBottom(page);
+  expect(Math.round((await header.boundingBox())!.y)).toBe(0);
+
+  // A card opens its Play in the editor, which keeps its fixed shell.
+  await chooseInLibrary(page, /^All Plays/);
+  await main.locator(".pb-card-open").first().tap();
+  await expect(main).toHaveCount(0);
+  await expect.poll(async () => (await documentScroll(page)).top).toBe(0);
+  scroll = await documentScroll(page);
+  expect(scroll.height).toBeLessThanOrEqual(scroll.viewport);
+}

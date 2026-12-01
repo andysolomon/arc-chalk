@@ -1,6 +1,12 @@
 import type { Page } from "@playwright/test";
 
 import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import {
+  nextShelfNames,
+  nextTitle,
+  nextSubtitle,
+  toNextShelf,
+} from "./next-library";
 
 /**
  * Playbooks saved by name (ADR 0062): the shelf names and saves a new book
@@ -9,7 +15,14 @@ import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
  * again. The test ends with a screenshot of the shelf it left the Coach on.
  */
 
+const next = shellUnderTest === "next";
+
+/**
+ * The shelf: today's from the open book's bar, the new shell's from its
+ * library list's "Playbooks".
+ */
 const openShelf = async (page: Page) => {
+  if (next) return toNextShelf(page);
   await page
     .getByRole("navigation", { name: "Workspace views" })
     .getByRole("button", { name: "Playbooks", exact: true })
@@ -26,13 +39,13 @@ const openShelf = async (page: Page) => {
 test("saves a new playbook by name, renames it, and keeps both names", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): saving a new Playbook by name and renaming one",
-  );
   await openSeededEditor(page);
   const shelf = await openShelf(page);
-  await expect(shelf.locator(".shelf-card")).toHaveCount(1);
+  const cards = shelf.locator(next ? ".pb-book" : ".shelf-card");
+  const openCard = shelf.locator(
+    next ? ".pb-book[data-open] .pb-card-name" : ".shelf-card.open strong",
+  );
+  await expect(cards).toHaveCount(1);
 
   // A name the starter book already answers to is refused, case aside.
   const newName = shelf.getByRole("textbox", { name: "New playbook name" });
@@ -51,9 +64,11 @@ test("saves a new playbook by name, renames it, and keeps both names", async ({
   await newName.fill("  Spring   Install ");
   await expect(save).toBeEnabled();
   await newName.press("Enter");
-  const title = page.locator(".book-title strong");
+  const title = next ? nextTitle(page) : page.locator(".book-title strong");
   await expect(title).toHaveText("Spring Install");
-  await expect(page.locator(".book-title span")).toHaveText("0 plays");
+  await expect(
+    next ? nextSubtitle(page) : page.locator(".book-title span"),
+  ).toHaveText("0 plays");
 
   // The bar renames the open book; another book's name is refused there too.
   await page.getByRole("button", { name: "Rename Spring Install" }).click();
@@ -77,19 +92,23 @@ test("saves a new playbook by name, renames it, and keeps both names", async ({
   await renameField.press("Escape");
   await expect(rename).toBeHidden();
   await expect(title).toHaveText("Spring Install 2026");
-  await expect(
-    page.getByRole("navigation", { name: "Book pages" }),
-  ).toBeVisible();
+  if (!next) {
+    await expect(
+      page.getByRole("navigation", { name: "Book pages" }),
+    ).toBeVisible();
+  }
 
   // Both books are on the shelf, the new one open.
-  await page
-    .getByRole("button", { name: /Playbooks$/ })
-    .last()
-    .click();
-  await expect(shelf.locator(".shelf-card")).toHaveCount(2);
-  await expect(shelf.locator(".shelf-card.open strong")).toHaveText(
-    "Spring Install 2026",
-  );
+  if (next) {
+    await toNextShelf(page);
+  } else {
+    await page
+      .getByRole("button", { name: /Playbooks$/ })
+      .last()
+      .click();
+  }
+  await expect(cards).toHaveCount(2);
+  await expect(openCard).toHaveText("Spring Install 2026");
 
   // Chalk opened again on this device still knows both books by name and
   // comes back to the one that was open.
@@ -98,17 +117,22 @@ test("saves a new playbook by name, renames it, and keeps both names", async ({
   const again = await context.newPage();
   await again.setViewportSize({ width: 1440, height: 960 });
   await again.goto("/");
-  await expect(again.getByRole("textbox", { name: "Play name" })).toBeVisible({
+  await expect(
+    next
+      ? again.getByRole("img", { name: /football play$/ })
+      : again.getByRole("textbox", { name: "Play name" }),
+  ).toBeVisible({
     timeout: 30_000,
   });
   const reopened = await openShelf(again);
-  await expect(reopened.locator(".shelf-card strong")).toHaveText([
-    "Spring Install 2026",
-    "Chalk Starter Playbook",
-  ]);
-  await expect(reopened.locator(".shelf-card.open strong")).toHaveText(
-    "Spring Install 2026",
-  );
+  await expect(
+    next ? nextShelfNames(reopened) : reopened.locator(".shelf-card strong"),
+  ).toHaveText(["Spring Install 2026", "Chalk Starter Playbook"]);
+  await expect(
+    reopened.locator(
+      next ? ".pb-book[data-open] .pb-card-name" : ".shelf-card.open strong",
+    ),
+  ).toHaveText("Spring Install 2026");
   await again.screenshot({
     path: testInfo.outputPath("playbook-names-shelf.png"),
     fullPage: true,

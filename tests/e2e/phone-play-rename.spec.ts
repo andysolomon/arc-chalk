@@ -7,6 +7,8 @@ import {
   shellUnderTest,
   test,
 } from "./fixtures";
+import { nextPlayNames } from "./next-library";
+import { phonePlaybooks } from "./next-phone";
 
 /**
  * Renaming a Play from the Playbooks page on a phone: the Play's sheet rises
@@ -24,8 +26,12 @@ const box = async (locator: Locator) => {
   return rect!;
 };
 
+const next = shellUnderTest === "next";
+
 const playNames = (page: Page) =>
-  page.locator(".playbook-scroll [data-play-id] .playbook-text strong");
+  next
+    ? nextPlayNames(page)
+    : page.locator(".playbook-scroll [data-play-id] .playbook-text strong");
 
 for (const viewport of VIEWPORTS) {
   test.describe(`phone play rename at ${viewport.name}`, () => {
@@ -37,27 +43,37 @@ for (const viewport of VIEWPORTS) {
     });
 
     test("renames a play from its sheet", async ({ page }, testInfo) => {
-      test.fixme(
-        shellUnderTest === "next",
-        "W-000030 (#329): Rename… in a Play's actions on the Playbooks page",
-      );
       await openSeededEditor(page);
-      await chooseWorkspaceView(page, "Playbooks");
-      await expect(page.locator(".book-head")).toBeVisible();
-      await expect(playNames(page)).toHaveCount(8);
+      if (next) {
+        // The new shell's Playbooks lists every Play, the book's eight, and
+        // mounts the cards near the glass.
+        const main = await phonePlaybooks(page);
+        await expect(main.locator(".pb-scroll")).toHaveAttribute(
+          "data-count",
+          "8",
+        );
+      } else {
+        await chooseWorkspaceView(page, "Playbooks");
+        await expect(page.locator(".book-head")).toBeVisible();
+        await expect(playNames(page)).toHaveCount(8);
+      }
 
       const names = await playNames(page).allTextContents();
       const other = names.find((name) => name !== "Stick — Thunder")!;
       await page
         .getByRole("button", { name: `Actions for ${other}`, exact: true })
         .tap();
-      const sheet = page.getByRole("dialog", { name: other, exact: true });
-      const rename = sheet.getByRole("button", {
-        name: "Rename…",
-        exact: true,
-      });
+      // Today's shell draws the Play's sheet with buttons; the new shell's
+      // sheet holds its menu, and Rename… opens a sheet of its own.
+      const actions = page.getByRole("dialog", { name: other, exact: true });
+      const rename = next
+        ? actions.getByRole("menuitem", { name: "Rename…", exact: true })
+        : actions.getByRole("button", { name: "Rename…", exact: true });
       expect((await box(rename)).height).toBeGreaterThanOrEqual(44);
       await rename.tap();
+      const sheet = next
+        ? page.getByRole("dialog", { name: `Rename “${other}”` })
+        : actions;
 
       const field = sheet.getByRole("textbox", { name: "Play name" });
       await expect(field).toHaveValue(other);

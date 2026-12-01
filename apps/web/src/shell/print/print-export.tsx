@@ -113,8 +113,9 @@ const SOURCE_NAMES: Record<OutputSourceKind, string> = {
 const SOURCE_KINDS = ["current", "selection", "plan", "book"] as const;
 
 /**
- * The formats this screen prints: the Field sheet (W-000024) and the four
- * W-000025 brings. The rest wait for their own boards.
+ * The formats this screen prints: the Field sheet (W-000024), the four
+ * W-000025 brings, and the Install page (W-000030). The rest wait for their
+ * own boards.
  */
 const PRINTS = [
   "field",
@@ -122,6 +123,7 @@ const PRINTS = [
   "wristband",
   "binder",
   "handout",
+  "install",
 ] as const satisfies readonly OutputFormatId[];
 type PrintFormatId = (typeof PRINTS)[number];
 
@@ -548,6 +550,8 @@ export function PrintExport({
         return "";
       case "handout":
         return `${configs.books.handout.up}-up`;
+      case "install":
+        return `${typeName} type`;
     }
   }
 
@@ -660,6 +664,13 @@ export function PrintExport({
             mono={mono}
             onChange={configs.setBooks}
           />
+        );
+      case "install":
+        return (
+          <>
+            {detail}
+            {mono}
+          </>
         );
       case "handout":
         return (

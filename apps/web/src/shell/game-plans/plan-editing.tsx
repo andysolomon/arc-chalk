@@ -77,13 +77,14 @@ function MoreMark() {
   );
 }
 
-function MoreTrigger({
+/** A "More" tile and the menu it opens beside a Call, a Section or a plan. */
+export function MoreTrigger({
   label,
   kind,
   children,
 }: {
   readonly label: string;
-  readonly kind: "call" | "section";
+  readonly kind: "call" | "section" | "plan";
   readonly children: ReactNode;
 }) {
   return (

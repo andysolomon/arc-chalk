@@ -7,6 +7,7 @@ import {
   shellUnderTest,
   test,
 } from "./fixtures";
+import { chooseInLibrary } from "./next-library";
 import { backToEditor } from "./next-chrome";
 
 /**
@@ -87,9 +88,7 @@ test("a key or a press that asks to type puts the caret in the field", async ({
   await page.keyboard.press("Escape");
 
   if (shellUnderTest === "next") {
-    // The open Play's new name, from a double click on its tab. W-000030
-    // (#329): the new shell's Playbooks has no Rename for the open book,
-    // so the Playbook's name field is not checked here.
+    // The open Play's new name, from a double click on its tab.
     const tabs = page
       .getByRole("banner", { name: "Tab bar" })
       .getByRole("navigation", { name: "Open Plays" });
@@ -97,11 +96,15 @@ test("a key or a press that asks to type puts the caret in the field", async ({
     await expect(
       tabs.getByRole("textbox", { name: "Play name" }),
     ).toBeFocused();
-    return;
+    await page.keyboard.press("Escape");
   }
 
-  // A playbook's new name, from Rename on the open book.
+  // A playbook's new name, from Rename on the open book: on its bar in
+  // today's shell, on its own page in the new one.
   await chooseWorkspaceView(page, "Playbooks");
+  if (shellUnderTest === "next") {
+    await chooseInLibrary(page, /^Chalk Starter Playbook/);
+  }
   await page
     .getByRole("button", { name: "Rename Chalk Starter Playbook" })
     .click();

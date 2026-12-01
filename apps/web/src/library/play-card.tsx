@@ -43,7 +43,7 @@ export function PlayMeta({
  * The Play drawn the way the editor draws it, cropped to what the Play
  * uses: read from the book, never edited here.
  */
-function PlayCardDiagram({
+export function PlayCardDiagram({
   play,
   presentation,
 }: {

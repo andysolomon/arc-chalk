@@ -404,6 +404,99 @@ test.describe("Game Plans in the new shell", () => {
     });
   });
 
+  test("renames, duplicates and deletes a plan from its menu on the list of plans", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium", "Desktop steps.");
+    await openNextEditor(page);
+    await seedGamePlans(page);
+    const main = await toNextGamePlans(page);
+    const plans = page.getByRole("navigation", { name: "Plans" });
+    const planMenu = async (name: string) => {
+      await plans.getByRole("button", { name: `More for ${name}` }).click();
+      return page.getByRole("menu", { name: `More for ${name}` });
+    };
+
+    // Rename keeps the plan open, with its Calls.
+    await (
+      await planMenu(PLAN)
+    )
+      .getByRole("menuitem", { name: "Rename…" })
+      .click();
+    const rename = page.getByRole("dialog", { name: "Rename Game Plan" });
+    const name = rename.getByRole("textbox", { name: "Plan name" });
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue(PLAN);
+    await name.fill("Week 4 vs Central Catholic");
+    await name.press("Enter");
+    await expect(rename).toBeHidden();
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+      "Week 4 vs Central Catholic",
+    );
+    await expect(main.locator(".gp-call")).toHaveCount(9);
+    await expect(plans.locator(".gp-plan-row").first()).toContainText(
+      "Week 4 vs Central Catholic",
+    );
+
+    // Duplicate opens the copy, with every Call and none of it prepared.
+    await (
+      await planMenu("Week 4 vs Central Catholic")
+    )
+      .getByRole("menuitem", { name: "Duplicate…" })
+      .click();
+    const copy = page.getByRole("dialog", { name: "Duplicate Game Plan" });
+    await expect(copy.getByRole("textbox", { name: "Plan name" })).toHaveValue(
+      "Week 4 vs Central Catholic copy",
+    );
+    await copy.getByRole("textbox", { name: "Plan name" }).fill("Week 9");
+    await copy.getByRole("button", { name: "Duplicate" }).click();
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Week 9");
+    await expect(main.locator(".gp-call")).toHaveCount(9);
+    await expect(plans.locator(".gp-plan-row")).toHaveCount(4);
+
+    // Delete asks first. Keep leaves the plan where it was.
+    await (
+      await planMenu("Week 9")
+    )
+      .getByRole("menuitem", { name: "Delete…" })
+      .click();
+    const ask = page.getByRole("alertdialog", { name: "Delete Game Plan" });
+    await expect(ask).toContainText("Delete Week 9?");
+    await ask.getByRole("button", { name: "Keep" }).click();
+    await expect(plans.locator(".gp-plan-row")).toHaveCount(4);
+    await (
+      await planMenu("Week 9")
+    )
+      .getByRole("menuitem", { name: "Delete…" })
+      .click();
+    await ask.getByRole("button", { name: "Delete" }).click();
+    await expect(plans.locator(".gp-plan-row")).toHaveCount(3);
+    await expect(plans).not.toContainText("Week 9");
+    // Another plan opens in its place.
+    await expect(main.getByRole("heading", { level: 1 })).not.toHaveText(
+      "Week 9",
+    );
+
+    // Kept on the device.
+    await page.reload();
+    await expect(
+      page.getByRole("img", { name: "Stick — Thunder football play" }),
+    ).toBeVisible({ timeout: 30_000 });
+    await page
+      .getByRole("banner", { name: "Tab bar" })
+      .getByRole("button", { name: "Game Plans", exact: true })
+      .click();
+    await expect(plans.locator(".gp-plan-name")).toHaveText([
+      "Week 4 vs Central Catholic",
+      "Week 3 vs Oakridge",
+      "Two-Minute Package",
+    ]);
+    await page.screenshot({
+      path: testInfo.outputPath("game-plans-plan-menu.png"),
+      animations: "disabled",
+    });
+  });
+
   test.describe("on an iPad held upright", () => {
     test.use({
       viewport: { width: 834, height: 1194 },
