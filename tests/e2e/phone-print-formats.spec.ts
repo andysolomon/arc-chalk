@@ -32,8 +32,10 @@ test.describe("the Handout on a phone in the new shell (W-000025)", () => {
       test.setTimeout(90_000);
       await cleanDevice(page);
       const screen = await openPrintExport(page);
-      await screen.getByRole("button", { name: /Format$/ }).click();
-      await page.getByRole("option", { name: "Handout", exact: true }).click();
+      // A tap, as a finger opens the list: a mouse press opens it under the
+      // pointer and its release picks the format it lands on.
+      await screen.getByRole("button", { name: /Format$/ }).tap();
+      await page.getByRole("option", { name: "Handout", exact: true }).tap();
       await expect(
         screen.getByRole("group", { name: "Handout layout" }),
       ).toBeVisible();

@@ -1,16 +1,9 @@
-import {
-  AssetValidationError,
-  createStableId,
-  sanitizeFilmLabel,
-  sanitizeImageCaption,
-  validateFilmReferenceUrl,
-} from "@chalk/domain";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import type { ChalkRuntime } from "../app/editor-runtime";
-import { blobsFromNormalized, processImageFile } from "../assets/process-image";
 
 import { keepInViewport } from "./keep-in-viewport";
+import { useAttachImage, useFilmReferences } from "./use-play-assets";
 import { useShareLink, type PanelState } from "./use-share-link";
 
 export function PlaySharePanel({ runtime }: { runtime: ChalkRuntime }) {
@@ -39,60 +32,8 @@ export function PlaySharePanel({ runtime }: { runtime: ChalkRuntime }) {
 }
 
 function AttachImageForm({ runtime }: { runtime: ChalkRuntime }) {
-  const document = useSyncExternalStore(
-    runtime.editorStore.subscribe,
-    runtime.editorStore.getSnapshot,
-  ).document;
+  const { attachments, state, attach, remove } = useAttachImage(runtime);
   const [caption, setCaption] = useState("");
-  const [state, setState] = useState<PanelState>({ phase: "idle" });
-
-  const attach = (file: File) => {
-    setState({ phase: "working" });
-    void processImageFile(file)
-      .then(async (image) => {
-        const blobs = blobsFromNormalized(image);
-        await runtime.putImage({
-          hash: image.hash,
-          mimeType: image.mimeType,
-          width: image.width,
-          height: image.height,
-          byteLength: image.byteLength,
-          blob: blobs.blob,
-          thumbnail: blobs.thumbnail,
-          createdAtMs: Date.now(),
-        });
-        const cleaned = sanitizeImageCaption(caption || undefined);
-        await runtime.editorStore.applyEdit((document) => ({
-          kind: "insert-attachments",
-          attachments: [
-            {
-              index: document.attachments?.length ?? 0,
-              item: {
-                id: createStableId("attachment"),
-                hash: image.hash,
-                mimeType: image.mimeType,
-                width: image.width,
-                height: image.height,
-                byteLength: image.byteLength,
-                ...(cleaned === undefined ? {} : { caption: cleaned }),
-              },
-            },
-          ],
-        }));
-        setCaption("");
-        setState({ phase: "done", message: "Image attached on this device." });
-        void uploadInBackground(runtime, image, blobs.blob);
-      })
-      .catch((error: unknown) => {
-        setState({
-          phase: "error",
-          message:
-            error instanceof AssetValidationError
-              ? error.message
-              : "Chalk could not attach that image.",
-        });
-      });
-  };
 
   return (
     <section className="share-assets-block">
@@ -118,29 +59,21 @@ function AttachImageForm({ runtime }: { runtime: ChalkRuntime }) {
           disabled={state.phase === "working"}
           onChange={(event) => {
             const file = event.target.files?.[0];
-            if (file) attach(file);
+            if (file) {
+              void attach(file, caption).then((done) => {
+                if (done) setCaption("");
+              });
+            }
             event.target.value = "";
           }}
           type="file"
         />
       </label>
       <ul className="share-asset-list">
-        {(document.attachments ?? []).map((attachment) => (
+        {attachments.map((attachment) => (
           <li key={attachment.id}>
             <span>{attachment.caption ?? "Attached image"}</span>
-            <button
-              onClick={() =>
-                void runtime.editorStore.applyEdit((document) =>
-                  document.attachments?.some(({ id }) => id === attachment.id)
-                    ? {
-                        kind: "remove-attachments",
-                        attachmentIds: [attachment.id],
-                      }
-                    : undefined,
-                )
-              }
-              type="button"
-            >
+            <button onClick={() => remove(attachment.id)} type="button">
               Remove
             </button>
           </li>
@@ -152,54 +85,9 @@ function AttachImageForm({ runtime }: { runtime: ChalkRuntime }) {
 }
 
 function FilmReferenceForm({ runtime }: { runtime: ChalkRuntime }) {
-  const document = useSyncExternalStore(
-    runtime.editorStore.subscribe,
-    runtime.editorStore.getSnapshot,
-  ).document;
+  const { filmReferences, state, add, remove } = useFilmReferences(runtime);
   const [url, setUrl] = useState("");
   const [label, setLabel] = useState("");
-  const [state, setState] = useState<PanelState>({ phase: "idle" });
-
-  const add = () => {
-    try {
-      const href = validateFilmReferenceUrl(url);
-      const cleaned = sanitizeFilmLabel(label || undefined);
-      setState({ phase: "working" });
-      void runtime.editorStore
-        .applyEdit((document) => ({
-          kind: "insert-film-references",
-          filmReferences: [
-            {
-              index: document.filmReferences?.length ?? 0,
-              item: {
-                id: createStableId("film"),
-                url: href,
-                ...(cleaned === undefined ? {} : { label: cleaned }),
-              },
-            },
-          ],
-        }))
-        .then(() => {
-          setUrl("");
-          setLabel("");
-          setState({ phase: "done", message: "Film Reference added." });
-        })
-        .catch(() =>
-          setState({
-            phase: "error",
-            message: "Chalk could not add that Film Reference.",
-          }),
-        );
-    } catch (error) {
-      setState({
-        phase: "error",
-        message:
-          error instanceof AssetValidationError
-            ? error.message
-            : "That Film Reference is not a public https address.",
-      });
-    }
-  };
 
   return (
     <section className="share-assets-block">
@@ -226,11 +114,21 @@ function FilmReferenceForm({ runtime }: { runtime: ChalkRuntime }) {
           value={label}
         />
       </label>
-      <button disabled={url.length === 0} onClick={add} type="button">
+      <button
+        disabled={url.length === 0}
+        onClick={() =>
+          void add(url, label).then((done) => {
+            if (!done) return;
+            setUrl("");
+            setLabel("");
+          })
+        }
+        type="button"
+      >
         Add Film Reference
       </button>
       <ul className="share-asset-list">
-        {(document.filmReferences ?? []).map((film) => (
+        {filmReferences.map((film) => (
           <li key={film.id}>
             <a
               href={film.url}
@@ -240,19 +138,7 @@ function FilmReferenceForm({ runtime }: { runtime: ChalkRuntime }) {
             >
               {film.label ?? film.url}
             </a>
-            <button
-              onClick={() =>
-                void runtime.editorStore.applyEdit((document) =>
-                  document.filmReferences?.some(({ id }) => id === film.id)
-                    ? {
-                        kind: "remove-film-references",
-                        filmReferenceIds: [film.id],
-                      }
-                    : undefined,
-                )
-              }
-              type="button"
-            >
+            <button onClick={() => remove(film.id)} type="button">
               Remove
             </button>
           </li>
@@ -326,34 +212,4 @@ function StatusLine({ state }: { readonly state: PanelState }) {
       {state.message}
     </p>
   );
-}
-
-async function uploadInBackground(
-  runtime: ChalkRuntime,
-  image: {
-    hash: string;
-    mimeType: "image/jpeg" | "image/png" | "image/webp";
-    width: number;
-    height: number;
-    byteLength: number;
-  },
-  blob: Blob,
-): Promise<void> {
-  if (!runtime.shareCloud) return;
-  try {
-    const decision = await runtime.shareCloud.requestAssetUpload(image);
-    if (decision.status === "upload") {
-      const response = await fetch(decision.url, {
-        method: "PUT",
-        headers: { ...decision.headers },
-        body: blob,
-        referrerPolicy: "no-referrer",
-      });
-      if (!response.ok) return;
-    }
-    await runtime.shareCloud.confirmAssetUpload(image);
-    await runtime.markImageUploaded(image.hash, Date.now());
-  } catch {
-    // Local attach already succeeded; cloud upload retries on a later session.
-  }
 }

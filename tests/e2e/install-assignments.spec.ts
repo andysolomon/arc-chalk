@@ -1,17 +1,12 @@
 import { type Page, type TestInfo } from "@playwright/test";
-import {
-  expect,
-  openBlankEditor,
-  shellUnderTest,
-  startNewPlay,
-  test,
-} from "./fixtures";
+import { expect, openBlankEditor, startNewPlay, test } from "./fixtures";
 import {
   manPanel,
   putDownSet,
   quickCallButton,
   renamePlay,
 } from "./next-inspector";
+import { installPreview } from "./output-screen";
 
 /**
  * Issue #161: the install page is what a position group studies, so every
@@ -32,20 +27,6 @@ async function quickCall(
   await page.locator(`[aria-label="${man}"]`).click({ force: true });
   await expect(manPanel(page)).toBeVisible();
   await quickCallButton(page, grid, name).click();
-}
-
-/** Opens the current Play's install page in the print preview. */
-async function installPreview(page: Page) {
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Print & export", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Print preview", exact: true })
-    .click();
-  const output = page.getByRole("region", { name: "Print & export" });
-  await output.getByRole("button", { name: /^Install page/ }).click();
-  return page.frameLocator('iframe[title="Preview"]');
 }
 
 /** The install table as `who: assignment` lines, top to bottom. */
@@ -95,10 +76,6 @@ test("a quick route is named on the field and in the install table", async ({
   page,
   browserName,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): the new Print & export does not print the Install page yet",
-  );
   await openBlankEditor(page);
   await page.getByTitle("Browse formations — ⇧⌘F").click();
   await page
@@ -136,10 +113,6 @@ test("a defensive install page lists every defender's job under the call it is",
   page,
   browserName,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): the new Print & export does not print the Install page yet",
-  );
   await openBlankEditor(page);
   await startNewPlay(page, "defensive");
   await renamePlay(page, "Cover 3 Mike");

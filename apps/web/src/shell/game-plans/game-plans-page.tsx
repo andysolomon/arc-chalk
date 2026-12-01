@@ -91,7 +91,13 @@ import {
   SectionHead,
   type PlanEdit,
 } from "./plan-editing";
-import { dropCall, moveKeys, type CallDrag } from "./plan-moves";
+import { PlanActionDialog, PlanMenu, type PlanAction } from "./plan-actions";
+import {
+  dropCall,
+  moveKeys,
+  useFirstPressAfterDrag,
+  type CallDrag,
+} from "./plan-moves";
 import "./game-plans.css";
 
 /** What today's editor gives the page: its library and how to open a Play. */
@@ -298,16 +304,21 @@ function Outputs({
   );
 }
 
-/** The plan list: each plan with its count of Calls and whether it is prepared. */
+/**
+ * The plan list: each plan with its count of Calls and whether it is
+ * prepared, and its "More" menu to rename, duplicate or delete it.
+ */
 function PlanList({
   plans,
   openId,
   onChoose,
+  onAction,
   action,
 }: {
   readonly plans: readonly GamePlan[];
   readonly openId: string | undefined;
   readonly onChoose: (planId: string) => void;
+  readonly onAction: (planId: string, action: PlanAction) => void;
   readonly action: ReactNode;
 }) {
   return (
@@ -317,18 +328,27 @@ function PlanList({
         {action}
       </div>
       {plans.map((plan) => (
-        <Button
-          aria-current={plan.id === openId ? "page" : undefined}
-          className="gp-plan-row"
+        <div
+          className="gp-plan-item"
+          data-current={plan.id === openId || undefined}
           key={plan.id}
-          onPress={() => onChoose(plan.id)}
         >
-          <span className="gp-plan-name">{plan.name}</span>
-          <span className="gp-plan-sub">
-            {calls(plan.calls.length)} ·{" "}
-            {plan.preparedRevisionId ? "Prepared" : "Not prepared yet"}
-          </span>
-        </Button>
+          <Button
+            aria-current={plan.id === openId ? "page" : undefined}
+            className="gp-plan-row"
+            onPress={() => onChoose(plan.id)}
+          >
+            <span className="gp-plan-name">{plan.name}</span>
+            <span className="gp-plan-sub">
+              {calls(plan.calls.length)} ·{" "}
+              {plan.preparedRevisionId ? "Prepared" : "Not prepared yet"}
+            </span>
+          </Button>
+          <PlanMenu
+            name={plan.name}
+            onAction={(chosen) => onAction(plan.id, chosen)}
+          />
+        </div>
       ))}
     </nav>
   );
@@ -793,6 +813,8 @@ export function GamePlansPage({
 }: GamePlansPageData) {
   const layout = useGamePlansLayout();
   const desk = layout === "desk";
+  // A phone numbers, notes and moves its Calls as a desk does, by menu.
+  const phone = layout === "phone";
   const state = useGamePlans(library);
   const [reading, setReading] = useState(false);
   const [codeNotice, setCodeNotice] = useState<{
@@ -807,6 +829,12 @@ export function GamePlansPage({
   }>();
   const [drag, setDrag] = useState<CallDrag>();
   const [dropOn, setDropOn] = useState<string>();
+  const firstPressAfterDrag = useFirstPressAfterDrag();
+  /** The dialog a plan's "More" menu opened, and the plan it is for. */
+  const [planAction, setPlanAction] = useState<{
+    readonly action: PlanAction;
+    readonly planId: string;
+  }>();
   const plan = state.openPlan;
   const revision =
     plan && state.revision?.id === plan.preparedRevisionId
@@ -1043,6 +1071,12 @@ export function GamePlansPage({
         "gp-tile gp-plans-add",
         "New Game Plan",
       )}
+      onAction={(planId, action) => {
+        leaveField();
+        // The drawer on a phone or an iPad closes under the dialog.
+        then?.();
+        setPlanAction({ action, planId });
+      }}
       onChoose={(planId) => {
         leaveField();
         setCodeNotice(undefined);
@@ -1053,6 +1087,27 @@ export function GamePlansPage({
       plans={state.plans}
     />
   );
+  const acting = planAction
+    ? state.plans.find(({ id }) => id === planAction.planId)
+    : undefined;
+  const planDialog =
+    planAction && acting ? (
+      <PlanActionDialog
+        action={planAction.action}
+        key={`${planAction.action}:${acting.id}`}
+        now={now}
+        onClose={() => setPlanAction(undefined)}
+        onDeleted={(planId) => {
+          if (planId !== plan?.id) return;
+          const next = state.plans.find(({ id }) => id !== planId);
+          if (!next) return;
+          opening.current = next.id;
+          void state.open(next.id);
+        }}
+        plan={acting}
+        state={state}
+      />
+    ) : null;
 
   const subtitle = plan
     ? [
@@ -1187,7 +1242,7 @@ export function GamePlansPage({
       ) : null}
       {sections.map((section) => {
         const sectionId = section.sectionId;
-        const editing = desk && edit !== undefined;
+        const editing = (desk || phone) && edit !== undefined;
         return (
           <section
             aria-label={section.name}
@@ -1274,7 +1329,7 @@ export function GamePlansPage({
                     );
                   }}
                 >
-                  {editing ? (
+                  {editing && desk ? (
                     <span
                       aria-hidden="true"
                       className="gp-call-grip"
@@ -1299,11 +1354,50 @@ export function GamePlansPage({
                   ) : null}
                   <CodeChip
                     code={row.code}
-                    editable={desk}
+                    editable={desk || phone}
                     name={name}
                     onCommit={(code) => commitCode(row.callId, code)}
                   />
-                  {desk ? (
+                  {phone ? (
+                    <>
+                      <Button
+                        aria-label={`Edit ${name}`}
+                        className="gp-call-open"
+                        isDisabled={row.missing}
+                        onPress={() => {
+                          leaveField();
+                          onOpen(row.playId);
+                        }}
+                      >
+                        <span className="gp-call-title">
+                          <span className="gp-call-name">{name}</span>
+                          <span className="gp-call-sub">
+                            {formation ?? "No formation"}
+                          </span>
+                        </span>
+                      </Button>
+                      {editing ? (
+                        <CallMenu
+                          callId={row.callId}
+                          count={section.calls.length}
+                          edit={edit}
+                          index={index}
+                          name={name}
+                          plan={plan}
+                          sectionId={sectionId}
+                        />
+                      ) : null}
+                      <NoteInput
+                        name={name}
+                        note={row.note ?? ""}
+                        onCommit={(note) =>
+                          void state.revise(plan.id, (current) =>
+                            setCallNote(current, row.callId, note, now()),
+                          )
+                        }
+                      />
+                    </>
+                  ) : desk ? (
                     <>
                       <div className="gp-call-title">
                         <span className="gp-call-name">{name}</span>
@@ -1383,7 +1477,7 @@ export function GamePlansPage({
           </section>
         );
       })}
-      {desk && edit ? <NewSection edit={edit} /> : null}
+      {(desk || phone) && edit ? <NewSection edit={edit} /> : null}
       {undoing ? (
         <div className="gp-undo" role="status">
           <span>{undoing.text}</span>
@@ -1408,8 +1502,9 @@ export function GamePlansPage({
   );
 
   return (
-    <div className="gp-shell" data-layout={layout}>
+    <div className="gp-shell" data-layout={layout} {...firstPressAfterDrag}>
       {tabBar}
+      {planDialog}
       <div className="gp-body">
         {desk ? <aside className="gp-sidebar">{planList()}</aside> : null}
         <main aria-label="Game Plans" className="gp-main">

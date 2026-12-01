@@ -37,12 +37,7 @@ const rowOf = (section: Locator, name: string) =>
 
 test("keeps a note typed a moment before the call moves, prepares or the plan closes", async ({
   page,
-  browserName,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next" && browserName === "webkit",
-    "W-000030 (#329): on an iPad, the first press on Prepare for game while a note has focus only moves focus to the button, and a second press prepares",
-  );
   if (shellUnderTest === "next") {
     await notesInNewShell(page, testInfo);
     return;

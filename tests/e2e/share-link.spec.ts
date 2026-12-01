@@ -52,10 +52,6 @@ test("Share Link keeps the fragment off the network and asks for it when missing
 test("Share & assets lives in the More menu, not the idle inspector", async ({
   page,
 }) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): attaching an image and a Film Reference to a Play",
-  );
   await page.goto("/");
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
@@ -64,8 +60,16 @@ test("Share & assets lives in the More menu, not the idle inspector", async ({
     page.getByRole("button", { name: "Share & assets" }),
   ).toHaveCount(0);
 
-  await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: "Share & assets" }).click();
+  if (shellUnderTest === "next") {
+    // The new shell's Share & assets is the Share panel in its tab bar.
+    await page
+      .getByRole("banner", { name: "Tab bar" })
+      .getByRole("button", { name: "Share", exact: true })
+      .click();
+  } else {
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Share & assets" }).click();
+  }
   await expect(
     page.getByRole("heading", { name: "Attach image" }),
   ).toBeVisible();
@@ -75,6 +79,93 @@ test("Share & assets lives in the More menu, not the idle inspector", async ({
   await expect(page.getByRole("heading", { name: "Share Link" })).toBeVisible();
   await expect(
     page.getByRole("complementary", { name: "Play inspector" }),
+  ).toBeVisible();
+});
+
+/** A 4 by 4 orange PNG, the image a Coach attaches. */
+const ORANGE_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGP438AARwzEcQB+ohfxXaFgBQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+/**
+ * Share & assets, open: the More menu's panel in today's shell, the tab
+ * bar's Share panel in the new one, with each section's fields showing.
+ */
+async function openShareAssets(page: Page) {
+  if (shellUnderTest === "next") {
+    await page
+      .getByRole("banner", { name: "Tab bar" })
+      .getByRole("button", { name: "Share", exact: true })
+      .click();
+    const panel = page.getByRole("dialog", { name: "Share" });
+    // "Attach image" and "Film Reference" fold under their headings.
+    for (const name of ["Attach image", "Film Reference"]) {
+      await panel
+        .getByRole("heading", { name })
+        .getByRole("button", { name })
+        .click();
+    }
+    return panel;
+  }
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("button", { name: "Share & assets" }).click();
+  return page.locator(".share-assets-panel");
+}
+
+test("attaches an image and a Film Reference to the open Play, and keeps both", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "chromium",
+    "One engine is enough to check what the Play stores.",
+  );
+  await page.goto("/");
+  await expect(
+    page.getByRole("img", { name: "Stick — Thunder football play" }),
+  ).toBeVisible();
+  let panel = await openShareAssets(page);
+
+  await panel.getByLabel("Image caption").fill("Stack release");
+  const image = {
+    name: "release.png",
+    mimeType: "image/png",
+    buffer: ORANGE_PNG,
+  };
+  if (shellUnderTest === "next") {
+    const chooser = page.waitForEvent("filechooser");
+    await panel.getByRole("button", { name: "Choose image…" }).click();
+    await (await chooser).setFiles(image);
+  } else {
+    await panel.getByLabel("Attach image").setInputFiles(image);
+  }
+  await expect(panel.getByRole("status")).toHaveText(
+    "Image attached on this device.",
+  );
+  await expect(panel.getByText("Stack release", { exact: true })).toBeVisible();
+
+  await panel
+    .getByLabel("Film Reference address")
+    .fill("https://film.example/week-4");
+  await panel.getByLabel("Film Reference label").fill("Week 4 cut-up");
+  await panel.getByRole("button", { name: "Add Film Reference" }).click();
+  await expect(panel.getByText("Film Reference added.")).toBeVisible();
+  const film = panel.getByRole("link", { name: "Week 4 cut-up" });
+  await expect(film).toHaveAttribute("href", "https://film.example/week-4");
+  await expect(film).toHaveAttribute("rel", /noopener/);
+  await page.screenshot({
+    path: testInfo.outputPath("share-assets-attached.png"),
+  });
+
+  // Both are the Play's: they are there after a reload.
+  await page.reload();
+  await expect(
+    page.getByRole("img", { name: "Stick — Thunder football play" }),
+  ).toBeVisible();
+  panel = await openShareAssets(page);
+  await expect(panel.getByText("Stack release", { exact: true })).toBeVisible();
+  await expect(
+    panel.getByRole("link", { name: "Week 4 cut-up" }),
   ).toBeVisible();
 });
 

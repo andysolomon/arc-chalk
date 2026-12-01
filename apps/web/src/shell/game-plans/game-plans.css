@@ -1444,3 +1444,79 @@ input.gp-new-section::placeholder {
   font-size: var(--dim-small);
   font-weight: 500;
 }
+
+/*
+ * W-000030: a phone numbers, notes and moves its Calls. Each Call is two
+ * lines: its number, its name that opens the Play, and its "More" menu,
+ * then its note across the row. Every control is a finger's size.
+ */
+.gp-shell[data-layout="phone"] .gp-call {
+  gap: 0 8px;
+  padding: 0 4px 8px 8px;
+}
+.gp-shell[data-layout="phone"] .gp-code {
+  height: var(--dim-ctl);
+  line-height: var(--dim-ctl);
+}
+.gp-shell[data-layout="phone"] .gp-call-open {
+  min-height: 56px;
+  margin: 0;
+  padding: 0;
+}
+.gp-shell[data-layout="phone"] .gp-note {
+  flex: 1 1 100%;
+  height: var(--dim-ctl);
+  margin: 0 4px 0 0;
+  padding: 0 10px;
+  border-color: var(--color-border);
+  background: var(--color-well);
+}
+.gp-shell[data-layout="phone"] .gp-new-section {
+  height: var(--dim-ctl);
+}
+.gp-shell[data-layout="phone"] .gp-section-input {
+  height: var(--dim-ctl);
+}
+
+/* A plan on the list, and its "More" menu: shown under a finger, and under a mouse while the row is hovered, focused or its menu is open. */
+.gp-plan-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.gp-plan-item .gp-plan-row {
+  padding-right: calc(var(--dim-ctl) + 8px);
+}
+.gp-plan-item .gp-more {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+}
+@media (pointer: fine) {
+  .gp-plan-item .gp-more {
+    opacity: 0;
+  }
+  .gp-plan-item:hover .gp-more,
+  .gp-plan-item:focus-within .gp-more,
+  .gp-plan-item .gp-more[aria-expanded="true"] {
+    opacity: 1;
+  }
+}
+.gp-popover[data-menu="plan"] {
+  width: 200px;
+}
+.gp-dialog-words {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: var(--dim-body);
+}
+.gp-dialog-problem {
+  margin: 0;
+  color: var(--color-status-error);
+  font-size: var(--dim-small);
+}
+.gp-button[data-kind="danger"] {
+  border-color: var(--color-status-error);
+  color: var(--color-status-error);
+}
