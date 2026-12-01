@@ -278,14 +278,9 @@ for (const viewport of VIEWPORTS) {
 /**
  * The same plan on the new shell's Game Plans page (#280, W-000020), from
  * the drawer: the New Game Plan dialog, the Add calls picker, each call's
- * number, a Section's menu, Prepare for game and the print outputs, each
- * inside the glass and a finger's size, none over another.
- *
- * W-000030 (#329): the new shell has no way to rename a Game Plan and no
- * row actions on its list of plans. On a phone a call is one row that
- * opens its Play, with no field for its number, and a Section has no menu
- * to move it. So this does not rename the plan, number a call or move a
- * Section.
+ * number, a Section's menu, Prepare for game and the print outputs, then
+ * the plan renamed from its "More" menu on the list of plans (W-000030).
+ * Each is inside the glass and a finger's size, none over another.
  */
 async function planInNewShell(
   page: Page,
@@ -358,6 +353,38 @@ async function planInNewShell(
   }
   disjoint(callBoxes);
 
+  // Each call takes its number in a field a finger's size.
+  const code = main
+    .getByRole("region", { name: "Openers", exact: true })
+    .getByRole("textbox", { name: /^Call number for / })
+    .first();
+  touchSized(await inside(code, viewport));
+  await code.fill("12");
+  await code.press("Enter");
+  await expect(code).toHaveValue("12");
+
+  // A Section's menu moves it; its rows stand a finger's size apart.
+  const sectionMore = main.getByRole("button", { name: "More for Openers" });
+  touchSized(await inside(sectionMore, viewport));
+  await sectionMore.tap();
+  const sectionMenu = page.getByRole("menu", { name: "More for Openers" });
+  const up = await inside(
+    sectionMenu.getByRole("menuitem", { name: "Move up" }),
+    viewport,
+  );
+  const down = await inside(
+    sectionMenu.getByRole("menuitem", { name: "Move down" }),
+    viewport,
+  );
+  touchSized(up);
+  touchSized(down);
+  disjoint([up, down]);
+  await sectionMenu.getByRole("menuitem", { name: "Move down" }).tap();
+  await expect(main.locator("section.gp-section").nth(1)).toHaveAttribute(
+    "aria-label",
+    "Openers",
+  );
+
   // Prepare has an obvious button and a readable result.
   const prepare = main.getByRole("button", { name: "Prepare for game" });
   expect((await inside(prepare, viewport)).height).toBeGreaterThanOrEqual(44);
@@ -375,10 +402,45 @@ async function planInNewShell(
   await noRootOverflow(page);
 
   // The way to the list of plans is a finger's size.
-  touchSized(
-    await inside(
-      main.getByRole("button", { name: "Plans", exact: true }),
-      viewport,
-    ),
+  const toPlans = main.getByRole("button", { name: "Plans", exact: true });
+  touchSized(await inside(toPlans, viewport));
+
+  // Row actions on the list of plans stand apart, the destructive one
+  // included, behind the plan's "More" button.
+  await toPlans.tap();
+  const list = page.getByRole("dialog", { name: "Plans" });
+  const planMore = list.getByRole("button", {
+    name: "More for Week 3 — Homecoming",
+  });
+  touchSized(await inside(planMore, viewport));
+  await planMore.tap();
+  const planMenu = page.getByRole("menu", {
+    name: "More for Week 3 — Homecoming",
+  });
+  const rowBoxes: Box[] = [];
+  for (const row of await planMenu.getByRole("menuitem").all()) {
+    const box = await inside(row, viewport);
+    touchSized(box);
+    rowBoxes.push(box);
+  }
+  expect(rowBoxes.length).toBeGreaterThanOrEqual(3);
+  disjoint(rowBoxes);
+  await expect(
+    planMenu.getByRole("menuitem", { name: "Delete…" }),
+  ).toBeVisible();
+
+  // Rename, in a field most of the glass wide.
+  await planMenu.getByRole("menuitem", { name: "Rename…" }).tap();
+  const rename = page.getByRole("dialog", { name: "Rename Game Plan" });
+  const title = rename.getByRole("textbox", { name: "Plan name" });
+  const titleBox = await inside(title, viewport);
+  expect(titleBox.width).toBeGreaterThan(viewport.width * 0.4);
+  await title.fill("Week 3 — Homecoming (revised)");
+  const save = rename.getByRole("button", { name: "Save" });
+  touchSized(await inside(save, viewport));
+  await save.tap();
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+    "Week 3 — Homecoming (revised)",
   );
+  await noRootOverflow(page);
 }
