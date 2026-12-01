@@ -212,4 +212,22 @@ test("prints a game plan's call sheet from the workflow and keeps it under Recen
   await expect(again).toContainText(
     shellUnderTest === "next" ? "Week 3 · Offense · 2 plays" : "Game plan:",
   );
+
+  // Pressed again after the screen moved to another format, it opens afresh
+  // on its own format, not where the screen was left.
+  const screen = page.getByRole("region", { name: "Print & export" });
+  await pickFormat(screen, "Handout");
+  await expect(again).toContainText("Handout");
+  await page.keyboard.press("Escape");
+  await (
+    await openOutputMenu(page)
+  )
+    .getByRole(shellUnderTest === "next" ? "menuitem" : "button", {
+      name: "Coordinator call sheet — game plan",
+    })
+    .click();
+  await expect(again).toContainText("Coordinator call sheet");
+  await page.screenshot({
+    path: testInfo.outputPath("output-workflow-recent-again.png"),
+  });
 });

@@ -77,24 +77,30 @@ function NameForm({
   readonly initial: string;
   readonly field: "game-plan-rename" | "game-plan-copy";
   readonly submit: string;
-  /** Throws a GamePlanError's words when the name will not do. */
-  readonly onSave: (name: string) => void;
+  /**
+   * Throws a GamePlanError's words when the name will not do, and rejects
+   * when the plan could not be stored; either way the dialog says why.
+   */
+  readonly onSave: (name: string) => Promise<void>;
   readonly onClose: () => void;
 }) {
   const [name, setName] = useState(initial);
   const [problem, setProblem] = useState<string>();
+  const [saving, setSaving] = useState(false);
   const nameField = useFocusWhenAsked(field, { select: true });
   return (
     <form
       className="gp-form"
       onSubmit={(event) => {
         event.preventDefault();
-        try {
-          onSave(name);
-          onClose();
-        } catch (error) {
-          setProblem(error instanceof Error ? error.message : String(error));
-        }
+        setSaving(true);
+        // A name that will not do throws at once; a write that fails rejects.
+        void Promise.resolve()
+          .then(() => onSave(name))
+          .then(onClose, (error: unknown) => {
+            setSaving(false);
+            setProblem(error instanceof Error ? error.message : String(error));
+          });
       }}
     >
       <Heading className="gp-dialog-title" slot="title">
@@ -123,7 +129,7 @@ function NameForm({
         <Button
           className="gp-button"
           data-kind="primary"
-          isDisabled={!name.trim()}
+          isDisabled={!name.trim() || saving}
           type="submit"
         >
           {submit}
@@ -181,10 +187,10 @@ export function PlanActionDialog({
               field="game-plan-rename"
               initial={plan.name}
               onClose={onClose}
-              onSave={(name) => {
+              onSave={async (name) => {
                 // Checked here first, so a name that will not do says why.
                 renameGamePlan(plan, name, now());
-                void state.revise(plan.id, (current) =>
+                await state.revise(plan.id, (current) =>
                   renameGamePlan(current, name, now()),
                 );
               }}
@@ -196,40 +202,74 @@ export function PlanActionDialog({
               field="game-plan-copy"
               initial={`${plan.name} copy`}
               onClose={onClose}
-              onSave={(name) => {
+              onSave={async (name) => {
                 const copy = duplicateGamePlan(plan, { name, nowMs: now() });
-                void state.apply(copy).then(() => state.open(copy.id));
+                await state.apply(copy);
+                await state.open(copy.id);
               }}
               submit="Duplicate"
               title="Duplicate Game Plan"
             />
           ) : (
-            <div className="gp-form">
-              <Heading className="gp-dialog-title" slot="title">
-                Delete {plan.name}?
-              </Heading>
-              <p className="gp-dialog-words">
-                Its Plays stay in their Playbooks.
-              </p>
-              <div className="gp-dialog-foot">
-                <Button className="gp-button" onPress={onClose}>
-                  Keep
-                </Button>
-                <Button
-                  className="gp-button"
-                  data-kind="danger"
-                  onPress={() => {
-                    onClose();
-                    void state.remove(plan.id).then(() => onDeleted(plan.id));
-                  }}
-                >
-                  Delete
-                </Button>
-              </div>
-            </div>
+            <DeleteForm
+              onClose={onClose}
+              onDelete={async () => {
+                await state.remove(plan.id);
+                onDeleted(plan.id);
+              }}
+              planName={plan.name}
+            />
           )}
         </Dialog>
       </Modal>
     </ModalOverlay>
+  );
+}
+
+/** Delete asks first, and stays open with the reason if the plan could not be deleted. */
+function DeleteForm({
+  planName,
+  onDelete,
+  onClose,
+}: {
+  readonly planName: string;
+  readonly onDelete: () => Promise<void>;
+  readonly onClose: () => void;
+}) {
+  const [problem, setProblem] = useState<string>();
+  const [deleting, setDeleting] = useState(false);
+  return (
+    <div className="gp-form">
+      <Heading className="gp-dialog-title" slot="title">
+        Delete {planName}?
+      </Heading>
+      <p className="gp-dialog-words">Its Plays stay in their Playbooks.</p>
+      {problem ? (
+        <p className="gp-dialog-problem" role="alert">
+          {problem}
+        </p>
+      ) : null}
+      <div className="gp-dialog-foot">
+        <Button className="gp-button" onPress={onClose}>
+          Keep
+        </Button>
+        <Button
+          className="gp-button"
+          data-kind="danger"
+          isDisabled={deleting}
+          onPress={() => {
+            setDeleting(true);
+            onDelete().then(onClose, (error: unknown) => {
+              setDeleting(false);
+              setProblem(
+                error instanceof Error ? error.message : String(error),
+              );
+            });
+          }}
+        >
+          Delete
+        </Button>
+      </div>
+    </div>
   );
 }

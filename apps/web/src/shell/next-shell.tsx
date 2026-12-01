@@ -72,6 +72,20 @@ export default function NextShell(props: NextShellProps) {
   );
 }
 
+/** Each opening of Print & export hands it a new spec; this numbers them. */
+const openings = new WeakMap<object, number>();
+let lastOpening = 0;
+function openingKey(spec: object | undefined): number {
+  if (!spec) return 0;
+  let key = openings.get(spec);
+  if (key === undefined) {
+    lastOpening += 1;
+    key = lastOpening;
+    openings.set(spec, key);
+  }
+  return key;
+}
+
 function NextShellBody(props: NextShellProps) {
   const atoms = editorAtoms(props.runtime.editorStore);
   const runtime = useEditsThroughAtoms(props.runtime, atoms);
@@ -87,11 +101,9 @@ function NextShellBody(props: NextShellProps) {
         nextPlaybooks={PlaybooksPage}
         nextGamePlans={GamePlansPage}
         printExport={(screen) => (
-          // A Recent entry opens the screen afresh on its own format and source.
-          <PrintExport
-            key={`${screen.initial?.format}:${screen.initial?.source.kind}`}
-            {...screen}
-          />
+          // Each way in, a Recent entry included, opens the screen afresh on
+          // its own format and source, even the same entry pressed twice.
+          <PrintExport key={openingKey(screen.initial)} {...screen} />
         )}
         present={NextPresent}
         // Today's ways in, the status bar and Settings' Account page, open
