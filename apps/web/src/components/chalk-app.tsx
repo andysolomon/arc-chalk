@@ -7302,6 +7302,7 @@ export function ChalkApp({
       snapshot: createVersion,
       restore: restoreVersion,
     },
+    recentOutputs,
   };
   const header = nextChrome ? (
     <ChromeSlot draw={nextChrome.tabBar} parts={tabBarParts} />

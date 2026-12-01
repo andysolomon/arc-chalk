@@ -8,6 +8,8 @@ With the new shell on (`?shell=next`), Game Plans is drawn from the Paper kit's 
 - `next-game-plans-folded` folds the packet into the page as a card above the Calls under 1024 px, and puts the plan list in a drawer.
 - `next-game-plans-new` starts a plan from "+" or "+ New Game Plan", and adds Calls from "+ Add calls".
 - `next-game-plans-codes` takes a call number and a note on a desk, and refuses a number another Call holds.
+- `next-game-plans-phone-calls` gives each Call on a phone its number, its note across the row and its "More" menu, which moves it; a Section's "More" menu moves, renames, sorts or removes it. `phone-plan-notes.spec.ts` and `phone-plans.spec.ts` drive it with `CHALK_E2E_SHELL=next`.
+- `next-game-plans-plan-menu` renames, duplicates or deletes a plan from its "More" menu on the list of plans. `game-plans.spec.ts` drives it on a desk and `phone-plans.spec.ts` on a phone.
 - `next-game-plans-behind` says "The plan is behind Revision N" once a Play the plan calls changes after "Prepare for game".
 - `next-game-day-reader` shows one Call large with its field and note, steps with the previous and next buttons or the arrow keys, and reads the Prepared Revision.
 - `next-game-day-reader-live` opens a plan never prepared on its live version, with a notice that it is not prepared.

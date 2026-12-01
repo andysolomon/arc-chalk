@@ -7,6 +7,12 @@ import {
   test,
 } from "./fixtures";
 import { linePanel, renamePlay } from "./next-inspector";
+import {
+  installPreview,
+  leavePrintExport,
+  pickFormat,
+  previewFrame,
+} from "./output-screen";
 
 /**
  * Football metadata read off the field (issue #154, ADR 0066), the way a
@@ -74,20 +80,6 @@ async function putOnDefense(
   await expect(page.locator("[data-scene-player]")).toHaveCount(players);
 }
 
-/** Opens the current Play in the print preview, in the format named. */
-async function printPreview(page: Page, format: RegExp) {
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Print & export", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Print preview", exact: true })
-    .click();
-  const output = page.getByRole("region", { name: "Print & export" });
-  await output.getByRole("button", { name: format }).click();
-  return page.frameLocator('iframe[title="Preview"]');
-}
-
 /** The sheet as printed, saved beside the run's results. */
 async function saveSheet(
   page: Page,
@@ -129,10 +121,6 @@ const status = (page: Page) => page.locator("[data-formation-status]");
 test("an I-Form play is 21 personnel in the editor and on the printed page, with a tailback and a fullback", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): the new Print & export does not print the Install page yet",
-  );
   await openBlankEditor(page);
   await putOnFormation(page, "I-Form Right");
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
@@ -163,7 +151,7 @@ test("an I-Form play is 21 personnel in the editor and on the printed page, with
 
   // The printed page says the same personnel, on the install page and the
   // handout alike.
-  const install = await printPreview(page, /^Install page/);
+  const install = await installPreview(page);
   await expect(install.locator("h1")).toHaveText("I Right 24 Lead");
   await expect(install.locator(".mt span")).toHaveText([
     "21P",
@@ -173,10 +161,10 @@ test("an I-Form play is 21 personnel in the editor and on the printed page, with
   ]);
   await saveSheet(page, install, testInfo, "2-i-form-install-page");
   const output = page.getByRole("region", { name: "Print & export" });
-  await output.getByRole("button", { name: /^Handout/ }).click();
-  const handout = page.frameLocator('iframe[title="Preview"]');
+  await pickFormat(output, "Handout");
+  const handout = previewFrame(page);
   await expect(handout.locator(".hm").first()).toContainText("21P");
-  await page.getByRole("button", { name: "Back to the editor" }).click();
+  await leavePrintExport(page);
 
   // The Strong set stands the F deep and the H offset: what each plays is
   // read off where he stands, not off his letter.

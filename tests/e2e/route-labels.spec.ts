@@ -2,13 +2,10 @@ import { writeFile } from "node:fs/promises";
 
 import { type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import {
-  expect,
-  openSeededEditor,
-  openViewAndLibrary,
-  shellUnderTest,
-  test,
-} from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { openFieldControls } from "./next-chrome";
+import { openNextFold } from "./next-inspector";
+import { installPreview, segment } from "./output-screen";
 
 /**
  * A route's words on the field (issue #158). X runs a Go named COMET
@@ -189,13 +186,25 @@ async function coach(
   const panel = inspector(page);
   await panel.getByRole("button", { name: man }).click();
   await panel.getByRole("button", { name: quickRoute, exact: true }).click();
+  // The new shell folds his route's row under "Alternate route", and the
+  // route's words under its "Read progression" and "Coaching note" rows.
+  await openNextFold(panel, "Alternate route");
   await panel.getByRole("button", { name: /^Edit Route/ }).click();
+  await openNextFold(panel, "Coaching note");
   const assignment = panel.getByRole("textbox", { name: "Assignment" });
   await assignment.fill(words.assignment);
   await assignment.blur();
-  const read = panel.getByLabel("Read", { exact: true });
-  await read.fill(words.read);
-  await read.blur();
+  if (shellUnderTest === "next") {
+    // Read is a row of numbers here, and Read progression starts open.
+    await panel
+      .getByRole("radiogroup", { name: "Read" })
+      .getByRole("radio", { name: `#${words.read}`, exact: true })
+      .click();
+  } else {
+    const read = panel.getByLabel("Read", { exact: true });
+    await read.fill(words.read);
+    await read.blur();
+  }
   if (words.conversion !== undefined) {
     const conversion = panel.getByRole("textbox", { name: "Conversion" });
     await conversion.fill(words.conversion);
@@ -205,7 +214,11 @@ async function coach(
   await note.fill(words.note);
   await note.blur();
   if (words.choice) {
-    await panel.getByRole("button", { name: /^\+ Choice at/ }).click();
+    await panel
+      .getByRole("button", {
+        name: shellUnderTest === "next" ? "Add choice branch" : /^\+ Choice at/,
+      })
+      .click();
   }
   // Back through his panel, the way the Coach came, to the roster.
   await panel.getByRole("button", { name: /^Back to (?!the play)/ }).click();
@@ -213,17 +226,8 @@ async function coach(
 }
 
 /** Opens the current Play's install page in the print preview. */
-async function installPreview(page: Page): Promise<FrameLocator> {
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Print & export", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Print preview", exact: true })
-    .click();
-  const output = page.getByRole("region", { name: "Print & export" });
-  await output.getByRole("button", { name: /^Install page/ }).click();
-  const preview = page.frameLocator('iframe[title="Preview"]');
+async function openInstall(page: Page): Promise<FrameLocator> {
+  const preview = await installPreview(page);
   await expect(preview.locator("h1")).toHaveText("Stick — Thunder");
   return preview;
 }
@@ -232,10 +236,6 @@ test("a route's conversion shares its Assignment's line, notes wait for the Note
   page,
   browserName,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): the new Print & export does not print the Install page yet",
-  );
   await page.emulateMedia({ colorScheme: "light" });
   await openSeededEditor(page);
 
@@ -292,14 +292,19 @@ test("a route's conversion shares its Assignment's line, notes wait for the Note
   // Show on field → Notes puts the coaching notes on the diagram, and each
   // block reads top to bottom: Assignment, conversion, note. Show on field
   // folds under View & library (ADR 0074).
-  const sidebar = await openViewAndLibrary(page);
-  await sidebar.getByRole("button", { name: /^Show on field/ }).click();
+  // The new shell keeps it unfolded on the sidebar's Field page.
+  const sidebar = await openFieldControls(page);
+  if (shellUnderTest === "old") {
+    await sidebar.getByRole("button", { name: /^Show on field/ }).click();
+  }
   const notes = sidebar.getByRole("button", { name: "Notes", exact: true });
   await notes.click();
   await expect(field.locator('[data-scene-coaching$="-note"]')).toHaveCount(2);
-  // Folded away again, so the field's pictures show the field.
-  await sidebar.getByRole("button", { name: /^Show on field/ }).click();
-  await expect(notes).toBeHidden();
+  if (shellUnderTest === "old") {
+    // Folded away again, so the field's pictures show the field.
+    await sidebar.getByRole("button", { name: /^Show on field/ }).click();
+    await expect(notes).toBeHidden();
+  }
   const x = await readRoute(field, "COMET FADE-OUT");
   expect(readingOrder(x)).toEqual(["assignment", "conversion", "note"]);
   expect(x.words.map(({ text }) => text)).toEqual([
@@ -331,7 +336,7 @@ test("a route's conversion shares its Assignment's line, notes wait for the Note
 
   // The install page prints through the same renderer at its Full detail:
   // the same placement, and the table under it carries every word.
-  const preview = await installPreview(page);
+  const preview = await openInstall(page);
   const sheet = preview.locator("svg").first();
   const printed = await readRoute(sheet, "COMET FADE-OUT");
   expect(readingOrder(printed)).toEqual(["assignment", "conversion", "note"]);
@@ -361,10 +366,10 @@ test("a route's conversion shares its Assignment's line, notes wait for the Note
   // The sheet's Coaching detail prints the reads, the assignments with
   // their conversions, and the text, without the notes; the table under it
   // still carries every word.
-  await page
-    .getByRole("region", { name: "Print & export" })
-    .getByRole("button", { name: "Coaching", exact: true })
-    .click();
+  await segment(
+    page.getByRole("region", { name: "Print & export" }),
+    "Coaching",
+  ).click();
   await expect(sheet.locator('[data-scene-coaching$="-note"]')).toHaveCount(0);
   await expect(
     sheet.locator('[data-scene-coaching$="-conversion"]'),

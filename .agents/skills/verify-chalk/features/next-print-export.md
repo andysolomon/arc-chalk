@@ -1,6 +1,6 @@
 # Print & export in the new shell
 
-In the new shell (`?shell=next`) a Coach prints from one screen. Source and Format sit at the left, the paper sits where the field sits, and each format's own Options sit at the right. "Field sheet", "Coordinator call sheet", "Wristband", "Binder playbook" and "Handout" each print through the browser and save a PDF. A Game Plan prints from its Prepared Revision unless the Coach picks its current plays.
+In the new shell (`?shell=next`) a Coach prints from one screen. Source and Format sit at the left, the paper sits where the field sits, and each format's own Options sit at the right. "Field sheet", "Coordinator call sheet", "Wristband", "Binder playbook", "Handout" and "Install page" each print through the browser and save a PDF. A Game Plan prints from its Prepared Revision unless the Coach picks its current plays.
 
 ## Sub-features
 
@@ -12,10 +12,13 @@ In the new shell (`?shell=next`) a Coach prints from one screen. Source and Form
 - `next-print-binder` prints the binder with its measured page numbers, from a plan or the full playbook in a chosen order.
 - `next-print-handout` lays the handout out by paper, orientation, plays to a sheet and assignments.
 - `next-print-pdf` saves each format as a PDF file with every page drawn.
+- `next-print-install` prints the open Play's "Install page": its diagram, a row for each man and the call in its footer.
+- `next-print-recent` lists each output printed under Recent in the Share panel, and a press opens Print & export on it again.
 
 ## How to get to it (user POV)
 
 - Open the new shell, press ⌘K or Ctrl+K, type `print preview` and choose "Print preview".
+- Or press "Share" in the tab bar and choose "Print…". Recent sits at the foot of the same panel once something has printed.
 - On an iPhone, the same command opens the screen with Source and Format as rows under the paper.
 
 ## Driving it with chalk-verify
@@ -25,7 +28,7 @@ Preconditions:
 - `$V doctor` reads `ok` on every line.
 - For a Game plan source, a plan named "Week 5" holds "Stick — Thunder" as call 12 and "Four Verticals" as call 7, is prepared, and "Stick — Thunder" has since been renamed "Stick — Lightning". The spec builds this in today's shell first.
 
-The spec `tests/e2e/print-formats.spec.ts` drives every sub-feature except `next-print-field`, which `tests/e2e/book-print.spec.ts` drives. Run `$V drive tests/e2e/print-formats.spec.ts` and `$V drive tests/e2e/book-print.spec.ts`.
+The spec `tests/e2e/print-formats.spec.ts` drives every sub-feature except `next-print-field`, which `tests/e2e/book-print.spec.ts` drives, and `next-print-install` and `next-print-recent`. Run `install-assignments.spec.ts`, `route-labels.spec.ts`, `football-metadata.spec.ts` and `defensive-hash.spec.ts` with `CHALK_E2E_SHELL=next` for the Install page, and `output-workflow.spec.ts` for Recent. `tests/e2e/output-screen.ts` opens the screen in either shell. Run `$V drive tests/e2e/print-formats.spec.ts` and `$V drive tests/e2e/book-print.spec.ts`.
 
 - **Open.** Go to `/?shell=next`, press `ControlOrMeta+k`, fill the palette's search with `print preview`, click the button `Print preview`. A region named `Print & export` appears.
 - **Game plan.** In `screen.getByRole("radiogroup", { name: "Source" })`, click the text `Game plan`. In the radiogroup `Format`, click the text `Coordinator call sheet`. The region `What prints` reads `Week 5 · Offense · 2 plays` and `prepared 13 Sep 2026`.
