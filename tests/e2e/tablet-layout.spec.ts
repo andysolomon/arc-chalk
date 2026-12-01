@@ -4,8 +4,15 @@ import {
   chooseWorkspaceView,
   expect,
   openViewAndLibrary,
+  shellUnderTest,
   test,
 } from "./fixtures";
+import {
+  openLibraryControls,
+  showNextSidebar,
+  tabBar,
+  toPlaybooksPage,
+} from "./next-chrome";
 
 /**
  * Issue #68: the shell chooses a docked inspector, a drawer or the reading
@@ -13,6 +20,10 @@ import {
  * boxes; the library grid reflows; and search does not raise the keyboard.
  * Chromium with touch emulated stands in for iPad Safari here — WebKit and
  * a physical iPad are recorded on the pull request as run or not run.
+ *
+ * The new shell (#280) checks the same: its tab bar, its rail, its Share
+ * and app menu, its panel over the field under 1024 px, its Playbooks page
+ * and its browsers, each at the same widths.
  */
 const VIEWPORTS = [
   ["iPad landscape 1366", { width: 1366, height: 1024 }],
@@ -60,6 +71,19 @@ for (const [label, viewport] of VIEWPORTS) {
       page,
     }) => {
       await page.goto("/");
+      if (shellUnderTest === "next") {
+        // The new shell keeps Settings and Help in the app menu at the tab
+        // bar's left, and the avatar at its right, on every page.
+        await toPlaybooksPage(page);
+        for (const name of ["Menu", "Account"]) {
+          const icon = await box(
+            tabBar(page).getByRole("button", { name, exact: true }),
+          );
+          expect(icon.width).toBeGreaterThanOrEqual(44);
+          expect(icon.height).toBeGreaterThanOrEqual(44);
+        }
+        return;
+      }
       await chooseWorkspaceView(page, "Playbooks");
       // The sidebar's two icons stand at the header's end where there is no
       // sidebar (ADR 0074), and a finger gets the same box for each.
@@ -80,6 +104,10 @@ for (const [label, viewport] of VIEWPORTS) {
         await page.evaluate(() => matchMedia("(pointer: coarse)").matches),
       ).toBe(true);
       await noHorizontalOverflow(page);
+      if (shellUnderTest === "next") {
+        await newShellReachable(page, viewport);
+        return;
+      }
       const nav = page.getByRole("navigation", { name: "Workspace views" });
       for (const name of viewport.width < 668 ? [] : ["Editor", "Playbooks"]) {
         const tab = nav.getByRole("button", { name, exact: true });
@@ -167,6 +195,10 @@ for (const [label, viewport] of VIEWPORTS) {
       page,
     }) => {
       await page.goto("/");
+      if (shellUnderTest === "next") {
+        await newShellLibraryReflows(page, viewport);
+        return;
+      }
       await chooseWorkspaceView(page, "Playbooks");
       const search = page.getByRole("textbox", { name: "Search plays" });
       await expect(search).toBeVisible();
@@ -201,8 +233,10 @@ for (const [label, viewport] of VIEWPORTS) {
       if (viewport.width < 668) return;
       await page.goto("/");
       // The formation and the library are sidebar rows (ADR 0058); below
-      // the docked floor the sidebar is a drawer its stub brings out.
+      // the docked floor the sidebar is a drawer its stub brings out. The
+      // new shell's rail opens its drawer.
       const openSidebar = async () => {
+        if (shellUnderTest === "next") return showNextSidebar(page);
         if (viewport.width < 1024) {
           await page.getByRole("button", { name: "Sidebar" }).click();
         }
@@ -221,7 +255,8 @@ for (const [label, viewport] of VIEWPORTS) {
       await expect(formations).toHaveCount(0);
 
       sidebar = await openSidebar();
-      await openViewAndLibrary(page);
+      if (shellUnderTest === "next") await openLibraryControls(page);
+      else await openViewAndLibrary(page);
       const library = sidebar.getByRole("button", { name: /^Library/ });
       if ((await library.getAttribute("aria-expanded")) === "false") {
         await library.click();
@@ -235,4 +270,112 @@ for (const [label, viewport] of VIEWPORTS) {
       await noHorizontalOverflow(page);
     });
   });
+}
+
+/**
+ * The new shell at one width: its destinations, the Play, its rail, its
+ * Share, Zoom and app menu, and its inspector, all reachable by a finger.
+ */
+async function newShellReachable(
+  page: Page,
+  viewport: { width: number; height: number },
+) {
+  await expect(
+    page.getByRole("img", { name: "Stick — Thunder football play" }),
+  ).toBeVisible();
+  const rail = page.getByRole("navigation", { name: "Drawing tools" });
+  if (viewport.width < 668) {
+    // Below the floor: the phone bar, which names the Play, straight away.
+    await expect(
+      tabBar(page).getByRole("heading", { name: "Stick — Thunder" }),
+    ).toBeVisible();
+    await expect(page.getByText("Read only")).toHaveCount(0);
+    await expect(rail).toBeVisible();
+    await noHorizontalOverflow(page);
+    return;
+  }
+  for (const name of ["Playbooks", "Game Plans"]) {
+    const tab = tabBar(page).getByRole("button", { name, exact: true });
+    await expect(tab).toBeVisible();
+    const rect = await box(tab);
+    expect(rect.height).toBeGreaterThanOrEqual(44);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width);
+  }
+
+  // Every tile on the rail is at least 44 px and none shares a box.
+  await expect(rail).toBeVisible();
+  const rects = [];
+  for (const button of await rail.getByRole("button").all()) {
+    const rect = await box(button);
+    expect(rect.width).toBeGreaterThanOrEqual(44);
+    expect(rect.height).toBeGreaterThanOrEqual(44);
+    rects.push(rect);
+  }
+  expect(rects.length).toBeGreaterThanOrEqual(2);
+  for (let i = 0; i < rects.length; i += 1) {
+    for (let j = i + 1; j < rects.length; j += 1) {
+      expect(overlaps(rects[i]!, rects[j]!), `${i} vs ${j}`).toBe(false);
+    }
+  }
+  // Present and Print are the Share panel's, and Versions the app menu's.
+  for (const name of ["Menu", "Share", "Account"]) {
+    const rect = await box(
+      tabBar(page).getByRole("button", { name, exact: true }),
+    );
+    expect(rect.height).toBeGreaterThanOrEqual(44);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width + 1);
+  }
+
+  const inspector = page.getByRole("complementary", {
+    name: "Play inspector",
+  });
+  if (viewport.width >= 1024) {
+    await expect(inspector).toBeVisible();
+    const field = await box(page.locator("svg.field-diagram").first());
+    const panel = await box(inspector);
+    expect(overlaps(field, panel)).toBe(false);
+  } else {
+    // Under 1024 px nothing covers the field to begin with. A man picked
+    // slides his panel over it (board 10); Escape puts the man down and
+    // leaves the Play's Assignments there, which the panel's › hides.
+    await expect(inspector).toHaveCount(0);
+    await page
+      .getByRole("list", { name: "Everything on the field" })
+      .getByRole("button", { name: "Y offense player" })
+      .press("Enter");
+    await expect(inspector).toBeVisible();
+    const panel = await box(inspector);
+    expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width + 1);
+    await page.keyboard.press("Escape");
+    await expect(inspector.getByText("Assignments")).toBeVisible();
+    await inspector.getByRole("button", { name: "Hide the inspector" }).click();
+    await expect(inspector).toHaveCount(0);
+  }
+  await noHorizontalOverflow(page);
+}
+
+/** The new shell's Playbooks page reflows its cards and leaves search alone. */
+async function newShellLibraryReflows(
+  page: Page,
+  viewport: { width: number; height: number },
+) {
+  const main = await toPlaybooksPage(page);
+  const search = main.getByRole("searchbox", { name: "Search plays" });
+  await expect(search).toBeVisible();
+  await expect(search).not.toBeFocused();
+  const cards = main.locator("[data-play-id]");
+  await expect(cards.first()).toBeVisible();
+  // Each card is at least 200 px wide and none is cut off by the window.
+  for (const card of await cards.all()) {
+    const rect = await box(card);
+    expect(rect.width).toBeGreaterThanOrEqual(200);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width + 1);
+  }
+  const ids = await cards.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("data-play-id")),
+  );
+  expect(new Set(ids).size).toBe(ids.length);
+  await search.click();
+  await expect(search).toBeFocused();
+  await noHorizontalOverflow(page);
 }

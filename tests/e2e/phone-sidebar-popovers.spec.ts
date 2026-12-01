@@ -1,4 +1,4 @@
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
 
 /**
  * On a phone a sidebar row's control is a page of the drawer, and the
@@ -13,6 +13,10 @@ test.use({ viewport: { width: 390, height: 844 } });
 test("a drawer page carries its action and ? in the head beside its name", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): in the phone's drawer the Library popover's + Variation is 32 px high under a finger, not 44, and the popover stays over the rows under it",
+  );
   await openSeededEditor(page);
   await page.getByRole("button", { name: "Open the sidebar" }).tap();
   const drawer = page.getByRole("navigation", { name: "Sidebar" });

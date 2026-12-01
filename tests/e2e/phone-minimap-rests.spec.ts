@@ -1,17 +1,29 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { zoomField } from "./next-phone";
 
 /**
  * The field's map on a phone. Zoomed in, it sits over the field's lower
  * right, where the men it maps are drawn; left up it hides the field it is
  * there to find. So it comes up while the view moves, fades once the view
  * has been still a moment, and stays up for as long as a finger holds it.
- * The zoomed field with the map rested away is the run's artifact.
+ * The zoomed field with the map rested away is the run's artifact. The new
+ * shell (#280) has no zoom buttons on a phone, so the test zooms it with
+ * the field's zoom shortcut.
  */
 
 const map = (page: Page) => page.locator(".minimap");
 const field = (page: Page) => page.locator("svg.field-diagram").first();
+
+/** Zooms in or out: today's buttons, or the new shell's zoom shortcut. */
+async function zoom(page: Page, way: "in" | "out"): Promise<void> {
+  if (shellUnderTest === "old") {
+    await page.getByRole("button", { name: `Zoom ${way}` }).tap();
+  } else {
+    await zoomField(page, way);
+  }
+}
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -23,6 +35,10 @@ test.use({
 test("the map comes up as the view moves and rests away when it stops", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): the field's map on a phone; the new shell's phone.css hides it",
+  );
   await openSeededEditor(page);
   await expect(page.locator(".chalk-shell.phone-workspace")).toBeVisible();
 
@@ -30,8 +46,8 @@ test("the map comes up as the view moves and rests away when it stops", async ({
   await expect(map(page)).toHaveAttribute("data-shown", "false");
 
   // Zoomed in, it comes up — and goes once the view is still.
-  await page.getByRole("button", { name: "Zoom in" }).tap();
-  await page.getByRole("button", { name: "Zoom in" }).tap();
+  await zoom(page, "in");
+  await zoom(page, "in");
   await expect(map(page)).toHaveAttribute("data-shown", "true");
   await expect(map(page)).toHaveAttribute("data-shown", "false", {
     timeout: 5_000,
@@ -40,7 +56,7 @@ test("the map comes up as the view moves and rests away when it stops", async ({
 
   // Moving the view again brings it back, and it rests again after.
   const before = await field(page).getAttribute("viewBox");
-  await page.getByRole("button", { name: "Zoom out" }).tap();
+  await zoom(page, "out");
   await expect(field(page)).not.toHaveAttribute("viewBox", before!);
   await expect(map(page)).toHaveAttribute("data-shown", "true");
 

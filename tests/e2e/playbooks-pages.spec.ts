@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { toPlaybooks } from "./next-library";
 
 /**
  * The Playbooks destination's three pages (ADR 0060): the open book with its
@@ -23,6 +24,10 @@ const openPlaybooks = async (page: Page) => {
 test("opens on the book, which lists its plays as cards or a list", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): a shelf to open a Playbook from, and the Plays layout kept on leaving Playbooks",
+  );
   const pages = await openPlaybooks(page);
   for (const name of ["Playbooks", "Formations", "Plays"]) {
     await expect(
@@ -87,6 +92,10 @@ test("opens on the book, which lists its plays as cards or a list", async ({
 test("filters the book's plays by formation and personnel from a picker", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): a Personnel filter, and a count of Plays beside each Formation choice",
+  );
   await openPlaybooks(page);
   const filters = page.getByRole("group", { name: "Filter plays" });
   // The count reads the book once it has loaded, not the empty one before.
@@ -138,6 +147,10 @@ test("filters the book's plays by formation and personnel from a picker", async 
 test("lists sets and calls on the Formations page and finds the plays in a set", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): defensive fronts on the Formations page, with its Offense, Defense, Front, Coverage and Package filters",
+  );
   const pages = await openPlaybooks(page);
   await pages.getByRole("button", { name: "Formations", exact: true }).click();
   const formations = page.getByRole("region", { name: "Formations" });
@@ -215,6 +228,10 @@ test("lists sets and calls on the Formations page and finds the plays in a set",
 test("the Plays page carries every axis and an Advanced row", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): the Playbook, Set and Personnel filters and the Advanced row of Concept, Tag and Motion",
+  );
   const pages = await openPlaybooks(page);
   await pages.getByRole("button", { name: "Plays", exact: true }).click();
   const filters = page.getByRole("group", { name: "Filter plays" });
@@ -263,6 +280,10 @@ test("the Plays page carries every axis and an Advanced row", async ({
 test("starts a play in a set from the Formations page, and the shelf reopens the book", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): a Formations card that starts a Play in its set, and a shelf to reopen a Playbook from",
+  );
   const pages = await openPlaybooks(page);
 
   // The shelf's Open on the open book just opens it again.
@@ -315,11 +336,20 @@ test("starts a play in a set from the Formations page, and the shelf reopens the
 test("draws the play art as a field with its zones", async ({
   page,
 }, testInfo) => {
-  await openPlaybooks(page);
-  const cover3 = page.locator("[data-play-id]", {
-    hasText: "Cover 3 — Fire Zone",
-  });
-  const image = cover3.locator(".playbook-thumb img");
+  let image: Locator;
+  if (shellUnderTest === "next") {
+    // The new shell's Playbooks draws each Play's art on its card.
+    await openSeededEditor(page);
+    const main = await toPlaybooks(page);
+    image = main
+      .locator(".pb-card", { hasText: "Cover 3 — Fire Zone" })
+      .locator(".pb-card-thumb img");
+  } else {
+    await openPlaybooks(page);
+    image = page
+      .locator("[data-play-id]", { hasText: "Cover 3 — Fire Zone" })
+      .locator(".playbook-thumb img");
+  }
   await expect(image).toBeVisible();
   const src = await image.getAttribute("src");
   expect(src).toBeTruthy();

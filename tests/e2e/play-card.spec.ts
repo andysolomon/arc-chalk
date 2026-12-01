@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
 
 /**
  * A Play selected in the open book opens its card over the page rather than
@@ -26,6 +26,10 @@ const play = (page: Page, name: string) =>
 test("reads a play on its card and opens it in the editor from there", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): a Play's card over the Playbooks page, with arrows through the book; a press on a card opens the editor",
+  );
   await openBook(page);
   const scroller = page.locator(".playbook-scroll");
   await expect(scroller).toHaveAttribute("data-layout", "grid");

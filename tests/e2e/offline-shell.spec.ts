@@ -1,4 +1,6 @@
-import { expect, test } from "./fixtures";
+import { expect, savedOnDevice, shellUnderTest, test } from "./fixtures";
+import { tabBar } from "./next-chrome";
+import { renamePlay } from "./next-inspector";
 
 test("keeps editing and tells the Coach when the network drops", async ({
   context,
@@ -14,11 +16,13 @@ test("keeps editing and tells the Coach when the network drops", async ({
     /Offline\. Everything you draw saves on this device/,
   );
 
-  const playName = page.getByRole("textbox", { name: "Play name" });
-  await playName.fill("Drawn with the network off");
-  await playName.press("Enter");
+  await renamePlay(page, "Drawn with the network off");
+  // The new shell's save state says Offline once the edit is stored on the
+  // device: it says "Saving…" until then, and "save failed" if it fails.
   await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
+    shellUnderTest === "old"
+      ? savedOnDevice(page)
+      : tabBar(page).getByRole("status", { name: "Offline" }),
   ).toBeVisible();
 
   await context.setOffline(false);

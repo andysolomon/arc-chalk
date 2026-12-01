@@ -1,6 +1,7 @@
 import type { PlayDocument } from "@chalk/domain";
-import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import type { Locator, Page } from "@playwright/test";
+import { expect, shellUnderTest, test } from "./fixtures";
+import { inspector, storedPlay } from "./next-inspector";
 
 /**
  * The Arrange menu on the selected men (ADR 0073): it is drawn as the
@@ -11,6 +12,10 @@ import { expect, test } from "./fixtures";
  * scatter the line between X and Z, so the line keeps its splits and is
  * spaced only on its own. Spacing X, Y and Z evenly is legal and moves only
  * Y. The menu open on the whole-team pick is the run's artifact.
+ *
+ * The new shell (#280) keeps the same two moves in the Selection panel's
+ * "Line up" strip (board 06), always shown while men are picked. A move the
+ * rules forbid is greyed there too, and its name says why.
  */
 test.use({ viewport: { width: 1440, height: 960 } });
 
@@ -31,6 +36,7 @@ async function selectPlayers(page: Page, ids: readonly string[]) {
 }
 
 async function savedPlay(page: Page): Promise<PlayDocument> {
+  if (shellUnderTest === "next") return storedPlay(page);
   const name = await page
     .getByRole("textbox", { name: "Play name" })
     .inputValue();
@@ -64,7 +70,54 @@ async function savedPlay(page: Page): Promise<PlayDocument> {
 }
 
 const toolbar = (page: Page) =>
-  page.getByRole("toolbar", { name: "Selected player actions" });
+  shellUnderTest === "old"
+    ? page.getByRole("toolbar", { name: "Selected player actions" })
+    : inspector(page).getByRole("region", { name: "Selection panel" });
+
+/**
+ * The Arrange moves. Today's toolbar opens them from its Arrange button; the
+ * new shell's Selection panel always shows them in its Line up strip.
+ */
+const arrangeMenu = (page: Page) =>
+  shellUnderTest === "old"
+    ? toolbar(page).getByRole("group", { name: "Arrange" })
+    : toolbar(page).getByRole("group", { name: "Line up" });
+
+/** Opens Arrange where it has to be opened. */
+async function openArrange(page: Page): Promise<void> {
+  if (shellUnderTest === "old") {
+    await toolbar(page)
+      .getByRole("button", { name: "Arrange", exact: true })
+      .click();
+  }
+  await expect(arrangeMenu(page)).toBeVisible();
+}
+
+/**
+ * One move. A refused move in the new shell is named by why, so it is found
+ * by its place in the strip: Align depth first, Space evenly second.
+ */
+const move = (page: Page, name: "Align depth" | "Space evenly") =>
+  shellUnderTest === "old"
+    ? arrangeMenu(page).getByRole("button", { name, exact: true })
+    : arrangeMenu(page)
+        .getByRole("button")
+        .nth(name === "Align depth" ? 0 : 1);
+
+/** A move greyed out, saying why. */
+async function expectRefused(button: Locator, why: string): Promise<void> {
+  await expect(button).toBeDisabled();
+  if (shellUnderTest === "old") {
+    await expect(button).toHaveAccessibleDescription(why);
+  } else {
+    await expect(button).toHaveAccessibleName(why);
+  }
+}
+
+/** Once a move runs, today's menu folds away; the new shell's strip stays. */
+async function expectMoveDone(page: Page): Promise<void> {
+  if (shellUnderTest === "old") await expect(arrangeMenu(page)).toBeHidden();
+}
 
 const lateral = (play: PlayDocument, id: string) =>
   play.players.find((man) => man.id === id)!.position.lateralYards;
@@ -90,33 +143,23 @@ test("Arrange looks like a menu and only offers legal rearrangements", async ({
     "z",
   ]);
   await expect(toolbar(page)).toContainText("11 players selected");
-  const arrange = toolbar(page).getByRole("button", {
-    name: "Arrange",
-    exact: true,
-  });
-  await arrange.click();
-  const menu = toolbar(page).getByRole("group", { name: "Arrange" });
-  await expect(menu).toBeVisible();
-  await expect(arrange).toHaveAttribute("aria-expanded", "true");
-  const alignDepth = menu.getByRole("button", {
-    name: "Align depth",
-    exact: true,
-  });
-  await expect(alignDepth).toBeDisabled();
-  await expect(alignDepth).toHaveAccessibleDescription("C and Q would overlap");
+  await openArrange(page);
+  const menu = arrangeMenu(page);
+  if (shellUnderTest === "old") {
+    await expect(
+      toolbar(page).getByRole("button", { name: "Arrange", exact: true }),
+    ).toHaveAttribute("aria-expanded", "true");
+  }
+  const alignDepth = move(page, "Align depth");
+  await expectRefused(alignDepth, "C and Q would overlap");
   // Space evenly would spread the line between X and Z: refused, with why.
-  const spaceEvenly = menu.getByRole("button", {
-    name: "Space evenly",
-    exact: true,
-  });
-  await expect(spaceEvenly).toBeDisabled();
-  await expect(spaceEvenly).toHaveAccessibleDescription(
-    "The line keeps its splits",
-  );
+  const spaceEvenly = move(page, "Space evenly");
+  await expectRefused(spaceEvenly, "The line keeps its splits");
   await page.screenshot({
     path: testInfo.outputPath("arrange-menu-illegal.png"),
   });
-  // Escape folds it away again.
+  // Escape folds it away again. In the new shell it puts the pick down,
+  // and the panel with it.
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
 
@@ -129,10 +172,10 @@ test("Arrange looks like a menu and only offers legal rearrangements", async ({
     .poll(async () => lateral(await savedPlay(page), "ol3"))
     .toBeGreaterThan(lateral(uneven, "ol2") + 0.01);
   await selectPlayers(page, ["ol0", "ol1", "ol2", "ol3", "ol4"]);
-  await arrange.click();
+  await openArrange(page);
   await expect(spaceEvenly).toBeEnabled();
   await spaceEvenly.click();
-  await expect(menu).toBeHidden();
+  await expectMoveDone(page);
   await expect
     .poll(async () => {
       const play = await savedPlay(page);
@@ -146,20 +189,18 @@ test("Arrange looks like a menu and only offers legal rearrangements", async ({
 
   // X, Y, Z and F at one depth leave six backs.
   await selectPlayers(page, ["x", "y", "z", "f"]);
-  await arrange.click();
-  await expect(alignDepth).toBeDisabled();
-  await expect(alignDepth).toHaveAccessibleDescription("Needs 7 on the line");
+  await openArrange(page);
+  await expectRefused(alignDepth, "Needs 7 on the line");
   await expect(page.locator('[data-line-status="illegal"]')).toHaveCount(0);
 
   // X, Y and Z at one depth would bring X and Y off the line with Z, for
   // six backs; spaced evenly is legal: only Y moves, to the middle.
   const before = await savedPlay(page);
   await selectPlayers(page, ["x", "y", "z"]);
-  await arrange.click();
-  await expect(alignDepth).toBeDisabled();
-  await expect(alignDepth).toHaveAccessibleDescription("Needs 7 on the line");
+  await openArrange(page);
+  await expectRefused(alignDepth, "Needs 7 on the line");
   await spaceEvenly.click();
-  await expect(menu).toBeHidden();
+  await expectMoveDone(page);
   await expect
     .poll(async () => {
       const after = await savedPlay(page);

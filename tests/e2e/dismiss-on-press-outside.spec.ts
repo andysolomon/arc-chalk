@@ -1,6 +1,7 @@
 import { type Locator, type Page } from "@playwright/test";
 
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { openTabBarMenu, sidebarPopover, sidebarRow } from "./next-chrome";
 
 /**
  * A panel that goes away on a press past it goes away on a press on a field
@@ -70,6 +71,25 @@ async function expectClosedByHandle(handle: Locator, panel: Locator) {
   await expect(handle).toBeVisible();
 }
 
+/**
+ * The new shell's menus lay an underlay over the page while open, so a
+ * press on the handle lands on the underlay, which closes the menu. The
+ * press is made where the handle is drawn, and the handle is still there
+ * once the menu has gone.
+ */
+async function expectClosedByPressOnHandle(
+  page: Page,
+  handle: Locator,
+  panel: Locator,
+) {
+  await expect(panel).toBeVisible();
+  const box = await handle.boundingBox();
+  if (!box) throw new Error("The handle is not on screen.");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(panel).toBeHidden();
+  await expect(handle).toBeVisible();
+}
+
 async function saveWorkspace(page: Page, path: string) {
   await page.locator(".workspace").screenshot({ path });
 }
@@ -82,11 +102,17 @@ test.describe("a desktop", () => {
   }, testInfo) => {
     await openSeededEditor(page);
     const handle = await selectRoute(page, "rx");
-    await page
-      .getByRole("banner")
-      .getByRole("button", { name: "More actions", exact: true })
-      .click();
-    await expectClosedByHandle(handle, page.locator(".more-panel"));
+    if (shellUnderTest === "next") {
+      // The new shell's app menu holds what today's More held.
+      const menu = await openTabBarMenu(page, "Menu");
+      await expectClosedByPressOnHandle(page, handle, menu);
+    } else {
+      await page
+        .getByRole("banner")
+        .getByRole("button", { name: "More actions", exact: true })
+        .click();
+      await expectClosedByHandle(handle, page.locator(".more-panel"));
+    }
     await saveWorkspace(page, testInfo.outputPath("more-closed.png"));
   });
 
@@ -95,11 +121,16 @@ test.describe("a desktop", () => {
   }, testInfo) => {
     await openSeededEditor(page);
     const handle = await selectRoute(page, "rz");
-    await page
-      .getByRole("navigation", { name: "Sidebar" })
-      .locator('.sidebar-row-wrap[data-row="ball"] > .sidebar-row')
-      .click();
-    await expectClosedByHandle(handle, page.locator(".sidebar-popover"));
+    if (shellUnderTest === "next") {
+      await sidebarRow(page, "ball").click();
+      await expectClosedByHandle(handle, sidebarPopover(page, "ball"));
+    } else {
+      await page
+        .getByRole("navigation", { name: "Sidebar" })
+        .locator('.sidebar-row-wrap[data-row="ball"] > .sidebar-row')
+        .click();
+      await expectClosedByHandle(handle, page.locator(".sidebar-popover"));
+    }
     await saveWorkspace(page, testInfo.outputPath("popover-closed.png"));
   });
 });
@@ -114,6 +145,10 @@ test.describe("a tablet", () => {
   test("the inspector's drawer closes on a press on a field handle", async ({
     page,
   }, testInfo) => {
+    test.skip(
+      shellUnderTest === "next",
+      "The new shell has no inspector drawer to open: its panel follows the pick, so a press on the picked route's handle keeps it; shell-ipad.spec.ts covers the panel going away on a press past it",
+    );
     await openSeededEditor(page);
     const handle = await selectRoute(page, "rx");
     await page.getByRole("button", { name: "Inspector", exact: true }).click();

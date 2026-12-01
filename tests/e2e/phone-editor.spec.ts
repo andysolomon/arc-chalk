@@ -4,9 +4,23 @@ import {
   closePlayName,
   expect,
   headerCommand,
+  inShellUnderTest,
   playNameField,
+  shellUnderTest,
   test,
 } from "./fixtures";
+import {
+  expectSheetHeight,
+  openPhoneDrawer,
+  openPhoneMore,
+  phoneBar,
+  phoneDrawer,
+  phoneSheet,
+  sheetSettled,
+  sheetToPeek,
+  sheetToRows,
+  SIDEWAYS_BUG,
+} from "./next-phone";
 
 /**
  * The editor on a phone (issues #98 and #99): the status bar's controls stay
@@ -76,10 +90,12 @@ const stageRect = (page: Page) =>
  * write is read from the button itself. A failed one shows.
  */
 const expectSavedOnThisDevice = (page: Page) =>
-  expect(page.locator("button.save-state")).toHaveAttribute(
-    "aria-label",
-    "Saved on this device",
-  );
+  shellUnderTest === "old"
+    ? expect(page.locator("button.save-state")).toHaveAttribute(
+        "aria-label",
+        "Saved on this device",
+      )
+    : expect(phoneBar(page).getByRole("status")).toHaveAccessibleName("Saved");
 
 /**
  * Where a man stands on the glass: his own origin through the field's
@@ -178,6 +194,10 @@ for (const viewport of VIEWPORTS) {
     test("keeps every status control on the glass and zoom under a finger", async ({
       page,
     }) => {
+      test.skip(
+        shellUnderTest === "next",
+        "Today's status bar and its zoom buttons; phone-shell-editor.spec.ts covers the new shell's controls clear of the safe areas, playback on the field, and Zoom to fit in More",
+      );
       await enterEditor(page);
       const controls = page.locator(".status-controls > *:visible");
       const count = await controls.count();
@@ -218,6 +238,10 @@ for (const viewport of VIEWPORTS) {
     test("keeps the play's timeline in the status row beside the zoom", async ({
       page,
     }) => {
+      test.skip(
+        shellUnderTest === "next",
+        "Today's status row with the timeline beside the zoom; phone-shell-editor.spec.ts covers the new shell's playback control on the field",
+      );
       await enterEditor(page);
       const statusbar = page.locator(".statusbar");
       const bar = statusbar.getByLabel("Playback controls");
@@ -263,13 +287,22 @@ for (const viewport of VIEWPORTS) {
     });
 
     test("fits the whole field inside the stage", async ({ page }) => {
+      test.fixme(
+        shellUnderTest === "next" && viewport.width > viewport.height,
+        SIDEWAYS_BUG,
+      );
       await enterEditor(page);
       // A formation comes from the sidebar drawer (ADR 0058).
-      await page.getByRole("button", { name: "Open the sidebar" }).click();
-      await expect(
-        page.getByRole("navigation", { name: "Sidebar" }),
-      ).toBeVisible();
-      await page.getByTitle("Browse formations — ⇧⌘F").click();
+      if (shellUnderTest === "next") {
+        const drawer = await openPhoneDrawer(page);
+        await drawer.getByRole("button", { name: /^Formation, / }).click();
+      } else {
+        await page.getByRole("button", { name: "Open the sidebar" }).click();
+        await expect(
+          page.getByRole("navigation", { name: "Sidebar" }),
+        ).toBeVisible();
+        await page.getByTitle("Browse formations — ⇧⌘F").click();
+      }
       await page
         .getByRole("dialog", { name: "Formations" })
         .getByText("Gun Doubles Right", { exact: true })
@@ -280,13 +313,21 @@ for (const viewport of VIEWPORTS) {
         page.getByRole("navigation", { name: "Sidebar" }),
       ).toHaveCount(0);
 
-      await page.getByRole("button", { name: "Zoom in" }).tap();
-      await page
-        .getByRole("button", { name: "Fit the field — 125% zoom" })
-        .tap();
-      await expect(
-        page.getByRole("button", { name: "Fit the field — 100% zoom" }),
-      ).toBeVisible();
+      if (shellUnderTest === "next") {
+        // The new shell fits the field from More.
+        const more = await openPhoneMore(page);
+        await more.getByRole("menuitem", { name: "Zoom to fit" }).tap();
+        await expect(more).toBeHidden();
+        await sheetSettled(page);
+      } else {
+        await page.getByRole("button", { name: "Zoom in" }).tap();
+        await page
+          .getByRole("button", { name: "Fit the field — 125% zoom" })
+          .tap();
+        await expect(
+          page.getByRole("button", { name: "Fit the field — 100% zoom" }),
+        ).toBeVisible();
+      }
 
       const stage = await stageRect(page);
       const field = await renderedFieldRect(page);
@@ -357,7 +398,15 @@ for (const viewport of WORKSPACES) {
     test("puts every action within reach and gives the field the glass", async ({
       page,
     }) => {
+      test.fixme(
+        shellUnderTest === "next" && viewport.width > viewport.height,
+        SIDEWAYS_BUG,
+      );
       await enterEditor(page);
+      if (shellUnderTest === "next") {
+        await withinReachInNewShell(page, viewport);
+        return;
+      }
 
       // Every header stays on one row, including a phone held upright.
       const portrait = viewport.height > viewport.width;
@@ -475,7 +524,15 @@ for (const viewport of WORKSPACES) {
     test("edits by touch and keeps the draft through the sheet and a turn", async ({
       page,
     }) => {
+      test.fixme(
+        shellUnderTest === "next" && viewport.width > viewport.height,
+        SIDEWAYS_BUG,
+      );
       await enterEditor(page);
+      if (shellUnderTest === "next") {
+        await draftInNewShell(page, viewport);
+        return;
+      }
 
       // A formation comes from the sidebar drawer (ADR 0058); the
       // assignments sheet peeks over the field and opens full on its handle.
@@ -586,6 +643,10 @@ for (const viewport of WORKSPACES) {
     test("picks the man a finger taps, shoulder to shoulder on the line", async ({
       page,
     }) => {
+      test.fixme(
+        shellUnderTest === "next" && viewport.width > viewport.height,
+        SIDEWAYS_BUG,
+      );
       await enterEditor(page);
       await expect(page.locator("[data-scene-player]")).toHaveCount(11);
       const ids = await page
@@ -619,6 +680,10 @@ for (const viewport of WORKSPACES) {
       page,
     }) => {
       await enterEditor(page);
+      if (shellUnderTest === "next") {
+        await moreOverSheetInNewShell(page, viewport);
+        return;
+      }
       const sheet = page.getByRole("complementary", { name: "Play inspector" });
       await expect(sheet).toHaveAttribute("data-sheet", "peek");
       await page
@@ -652,6 +717,10 @@ for (const viewport of WORKSPACES) {
     test("gives a picked man his routes from a tray above the tools", async ({
       page,
     }) => {
+      test.fixme(
+        shellUnderTest === "next",
+        "W-000030 (#329): today's Quick calls tray still draws in the new shell, under the sheet's chips, so a finger cannot reach its calls",
+      );
       await enterEditor(page);
       const tray = page.getByRole("navigation", { name: "Quick calls" });
       await expect(tray).toHaveCount(0);
@@ -704,6 +773,10 @@ for (const viewport of WORKSPACES) {
     test("moves a picked man under a finger that lands a little high, and still draws from his dot", async ({
       page,
     }) => {
+      test.fixme(
+        shellUnderTest === "next" && viewport.width > viewport.height,
+        SIDEWAYS_BUG,
+      );
       await enterEditor(page);
       const routes = await page.locator("[data-scene-path]").count();
       // The Z, split out alone: nobody stands within a finger's reach of
@@ -765,6 +838,10 @@ for (const viewport of WORKSPACES) {
     test("puts the blue dot away when a tap on the grass clears the field", async ({
       page,
     }) => {
+      test.fixme(
+        shellUnderTest === "next" && viewport.width > viewport.height,
+        SIDEWAYS_BUG,
+      );
       await enterEditor(page);
       const routes = await page.locator("[data-scene-path]").count();
       // The Y, not the quarterback: held sideways, the tray that opens for a
@@ -860,6 +937,23 @@ test.describe("phone workspace at 400×496", () => {
       page.getByRole("button", { name: "Edit on this screen" }),
     ).toHaveCount(0);
     const viewport = { width: 400, height: 496 };
+    if (shellUnderTest === "next") {
+      // The new shell's bar, and the drawer's Playbooks, Game Plans and "+".
+      await insideViewport(page, phoneBar(page), viewport);
+      await expectSavedOnThisDevice(page);
+      const drawer = await openPhoneDrawer(page);
+      for (const name of ["Playbooks", "Game Plans", "New play"]) {
+        await insideViewport(
+          page,
+          drawer.getByRole("button", { name, exact: true }),
+          viewport,
+        );
+      }
+      await page.screenshot({
+        path: test.info().outputPath("phone-400x496.png"),
+      });
+      return;
+    }
     await insideViewport(page, page.locator("header.topbar"), viewport);
     await insideViewport(
       page,
@@ -882,6 +976,11 @@ test.describe("phone workspace at 400×496", () => {
  * there to pick up again.
  */
 blankTest.describe("first launch on a phone at 390×844", () => {
+  // No fixture, so the shell under test is asked for here.
+  blankTest.beforeEach(({ page }) => {
+    const goto = page.goto.bind(page);
+    page.goto = (url, options) => goto(inShellUnderTest(url), options);
+  });
   blankTest.use({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -897,6 +996,11 @@ blankTest.describe("first launch on a phone at 390×844", () => {
         if (message.type() === "error") failures.push(message.text());
       });
       await enterEditor(page);
+      if (shellUnderTest === "next") {
+        await firstPlayInNewShell(page);
+        expect(failures).toEqual([]);
+        return;
+      }
       await expect(await playNameField(page)).toHaveValue("Untitled play");
       await closePlayName(page);
       await expect(page.locator("[data-scene-player]")).toHaveCount(0);
@@ -956,3 +1060,244 @@ blankTest.describe("first launch on a phone at 390×844", () => {
     },
   );
 });
+
+/** The open Play's name, as the new shell's phone bar heads itself with it. */
+const barTitle = (page: Page) =>
+  phoneBar(page).getByRole("heading", { level: 1 });
+
+/** A formation from the new shell's drawer, its set put down after. */
+async function formationFromDrawer(page: Page): Promise<void> {
+  const drawer = await openPhoneDrawer(page);
+  await drawer.getByRole("button", { name: /^Formation, / }).tap();
+  await page
+    .getByRole("dialog", { name: "Formations" })
+    .getByText("Gun Doubles Right", { exact: true })
+    .tap();
+  await expect(page.locator("[data-scene-player]")).toHaveCount(11);
+  // The pick was the errand: the drawer puts itself away.
+  await expect(phoneDrawer(page)).toHaveCount(0);
+  // A set put on picks every man in it; Escape puts the pick down.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".toast")).toHaveCount(0, { timeout: 15_000 });
+}
+
+/**
+ * A line by taps in the new shell: the first man, the first Draw button in
+ * his rows, a break or two, and Finish in the capsule over the field.
+ */
+async function lineByTaps(page: Page, breaks: number): Promise<void> {
+  const symbol = page
+    .locator("[data-scene-player]")
+    .first()
+    .locator("circle, rect, path")
+    .first();
+  await sheetSettled(page);
+  const at = (await symbol.boundingBox())!;
+  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+  await sheetToRows(page);
+  // The first man in the set is a lineman, whose Draw row offers his
+  // block; whatever the row's first line is, it is drawn the same way.
+  await phoneSheet(page)
+    .getByRole("region", { name: "Draw", exact: true })
+    .getByRole("button")
+    .first()
+    .tap();
+  // The sheet keeps one row while the line is drawn, and the field takes
+  // the room, so the man is measured again.
+  await expectSheetHeight(page, "drawing");
+  await expect(page.locator("[data-drawing-preview]")).toHaveCount(1);
+  await sheetSettled(page);
+  const moved = (await symbol.boundingBox())!;
+  const start = { x: moved.x + moved.width / 2, y: moved.y + moved.height / 2 };
+  await page.touchscreen.tap(start.x, start.y - 40);
+  if (breaks > 1) await page.touchscreen.tap(start.x + 40, start.y - 40);
+  await page.getByRole("button", { name: "Finish the route — ⏎" }).tap();
+  await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
+}
+
+/**
+ * Every action within reach in the new shell (#280, W-000018): the phone
+ * bar, the tool row, the sheet's peek, the drawer's "+" and More, and the
+ * field with most of the glass. W-000030 (#329): the new shell has no Play
+ * type control, so it is not looked for.
+ */
+async function withinReachInNewShell(
+  page: Page,
+  viewport: { width: number; height: number },
+) {
+  const bar = phoneBar(page);
+  expect(
+    (await insideViewport(page, bar, viewport)).height,
+  ).toBeLessThanOrEqual(60);
+  for (const name of ["Menu", "Undo", "Redo", "More"]) {
+    await insideViewport(page, bar.getByRole("button", { name }), viewport);
+  }
+  // The row's own buttons. Select and Hand are held to 40 px in
+  // phone-select-and-hand.spec.ts.
+  const tools = page.locator('nav[aria-label="Drawing tools"] > button');
+  const toolCount = await tools.count();
+  expect(toolCount).toBeGreaterThanOrEqual(3);
+  for (let index = 0; index < toolCount; index += 1) {
+    const tool = tools.nth(index);
+    if (!(await tool.isVisible())) continue;
+    const box = await insideViewport(page, tool, viewport);
+    expect(box.width).toBeGreaterThanOrEqual(32);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  await insideViewport(
+    page,
+    phoneSheet(page).getByRole("button", { name: /^Show all \d+$/ }),
+    viewport,
+  );
+
+  // The drawer's "+" starts a Play; Present rides in More.
+  const drawer = await openPhoneDrawer(page);
+  await insideViewport(
+    page,
+    drawer.getByRole("button", { name: "New play", exact: true }),
+    viewport,
+  );
+  await drawer.getByRole("button", { name: "Close the sidebar" }).tap();
+  const more = await openPhoneMore(page);
+  await expect(more.getByRole("menuitem", { name: /^New play/ })).toHaveCount(
+    0,
+  );
+  await expect(more.getByRole("menuitem", { name: "Present" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeHidden();
+
+  // The field is most of the glass, not a strip between panels.
+  const stage = await insideViewport(
+    page,
+    page.locator(".field-wrap"),
+    viewport,
+  );
+  expect(stage.height / viewport.height).toBeGreaterThan(0.5);
+  expect(stage.width / viewport.width).toBeGreaterThan(0.9);
+  await page.screenshot({
+    path: test.info().outputPath(`phone-reach-${viewport.width}.png`),
+  });
+}
+
+/**
+ * The draft through the sheet, a turn and a reload in the new shell.
+ * W-000030 (#329): the new shell has no field to rename the open Play on
+ * a phone, so the draft is its formation and its new line, under the name
+ * it opened with.
+ */
+async function draftInNewShell(
+  page: Page,
+  viewport: { width: number; height: number },
+) {
+  const sheet = phoneSheet(page);
+  await expectSheetHeight(page, "peek");
+  const sheetBox = await insideViewport(page, sheet, viewport);
+  expect(sheetBox.width).toBeGreaterThan(viewport.width * 0.9);
+  const name = (await barTitle(page).innerText()).trim();
+  await formationFromDrawer(page);
+
+  // The Play survives the sheet coming and going and the phone turning.
+  await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
+  await expectSheetHeight(page, "all");
+  await sheetToPeek(page);
+  await expect(barTitle(page)).toHaveText(name);
+  await expect(page.locator("[data-scene-player]")).toHaveCount(11);
+  await page.setViewportSize({
+    width: viewport.height,
+    height: viewport.width,
+  });
+  await expect(barTitle(page)).toHaveText(name);
+  await expect(page.locator("[data-scene-player]")).toHaveCount(11);
+  await insideViewport(
+    page,
+    phoneBar(page).getByRole("button", { name: "More" }),
+    { width: viewport.height, height: viewport.width },
+  );
+  await page.setViewportSize({
+    width: viewport.width,
+    height: viewport.height,
+  });
+  await expectSavedOnThisDevice(page);
+
+  // A line by taps.
+  const routes = await page.locator("[data-scene-path]").count();
+  await lineByTaps(page, 2);
+  await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 1);
+  await expectSavedOnThisDevice(page);
+
+  await phoneBar(page).locator('[data-command="undo"]').tap();
+  await expect(page.locator("[data-scene-path]")).toHaveCount(routes);
+  await phoneBar(page).locator('[data-command="redo"]').tap();
+  await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 1);
+  await expectSavedOnThisDevice(page);
+
+  // A reload opens on the same Play, ready to draw.
+  await page.reload();
+  await waitForPhoneWorkspace(page);
+  await expect(
+    page.getByRole("img", { name: `${name} football play` }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Read only", { exact: true })).toHaveCount(0);
+  await expect(page.locator("[data-scene-player]")).toHaveCount(11);
+  await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 1);
+  await page.screenshot({
+    path: test.info().outputPath(`phone-draft-${viewport.width}.png`),
+  });
+}
+
+/** Every row of the new shell's More is on top of the sheet's peek. */
+async function moreOverSheetInNewShell(
+  page: Page,
+  viewport: { width: number; height: number },
+) {
+  await expectSheetHeight(page, "peek");
+  const more = await openPhoneMore(page);
+  const items = more.getByRole("menuitem");
+  const count = await items.count();
+  expect(count).toBeGreaterThan(4);
+  for (let index = 0; index < count; index += 1) {
+    const item = items.nth(index);
+    await item.scrollIntoViewIfNeeded();
+    const box = (await item.boundingBox())!;
+    if (box.y + box.height / 2 > viewport.height) continue;
+    const onTop = await page.evaluate(
+      ([x, y]) => {
+        const hit = document.elementFromPoint(x!, y!);
+        return Boolean(hit?.closest(".next-phone-more"));
+      },
+      [box.x + box.width / 2, box.y + box.height / 2],
+    );
+    expect(onTop, await item.innerText()).toBe(true);
+  }
+  await page.screenshot({
+    path: test.info().outputPath(`phone-more-${viewport.width}.png`),
+  });
+  await page.keyboard.press("Escape");
+}
+
+/**
+ * The first launch in the new shell. W-000030 (#329): the new shell has no
+ * field to rename the open Play on a phone, so the first Play keeps the
+ * name it opens with.
+ */
+async function firstPlayInNewShell(page: Page) {
+  await expect(barTitle(page)).toHaveText("Untitled play");
+  await expect(page.locator("[data-scene-player]")).toHaveCount(0);
+  await formationFromDrawer(page);
+  await expectSavedOnThisDevice(page);
+  await lineByTaps(page, 1);
+  await expect(page.locator("[data-scene-path]")).toHaveCount(1);
+  await expectSavedOnThisDevice(page);
+
+  await page.reload();
+  await waitForPhoneWorkspace(page);
+  await expect(
+    page.getByRole("img", { name: "Untitled play football play" }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-scene-player]")).toHaveCount(11);
+  await expect(page.locator("[data-scene-path]")).toHaveCount(1);
+  await expectSavedOnThisDevice(page);
+  await page.screenshot({
+    path: blankTest.info().outputPath("phone-first-play.png"),
+  });
+}

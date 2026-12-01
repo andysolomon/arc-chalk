@@ -1,6 +1,12 @@
 import type { Page } from "@playwright/test";
 
-import { expect, openSeededEditor, openSettings, test } from "./fixtures";
+import {
+  expect,
+  openSeededEditor,
+  openSettings,
+  shellUnderTest,
+  test,
+} from "./fixtures";
 
 /**
  * Thanksgiving week (ADR 0082): from the Monday before the fourth Thursday of
@@ -40,6 +46,10 @@ const fieldPaper = (page: Page) =>
 test("Thanksgiving Day wears autumn colours in light and dark, around an everyday field", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): autumn colours on the new shell's chrome in Thanksgiving week",
+  );
   await page.clock.install({ time: new Date("2026-11-26T10:00:00-06:00") });
   await followTheCalendar(page);
   await page.emulateMedia({ colorScheme: "light" });
@@ -83,7 +93,10 @@ test("an open Chalk takes the autumn colours off when the week ends", async ({
 
   await page.clock.fastForward("30:00");
   await expect.poll(() => season(page)).toBe("none");
-  expect(await background(page, ".chalk-shell")).toBe("rgb(250, 250, 250)");
+  // The everyday light chrome. The new shell (#280) has its own grey.
+  expect(await background(page, ".chalk-shell")).toBe(
+    shellUnderTest === "old" ? "rgb(250, 250, 250)" : "rgb(246, 246, 247)",
+  );
 });
 
 // The week by the device's calendar, at both edges, in a year whose fourth

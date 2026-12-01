@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { chooseWorkspaceView, expect, test } from "./fixtures";
+import { chooseWorkspaceView, expect, shellUnderTest, test } from "./fixtures";
 
 /**
  * Issue #155 on a phone: the game-plan fields are the same ones, and a thumb
@@ -40,6 +40,10 @@ test.describe("game-plan notes on a phone", () => {
   test("keeps a note typed a moment before the call moves or the plan is prepared", async ({
     page,
   }, testInfo) => {
+    test.fixme(
+      shellUnderTest === "next",
+      "W-000030 (#329): on a phone's Game Plans page a call's number, its note and its menu to move it; a call is one row that opens its Play",
+    );
     await page.goto("/");
     const workspace = await openGamePlans(page);
     await workspace.getByRole("button", { name: "New plan" }).tap();

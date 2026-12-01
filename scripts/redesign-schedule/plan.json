@@ -34,6 +34,8 @@
     { "issue": 299, "phase": 6, "short": "Four print formats" },
     { "issue": 300, "phase": 6, "short": "Conflict Inbox" },
     { "issue": 301, "phase": 7, "short": "Light versions" },
+    { "issue": 328, "phase": 7, "short": "Specs in the new shell" },
+    { "issue": 329, "phase": 7, "short": "Missing features" },
     { "issue": 302, "phase": 7, "short": "Flip and delete" }
   ]
 }

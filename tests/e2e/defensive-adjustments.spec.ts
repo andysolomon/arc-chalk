@@ -1,10 +1,6 @@
 import { expect, test } from "./fixtures";
-import {
-  addDefense,
-  openDefense,
-  savedPlay,
-  selectPlayers,
-} from "./defense-helpers";
+import { addDefense, openDefense, selectPlayers } from "./defense-helpers";
+import { inShell, pressUndo, storedPlay as savedPlay } from "./next-inspector";
 
 test.use({ viewport: { width: 1440, height: 960 } });
 
@@ -320,10 +316,7 @@ test("coverage shades do not drift, spacing is saved, and both read directions c
       .flatMap((a) => a.actions)
       .filter((a) => a.kind === "read"),
   ).toHaveLength(2);
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Undo", exact: true })
-    .click();
+  await pressUndo(page);
   await expect
     .poll(
       async () =>
@@ -358,8 +351,13 @@ test("Tips searches and applies a complete defensive setup as one undoable edit"
   await page.getByRole("searchbox").fill("Quick flats");
   await expect(page.getByRole("article")).toHaveCount(1);
   await page.getByRole("button", { name: "Apply setup", exact: true }).click();
+  // Back in the editor: today's shell shows the header's name field, and
+  // the new shell, which names the Play on its tab, shows the field.
   await expect(
-    page.getByRole("textbox", { name: "Play name", exact: true }),
+    inShell(
+      page.getByRole("textbox", { name: "Play name", exact: true }),
+      page.getByRole("img", { name: /football play$/ }),
+    ),
   ).toBeVisible();
   await expect
     .poll(
@@ -371,10 +369,7 @@ test("Tips searches and applies a complete defensive setup as one undoable edit"
         ).length,
     )
     .toBe(7);
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Undo", exact: true })
-    .click();
+  await pressUndo(page);
   await expect
     .poll(async () => (await savedPlay(page)).players)
     .toEqual(before.players);

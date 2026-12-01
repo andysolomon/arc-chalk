@@ -1,7 +1,8 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test } from "./fixtures";
-import { addDefense, savedPlay, selectPlayers } from "./defense-helpers";
+import { addDefense, selectPlayers } from "./defense-helpers";
+import { storedPlay } from "./next-inspector";
 
 /**
  * The selection's bar over the field is for a group: two men or more. A lone
@@ -18,7 +19,7 @@ test("one defender adjusts from his panel; two get the bar", async ({
 }, info) => {
   await openSeededEditor(page);
   await addDefense(page);
-  const play = await savedPlay(page);
+  const play = await storedPlay(page);
   const corners = play.players.filter(
     (man) => man.unit === "defense" && man.label === "C",
   );

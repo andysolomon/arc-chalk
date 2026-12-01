@@ -1,12 +1,22 @@
 import { type Page } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
+import { expect, shellUnderTest, test } from "./fixtures";
+import {
+  expectSheetHeight,
+  phoneSheet,
+  sheetToRows,
+  tapManOnPhone,
+} from "./next-phone";
 
 /**
  * On a phone, the quick tray offers a quarterback a quarterback's calls —
  * drops, play action, the boot, the handoff — rather than the receivers'
  * route tree. Boot right from the tray draws his boot, names it on the field
- * and in the roster. The field after the boot is the run's artifact.
+ * and in the roster. The field after the boot is the run's artifact. The new
+ * shell (#280) offers his calls in his panel, which its sheet raises to as
+ * his rows. Today's tray still draws there, under the sheet's chips, so the
+ * new shell's path reads his panel; phone-controls-reachable marks the
+ * covered tray as a new-shell bug.
  */
 
 /** Where a man stands on the glass: his own origin through the field's transform. */
@@ -31,6 +41,13 @@ test("the quick tray gives a quarterback his own calls", async ({
     timeout: 30_000,
   });
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
+  if (shellUnderTest === "next") {
+    await quarterbackInNewShell(
+      page,
+      testInfo.outputPath("phone-boot-right.png"),
+    );
+    return;
+  }
 
   const q = await onGlass(page, "q");
   await page.touchscreen.tap(q.x, q.y);
@@ -69,3 +86,34 @@ test("the quick tray gives a quarterback his own calls", async ({
     sheet.getByRole("button", { name: "Q: Boot right — Quarterback" }),
   ).toBeVisible();
 });
+
+async function quarterbackInNewShell(page: Page, shot: string) {
+  const sheet = phoneSheet(page);
+  await tapManOnPhone(page, "q");
+  await sheetToRows(page);
+  const call = (name: string) =>
+    sheet.getByRole("button", { name, exact: true });
+  for (const name of ["3-step drop", "5-step drop", "Play action", "Handoff"]) {
+    await expect(call(name)).toHaveCount(1);
+  }
+  for (const name of ["Slant", "Go", "Corner"]) {
+    await expect(call(name)).toHaveCount(0);
+  }
+
+  await call("Boot right").tap();
+  await expectSheetHeight(page, "peek");
+  await expect(
+    page.getByRole("img", { name: "Q route: Boot right" }),
+  ).toHaveCount(1);
+  await expect(page.locator(".toast")).toHaveCount(0, { timeout: 15_000 });
+  await page.screenshot({ path: shot });
+
+  await sheetToRows(page);
+  await expect(call("Boot right")).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "All 11" }).tap();
+  await expect(
+    sheet
+      .getByRole("list", { name: "All 11" })
+      .getByRole("button", { name: "Boot right Quarterback" }),
+  ).toBeVisible();
+}

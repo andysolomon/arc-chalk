@@ -6,6 +6,7 @@ import {
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, startNewPlay, test } from "./fixtures";
+import { putDownSet, runHistory, toast } from "./next-inspector";
 
 /**
  * Clearing every line takes the names the lines gave (issue #153). A concept
@@ -36,6 +37,7 @@ async function putOnFormation(page: Page, name: string): Promise<void> {
   await browser.getByText(name, { exact: true }).click();
   await expect(browser).toBeHidden();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
+  await putDownSet(page);
 }
 
 /** Picks a concept or a line call from the inspector's catalogue. */
@@ -71,7 +73,7 @@ test("takes a concept's names off with its routes, and says so", async ({
   // The routes and their names go together; the toast counts both.
   await clearEveryLine(page);
   await expect(lines(page)).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText(
+  await expect(toast(page)).toContainText(
     "Clear every line — 5 lines, 5 names off",
   );
   await expect(count(page)).toHaveText("0 of 11");
@@ -94,9 +96,9 @@ test("takes a concept's names off with its routes, and says so", async ({
   ).toHaveLength(6);
 
   // Undo the call, then the clear: each one step, names back with the lines.
-  await page.getByTitle("Undo Applied Drive").click();
+  await runHistory(page, "Undo Applied Drive");
   await expect(count(page)).toHaveText("0 of 11");
-  await page.getByTitle("Undo Clear every line").click();
+  await runHistory(page, "Undo Clear every line");
   await expect(count(page)).toHaveText("5 of 11");
   await expect(lines(page)).toHaveCount(5);
   expect(await rowNames(page)).toEqual(named);
@@ -124,22 +126,21 @@ test("takes a defense's drops and blitzes the same way", async ({
   await browser.getByText("4-3 Cover 3", { exact: true }).click();
   await expect(browser).toBeHidden();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
+  await putDownSet(page);
   await expect(count(page)).toHaveText("11 of 11");
   const called = await rowNames(page);
 
   // A defender's call is his line, with no name apart from it to take.
   await clearEveryLine(page);
   await expect(lines(page)).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText(
-    "Clear every line — 11 lines off",
-  );
-  await expect(page.getByRole("status")).not.toContainText("names");
+  await expect(toast(page)).toContainText("Clear every line — 11 lines off");
+  await expect(toast(page)).not.toContainText("names");
   await expect(count(page)).toHaveText("0 of 11");
   expect(
     (await rowNames(page)).filter((row) => /: No assignment yet — /.test(row!)),
   ).toHaveLength(11);
 
-  await page.getByTitle("Undo Clear every line").click();
+  await runHistory(page, "Undo Clear every line");
   await expect(count(page)).toHaveText("11 of 11");
   expect(await rowNames(page)).toEqual(called);
 
@@ -267,7 +268,7 @@ test("keeps a man's own words as text only, and takes a call's name a cleared ro
   // words stay his.
   await clearEveryLine(page);
   await expect(lines(page)).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText(
+  await expect(toast(page)).toContainText(
     "Clear every line — 4 lines, 1 name off",
   );
   await expect(
@@ -283,7 +284,7 @@ test("keeps a man's own words as text only, and takes a call's name a cleared ro
   await page.screenshot({ path: testInfo.outputPath("text-only-words.png") });
 
   // One undo brings the lines back, and the name that went with them.
-  await page.getByTitle("Undo Clear every line").click();
+  await runHistory(page, "Undo Clear every line");
   await expect(lines(page)).toHaveCount(4);
   await expect(count(page)).toHaveText("6 of 11 · 2 text only");
 });

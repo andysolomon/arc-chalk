@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
 
 /**
  * Playbooks saved by name (ADR 0062): the shelf names and saves a new book
@@ -26,6 +26,10 @@ const openShelf = async (page: Page) => {
 test("saves a new playbook by name, renames it, and keeps both names", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): saving a new Playbook by name and renaming one",
+  );
   await openSeededEditor(page);
   const shelf = await openShelf(page);
   await expect(shelf.locator(".shelf-card")).toHaveCount(1);

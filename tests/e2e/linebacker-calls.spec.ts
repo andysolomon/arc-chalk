@@ -1,5 +1,6 @@
 import { type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
+import { manPanel, putDownSet } from "./next-inspector";
 import { assignmentButton } from "./defense-helpers";
 
 /**
@@ -37,6 +38,8 @@ async function putOnOffense(page: Page, name: string): Promise<void> {
   await browser.getByText(name, { exact: true }).click();
   await expect(browser).toBeHidden();
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
+  // The new shell picks every man in the set it puts on.
+  await putDownSet(page);
 }
 
 /** 4-3 Cover 3 with its own lines, over Gun Doubles Right. */
@@ -87,7 +90,7 @@ async function ownCall(page: Page, label: string, nth: number, call: string) {
   );
   const man = placed.sort((left, right) => left.x - right.x)[nth]!.man;
   await man.click({ force: true });
-  await expect(page.locator(".player-heading")).toBeVisible();
+  await expect(manPanel(page)).toBeVisible();
   await (await assignmentButton(page, call)).click();
   await page.keyboard.press("Escape");
   await expect(page.locator(".roster")).toBeVisible();

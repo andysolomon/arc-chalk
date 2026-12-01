@@ -1,6 +1,8 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openBlankEditor, test } from "./fixtures";
+import { expect, openBlankEditor, shellUnderTest, test } from "./fixtures";
+import { sidebarPopover, sidebarRow } from "./next-chrome";
+import { expectPlayName, newPlayInBrowser, toast } from "./next-inspector";
 
 /**
  * The tool rail puts men on and takes them off (ADR 0077). A new play opens
@@ -18,12 +20,16 @@ const rail = (page: Page) =>
 const men = (page: Page) => page.locator("[data-scene-player]");
 const lines = (page: Page) => page.locator("[data-scene-path-group]");
 /** The sidebar's Shadow row, the shadow's one home beside the rail. */
-const shadowRow = (page: Page) =>
-  page.locator('[data-row="shadow"] > button.sidebar-row');
-const shadowPopover = (page: Page) =>
-  page.locator('[data-row="shadow"] .sidebar-popover');
+const shadowRow = (page: Page) => sidebarRow(page, "shadow");
+const shadowPopover = (page: Page) => sidebarPopover(page, "shadow");
 
 async function newPlay(page: Page, unit: "offensive" | "defensive") {
+  if (shellUnderTest === "next") {
+    // The new shell's "+" opens a menu, and the new Play gets a tab.
+    await newPlayInBrowser(page, unit);
+    await expectPlayName(page, "Untitled play");
+    return;
+  }
   await page
     .getByRole("banner")
     .getByRole("button", { name: "New play", exact: true })
@@ -151,7 +157,7 @@ test("an offensive play starts on its set, and the rail puts men on and takes th
   // Clear every line takes the rest of the drops and leaves every man.
   await clearLines.click();
   await expect(lines(page)).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText(
+  await expect(toast(page)).toContainText(
     `Clear every line — ${drawn - 1} lines`,
   );
   await expect(clearLines).toBeDisabled();
@@ -161,9 +167,7 @@ test("an offensive play starts on its set, and the rail puts men on and takes th
   // Shadow row goes back to having nobody to show.
   await clearPlayers.click();
   await expect(men(page)).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText(
-    "Clear every player — 22 men off",
-  );
+  await expect(toast(page)).toContainText("Clear every player — 22 men off");
   await expect(clearPlayers).toBeDisabled();
   await expect(shadowRow(page)).toHaveAccessibleName(
     "Shadow defense, No defense yet",

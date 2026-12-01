@@ -1,4 +1,4 @@
-import { expect, openViewAndLibrary, test } from "./fixtures";
+import { expect, openViewAndLibrary, shellUnderTest, test } from "./fixtures";
 
 /**
  * ADR 0058: the right inspector is assignments only. What is not about what
@@ -24,6 +24,10 @@ for (const [label, viewport, phone] of VIEWPORTS) {
     test("keeps the inspector to the play call and the men", async ({
       page,
     }) => {
+      test.skip(
+        phone && shellUnderTest === "next",
+        "The new shell's phone sheet and drawer are boards 11 to 17; phone-shell-editor.spec.ts covers them in the new shell",
+      );
       await page.goto("/");
       const inspector = page.getByRole("complementary", {
         name: "Play inspector",
@@ -93,6 +97,35 @@ for (const [label, viewport, phone] of VIEWPORTS) {
       }
       const sidebar = page.getByRole("navigation", { name: "Sidebar" });
       await expect(sidebar).toBeVisible();
+      if (shellUnderTest === "next") {
+        // Board 02's sidebar: the set, the shadow, the ball and the library
+        // on its Play page, what the field shows on its Field page, and
+        // Settings and Shortcuts at its foot.
+        for (const name of [
+          /^Formation/,
+          /^Shadow defense/,
+          /^Ball on/,
+          /^Library/,
+          /^Settings/,
+          /^Shortcuts/,
+        ]) {
+          await expect(sidebar.getByRole("button", { name })).toBeVisible();
+        }
+        await sidebar.getByRole("radio", { name: "Field" }).click();
+        await expect(
+          sidebar.getByRole("region", { name: "Show on field" }),
+        ).toBeVisible();
+        await expect(
+          sidebar.getByRole("button", { name: /^Type of play/ }),
+        ).toHaveCount(0);
+        await expect(
+          sidebar.getByRole("button", { name: "Print & export" }),
+        ).toHaveCount(0);
+        await page.screenshot({
+          path: test.info().outputPath("sidebar-field-page.png"),
+        });
+        return;
+      }
       await expect(sidebar.getByTitle("Browse formations — ⇧⌘F")).toBeVisible();
       for (const name of [
         /^Ball on/,

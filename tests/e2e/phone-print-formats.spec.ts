@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-
+import { expect, test } from "./fixtures";
 import {
   cleanDevice,
   expectBoard,
@@ -9,7 +8,9 @@ import {
 
 /**
  * W-000025 (#299) on a phone: the new shell's Print & export puts the
- * Handout's Options under the paper, as board 56 draws it.
+ * Handout's Options under the paper, as board 56 draws it. It takes the
+ * fixtures' page, which sends every page through the shell under test;
+ * the board's page asks for the new shell by its URL in both runs.
  */
 test.describe("the Handout on a phone in the new shell (W-000025)", () => {
   test.skip(

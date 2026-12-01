@@ -1,5 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { manPanel, quickCallButton } from "./next-inspector";
 
 /**
  * Cover 1 over a two-by-two set (#196, ADR 0060): 4-3 Cover 3's men put in
@@ -27,11 +28,8 @@ const defender = (page: Page, label: string) =>
 /** Selects a defender and presses Man in his Quick assignments. */
 async function giveMan(page: Page, man: Locator): Promise<void> {
   await man.click({ force: true });
-  await expect(page.locator(".player-heading")).toBeVisible();
-  const button = page
-    .locator(".section-heading", { hasText: "Quick assignments" })
-    .locator("xpath=following-sibling::div[1]")
-    .getByRole("button", { name: "Man", exact: true });
+  await expect(manPanel(page)).toBeVisible();
+  const button = quickCallButton(page, "Quick assignments", "Man");
   await button.click();
   await expect(button).toHaveAttribute("aria-pressed", "true");
 }
@@ -67,10 +65,14 @@ test("matches each man in Cover 1 to the receiver on his side of the ball over G
   ]) {
     await giveMan(page, man);
   }
-  await expect(page.locator("[data-coverage-scheme]")).toHaveAttribute(
-    "data-coverage-scheme",
-    "Cover 1",
-  );
+  // Only today's shell names the scheme beside the Covers list. W-000030
+  // (#329): the Covers row does not name the scheme.
+  if (shellUnderTest === "old") {
+    await expect(page.locator("[data-coverage-scheme]")).toHaveAttribute(
+      "data-coverage-scheme",
+      "Cover 1",
+    );
+  }
 
   // A new set, and the whole defense in man is matched against it at once.
   await page.keyboard.press("Control+Shift+f");

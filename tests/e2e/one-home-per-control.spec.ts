@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, openSettings, test } from "./fixtures";
+import { expect, openSettings, shellUnderTest, test } from "./fixtures";
+import { openSettingsDialog, openTabBarMenu, tabBar } from "./next-chrome";
 
 /**
  * ADR 0074: every control has one home. The header's tabs are the only
@@ -72,6 +73,10 @@ const sidebar = (page: Page) =>
 test("the editor puts each control in one place", async ({
   page,
 }, testInfo) => {
+  test.skip(
+    shellUnderTest === "next",
+    "Today's header, sidebar foot, View & library fold and More; shell-menus.spec.ts covers each new-shell menu holding exactly its own rows, and shell-account.spec.ts covers Backup under Settings, Account",
+  );
   await openStarter(page);
 
   // The header: the destinations, the play, its history and what is done to
@@ -192,6 +197,34 @@ test("the Playbooks page carries Help and Settings at the header's end", async (
   page,
 }, testInfo) => {
   await openStarter(page);
+  if (shellUnderTest === "next") {
+    // The new shell's Playbooks keeps Settings and Help in the app menu at
+    // the tab bar's left, as every page does.
+    await tabBar(page)
+      .getByRole("button", { name: "Playbooks", exact: true })
+      .click();
+    await expect(page.getByRole("main", { name: "Playbooks" })).toBeVisible();
+
+    // Settings opens over the page, and Escape puts it away without
+    // leaving the page for the editor.
+    const settings = await openSettingsDialog(page);
+    await page.keyboard.press("Escape");
+    await expect(settings).toHaveCount(0);
+    await expect(
+      tabBar(page).getByRole("button", { name: "Playbooks", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("main", { name: "Playbooks" })).toBeVisible();
+
+    // Help: the shortcuts and the tour.
+    const menu = await openTabBarMenu(page, "Menu");
+    for (const name of ["Shortcuts", "Demo"]) {
+      await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    }
+    await page.screenshot({
+      path: testInfo.outputPath("playbooks-header-help.png"),
+    });
+    return;
+  }
   const views = page.getByRole("navigation", { name: "Workspace views" });
 
   for (const view of ["Playbooks"]) {

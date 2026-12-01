@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { zoomField } from "./next-phone";
 
 /**
  * Select and Hand on a phone (ADR 0079, ADR 0085). The pair leads the tool
@@ -14,7 +15,8 @@ import { expect, openSeededEditor, test } from "./fixtures";
  * field's: it moves the view from anywhere, a man included, and leaves the
  * selection and the Play as they were. Both buttons are a finger tall and
  * on the glass at every width the phone specs walk. The field with the line
- * picked out, moved under the Hand, is the run's artifact.
+ * picked out, moved under the Hand, is the run's artifact. The new shell
+ * (#280) has no zoom buttons on a phone, so its zoom shortcut zooms the field.
  */
 
 const VIEWPORTS = [
@@ -126,7 +128,16 @@ for (const viewport of VIEWPORTS) {
 
     test("Select boxes in the line under one finger, and Hand moves the field from anywhere", async ({
       page,
+      browserName,
     }, testInfo) => {
+      test.fixme(
+        shellUnderTest === "next" && viewport.height < 700,
+        "W-000030 (#329): on a short phone the playback control floats over the drawn field, and covers the man the Hand is pressed on",
+      );
+      test.fixme(
+        shellUnderTest === "next" && browserName === "webkit",
+        "W-000030 (#329): the field's svg is shorter than the field it draws, and WebKit can't press a man drawn below its box once the field is zoomed in",
+      );
       await openSeededEditor(page);
       await expect(page.locator(".chalk-shell.phone-workspace")).toBeVisible();
       const tools = page.getByRole("navigation", { name: "Drawing tools" });
@@ -194,8 +205,13 @@ for (const viewport of VIEWPORTS) {
       ).toContainText("5 players selected");
 
       // Zoomed in, so there is somewhere for the field to go.
-      await page.getByRole("button", { name: "Zoom in" }).tap();
-      await page.getByRole("button", { name: "Zoom in" }).tap();
+      for (let step = 0; step < 2; step += 1) {
+        if (shellUnderTest === "old") {
+          await page.getByRole("button", { name: "Zoom in" }).tap();
+        } else {
+          await zoomField(page, "in");
+        }
+      }
       await expect
         .poll(async () => (await cameraOf(page)).width)
         .toBeLessThan(looking.width);

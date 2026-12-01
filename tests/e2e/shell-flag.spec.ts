@@ -1,12 +1,16 @@
-import type { Page } from "@playwright/test";
+import { test, type Page } from "@playwright/test";
 
 import { addDefense } from "./defense-helpers";
-import { expect, test } from "./fixtures";
+import { expect } from "./fixtures";
 
 /**
  * W-000009 (#283): `?shell=next` opens today's editor inside the new shell
  * and the device remembers it. `?shell=old` goes back, and any other value
  * opens today's shell for that load.
+ *
+ * The spec tests the flag itself, so it opens its addresses as written in
+ * both runs: it takes Playwright's own `test`, whose `page.goto` adds no
+ * `?shell=next` under CHALK_E2E_SHELL=next.
  */
 
 const tabBar = (page: Page) => page.getByRole("banner", { name: "Tab bar" });

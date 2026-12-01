@@ -4,6 +4,7 @@ import {
   chooseWorkspaceView,
   expect,
   openSeededEditor,
+  shellUnderTest,
   test,
 } from "./fixtures";
 
@@ -47,6 +48,10 @@ const toBottom = async (page: Page) => {
 test("scrolls the Playbooks page, not a box inside it, under a pinned header", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): on a phone the Playbooks page scrolls a box inside the shell, not the document, so the browser's bars never fold away",
+  );
   test.setTimeout(120_000);
   await openSeededEditor(page);
 

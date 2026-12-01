@@ -1,7 +1,8 @@
 import { type Locator, type Page } from "@playwright/test";
 
-import { addDefense, savedPlay } from "./defense-helpers";
+import { addDefense } from "./defense-helpers";
 import { expect, test } from "./fixtures";
+import { storedPlay } from "./next-inspector";
 
 /**
  * W-000007 (#281): the new shell reads the editor store through an Effect
@@ -95,7 +96,7 @@ test("a drag re-renders the atom's readers at most twice and still paints live",
   ).toBeVisible({ timeout: 30_000 });
   await addDefense(page);
   await expect
-    .poll(async () => (await savedPlay(page)).players.length)
+    .poll(async () => (await storedPlay(page)).players.length)
     .toBe(22);
 
   await page.goto("/?shell=next&spike=atom");

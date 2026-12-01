@@ -4,6 +4,7 @@ import {
   chooseWorkspaceView,
   expect,
   openSeededEditor,
+  shellUnderTest,
   test,
 } from "./fixtures";
 
@@ -36,6 +37,10 @@ for (const viewport of VIEWPORTS) {
     });
 
     test("renames a play from its sheet", async ({ page }, testInfo) => {
+      test.fixme(
+        shellUnderTest === "next",
+        "W-000030 (#329): Rename… in a Play's actions on the Playbooks page",
+      );
       await openSeededEditor(page);
       await chooseWorkspaceView(page, "Playbooks");
       await expect(page.locator(".book-head")).toBeVisible();

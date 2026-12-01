@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect as baseExpect, test } from "./fixtures";
+import { expect as baseExpect, shellUnderTest, test } from "./fixtures";
 import {
   answerShare,
   EDITOR_CONTROLS,
@@ -52,6 +52,10 @@ test("Share Link keeps the fragment off the network and asks for it when missing
 test("Share & assets lives in the More menu, not the idle inspector", async ({
   page,
 }) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): attaching an image and a Film Reference to a Play",
+  );
   await page.goto("/");
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
@@ -294,10 +298,16 @@ test.describe("in the light theme", () => {
 });
 
 test("opens today's page without the flag and the redrawn one with it", async ({
-  page,
+  page: fixturePage,
 }, testInfo) => {
   // Five page loads.
   test.slow();
+  // The flag is what this test turns on and off, so in the new shell's run
+  // it opens a tab of its own, whose addresses are left as written.
+  const page =
+    shellUnderTest === "next"
+      ? await fixturePage.context().newPage()
+      : fixturePage;
   await answerShare(page, { outcome: "granted" });
 
   await page.goto(shareLink());

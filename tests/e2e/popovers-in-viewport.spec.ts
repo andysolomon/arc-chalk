@@ -1,6 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, openSeededEditor, openViewAndLibrary, test } from "./fixtures";
+import {
+  expect,
+  openSeededEditor,
+  openViewAndLibrary,
+  shellUnderTest,
+  test,
+} from "./fixtures";
+import {
+  openLibraryControls,
+  sidebarPopover,
+  sidebarRow,
+  tabBar,
+} from "./next-chrome";
 
 /**
  * No popover runs off the window. A row's popover hangs from the top of its
@@ -37,6 +49,25 @@ test("a sidebar popover low on a short window stays inside it", async ({
   page,
 }, testInfo) => {
   await openSeededEditor(page);
+  if (shellUnderTest === "next") {
+    // The new shell's Library row heads its sidebar's Play page. W-000030
+    // (#329): the new shell folds its sidebar to the tools alone, with no
+    // icons for the sidebar's rows, so the folded rail's Library and Help
+    // are not checked here.
+    await openLibraryControls(page);
+    await sidebarRow(page, "library").click();
+    const library = sidebarPopover(page, "library");
+    await expectInsideWindow(page, library);
+    // The plays at the end of the Library can still be reached.
+    const last = library.getByRole("button", { name: "Browse Playbook" });
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await expectInsideWindow(page, library);
+    await page.screenshot({
+      path: testInfo.outputPath("rail-library-in-window.png"),
+    });
+    return;
+  }
 
   // The open sidebar: the Library sits low once View & library unfolds.
   await openViewAndLibrary(page);
@@ -81,10 +112,18 @@ test("Share & assets, opened from More on a short window, stays inside it", asyn
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: "Share & assets" }).click();
-  const share = page.locator(".share-assets-panel");
-  await expectInsideWindow(page, share);
+  if (shellUnderTest === "next") {
+    // The new shell's Share & assets is the Share panel in its tab bar.
+    await tabBar(page)
+      .getByRole("button", { name: "Share", exact: true })
+      .click();
+    await expectInsideWindow(page, page.getByRole("dialog", { name: "Share" }));
+  } else {
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Share & assets" }).click();
+    const share = page.locator(".share-assets-panel");
+    await expectInsideWindow(page, share);
+  }
   await page.screenshot({
     path: testInfo.outputPath("share-assets-in-window.png"),
   });

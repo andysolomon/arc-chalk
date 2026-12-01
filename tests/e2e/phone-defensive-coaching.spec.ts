@@ -1,7 +1,44 @@
-import { expect, test } from "./fixtures";
-import { addDefense, openDefense, savedPlay } from "./defense-helpers";
+import type { Page } from "@playwright/test";
+
+import { expect, shellUnderTest, test } from "./fixtures";
+import { addDefense, openDefense } from "./defense-helpers";
+import { storedPlay } from "./next-inspector";
+import {
+  phoneSheet,
+  sheetToRows,
+  tapManOnPhone,
+  toastGone,
+} from "./next-phone";
 
 test.use({ viewport: { width: 390, height: 844 } });
+
+/**
+ * Brings the sheet up to where Defensive adjustments opens. Today's sheet
+ * has it under the roster at full height. The new shell (#280) keeps it in
+ * a defender's panel, so the Mike is picked and the sheet raised to his
+ * rows.
+ */
+async function sheetWithAdjustments(page: Page): Promise<void> {
+  if (shellUnderTest === "old") {
+    await page
+      .getByRole("button", { name: "Show all assignments", exact: true })
+      .tap();
+    return;
+  }
+  const picked = page.locator("[data-scene-player].selected");
+  if ((await picked.count()) === 0) {
+    const play = await storedPlay(page);
+    const mike = play.players.find(
+      (man) => man.unit === "defense" && man.label === "M",
+    )!;
+    await toastGone(page);
+    await tapManOnPhone(page, mike.id);
+  }
+  await sheetToRows(page);
+  await expect(
+    phoneSheet(page).getByRole("button", { name: "Defensive adjustments" }),
+  ).toBeVisible();
+}
 
 test("phone tips and defensive controls stay reachable at narrow widths", async ({
   page,
@@ -9,9 +46,7 @@ test("phone tips and defensive controls stay reachable at narrow widths", async 
   await page.goto("/");
   await addDefense(page);
   // Tips opens from Defensive adjustments, in the expanded sheet.
-  await page
-    .getByRole("button", { name: "Show all assignments", exact: true })
-    .tap();
+  await sheetWithAdjustments(page);
   await (
     await openDefense(page)
   )
@@ -26,14 +61,12 @@ test("phone tips and defensive controls stay reachable at narrow widths", async 
   await expect
     .poll(
       async () =>
-        (await savedPlay(page)).players.filter(
+        (await storedPlay(page)).players.filter(
           (p) => p.defensiveTechnique?.showBlitzFromDepth !== undefined,
         ).length,
     )
     .toBe(3);
-  await page
-    .getByRole("button", { name: "Show all assignments", exact: true })
-    .tap();
+  await sheetWithAdjustments(page);
   const dialog = await openDefense(page);
   for (const width of [360, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });

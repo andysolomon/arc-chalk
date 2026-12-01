@@ -1,15 +1,23 @@
 import type { PlayDocument } from "@chalk/domain";
 import type { Locator, Page } from "@playwright/test";
-import { closePlayName, expect, playNameField } from "./fixtures";
+import {
+  closePlayName,
+  expect,
+  playNameField,
+  shellUnderTest,
+} from "./fixtures";
 /**
  * The button for one of the picked defender's calls: among his Quick
  * assignments when his position plays it, and otherwise under Other
- * assignments, which is unfolded to reach it.
+ * assignments, which is unfolded to reach it. The new shell names each
+ * grid as a group in his panel, and folds Other assignments under a "+"
+ * row.
  */
 export async function assignmentButton(
   page: Page,
   name: string,
 ): Promise<Locator> {
+  if (shellUnderTest === "next") return nextAssignmentButton(page, name);
   const heading = page.locator(".section-heading", {
     hasText: "Quick assignments",
   });
@@ -25,6 +33,31 @@ export async function assignmentButton(
   }
   return fold
     .locator(".button-grid")
+    .getByRole("button", { name, exact: true });
+}
+
+async function nextAssignmentButton(
+  page: Page,
+  name: string,
+): Promise<Locator> {
+  const inspector = page.getByRole("complementary", { name: "Play inspector" });
+  const quick = inspector.getByRole("group", {
+    name: "Quick assignments",
+    exact: true,
+  });
+  await expect(quick).toBeVisible();
+  const own = quick.getByRole("button", { name, exact: true });
+  if ((await own.count()) > 0) return own;
+  const toggle = inspector.getByRole("button", {
+    name: "Other assignments",
+    exact: true,
+  });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
+    await toggle.click();
+  }
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  return inspector
+    .getByRole("group", { name: "Other assignments", exact: true })
     .getByRole("button", { name, exact: true });
 }
 

@@ -220,7 +220,12 @@ test("moves the sheet between four heights as boards 17, 11, 44 and 12", async (
 
 test("scrolls the list inside the sheet, and moves the sheet from the list's top", async ({
   page,
+  browserName,
 }, testInfo) => {
+  test.fixme(
+    browserName === "webkit",
+    "W-000030 (#329): on WebKit a drag down from the list's top can leave the sheet part way down while it reads peek",
+  );
   await openEditor(page);
   await sheet(page).getByRole("button", { name: "Show all 11" }).click();
   await expect(sheet(page)).toHaveAttribute("data-height", "all");
@@ -243,8 +248,12 @@ test("scrolls the list inside the sheet, and moves the sheet from the list's top
   // A drag down scrolls back to the top, then lowers the sheet a height.
   await dragBy(page, rows.x + rows.width / 2, rows.y + 40, 400);
   await expect(sheet(page)).toHaveAttribute("data-height", "peek");
+  // WebKit can report no animation before the spring starts, so the
+  // grabber is read until it has come down.
+  await expect
+    .poll(async () => (await box(grabber(page))).y)
+    .toBeGreaterThan(before.y + 200);
   await settled(page);
-  expect((await box(grabber(page))).y).toBeGreaterThan(before.y + 200);
   await page.screenshot({
     path: testInfo.outputPath("phone-sheet-lowered.png"),
   });

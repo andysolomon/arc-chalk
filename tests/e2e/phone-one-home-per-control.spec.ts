@@ -1,9 +1,18 @@
+import type { Page, TestInfo } from "@playwright/test";
+
 import {
   chooseWorkspaceView,
   expect,
   openSeededEditor,
+  shellUnderTest,
   test,
 } from "./fixtures";
+import {
+  openPhoneDrawer,
+  openPhoneMore,
+  phoneBar,
+  phonePlaybooks,
+} from "./next-phone";
 
 /**
  * ADR 0074 on a phone. The header keeps New play as a plus and sheds
@@ -18,7 +27,15 @@ test.use({ viewport: { width: 390, height: 844 } });
 test("a phone reaches each control from one place", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): under a finger the drawer's Settings, Shortcuts and Demo are 18 px high, not 44",
+  );
   await openSeededEditor(page);
+  if (shellUnderTest === "next") {
+    await oneHomeInNewShell(page, testInfo);
+    return;
+  }
   await expect(page.locator("header.topbar.phone-topbar")).toBeVisible();
   const banner = page.getByRole("banner");
 
@@ -98,6 +115,10 @@ test.describe("held sideways", () => {
     page,
   }, testInfo) => {
     await openSeededEditor(page);
+    if (shellUnderTest === "next") {
+      await sidewaysInNewShell(page, testInfo);
+      return;
+    }
     const banner = page.getByRole("banner");
     const onGlass = async (selector: string) => {
       const box = (await page.locator(selector).boundingBox())!;
@@ -134,3 +155,75 @@ test.describe("held sideways", () => {
     ).toBeVisible();
   });
 });
+
+/**
+ * The new shell (#280, W-000018) on a phone: the drawer's "+" starts a
+ * Play, More carries Share, Present, Print & export, Zoom and Account, and
+ * the drawer's foot carries Settings, Shortcuts and Demo. Off the editor
+ * the narrow tab bar's Menu is the app menu, which carries Settings.
+ */
+async function oneHomeInNewShell(page: Page, testInfo: TestInfo) {
+  const more = await openPhoneMore(page);
+  for (const name of ["Present", "Print & export"]) {
+    await expect(more.getByRole("menuitem", { name })).toBeVisible();
+  }
+  for (const name of [/^New play/, /^Settings/, /^Game Plans/, /^Undo/]) {
+    await expect(more.getByRole("menuitem", { name })).toHaveCount(0);
+  }
+  await page.keyboard.press("Escape");
+  await expect(more).toBeHidden();
+
+  const drawer = await openPhoneDrawer(page);
+  const plus = drawer.getByRole("button", { name: "New play", exact: true });
+  await expect(plus).toBeVisible();
+  await expect(plus).toHaveText("");
+  for (const name of ["Settings", "Shortcuts", "Demo"]) {
+    const button = drawer.getByRole("button", { name, exact: true });
+    await expect(button).toBeVisible();
+    expect((await button.boundingBox())!.height, name).toBeGreaterThanOrEqual(
+      44,
+    );
+  }
+  await page.screenshot({ path: testInfo.outputPath("phone-drawer.png") });
+  await drawer.getByRole("button", { name: "Close the sidebar" }).tap();
+
+  await phonePlaybooks(page);
+  await phoneBar(page).getByRole("button", { name: "Menu", exact: true }).tap();
+  await page
+    .getByRole("menu", { name: "Menu" })
+    .getByRole("menuitem", { name: "Settings" })
+    .tap();
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+}
+
+/**
+ * Held sideways in the new shell: More's last entry, and the app menu's on
+ * the Playbooks page, are on the glass, and the command palette opens from
+ * the app menu.
+ */
+async function sidewaysInNewShell(page: Page, testInfo: TestInfo) {
+  const onGlass = async (menu: ReturnType<Page["getByRole"]>) => {
+    const last = menu.getByRole("menuitem").last();
+    await last.scrollIntoViewIfNeeded();
+    const box = (await last.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(390);
+  };
+  const more = await openPhoneMore(page);
+  await onGlass(more);
+  await page.keyboard.press("Escape");
+
+  await phonePlaybooks(page);
+  await phoneBar(page).getByRole("button", { name: "Menu", exact: true }).tap();
+  const menu = page.getByRole("menu", { name: "Menu" });
+  await onGlass(menu);
+  const palette = menu.getByRole("menuitem", { name: /^Command palette/ });
+  await palette.scrollIntoViewIfNeeded();
+  await expect(palette).toBeInViewport();
+  await page.screenshot({
+    path: testInfo.outputPath("phone-sideways-help.png"),
+  });
+  await palette.tap();
+  await expect(
+    page.getByRole("dialog", { name: "Command palette" }),
+  ).toBeVisible();
+}

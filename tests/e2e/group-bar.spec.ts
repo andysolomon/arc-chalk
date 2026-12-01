@@ -1,7 +1,8 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test } from "./fixtures";
-import { savedPlay, selectPlayers } from "./defense-helpers";
+import { selectPlayers } from "./defense-helpers";
+import { storedPlay } from "./next-inspector";
 
 /**
  * A Group picks every member on one click, so the bar over the field says
@@ -49,7 +50,7 @@ async function shiftClickLine(page: Page, pathId: string): Promise<void> {
 }
 
 const groupsOf = async (page: Page) => {
-  const play = await savedPlay(page);
+  const play = await storedPlay(page);
   return [...play.players, ...play.paths].flatMap(({ group }) =>
     group ? [group] : [],
   );

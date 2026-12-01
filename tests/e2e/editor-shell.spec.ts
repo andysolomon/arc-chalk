@@ -1,10 +1,26 @@
 import {
   expect,
-  openSettings,
   openViewAndLibrary,
+  savedOnDevice,
+  shellUnderTest,
   startNewPlay,
   test,
 } from "./fixtures";
+import {
+  backToEditor,
+  historyCommand,
+  openFieldControls,
+  openLibraryControls,
+  openPresent,
+  openSettingsDialog,
+  openSharePanel,
+  openTabBarMenu,
+  openVersions,
+  paletteCommand,
+  tabBar,
+  zoomMenu,
+} from "./next-chrome";
+import { expectPlayName, renamePlay } from "./next-inspector";
 
 const LOCAL_SAVE_BUDGET_MS = 50;
 
@@ -57,7 +73,8 @@ const storedIds = (page: import("@playwright/test").Page, key: string) =>
 
 /** Opens the sidebar's Library row (issue #64, ADR 0058, ADR 0074). */
 const unfoldLibrary = async (page: import("@playwright/test").Page) => {
-  await openViewAndLibrary(page);
+  if (shellUnderTest === "next") await openLibraryControls(page);
+  else await openViewAndLibrary(page);
   const toggle = page
     .getByRole("navigation", { name: "Sidebar" })
     .getByRole("button", { name: /^Library/ });
@@ -81,6 +98,30 @@ const unfoldOpponentLook = async (page: import("@playwright/test").Page) => {
   }
 };
 
+/**
+ * The guided tour: today's sidebar Help, or the new shell's app menu.
+ */
+const openDemo = async (page: import("@playwright/test").Page) => {
+  if (shellUnderTest === "next") {
+    const menu = await openTabBarMenu(page, "Menu");
+    await menu.getByRole("menuitem", { name: "Demo" }).click();
+  } else {
+    await page.getByRole("button", { name: "Help", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Demo — guided tour", exact: true })
+      .click();
+  }
+  const demo = page.getByRole("region", { name: "Demo" });
+  await expect(demo).toBeVisible();
+  return demo;
+};
+
+/** Where Present says which variation is up, such as "1 / 5". */
+const presentPosition = (page: import("@playwright/test").Page) =>
+  page.locator(
+    shellUnderTest === "old" ? ".present-pos" : ".next-present-position",
+  );
+
 test("opens the original field-first editor shell and its modes", async ({
   page,
 }) => {
@@ -88,7 +129,9 @@ test("opens the original field-first editor shell and its modes", async ({
 
   await expect(page).toHaveTitle("Chalk");
   await expect(
-    page.getByRole("navigation", { name: "Workspace views" }),
+    shellUnderTest === "old"
+      ? page.getByRole("navigation", { name: "Workspace views" })
+      : tabBar(page),
   ).toBeVisible();
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
@@ -104,14 +147,20 @@ test("opens the original field-first editor shell and its modes", async ({
     page.getByRole("complementary", { name: "Play inspector" }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Present" }).click();
-  const present = page.getByRole("region", { name: "Present" });
-  await expect(present).toBeVisible();
+  const present = await openPresent(page);
   await expect(
     present.getByText("Stick — Thunder", { exact: true }),
   ).toBeVisible();
-  await expect(present.locator(".present-pos")).toContainText("1 / 5");
-  await expect(present.getByText("← → variations")).toBeVisible();
+  await expect(presentPosition(page)).toContainText("1 / 5");
+  // The new shell's Present drops its keys' hint under a finger.
+  const fingerInNewShell =
+    shellUnderTest === "next" &&
+    (await page.evaluate(() => matchMedia("(pointer: coarse)").matches));
+  if (fingerInNewShell) {
+    await expect(present.getByText("← → variations")).toBeHidden();
+  } else {
+    await expect(present.getByText("← → variations")).toBeVisible();
+  }
   await expect(
     page.getByRole("button", { name: "Back to the editor" }),
   ).toBeVisible();
@@ -121,19 +170,40 @@ test("opens the original field-first editor shell and its modes", async ({
     page.getByRole("navigation", { name: "Drawing tools" }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Help", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Demo — guided tour", exact: true })
-    .click();
-  const demo = page.getByRole("region", { name: "Demo" });
-  await expect(demo).toBeVisible();
+  const demo = await openDemo(page);
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(demo.getByText("Player tool")).toBeVisible();
-  await expect(page.getByText("Drawing tools — guided tour")).toBeVisible();
-  await page.getByRole("button", { name: "Editor", exact: true }).click();
+  if (shellUnderTest === "old") {
+    await expect(page.getByText("Drawing tools — guided tour")).toBeVisible();
+    await page.getByRole("button", { name: "Editor", exact: true }).click();
+  } else {
+    // The Play's tab leaves the tour. W-000030 (#329): the new shell's
+    // tour has no title over its tools, so the words
+    // "Drawing tools — guided tour" are not checked here.
+    await backToEditor(page, "Stick — Thunder");
+  }
   await expect(
     page.getByRole("navigation", { name: "Drawing tools" }),
   ).toBeVisible();
+
+  if (shellUnderTest === "next") {
+    // W-000030 (#329): the new shell's save state carries no save
+    // duration, so the 50 ms budget is not checked here. The rename is
+    // still saved and still there after a reload.
+    await renamePlay(page, "Warm-up save");
+    await expect(savedOnDevice(page)).toBeVisible();
+    await renamePlay(page, "Mesh — Alert");
+    await expect(
+      page.getByRole("img", { name: "Mesh — Alert football play" }),
+    ).toBeVisible();
+    await expect(savedOnDevice(page)).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByRole("img", { name: "Mesh — Alert football play" }),
+    ).toBeVisible();
+    await expectPlayName(page, "Mesh — Alert");
+    return;
+  }
 
   const playName = page.getByRole("textbox", { name: "Play name" });
   const localSave = page.getByRole("button", {
@@ -180,6 +250,36 @@ test("opens Print & export on the letter-landscape sheet and leaves on Escape", 
   page,
 }) => {
   await page.goto("/");
+  if (shellUnderTest === "next") {
+    // The new shell's Print & export (W-000024), from the Share panel,
+    // opens on the field sheet of the open Play.
+    const share = await openSharePanel(page);
+    await share.getByRole("menuitem", { name: "Print…" }).click();
+    const screen = page.getByRole("region", { name: "Print & export" });
+    await expect(screen).toBeVisible();
+    const paper = screen.getByRole("region", { name: "Paper" });
+    const sheet = paper.getByRole("img", { name: "Field sheet" });
+    await expect(sheet).toContainText("Stick — Thunder");
+    await expect(sheet).toContainText("Offense · Pass");
+    await expect(paper).toContainText(
+      "letter landscape · half-inch margins · Coach type",
+    );
+    // The source and the paper are stated before anything prints.
+    await expect(
+      screen.getByRole("radio", { name: "Current play Stick — Thunder" }),
+    ).toBeChecked();
+    await expect(
+      screen.getByRole("region", { name: "What prints" }),
+    ).toContainText("Stick — Thunder · Offense");
+    await expect(screen.getByRole("button", { name: "Print…" })).toBeEnabled();
+
+    await page.keyboard.press("Escape");
+    await expect(screen).toHaveCount(0);
+    await expect(
+      page.getByRole("navigation", { name: "Drawing tools" }),
+    ).toBeVisible();
+    return;
+  }
 
   await page
     .getByRole("banner")
@@ -220,16 +320,9 @@ test("opens a demo into a new Play and leaves the previous Play unchanged", asyn
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Stick — Thunder",
-  );
+  await expectPlayName(page, "Stick — Thunder");
 
-  await page.getByRole("button", { name: "Help", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Demo — guided tour", exact: true })
-    .click();
-  const demo = page.getByRole("region", { name: "Demo" });
-  await expect(demo).toBeVisible();
+  const demo = await openDemo(page);
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await demo.getByRole("button", { name: "Defense" }).click();
   await expect(demo.getByText("Offense in gray")).toBeVisible();
@@ -237,12 +330,8 @@ test("opens a demo into a new Play and leaves the previous Play unchanged", asyn
     .getByRole("button", { name: "Open this play in the editor" })
     .click();
 
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Cover 3 — Fire Zone",
-  );
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await expectPlayName(page, "Cover 3 — Fire Zone");
+  await expect(savedOnDevice(page)).toBeVisible();
 
   const stored = await page.evaluate(
     () =>
@@ -301,7 +390,7 @@ test("changes the markings and the words from the inspector without moving the P
   // Playbook settings and History), under its Print & export tab. The
   // layers are the sidebar's Show on field row (ADR 0058), under View &
   // library (ADR 0074).
-  const settings = await openSettings(page);
+  const settings = await openSettingsDialog(page);
   await settings.getByRole("tab", { name: "Print & export" }).click();
   await expect(settings.getByText("Page", { exact: true })).toBeVisible();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
@@ -322,18 +411,125 @@ test("changes the markings and the words from the inspector without moving the P
   await settings.getByRole("button", { name: "Close" }).click();
   await expect(settings).toHaveCount(0);
 
-  await openViewAndLibrary(page);
-  await sidebar.getByRole("button", { name: /^Show on field/ }).click();
+  await openFieldControls(page);
+  // The new shell's layers stand on the sidebar's Field page, unfolded.
+  if (shellUnderTest === "old") {
+    await sidebar.getByRole("button", { name: /^Show on field/ }).click();
+  }
   await sidebar.getByRole("button", { name: "Text" }).click();
   await expect(page.locator("[data-scene-label]")).toHaveCount(0);
   await sidebar.getByRole("button", { name: "Text" }).click();
   await expect(page.locator("[data-scene-label]")).toHaveCount(12);
 });
 
+/**
+ * The same camera in the new shell, from its Zoom menu at the tab bar's
+ * right end, whose trigger reads the zoom and whose Snap to grid row reads
+ * the snap. W-000030 (#329): the new shell has no status bar, so its line
+ * telling the Coach to drag the grass is not checked here.
+ */
+async function newShellCamera(
+  page: import("@playwright/test").Page,
+  testInfo: import("@playwright/test").TestInfo,
+) {
+  const zoom = tabBar(page).getByRole("button", { name: /^Zoom, \d+%$/ });
+  const snapRow = async () => {
+    // The menu stays open once its Snap to grid row is pressed.
+    const menu = page.getByRole("menu", { name: "Zoom" });
+    if (!(await menu.isVisible())) await zoom.click();
+    const row = menu.getByRole("menuitem", { name: "Snap to grid" });
+    await expect(row).toBeVisible();
+    return row;
+  };
+  const closeZoom = async () => {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu", { name: "Zoom" })).toHaveCount(0);
+  };
+
+  // Snap has no rail button (ADR 0052); S is its switch and the Zoom
+  // menu's Snap to grid row reads it back.
+  await expect(
+    page.getByRole("button", { name: "Angle snap 45 degrees — S" }),
+  ).toHaveCount(0);
+  await expect(await snapRow()).toContainText("On · S");
+  await closeZoom();
+  await expect(page.locator("[data-formation-status]")).toHaveText(
+    "CUSTOM ALIGNMENT",
+  );
+  await expect(zoom).toHaveAccessibleName("Zoom, 100%");
+
+  await page.keyboard.press("s");
+  await expect(await snapRow()).toContainText("Off · S");
+  await closeZoom();
+  await page.keyboard.press("s");
+  await expect(await snapRow()).toContainText("On · S");
+
+  // The row is a switch too: a press flips it as S does.
+  await (await snapRow()).click();
+  const row = await snapRow();
+  await expect(row).toContainText("Off · S");
+  await page
+    .getByRole("menu", { name: "Zoom" })
+    .screenshot({ path: testInfo.outputPath("status-bar-snap-off.png") });
+  await row.click();
+  await expect(await snapRow()).toContainText("On · S");
+  await closeZoom();
+
+  const fit = await cameraOf(page);
+
+  // Fit is the middle of the range, not the back of it.
+  await zoomMenu(page, "Zoom out");
+  await expect
+    .poll(async () => (await cameraOf(page)).width)
+    .toBeGreaterThan(fit.width!);
+  await expect(zoom).toHaveAccessibleName("Zoom, 80%");
+  await zoomMenu(page, "Zoom to fit");
+  await expect.poll(async () => (await cameraOf(page)).width).toBe(fit.width!);
+
+  await zoomMenu(page, "Zoom in");
+  await expect
+    .poll(async () => (await cameraOf(page)).width)
+    .toBeLessThan(fit.width!);
+  await expect(zoom).toHaveAccessibleName("Zoom, 125%");
+  await expect(page.locator(".minimap")).toHaveAttribute("data-shown", "true");
+  const zoomed = await cameraOf(page);
+
+  const fieldItem = page
+    .getByRole("list", { name: "Everything on the field" })
+    .getByRole("button", { name: "Q offense player" });
+  await fieldItem.focus();
+  await page.keyboard.press("Enter");
+  await expect(fieldItem).toHaveAttribute("aria-pressed", "true");
+  await zoomMenu(page, "Zoom to selection");
+  await expect
+    .poll(async () => (await cameraOf(page)).width)
+    .toBeLessThan(zoomed.width!);
+  const selection = await cameraOf(page);
+  // The new shell takes the formation's line away while a man is picked.
+  await expect(page.locator("[data-formation-status]")).toHaveCount(0);
+
+  await zoomMenu(page, "Center on the ball");
+  await expect.poll(async () => (await cameraOf(page)).y).not.toBe(selection.y);
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-formation-status]")).toHaveText(
+    "CUSTOM ALIGNMENT",
+  );
+  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await page.getByText("Empty Right", { exact: true }).click();
+  await expect(page.locator("[data-formation-status]")).toHaveText(
+    "EMPTY RIGHT · 11",
+  );
+}
+
 test("drives the snap key and live status-bar camera controls", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
+  if (shellUnderTest === "next") {
+    await newShellCamera(page, testInfo);
+    return;
+  }
 
   // Snap has no rail button any more (ADR 0052); S is its switch and the
   // status bar reads it back.
@@ -474,9 +670,10 @@ test("stars a set, keeps the offense as one of his own, and reopens both", async
     .poll(() => storedIds(page, "defenses.favorites.v1"))
     .toHaveLength(1);
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Stick — Thunder",
-  );
+  await expect(
+    page.getByRole("img", { name: "Stick — Thunder football play" }),
+  ).toBeVisible();
+  await expectPlayName(page, "Stick — Thunder");
 
   await page.getByTitle("Browse formations — ⇧⌘F").click();
   const reopened = page.getByRole("dialog", { name: "Formations" });
@@ -536,15 +733,21 @@ test("reaches a saved set from the command palette and pans from the map", async
   await palette
     .getByPlaceholder("Type a command — formation, defense, export, clear…")
     .fill("andy");
-  await palette
-    .getByRole("button", { name: "Formation: Andy's Empty" })
-    .click();
+  // The new shell's palette names a formation by its name alone.
+  await paletteCommand(
+    page,
+    shellUnderTest === "old" ? "Formation: Andy's Empty" : "Andy's Empty",
+  ).click();
   await expect(page.locator("[data-formation-status]")).toHaveText(
     /ANDY'S EMPTY/,
   );
 
   const before = await cameraOf(page);
-  await page.getByRole("button", { name: "Zoom in" }).click();
+  if (shellUnderTest === "old") {
+    await page.getByRole("button", { name: "Zoom in" }).click();
+  } else {
+    await zoomMenu(page, "Zoom in");
+  }
   await expect(page.locator(".minimap")).toHaveAttribute("data-shown", "true");
   const map = page.locator(".minimap svg");
   const box = await map.boundingBox();
@@ -556,115 +759,97 @@ test("reaches a saved set from the command palette and pans from the map", async
 test("undoes and redoes a Play edit across a reload", async ({ page }) => {
   await page.goto("/");
 
-  const playName = page.getByRole("textbox", { name: "Play name" });
-  const undo = page.getByRole("button", { name: "Undo" });
-  const redo = page.getByRole("button", { name: "Redo" });
+  const undo = historyCommand(page, "Undo");
+  const redo = historyCommand(page, "Redo");
 
-  await expect(undo).toBeDisabled();
-  await expect(redo).toBeDisabled();
+  await undo.expectNothing();
+  await redo.expectNothing();
 
-  await playName.fill("Mesh — Alert");
-  await playName.press("Enter");
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
-  await expect(undo).toBeEnabled();
-  await expect(undo).toHaveAttribute("title", "Undo Rename Play");
+  await renamePlay(page, "Mesh — Alert");
+  await expect(savedOnDevice(page)).toBeVisible();
+  await undo.expectSomething();
+  await undo.expectTitle("Undo Rename Play");
 
   await undo.click();
-  await expect(playName).toHaveValue("Stick — Thunder");
+  await expectPlayName(page, "Stick — Thunder");
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
   ).toBeVisible();
-  await expect(redo).toBeEnabled();
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await redo.expectSomething();
+  await expect(savedOnDevice(page)).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Stick — Thunder",
-  );
-  const redoAfterReload = page.getByRole("button", { name: "Redo" });
-  await expect(redoAfterReload).toBeEnabled();
-  await expect(redoAfterReload).toHaveAttribute("title", "Redo Rename Play");
+  await expect(
+    page.getByRole("img", { name: "Stick — Thunder football play" }),
+  ).toBeVisible();
+  await expectPlayName(page, "Stick — Thunder");
+  const redoAfterReload = historyCommand(page, "Redo");
+  await redoAfterReload.expectSomething();
+  await redoAfterReload.expectTitle("Redo Rename Play");
 
   await redoAfterReload.click();
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Mesh — Alert",
-  );
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await expectPlayName(page, "Mesh — Alert");
+  await expect(savedOnDevice(page)).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Mesh — Alert",
-  );
-  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+  await expect(
+    page.getByRole("img", { name: "Mesh — Alert football play" }),
+  ).toBeVisible();
+  await expectPlayName(page, "Mesh — Alert");
+  await historyCommand(page, "Undo").expectSomething();
 });
 
 test("names a version and restores it after a reload", async ({ page }) => {
   await page.goto("/");
 
-  const playName = page.getByRole("textbox", { name: "Play name" });
-  const saved = page.getByRole("button", { name: "Saved on this device" });
-
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Versions", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Snapshot" }).click();
+  const versions = await openVersions(page);
+  await versions.getByRole("button", { name: "Snapshot" }).click();
   await page
     .getByRole("textbox", { name: "Snapshot name" })
     .fill("Install week");
   // Naming replaces the menu with the original's snapshot form, whose commit
   // button carries the same word.
-  await page.getByRole("button", { name: "Snapshot" }).click();
-  await expect(page.getByText("Install week")).toBeVisible();
+  await versions.getByRole("button", { name: "Snapshot" }).click();
+  await expect(versions.getByText("Install week")).toBeVisible();
+  if (shellUnderTest === "next") {
+    // The new shell's Versions is a dialog; Escape puts it away.
+    await page.keyboard.press("Escape");
+    await expect(versions).toHaveCount(0);
+  }
 
   // History lives in the Settings overlay now, with the same words.
-  const settings = await openSettings(page);
+  const settings = await openSettingsDialog(page);
   await settings.getByRole("tab", { name: "History" }).click();
   await expect(settings.getByText("Install week")).toBeVisible();
   await expect(settings.getByText("just now")).toBeVisible();
   await settings.getByRole("button", { name: "Close" }).click();
   await expect(settings).toHaveCount(0);
 
-  await playName.fill("Thursday rewrite");
-  await playName.press("Enter");
+  await renamePlay(page, "Thursday rewrite");
   await expect(
     page.getByRole("img", { name: "Thursday rewrite football play" }),
   ).toBeVisible();
-  await expect(saved).toBeVisible();
+  await expect(savedOnDevice(page)).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Thursday rewrite",
-  );
+  await expect(
+    page.getByRole("img", { name: "Thursday rewrite football play" }),
+  ).toBeVisible();
+  await expectPlayName(page, "Thursday rewrite");
 
   // The named version outlived the session it was created in.
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Versions", exact: true })
-    .click();
-  await expect(page.getByText("Install week")).toBeVisible();
-  await page.getByRole("button", { name: "Restore" }).click();
+  const again = await openVersions(page);
+  await expect(again.getByText("Install week")).toBeVisible();
+  await again.getByRole("button", { name: "Restore" }).click();
 
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Stick — Thunder",
-  );
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await expectPlayName(page, "Stick — Thunder");
+  await expect(savedOnDevice(page)).toBeVisible();
 
   // A restore is an ordinary edit, so the Coach can undo it.
-  const undo = page.getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Restore version");
+  const undo = historyCommand(page, "Undo");
+  await undo.expectTitle("Undo Restore version");
   await undo.click();
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Thursday rewrite",
-  );
+  await expectPlayName(page, "Thursday rewrite");
 });
 
 test("opens a library variation, searches the Playbook, and restores browser scroll", async ({
@@ -675,9 +860,7 @@ test("opens a library variation, searches the Playbook, and restores browser scr
   await expect(page.getByText("Gun Doubles Left")).toBeVisible();
 
   await page.getByText("Gun Doubles Left").click();
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Stick — Thunder — Gun Doubles Left",
-  );
+  await expectPlayName(page, "Stick — Thunder — Gun Doubles Left");
 
   await page.getByRole("button", { name: "Browse Playbook" }).click();
   const book = page.getByRole("dialog", { name: "Playbook" });
@@ -685,12 +868,10 @@ test("opens a library variation, searches the Playbook, and restores browser scr
   await book.getByLabel("Search plays").fill("red zone");
   await expect(book.getByText("Stick — Thunder — Red zone")).toBeVisible();
   await book.getByText("Stick — Thunder — Red zone").click();
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Stick — Thunder — Red zone",
-  );
+  await expectPlayName(page, "Stick — Thunder — Red zone");
 
-  await page.getByRole("button", { name: "Present" }).click();
-  await expect(page.locator(".present-pos")).toContainText("/ 5");
+  await openPresent(page);
+  await expect(presentPosition(page)).toContainText("/ 5");
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("region", { name: "Present" })).toBeVisible();
 });
@@ -704,6 +885,10 @@ test("opens a library variation, searches the Playbook, and restores browser scr
 test("shows a defensive play's real unit in the header and keeps a chosen type across reload", async ({
   page,
 }) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): a Play type control that shows the Play's unit and changes its type",
+  );
   await page.goto("/");
   await unfoldLibrary(page);
   const pill = page.getByRole("button", { name: "Play type" });
@@ -759,36 +944,32 @@ test("keeps undo and redo inside the Play after saving it and starting a new one
 }) => {
   await page.goto("/");
 
-  const playName = page.getByRole("textbox", { name: "Play name" });
-  const undo = page.getByRole("button", { name: "Undo" });
-  const redo = page.getByRole("button", { name: "Redo" });
+  const undo = historyCommand(page, "Undo");
+  const redo = historyCommand(page, "Redo");
 
-  await playName.fill("Mesh — Alert");
-  await playName.press("Enter");
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
-  await expect(undo).toHaveAttribute("title", "Undo Rename Play");
+  await renamePlay(page, "Mesh — Alert");
+  await expect(savedOnDevice(page)).toBeVisible();
+  await undo.expectTitle("Undo Rename Play");
 
   await startNewPlay(page, "offensive");
-  await expect(playName).toHaveValue("Untitled play");
+  await expectPlayName(page, "Untitled play");
 
   // The new Play has nothing to undo, and nothing here leads back to the
   // saved one or on to another (ADR 0038).
-  await expect(undo).toBeDisabled();
-  await expect(redo).toBeDisabled();
+  await undo.expectNothing();
+  await redo.expectNothing();
   await page.keyboard.press("ControlOrMeta+z");
   await page.keyboard.press("ControlOrMeta+Shift+z");
-  await expect(playName).toHaveValue("Untitled play");
-  await expect(undo).toBeDisabled();
-  await expect(redo).toBeDisabled();
+  await expectPlayName(page, "Untitled play");
+  await undo.expectNothing();
+  await redo.expectNothing();
 
   // The saved Play kept its own history for when it is opened again.
   await unfoldLibrary(page);
   await page.getByRole("button", { name: "Browse Playbook" }).click();
   const book = page.getByRole("dialog", { name: "Playbook" });
   await book.getByRole("button", { name: /Mesh — Alert/ }).click();
-  await expect(playName).toHaveValue("Mesh — Alert");
-  await expect(undo).toBeEnabled();
-  await expect(undo).toHaveAttribute("title", "Undo Rename Play");
+  await expectPlayName(page, "Mesh — Alert");
+  await undo.expectSomething();
+  await undo.expectTitle("Undo Rename Play");
 });

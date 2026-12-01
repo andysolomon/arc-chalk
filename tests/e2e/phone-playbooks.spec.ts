@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { chooseWorkspaceView, expect, test } from "./fixtures";
+import { chooseWorkspaceView, expect, shellUnderTest, test } from "./fixtures";
+import { phonePlaybooks } from "./next-phone";
 
 /**
  * The Playbooks destination on a phone (ADR 0060): three pages across one
@@ -50,6 +51,10 @@ for (const viewport of VIEWPORTS) {
     test("puts the three pages on one row and lists the book's plays", async ({
       page,
     }, testInfo) => {
+      test.skip(
+        shellUnderTest === "next",
+        "Today's three Playbooks pages and its List and Cards layouts; the new-shell test below that matches board 18 covers the phone's search row, filter row and one column of cards",
+      );
       const pages = await openPlaybooks(page);
       const tabs = pages.getByRole("button");
       await expect(tabs).toHaveCount(3);
@@ -85,6 +90,10 @@ for (const viewport of VIEWPORTS) {
     test("opens a filter as a sheet from the bottom", async ({
       page,
     }, testInfo) => {
+      test.fixme(
+        shellUnderTest === "next",
+        "W-000030 (#329): a Personnel filter on the Playbooks page",
+      );
       const pages = await openPlaybooks(page);
       await pages.getByRole("button", { name: "Plays", exact: true }).tap();
       const filters = page.getByRole("group", { name: "Filter plays" });
@@ -118,6 +127,13 @@ for (const viewport of VIEWPORTS) {
     test("lays the Formations page out two across with its filters on one line", async ({
       page,
     }, testInfo) => {
+      if (shellUnderTest === "next") {
+        await formationsInNewShell(
+          page,
+          testInfo.outputPath("phone-formations.png"),
+        );
+        return;
+      }
       const pages = await openPlaybooks(page);
       await pages
         .getByRole("button", { name: "Formations", exact: true })
@@ -148,6 +164,40 @@ for (const viewport of VIEWPORTS) {
       });
     });
   });
+}
+
+/**
+ * The new shell's Formations page (#280, W-000021), from the Library list
+ * on the Playbooks page: two cards across and its filters on one row.
+ */
+async function formationsInNewShell(page: Page, shot: string) {
+  await page.goto("/");
+  const main = await phonePlaybooks(page);
+  await main.getByRole("button", { name: "Library", exact: true }).tap();
+  await page
+    .getByRole("dialog", { name: "Library" })
+    .getByRole("button", { name: /^Formations/ })
+    .tap();
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+    "Formations",
+  );
+  const cards = main.locator(".pb-card");
+  await expect(cards.first()).toBeVisible();
+  const first = await box(cards.nth(0));
+  const second = await box(cards.nth(1));
+  expect(Math.abs(first.y - second.y)).toBeLessThan(12);
+  expect(first.width).toBeGreaterThanOrEqual(140);
+  expect(second.x).toBeGreaterThan(first.x + first.width / 2);
+  const third = await box(cards.nth(2));
+  expect(third.y).toBeGreaterThan(first.y + first.height / 2);
+  const filters = main.getByRole("group", { name: "Filter formations" });
+  const chipRows = new Set<number>();
+  for (const chip of await filters.getByRole("button").all()) {
+    chipRows.add(Math.round((await box(chip)).y));
+  }
+  expect(chipRows.size).toBe(1);
+  await noRootOverflow(page);
+  await page.screenshot({ path: shot });
 }
 
 /**
