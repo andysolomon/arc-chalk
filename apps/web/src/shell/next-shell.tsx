@@ -86,7 +86,13 @@ function NextShellBody(props: NextShellProps) {
         initialView={opensOn}
         nextPlaybooks={PlaybooksPage}
         nextGamePlans={GamePlansPage}
-        printExport={(screen) => <PrintExport {...screen} />}
+        printExport={(screen) => (
+          // A Recent entry opens the screen afresh on its own format and source.
+          <PrintExport
+            key={`${screen.initial?.format}:${screen.initial?.source.kind}`}
+            {...screen}
+          />
+        )}
         present={NextPresent}
         // Today's ways in, the status bar and Settings' Account page, open
         // the new inbox too.

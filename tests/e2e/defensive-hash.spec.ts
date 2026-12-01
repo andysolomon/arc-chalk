@@ -12,6 +12,7 @@ import {
   runHistory,
   toast,
 } from "./next-inspector";
+import { installPreview, leavePrintExport } from "./output-screen";
 
 /**
  * Issue #159: the ball spotted on a hash for a defensive Play. A defense
@@ -61,20 +62,6 @@ async function frontOf(page: Page): Promise<number[]> {
     ...(await defender(page, "T").all()),
   ];
   return (await Promise.all(men.map(xOf))).sort((left, right) => left - right);
-}
-
-/** Opens the current Play's install page in the print preview. */
-async function installPreview(page: Page) {
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Print & export", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Print preview", exact: true })
-    .click();
-  const output = page.getByRole("region", { name: "Print & export" });
-  await output.getByRole("button", { name: /^Install page/ }).click();
-  return page.frameLocator('iframe[title="Preview"]');
 }
 
 /** The sheet as printed, saved beside the run's results at a fixed width. */
@@ -192,24 +179,24 @@ test("spots the ball on a hash and takes the defense with it, call and all", asy
   );
   expect(await xOf(defender(page, "M"))).toBeCloseTo(onTheRight, 1);
 
-  // The install page prints the call on the right hash. The new shell's
-  // Print & export has no Install page, so the printed footer is checked
-  // in today's shell only. W-000030 (#329): no Install page.
-  if (shellUnderTest === "old") {
-    const preview = await installPreview(page);
-    await expect(preview.locator(".mt span")).toHaveText([
-      "Base",
-      "4-3 Cover 3",
-      "right hash",
-    ]);
-    await saveSheet(page, preview, testInfo, "install-right-hash");
+  // The install page prints the call on the right hash.
+  const preview = await installPreview(page);
+  await expect(preview.locator(".mt span")).toHaveText([
+    "Base",
+    "4-3 Cover 3",
+    "right hash",
+  ]);
+  await saveSheet(page, preview, testInfo, "install-right-hash");
+  if (shellUnderTest === "next") {
+    await leavePrintExport(page);
+  } else {
     // Print & export is a workspace view; the banner leads back to the editor.
     await page
       .getByRole("navigation", { name: "Workspace views" })
       .getByRole("button", { name: "Editor" })
       .click();
-    await expect(page.locator("[data-scene-player]")).toHaveCount(11);
   }
+  await expect(page.locator("[data-scene-player]")).toHaveCount(11);
 
   // Across to the left hash: the men over the ball go with it.
   const leftHash = await spotButton(page, "L hash");
