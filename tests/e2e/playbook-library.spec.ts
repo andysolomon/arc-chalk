@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
 
 /**
  * Organizing a real library (issue #166), the way a Coach reorganizes over a
@@ -99,6 +99,10 @@ const openDefenses = async (page: Page) => {
 test("organizes a library: empty books, saved fronts, copy and move, install order, and the shelf", async ({
   page: first,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): the shelf, which makes, renames, duplicates, archives, deletes and sorts Playbooks, and a Play's Copy to and install order",
+  );
   test.setTimeout(90_000);
   let page = first;
   await openSeededEditor(page);

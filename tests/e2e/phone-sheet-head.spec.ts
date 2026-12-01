@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, shellUnderTest, test } from "./fixtures";
 
 /**
  * The full sheet's head is its grip (product request 2026-10-12): the peek's
@@ -20,6 +20,10 @@ for (const viewport of [
     test("puts the sheet away from a tap on its head", async ({
       page,
     }, testInfo) => {
+      test.skip(
+        shellUnderTest === "next",
+        "Today's sheet head as a grip; phone-shell-editor.spec.ts covers how the new shell's sheet moves between its heights from its grabber, its buttons and a drag",
+      );
       await page.goto("/");
       await expect(page.locator(".chalk-shell.phone-workspace")).toBeVisible({
         timeout: 30_000,

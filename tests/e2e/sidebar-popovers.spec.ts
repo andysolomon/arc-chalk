@@ -1,6 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, openSeededEditor, openViewAndLibrary, test } from "./fixtures";
+import {
+  expect,
+  openSeededEditor,
+  openViewAndLibrary,
+  shellUnderTest,
+  test,
+} from "./fixtures";
+import { sidebarRow } from "./next-chrome";
 
 /**
  * Every sidebar row's popover opens the same way: the row's name as its
@@ -14,10 +21,28 @@ import { expect, openSeededEditor, openViewAndLibrary, test } from "./fixtures";
 test.use({ viewport: { width: 1440, height: 960 }, colorScheme: "dark" });
 
 const rowButton = (page: Page, id: string) =>
-  page.locator(`[data-row="${id}"] > button.sidebar-row`);
+  shellUnderTest === "old"
+    ? page.locator(`[data-row="${id}"] > button.sidebar-row`)
+    : sidebarRow(page, id);
 
 const popover = (page: Page) =>
-  page.locator(".sidebar-row-wrap .sidebar-popover");
+  shellUnderTest === "old"
+    ? page.locator(".sidebar-row-wrap .sidebar-popover")
+    : page.locator(".next-sidebar-row-wrap .sidebar-popover");
+
+/**
+ * The rows that open a popover. W-000030 (#329): the new shell's Show on
+ * field is no popover, its eye toggles stand on the sidebar's Field page,
+ * so the new shell checks the other three.
+ */
+const ROWS = [
+  { id: "ball", title: "Ball on" },
+  { id: "shadow", title: "Shadow defense" },
+  ...(shellUnderTest === "old"
+    ? [{ id: "layers", title: "Show on field" }]
+    : []),
+  { id: "library", title: "Library" },
+];
 
 /** The popover's four paddings, which should be one number. */
 const paddings = (pop: Locator) =>
@@ -48,14 +73,9 @@ test("each sidebar popover leads with its name and sits on one even inset", asyn
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  await openViewAndLibrary(page);
+  if (shellUnderTest === "old") await openViewAndLibrary(page);
 
-  for (const { id, title } of [
-    { id: "ball", title: "Ball on" },
-    { id: "shadow", title: "Shadow defense" },
-    { id: "layers", title: "Show on field" },
-    { id: "library", title: "Library" },
-  ]) {
+  for (const { id, title } of ROWS) {
     await rowButton(page, id).click();
     const pop = popover(page);
     await expect(pop).toBeVisible();

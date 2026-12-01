@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, test, undoCommand } from "./fixtures";
 
 /**
  * Nobody on offense crosses the ball. A man dragged toward the defense stops
@@ -132,8 +132,5 @@ test("a man dragged at the defense stops at the line while the drag is still goi
   const after = await settledPlayerAt(page, "x");
   expect(after.y).toBeCloseTo(held.y, 3);
   expect(after.x).toBeGreaterThan(before.x + 20);
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveAttribute(
-    "title",
-    "Undo Move Player",
-  );
+  await undoCommand(page).expectTitle("Undo Move Player");
 });

@@ -1,5 +1,6 @@
 import { type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
+import { manPanel, quickCallButton, putDownSet } from "./next-inspector";
 
 /**
  * The coverage (ADR 0075, issue #188), called the way a defensive coordinator
@@ -42,6 +43,8 @@ async function putOnOffense(page: Page, name: string): Promise<void> {
   await browser.getByText(name, { exact: true }).click();
   await expect(browser).toBeHidden();
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
+  // The new shell picks every man in the set it puts on.
+  await putDownSet(page);
 }
 
 /** A defense over a set, with nothing drawn yet: the coverage is the Coach's. */
@@ -277,11 +280,8 @@ test("keeps a man's own call through a change of coverage, names the zone it lea
   // (#190), so nothing is left open.
   const strongSafety = page.locator('[aria-label="$ defense player"]');
   await strongSafety.click({ force: true });
-  await expect(page.locator(".player-heading")).toBeVisible();
-  const quick = page
-    .locator(".section-heading", { hasText: "Quick assignments" })
-    .locator("xpath=following-sibling::div[1]");
-  await quick.getByRole("button", { name: "Middle 1/3", exact: true }).click();
+  await expect(manPanel(page)).toBeVisible();
+  await quickCallButton(page, "Quick assignments", "Middle 1/3").click();
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await droppers(page)).$).toBe("Middle 1/3");
   expect((await jobs(page)).E2).toBe("Curl / flat");
@@ -300,8 +300,8 @@ test("keeps a man's own call through a change of coverage, names the zone it lea
 
   // Pressing his own call again hands him back to the coverage.
   await strongSafety.click({ force: true });
-  await expect(page.locator(".player-heading")).toBeVisible();
-  const own = quick.getByRole("button", { name: "Middle 1/3", exact: true });
+  await expect(manPanel(page)).toBeVisible();
+  const own = quickCallButton(page, "Quick assignments", "Middle 1/3");
   await expect(own).toHaveAttribute("aria-pressed", "true");
   await own.click();
   await page.keyboard.press("Escape");

@@ -4,6 +4,7 @@ import {
   expect,
   openGamePlans,
   openSeededEditor,
+  shellUnderTest,
   startNewPlay,
   test,
 } from "./fixtures";
@@ -61,6 +62,10 @@ const openPlans = async (page: Page) => {
 test("calls plays from another book, prepares them, and reports one deleted later", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): saving a new Playbook from the shelf, which this test needs for its second book",
+  );
   // Two books, a plan, a packet, a reload and a deletion: one
   // story, longer than the default allows.
   test.setTimeout(180_000);

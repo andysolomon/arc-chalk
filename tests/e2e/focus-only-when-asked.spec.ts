@@ -4,8 +4,10 @@ import {
   chooseWorkspaceView,
   expect,
   openSeededEditor,
+  shellUnderTest,
   test,
 } from "./fixtures";
+import { backToEditor } from "./next-chrome";
 
 /**
  * Focus raises a tablet's keyboard, so opening a panel leaves its search
@@ -50,11 +52,14 @@ test("opening a panel leaves its search alone", async ({ page }, testInfo) => {
 
   // The Playbooks page.
   await chooseWorkspaceView(page, "Playbooks");
+  // The new shell's Playbooks draws its search as a search box.
   await expect(
-    page.getByRole("textbox", { name: "Search plays" }),
+    page.getByRole(shellUnderTest === "old" ? "textbox" : "searchbox", {
+      name: "Search plays",
+    }),
   ).toBeVisible();
   expect(await focusedField(page)).toBeNull();
-  await chooseWorkspaceView(page, "Editor");
+  await backToEditor(page, "Stick — Thunder");
 
   // The Defenses browser.
   await page.keyboard.press("Control+Shift+d");
@@ -80,6 +85,20 @@ test("a key or a press that asks to type puts the caret in the field", async ({
       .getByRole("textbox", { name: "Command palette" }),
   ).toBeFocused();
   await page.keyboard.press("Escape");
+
+  if (shellUnderTest === "next") {
+    // The open Play's new name, from a double click on its tab. W-000030
+    // (#329): the new shell's Playbooks has no Rename for the open book,
+    // so the Playbook's name field is not checked here.
+    const tabs = page
+      .getByRole("banner", { name: "Tab bar" })
+      .getByRole("navigation", { name: "Open Plays" });
+    await tabs.locator("[aria-current=page] .next-tab-open").dblclick();
+    await expect(
+      tabs.getByRole("textbox", { name: "Play name" }),
+    ).toBeFocused();
+    return;
+  }
 
   // A playbook's new name, from Rename on the open book.
   await chooseWorkspaceView(page, "Playbooks");

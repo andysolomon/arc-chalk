@@ -1,6 +1,13 @@
 import type { Page, ViewportSize } from "@playwright/test";
 
-import { expect, openSeededEditor, openSettings, test } from "./fixtures";
+import {
+  expect,
+  openSeededEditor,
+  openSettings,
+  shellUnderTest,
+  test,
+} from "./fixtures";
+import { openSettingsDialog } from "./next-chrome";
 
 /**
  * The Settings dialog: its tabs split into what belongs to this play and
@@ -17,19 +24,39 @@ test("Settings groups its tabs and picks Page and Type from labeled choices", as
   await page.setViewportSize({ width: 1280, height: 860 });
   await openSeededEditor(page);
 
-  const settings = await openSettings(page);
+  const settings = await openSettingsDialog(page);
   const tabs = settings.getByRole("tab");
-  await expect(tabs).toHaveText([
-    "Field",
-    "Print & export",
-    "History",
-    "Playbook",
-    "Appearance",
-    "Account",
-    "About",
-  ]);
-  await expect(settings.getByText("This play", { exact: true })).toBeVisible();
-  await expect(settings.getByText("General", { exact: true })).toBeVisible();
+  if (shellUnderTest === "old") {
+    await expect(tabs).toHaveText([
+      "Field",
+      "Print & export",
+      "History",
+      "Playbook",
+      "Appearance",
+      "Account",
+      "About",
+    ]);
+    await expect(
+      settings.getByText("This play", { exact: true }),
+    ).toBeVisible();
+    await expect(settings.getByText("General", { exact: true })).toBeVisible();
+  } else {
+    // The new shell lists its pages in board 09's order, each tab named by
+    // its page. W-000030 (#329): it does not head them "This play" and
+    // "General", so that split is not checked here.
+    const names = await tabs.evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute("aria-label")),
+    );
+    expect(names).toEqual([
+      "Field",
+      "Playbook",
+      "History",
+      "Print & export",
+      "Appearance",
+      "Account",
+      "About",
+    ]);
+  }
 
   // The head names the tab and says what it changes, not what it is set to.
   await expect(settings.getByRole("heading", { level: 2 })).toHaveText("Field");
@@ -72,7 +99,7 @@ test("Settings groups its tabs and picks Page and Type from labeled choices", as
   // Put away and opened again, the dialog keeps the tab and both choices.
   await settings.getByRole("button", { name: "Close" }).click();
   await expect(settings).toHaveCount(0);
-  const again = await openSettings(page);
+  const again = await openSettingsDialog(page);
   await expect(again.getByRole("heading", { level: 2 })).toHaveText(
     "Print & export",
   );

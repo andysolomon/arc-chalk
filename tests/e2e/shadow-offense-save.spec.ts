@@ -1,6 +1,12 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 
-import { startNewPlay } from "./fixtures";
+import {
+  inShellUnderTest,
+  savedOnDevice,
+  shellUnderTest,
+  startNewPlay,
+} from "./fixtures";
+import { expectPlayName, renamePlay } from "./next-inspector";
 
 /**
  * A defensive play drawn against a shadow offense (issue #152). The play
@@ -15,13 +21,17 @@ import { startNewPlay } from "./fixtures";
 
 const DATABASE = "chalk-production-beta";
 
-/** A fresh context is an unseeded device; nothing here wipes it on reload. */
+/**
+ * A fresh context is an unseeded device; nothing here wipes it on reload.
+ * The spec keeps Playwright's own `test`, which opens no starter seed, so
+ * it asks for the shell under test itself.
+ */
 async function openUntitledPlay(page: Page): Promise<void> {
-  await page.goto("/");
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Untitled play",
-    { timeout: 30_000 },
-  );
+  await page.goto(inShellUnderTest("/"));
+  await expect(
+    page.getByRole("img", { name: "Untitled play football play" }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expectPlayName(page, "Untitled play");
 }
 
 /** A new defensive play, empty until a call is put on. */
@@ -152,12 +162,8 @@ test("keeps a defensive play's shadow offense through a save and a reload", asyn
   ];
   await expect.poll(() => manCalls(page)).toEqual(matched);
 
-  const name = page.getByRole("textbox", { name: "Play name" });
-  await name.fill("Nickel Cover 1 vs Doubles");
-  await name.press("Enter");
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await renamePlay(page, "Nickel Cover 1 vs Doubles");
+  await expect(savedOnDevice(page)).toBeVisible();
   expect(failures).toEqual([]);
 
   // The sidebar reads the shadow as the set it is in, and once the play
@@ -172,15 +178,14 @@ test("keeps a defensive play's shadow offense through a save and a reload", asyn
   ).toBeVisible();
 
   await page.reload();
-  await expect(name).toHaveValue("Nickel Cover 1 vs Doubles", {
-    timeout: 30_000,
-  });
+  await expect(
+    page.getByRole("img", { name: "Nickel Cover 1 vs Doubles football play" }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expectPlayName(page, "Nickel Cover 1 vs Doubles");
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
   await expect.poll(() => manCalls(page)).toEqual(matched);
   await expect(shadow).toContainText("Gun Doubles Right");
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await expect(savedOnDevice(page)).toBeVisible();
   await saveField(page, testInfo, "nickel-cover-1-vs-gun-doubles-right");
 });
 
@@ -188,25 +193,23 @@ test("asks before the tab is left while a save is failing, and says why in a coa
   page,
 }, testInfo) => {
   await openUntitledPlay(page);
-  const name = page.getByRole("textbox", { name: "Play name" });
-  await name.fill("Guarded draft");
-  await name.press("Enter");
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await renamePlay(page, "Guarded draft");
+  await expect(savedOnDevice(page)).toBeVisible();
   expect(await leavingIsQuestioned(page)).toBe(false);
 
   // The next write is refused, and the status says what that means.
   const written = await restampStoredPlay(page, "another-writer");
-  await name.fill("Guarded draft — edited");
-  await name.press("Enter");
+  await renamePlay(page, "Guarded draft — edited");
   const status = page.getByRole("button", {
     name: "Local save failed — retry",
   });
   await expect(status).toBeVisible();
-  await expect(status).toHaveAttribute("title", /only on this screen/);
-  await expect(status).toHaveAttribute("title", /stay on the page/);
-  await expect(status).not.toHaveAttribute("title", /"path"/);
+  // W-000030 (#329): the new shell's Retry has no title that says why.
+  if (shellUnderTest === "old") {
+    await expect(status).toHaveAttribute("title", /only on this screen/);
+    await expect(status).toHaveAttribute("title", /stay on the page/);
+    await expect(status).not.toHaveAttribute("title", /"path"/);
+  }
   expect(await leavingIsQuestioned(page)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("save-failing.png") });
 
@@ -214,13 +217,12 @@ test("asks before the tab is left while a save is failing, and says why in a coa
   // of leaving any more, and the edit survives the reload.
   await restampStoredPlay(page, written);
   await status.click();
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await expect(savedOnDevice(page)).toBeVisible();
   expect(await leavingIsQuestioned(page)).toBe(false);
 
   await page.reload();
-  await expect(name).toHaveValue("Guarded draft — edited", {
-    timeout: 30_000,
-  });
+  await expect(
+    page.getByRole("img", { name: "Guarded draft — edited football play" }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expectPlayName(page, "Guarded draft — edited");
 });

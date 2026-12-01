@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
 
-import { expect, openBlankEditor, test } from "./fixtures";
+import { expect, openBlankEditor, shellUnderTest, test } from "./fixtures";
 
 /**
  * A desktop has one left column. The drawing tools head the sidebar, rather
@@ -32,6 +32,10 @@ test.skip(
 test("the tools head the sidebar, and folding it leaves them as a rail", async ({
   page,
 }, testInfo) => {
+  test.skip(
+    shellUnderTest === "next",
+    "Today's left column, with the tools at the sidebar's head and its rows as icons once folded; shell-editor.spec.ts covers the new shell's sidebar beside its rail and ⇧. folding it to the rail",
+  );
   await page.setViewportSize({ width: 1440, height: 960 });
   await openBlankEditor(page);
 

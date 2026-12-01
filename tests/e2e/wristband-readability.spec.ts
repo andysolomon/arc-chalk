@@ -1,4 +1,8 @@
-import { expect, openGamePlans, test } from "./fixtures";
+import type { Page } from "@playwright/test";
+
+import { expect, openGamePlans, shellUnderTest, test } from "./fixtures";
+import { prepareForGame } from "./next-game-plans";
+import { toGamePlans } from "./next-library";
 
 /**
  * Issue #167: a wristband cell is read through a wrist window, so its
@@ -25,34 +29,10 @@ test("prints a prepared plan's wristband that reads on a wrist", async ({
   });
   await page.goto("/");
 
-  const workspace = await openGamePlans(page);
-  await workspace.getByRole("button", { name: "New plan" }).click();
-  await workspace.getByLabel("Plan name").fill("Week 6");
-  await workspace.getByRole("button", { name: "Create plan" }).click();
-  await workspace
-    .getByRole("group", { name: "Unit" })
-    .getByRole("button", { name: "All" })
-    .click();
-  for (const name of [
-    /^Stick — Thunder$/,
-    /^Four Verticals/,
-    /^Cover 3 — Fire Zone/,
-  ]) {
-    await workspace.getByRole("checkbox", { name }).check();
-  }
-  await workspace.getByRole("button", { name: /^Add 3 to plan/ }).click();
-  const codes = workspace.getByLabel(/^Call number for/);
-  for (const [index, code] of ["10", "12", "40"].entries()) {
-    await codes.nth(index).fill(code);
-    await codes.nth(index).press("Enter");
-  }
-  await workspace.getByRole("button", { name: "Prepare for game" }).click();
-  await expect(workspace.getByText(/^Prepared/)).toBeVisible();
-
-  const [band] = await Promise.all([
-    page.waitForEvent("popup"),
-    workspace.getByRole("button", { name: "Wristband", exact: true }).click(),
-  ]);
+  const band =
+    shellUnderTest === "next"
+      ? await wristbandInNewShell(page)
+      : await wristbandInTodaysShell(page);
   await band.waitForLoadState();
   await band.setViewportSize({ width: 816, height: 1056 });
   const cells = band.locator(".wc");
@@ -112,3 +92,73 @@ test("prints a prepared plan's wristband that reads on a wrist", async ({
     preferCSSPageSize: true,
   });
 });
+
+/** Week 6 made, called and prepared in today's Game plans, then its band. */
+async function wristbandInTodaysShell(page: Page): Promise<Page> {
+  const workspace = await openGamePlans(page);
+  await workspace.getByRole("button", { name: "New plan" }).click();
+  await workspace.getByLabel("Plan name").fill("Week 6");
+  await workspace.getByRole("button", { name: "Create plan" }).click();
+  await workspace
+    .getByRole("group", { name: "Unit" })
+    .getByRole("button", { name: "All" })
+    .click();
+  for (const name of [
+    /^Stick — Thunder$/,
+    /^Four Verticals/,
+    /^Cover 3 — Fire Zone/,
+  ]) {
+    await workspace.getByRole("checkbox", { name }).check();
+  }
+  await workspace.getByRole("button", { name: /^Add 3 to plan/ }).click();
+  const codes = workspace.getByLabel(/^Call number for/);
+  for (const [index, code] of ["10", "12", "40"].entries()) {
+    await codes.nth(index).fill(code);
+    await codes.nth(index).press("Enter");
+  }
+  await workspace.getByRole("button", { name: "Prepare for game" }).click();
+  await expect(workspace.getByText(/^Prepared/)).toBeVisible();
+
+  const [band] = await Promise.all([
+    page.waitForEvent("popup"),
+    workspace.getByRole("button", { name: "Wristband", exact: true }).click(),
+  ]);
+  return band;
+}
+
+/**
+ * The same plan on the new shell's Game Plans page, and its band from the
+ * packet's "QB wristband".
+ */
+async function wristbandInNewShell(page: Page): Promise<Page> {
+  await expect(
+    page.getByRole("img", { name: "Stick — Thunder football play" }),
+  ).toBeVisible({ timeout: 30_000 });
+  const main = await toGamePlans(page);
+  await main.getByRole("button", { name: "+ New Game Plan" }).click();
+  const created = page.getByRole("dialog", { name: "New Game Plan" });
+  await created.getByRole("textbox", { name: "Plan name" }).fill("Week 6");
+  await created.getByRole("button", { name: "Create plan" }).click();
+  await main.getByRole("button", { name: "+ Add calls" }).click();
+  const picker = page.getByRole("dialog", { name: "Add calls" });
+  for (const name of [
+    "Stick — Thunder",
+    "Four Verticals",
+    "Cover 3 — Fire Zone",
+  ]) {
+    await picker.getByRole("option", { name, exact: true }).click();
+  }
+  await picker.getByRole("button", { name: "Add 3 to plan" }).click();
+  await expect(picker).toBeHidden();
+  const codes = main.getByRole("textbox", { name: /^Call number for/ });
+  for (const [index, code] of ["10", "12", "40"].entries()) {
+    await codes.nth(index).fill(code);
+    await codes.nth(index).press("Enter");
+  }
+  await prepareForGame(page);
+  const [band] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.getByRole("button", { name: "QB wristband" }).click(),
+  ]);
+  return band;
+}

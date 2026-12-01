@@ -1,5 +1,6 @@
 import { type Locator } from "@playwright/test";
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { manPanel, openFold } from "./next-inspector";
 
 /**
  * A man's Appearance section stacks its controls: shapes, the Fill label and
@@ -25,6 +26,26 @@ test("stacks a man's Fill and Color under their own labels", async ({
     .locator('[data-scene-player][aria-label$=" offense player"]')
     .first()
     .click({ force: true });
+  if (shellUnderTest === "next") {
+    // The new shell's Appearance row (board 03) stacks Shape, Fill and
+    // Color. W-000030 (#329): it draws no visible Fill or Color label, so
+    // only the stacking is checked here.
+    const panel = manPanel(page);
+    await expect(panel).toBeVisible();
+    await openFold(panel, "Appearance");
+    const shapeBox = await box(panel.getByRole("group", { name: "Shape" }));
+    const fillBox = await box(panel.getByRole("radiogroup", { name: "Fill" }));
+    const colorBox = await box(panel.getByRole("group", { name: "Color" }));
+    // Each row starts at the same left edge and clears the one above it.
+    expect(fillBox.x).toBeCloseTo(shapeBox.x, 0);
+    expect(colorBox.x).toBeCloseTo(fillBox.x, 0);
+    expect(fillBox.y).toBeGreaterThanOrEqual(shapeBox.y + shapeBox.height);
+    expect(colorBox.y).toBeGreaterThanOrEqual(fillBox.y + fillBox.height);
+    await panel.screenshot({
+      path: testInfo.outputPath("player-appearance.png"),
+    });
+    return;
+  }
   await expect(page.locator(".player-heading")).toBeVisible();
   await page.getByRole("button", { name: /^Appearance/ }).click();
 

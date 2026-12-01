@@ -114,11 +114,32 @@ export async function closePlayName(page: Page): Promise<void> {
   await expect(page.getByRole("navigation", { name: "Sidebar" })).toBeHidden();
 }
 
+/** The new shell's tab bar (#280). */
+const tabBar = (page: Page) => page.getByRole("banner", { name: "Tab bar" });
+
+/**
+ * Whether the page draws the new shell. A spec may open today's shell on
+ * purpose in a new-shell run, so this asks the page, not `shellUnderTest`.
+ */
+async function inNewShell(page: Page): Promise<boolean> {
+  await expect(page.getByRole("banner").first()).toBeVisible();
+  return tabBar(page).isVisible();
+}
+
 /**
  * Game plans have one way in (ADR 0074): the header's Playbooks tab, then the
- * open book's Game plans page.
+ * open book's Game plans page. The new shell (#280) puts Game Plans on its
+ * tab bar.
  */
 export async function openGamePlans(page: Page) {
+  if (await inNewShell(page)) {
+    await tabBar(page)
+      .getByRole("button", { name: "Game Plans", exact: true })
+      .click();
+    const main = page.getByRole("main", { name: "Game Plans" });
+    await expect(main).toBeVisible({ timeout: 30_000 });
+    return main;
+  }
   await page
     .getByRole("navigation", { name: "Workspace views" })
     .getByRole("button", { name: "Playbooks", exact: true })
@@ -201,11 +222,38 @@ export async function closeNewPlayBrowser(
   await expect(browser).toBeHidden();
 }
 
-/** Switch destinations through tabs or the narrow header's view picker. */
+/**
+ * Switch destinations through tabs or the narrow header's view picker. The
+ * new shell (#280) opens Playbooks from its tab bar and goes back to the
+ * editor through the open Play's tab.
+ */
 export async function chooseWorkspaceView(
   page: Page,
   label: "Editor" | "Playbooks",
 ) {
+  if (await inNewShell(page)) {
+    if (label === "Playbooks") {
+      await tabBar(page)
+        .getByRole("button", { name: "Playbooks", exact: true })
+        .click();
+      await expect(page.getByRole("main", { name: "Playbooks" })).toBeVisible({
+        timeout: 30_000,
+      });
+    } else {
+      // Off the editor no tab is marked current, so take the first one.
+      const tabs = tabBar(page).getByRole("navigation", { name: "Open Plays" });
+      const current = tabs.locator("[aria-current=page] .next-tab-open");
+      await (
+        (await current.count()) > 0
+          ? current
+          : tabs.locator(".next-tab-open").first()
+      ).click();
+      await expect(
+        page.getByRole("img", { name: /football play$/ }),
+      ).toBeVisible();
+    }
+    return;
+  }
   const nav = page.getByRole("navigation", { name: "Workspace views" });
   const picker = nav.getByRole("combobox", { name: "Workspace view" });
   await expect(nav).toBeVisible();

@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { chooseWorkspaceView, expect, test } from "./fixtures";
+import { chooseWorkspaceView, expect, shellUnderTest, test } from "./fixtures";
 
 /**
  * Organizing a library on a phone (issue #166): a book's actions and a
@@ -59,6 +59,10 @@ for (const viewport of VIEWPORTS) {
     test("organizes books and plays from sheets a thumb can reach", async ({
       page,
     }, testInfo) => {
+      test.fixme(
+        shellUnderTest === "next",
+        "W-000030 (#329): the shelf, which makes, renames, duplicates, archives, deletes and sorts Playbooks, and a Play's Copy to and install order",
+      );
       await page.goto("/");
       await expect(page.locator("header.topbar.phone-topbar")).toBeVisible();
       const pages = page.getByRole("navigation", { name: "Playbooks pages" });

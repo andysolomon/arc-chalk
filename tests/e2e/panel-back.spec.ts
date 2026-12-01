@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
+import { inShell, linePanel, manPanel } from "./next-inspector";
 
 /**
  * A panel's back arrow goes back the way the Coach came. Z in Gun Doubles
@@ -62,8 +63,11 @@ test("back from a man's route goes to the man, then to the roster", async ({
 }, testInfo) => {
   await gunDoublesRight(page);
   const panel = inspector(page);
-  const zPanel = panel.locator(".player-heading");
-  const routePanel = panel.getByRole("group", { name: "Z — Route" });
+  const zPanel = manPanel(page, "Z");
+  const routePanel = inShell(
+    panel.getByRole("group", { name: "Z — Route" }),
+    linePanel(page),
+  );
   const roster = panel.locator(".assignments-count");
 
   // Picked on his own, with nothing before him: back is the play.

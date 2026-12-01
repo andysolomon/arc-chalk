@@ -1,5 +1,12 @@
 import { type Page, type TestInfo } from "@playwright/test";
-import { expect, openBlankEditor, startNewPlay, test } from "./fixtures";
+import {
+  expect,
+  openBlankEditor,
+  shellUnderTest,
+  startNewPlay,
+  test,
+} from "./fixtures";
+import { linePanel, renamePlay } from "./next-inspector";
 
 /**
  * Football metadata read off the field (issue #154, ADR 0066), the way a
@@ -122,12 +129,14 @@ const status = (page: Page) => page.locator("[data-formation-status]");
 test("an I-Form play is 21 personnel in the editor and on the printed page, with a tailback and a fullback", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): the new Print & export does not print the Install page yet",
+  );
   await openBlankEditor(page);
   await putOnFormation(page, "I-Form Right");
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
-  const name = page.getByRole("textbox", { name: "Play name" });
-  await name.fill("I Right 24 Lead");
-  await name.press("Enter");
+  await renamePlay(page, "I Right 24 Lead");
   await page.keyboard.press("Escape");
 
   // The status bar names the set and its personnel, as the browser does.
@@ -269,12 +278,23 @@ test("a man call reads Man in the inspector and names its man in the roster", as
   const inspector = page.getByRole("complementary", {
     name: "Play inspector",
   });
-  await expect(inspector.locator(".route-heading .line-title")).toHaveText(
-    "Man",
-  );
-  await expect(
-    inspector.getByRole("group", { name: "Kind of line" }),
-  ).toBeVisible();
+  if (shellUnderTest === "old") {
+    await expect(inspector.locator(".route-heading .line-title")).toHaveText(
+      "Man",
+    );
+    await expect(
+      inspector.getByRole("group", { name: "Kind of line" }),
+    ).toBeVisible();
+  } else {
+    // The new shell heads the line's panel "W · Man" and folds the kind
+    // under its Kind of line row.
+    await expect(linePanel(page).getByRole("heading", { level: 2 })).toHaveText(
+      "W · Man",
+    );
+    await expect(
+      inspector.getByRole("button", { name: "Kind of line" }),
+    ).toBeVisible();
+  }
   await page.screenshot({
     path: testInfo.outputPath("1-nickel-cover-1-man-line.png"),
   });

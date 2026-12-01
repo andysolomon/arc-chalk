@@ -1,5 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { openBlankEditor, openViewAndLibrary } from "./fixtures";
+import { inShellUnderTest, openBlankEditor, savedOnDevice } from "./fixtures";
+import { openLibraryControls } from "./next-chrome";
+import { expectPlayName, renamePlay } from "./next-inspector";
+
+/**
+ * This spec takes Playwright's own `test`, because the shared fixture seeds
+ * the starter Playbook and these tests need a device that has none. It
+ * still opens the shell under test: every `page.goto` adds `?shell=next`
+ * under CHALK_E2E_SHELL=next, as the fixture's does.
+ */
+test.beforeEach(({ page }) => {
+  const goto = page.goto.bind(page);
+  page.goto = (url, options) => goto(inShellUnderTest(url), options);
+});
 
 const storedCounts = (page: import("@playwright/test").Page) =>
   page.evaluate(
@@ -45,9 +58,7 @@ test("opens a blank canvas with no starter Plays or Playbooks", async ({
   await openBlankEditor(page);
 
   await expect(page).toHaveTitle("Chalk");
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Untitled play",
-  );
+  await expectPlayName(page, "Untitled play");
   await expect(
     page.getByRole("img", { name: "Untitled play football play" }),
   ).toBeVisible();
@@ -75,10 +86,10 @@ test("saves the first formation-based play and keeps it after reload", async ({
   // A fresh context is already an unseeded device; openBlankEditor's init
   // script would wipe the database again on the reload below.
   await page.goto("/");
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Untitled play",
-    { timeout: 30_000 },
-  );
+  await expect(
+    page.getByRole("img", { name: "Untitled play football play" }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expectPlayName(page, "Untitled play");
 
   await page.getByTitle("Browse formations — ⇧⌘F").click();
   await page
@@ -87,13 +98,9 @@ test("saves the first formation-based play and keeps it after reload", async ({
     .click();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
 
-  const name = page.getByRole("textbox", { name: "Play name" });
-  await name.fill("Mobile audit — Doubles");
-  await name.press("Enter");
+  await renamePlay(page, "Mobile audit — Doubles");
 
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await expect(savedOnDevice(page)).toBeVisible();
   expect(failures).toEqual([]);
   await expect
     .poll(async () => storedCounts(page))
@@ -103,11 +110,12 @@ test("saves the first formation-based play and keeps it after reload", async ({
     });
 
   await page.reload();
-  await expect(name).toHaveValue("Mobile audit — Doubles", {
-    timeout: 30_000,
-  });
+  await expect(
+    page.getByRole("img", { name: "Mobile audit — Doubles football play" }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expectPlayName(page, "Mobile audit — Doubles");
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
-  await openViewAndLibrary(page);
+  await openLibraryControls(page);
   await page.getByRole("button", { name: /^Library/ }).click();
   await page.getByRole("button", { name: "Browse Playbook" }).click();
   await expect(

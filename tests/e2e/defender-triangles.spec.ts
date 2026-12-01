@@ -1,5 +1,6 @@
 import { type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, test } from "./fixtures";
+import { manPanel } from "./next-inspector";
 
 /**
  * Defenders are drawn as triangles with their letter inside (#131): a shape,
@@ -213,7 +214,7 @@ test("turns a defender to letter-only and back, from the inspector or by calling
 
   // Picked, he reads as a triangle defender under Appearance.
   await mike.click({ force: true });
-  await expect(page.locator(".player-heading")).toBeVisible();
+  await expect(manPanel(page)).toBeVisible();
   await page.getByRole("button", { name: /^Appearance/ }).click();
   const triangle = page.getByRole("button", { name: "Triangle — defender" });
   const letterOnly = page.getByRole("button", { name: "Letter only" });

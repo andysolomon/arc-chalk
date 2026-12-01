@@ -1,11 +1,22 @@
+import type { Page, TestInfo } from "@playwright/test";
+
 import {
   chooseWorkspaceView,
   closePlayName,
   expect,
   headerCommand,
   playNameField,
+  shellUnderTest,
   test,
 } from "./fixtures";
+import { phoneBar, phonePlaybooks } from "./next-phone";
+
+const VIEWPORTS = [
+  { width: 360, height: 800 },
+  { width: 390, height: 844 },
+  { width: 430, height: 932 },
+  { width: 844, height: 390 },
+];
 
 test.use({ hasTouch: true, isMobile: true });
 test("keeps one row through portrait, destinations and rotation", async ({
@@ -13,12 +24,11 @@ test("keeps one row through portrait, destinations and rotation", async ({
 }, info) => {
   // Four sizes, each renaming through the drawer.
   test.setTimeout(90_000);
-  for (const viewport of [
-    { width: 360, height: 800 },
-    { width: 390, height: 844 },
-    { width: 430, height: 932 },
-    { width: 844, height: 390 },
-  ]) {
+  if (shellUnderTest === "next") {
+    await oneRowInNewShell(page, info);
+    return;
+  }
+  for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await page.goto("/");
     const header = page.getByRole("banner");
@@ -79,3 +89,81 @@ test("keeps one row through portrait, destinations and rotation", async ({
     });
   }
 });
+
+/**
+ * The new shell's phone bar (#280, W-000018) at the same four sizes: one
+ * row a finger tall, every control on the glass and on the row's middle.
+ * Undo and Redo sit on the row. Off the editor the narrow tab bar takes
+ * its place, and a press on the Play's card goes back.
+ *
+ * W-000030 (#329): the new shell has no field to rename the open Play on a
+ * phone and no Play type control, so this does not rename or type the
+ * Play. Under a finger the open tab on the Playbooks page is 42 px high,
+ * so the tab is left out of the 44 px check.
+ */
+async function oneRowInNewShell(page: Page, info: TestInfo) {
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expect(page.getByRole("img", { name: /football play$/ })).toBeVisible(
+      { timeout: 30_000 },
+    );
+    const bar = phoneBar(page);
+    const check = async () => {
+      const rect = (await bar.boundingBox())!;
+      expect(rect.height).toBeLessThanOrEqual(56);
+      const controls = await bar
+        .locator("button:visible, input:visible, select:visible")
+        .evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            const tab = node.closest("[aria-label='Open Plays']") !== null;
+            return { x, y, width, height, tab };
+          }),
+        );
+      expect(controls.length).toBeGreaterThanOrEqual(2);
+      for (const control of controls) {
+        expect(control.x).toBeGreaterThanOrEqual(0);
+        expect(control.x + control.width).toBeLessThanOrEqual(viewport.width);
+        if (!control.tab) expect(control.height).toBeGreaterThanOrEqual(44);
+        expect(
+          Math.abs(control.y + control.height / 2 - rect.y - rect.height / 2),
+        ).toBeLessThanOrEqual(1);
+      }
+    };
+    await check();
+    const name = (
+      await bar.getByRole("heading", { level: 1 }).innerText()
+    ).trim();
+    const lines = page.locator("[data-scene-path]");
+    const drawn = await lines.count();
+    await page
+      .getByRole("navigation", { name: "Drawing tools" })
+      .getByRole("button", { name: "Clear every line" })
+      .tap();
+    await expect(lines).toHaveCount(0);
+    const undo = bar.locator('[data-command="undo"]');
+    await expect(undo).toBeEnabled();
+    await undo.tap();
+    await expect(lines).toHaveCount(drawn);
+    await bar.locator('[data-command="redo"]').tap();
+    await expect(lines).toHaveCount(0);
+    // The next size opens the same Play, so its lines go back on.
+    await undo.tap();
+    await expect(lines).toHaveCount(drawn);
+    await check();
+
+    const main = await phonePlaybooks(page);
+    await check();
+    await main
+      .locator(".pb-card")
+      .filter({ has: page.getByText(name, { exact: true }) })
+      .locator(".pb-card-open")
+      .tap();
+    await expect(bar.getByRole("heading", { level: 1 })).toHaveText(name);
+    await check();
+    await page.screenshot({
+      path: info.outputPath(`header-${viewport.width}.png`),
+    });
+  }
+}

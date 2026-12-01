@@ -1,5 +1,6 @@
 import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, test } from "./fixtures";
+import { manPanel } from "./next-inspector";
 import { assignmentButton } from "./defense-helpers";
 
 /**
@@ -61,7 +62,7 @@ async function call(
   pressed = true,
 ): Promise<void> {
   await man.click({ force: true });
-  await expect(page.locator(".player-heading")).toBeVisible();
+  await expect(manPanel(page)).toBeVisible();
   // The Draw row names a Blitz too; the call is the one among his calls.
   const button = await assignmentButton(page, name);
   await button.click();
@@ -240,7 +241,7 @@ test("lays each deep call on the ground its name says, and splits a zone two men
   // Clearing the free safety's lines gives the whole middle back to the man
   // who was splitting it.
   await freeSafety!.click({ force: true });
-  await expect(page.locator(".player-heading")).toBeVisible();
+  await expect(manPanel(page)).toBeVisible();
   await page.keyboard.press("Delete");
   await expect.poll(() => deepCenters(page)).toEqual(thirds.slice(0, 2));
   expect(await centersOf(page, '[aria-label="F deep zone"]')).toEqual([]);

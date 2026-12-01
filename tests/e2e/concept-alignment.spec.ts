@@ -1,5 +1,6 @@
 import { type Page } from "@playwright/test";
 import { expect, openBlankEditor, test } from "./fixtures";
+import { putDownSet, toast } from "./next-inspector";
 
 /**
  * Every concept on every stock set (issue #162). A concept hands out its jobs
@@ -280,6 +281,7 @@ async function putOnFormation(page: Page, name: string): Promise<void> {
   await browser.getByText(name, { exact: true }).click();
   await expect(browser).toBeHidden();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
+  await putDownSet(page);
 }
 
 async function drawConcept(page: Page, name: string): Promise<void> {
@@ -292,8 +294,8 @@ async function drawConcept(page: Page, name: string): Promise<void> {
     .first()
     .click();
   await expect(picker).toBeHidden();
-  await expect(page.getByRole("status")).toContainText(name);
-  await expect(page.getByRole("status")).toContainText("routes drawn");
+  await expect(toast(page)).toContainText(name);
+  await expect(toast(page)).toContainText("routes drawn");
   await expect(page.getByRole("button", { name: /Concept ›/ })).toContainText(
     name,
   );

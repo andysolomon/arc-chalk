@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
+import { manPanel } from "./next-inspector";
 
 /**
  * ADR 0081: a screen is a call. Screen is on the route tree a back, a
@@ -58,7 +59,7 @@ async function pick(page: Page, spot: Point): Promise<void> {
   await page.keyboard.press("Escape");
   const at = await onScreen(page, spot);
   await page.mouse.click(at.x, at.y);
-  await expect(page.locator(".player-heading")).toBeVisible();
+  await expect(manPanel(page)).toBeVisible();
 }
 
 /** Every break of every line on the field, in the frame's coordinates. */

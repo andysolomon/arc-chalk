@@ -1,6 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { chooseWorkspaceView, expect, playNameField, test } from "./fixtures";
+import {
+  chooseWorkspaceView,
+  expect,
+  playNameField,
+  shellUnderTest,
+  test,
+} from "./fixtures";
 
 /**
  * A Play's card on a phone: a tap on a Play in the open book raises its card
@@ -43,6 +49,10 @@ for (const viewport of VIEWPORTS) {
     test("raises a play's card from the list and opens it in the editor", async ({
       page,
     }, testInfo) => {
+      test.fixme(
+        shellUnderTest === "next",
+        "W-000030 (#329): a Play's card over the Playbooks page, with arrows through the book; a press on a card opens the editor",
+      );
       await page.goto("/");
       await expect(page.locator("header.topbar.phone-topbar")).toBeVisible();
       await chooseWorkspaceView(page, "Playbooks");

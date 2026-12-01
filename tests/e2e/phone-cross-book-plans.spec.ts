@@ -5,6 +5,7 @@ import {
   closePlayName,
   expect,
   playNameField,
+  shellUnderTest,
   test,
 } from "./fixtures";
 
@@ -63,6 +64,10 @@ test.describe(`cross-book game plans on a phone at ${VIEWPORT.width}×${VIEWPORT
   test("calls a play from another book with a finger and prepares it", async ({
     page,
   }, testInfo) => {
+    test.fixme(
+      shellUnderTest === "next",
+      "W-000030 (#329): saving a new Playbook from the shelf, which this test needs for its second book",
+    );
     test.setTimeout(120_000);
     await page.goto("/");
     await expect(page.locator("header.topbar.phone-topbar")).toBeVisible();

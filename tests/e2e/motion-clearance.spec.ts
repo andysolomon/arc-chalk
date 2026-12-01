@@ -1,5 +1,6 @@
 import { type Page } from "@playwright/test";
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { drawLine, inShell, manPanel } from "./next-inspector";
 
 /**
  * Pre-snap motion goes round the men in its way. Against the seeded Stick —
@@ -74,6 +75,10 @@ function overlapping(men: { name: string; x: number; y: number }[]): string[] {
 test("motion goes round the men in its way, on both sides of the ball", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): after a Draw button in the man's panel, Enter presses the button again and the line is not finished",
+  );
   await openSeededEditor(page);
   await page.keyboard.press("Control+Shift+d");
   const browser = page.getByRole("dialog", { name: "Defenses" });
@@ -97,11 +102,13 @@ test("motion goes round the men in its way, on both sides of the ball", async ({
   // other slot: the line runs straight through Y and the line.
   await page.keyboard.press("Escape");
   await clickField(page, { x: 886, y: 460 });
-  await expect(page.locator(".player-heading")).toBeVisible();
-  await page
-    .getByRole("complementary", { name: "Play inspector" })
-    .getByRole("button", { name: /^Motion/ })
-    .click();
+  await expect(manPanel(page)).toBeVisible();
+  await inShell(
+    page
+      .getByRole("complementary", { name: "Play inspector" })
+      .getByRole("button", { name: /^Motion/ }),
+    drawLine(page, "motion"),
+  ).click();
   await clickField(page, { x: 380, y: 452 });
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");

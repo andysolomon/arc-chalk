@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
 
 /**
  * Renaming a Play from the Playbooks page, without opening it first: a Play
@@ -41,6 +41,10 @@ const playNames = (page: Page) =>
   page.locator(".playbook-scroll [data-play-id] .playbook-text strong");
 
 test("renames plays from the Playbooks page", async ({ page }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): Rename… in a Play's actions on the Playbooks page, and a card that renames the open Play",
+  );
   test.setTimeout(60_000);
   await openSeededEditor(page);
   await openBookPlays(page);

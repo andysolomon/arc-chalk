@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
+import { newPlayInBrowser, putDownSet, toast } from "./next-inspector";
 
 /**
  * The rail's play call (ADR 0078): beside the set and the shadow, a button
@@ -18,14 +19,7 @@ const inspector = (page: Page) =>
 const lines = (page: Page) => page.locator("[data-scene-path-group]");
 
 async function newPlay(page: Page, unit: "offensive" | "defensive") {
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "New play", exact: true })
-    .click();
-  await page
-    .getByRole("group", { name: "New play" })
-    .getByRole("button", { name: new RegExp(`^New ${unit} play`) })
-    .click();
+  await newPlayInBrowser(page, unit);
 }
 
 async function pick(
@@ -37,6 +31,7 @@ async function pick(
   await expect(browser).toBeVisible();
   await browser.getByText(name, { exact: true }).click();
   await expect(browser).toBeHidden();
+  await putDownSet(page);
 }
 
 async function settle(page: Page) {
@@ -82,8 +77,8 @@ test("the rail draws a concept on an offensive play", async ({
     .first()
     .click();
   await expect(picker).toBeHidden();
-  await expect(page.getByRole("status")).toContainText("Mesh");
-  await expect(page.getByRole("status")).toContainText("routes drawn");
+  await expect(toast(page)).toContainText("Mesh");
+  await expect(toast(page)).toContainText("routes drawn");
   await expect(
     inspector(page).getByRole("button", { name: /Concept ›/ }),
   ).toContainText("Mesh");

@@ -1,4 +1,10 @@
-import { closePlayName, expect, playNameField, test } from "./fixtures";
+import {
+  closePlayName,
+  expect,
+  playNameField,
+  shellUnderTest,
+  test,
+} from "./fixtures";
 
 /**
  * The phone header reads clean: a sidebar icon leads, the view picker sits
@@ -11,6 +17,10 @@ test.use({ hasTouch: true, isMobile: true });
 test("names the unit, leaves the play's name to the drawer and starts a play from a plus", async ({
   page,
 }, info) => {
+  test.skip(
+    shellUnderTest === "next",
+    "Today's phone header, its view picker and its New play panel; phone-shell-editor.spec.ts covers the new shell's phone bar, its Undo, Redo and More, and its drawer",
+  );
   await page.setViewportSize({ width: 440, height: 956 });
   await page.goto("/");
   const header = page.getByRole("banner");

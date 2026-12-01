@@ -1,6 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { chooseWorkspaceView, expect, test } from "./fixtures";
+import { chooseWorkspaceView, expect, shellUnderTest, test } from "./fixtures";
+import { prepareForGame } from "./next-game-plans";
+import { phoneGamePlans } from "./next-phone";
 
 /**
  * Game-plan forms and browser heads on a phone (issue #94), and the touch
@@ -96,6 +98,10 @@ for (const viewport of VIEWPORTS) {
     test("creates, fills, prepares and renames a plan one column wide", async ({
       page,
     }) => {
+      if (shellUnderTest === "next") {
+        await planInNewShell(page, viewport);
+        return;
+      }
       const workspace = await openGamePlans(page);
       await workspace.getByRole("button", { name: "New plan" }).tap();
       const form = workspace.getByRole("form", { name: "New game plan" });
@@ -223,9 +229,17 @@ for (const viewport of VIEWPORTS) {
       page,
     }) => {
       await page.goto("/");
-      await expect(page.locator("header.topbar.phone-topbar")).toBeVisible();
-      await page.getByRole("button", { name: "Open the sidebar" }).tap();
-      await page.getByTitle("Browse formations — ⇧⌘F").tap();
+      if (shellUnderTest === "next") {
+        // The new shell (#280) opens Formations from its tool row.
+        await page
+          .getByRole("navigation", { name: "Drawing tools" })
+          .getByRole("button", { name: /^Add or change the formation/ })
+          .tap();
+      } else {
+        await expect(page.locator("header.topbar.phone-topbar")).toBeVisible();
+        await page.getByRole("button", { name: "Open the sidebar" }).tap();
+        await page.getByTitle("Browse formations — ⇧⌘F").tap();
+      }
       const book = page.getByRole("dialog", { name: "Formations" });
       await expect(book).toBeVisible();
 
@@ -259,4 +273,112 @@ for (const viewport of VIEWPORTS) {
       await expect(book).toHaveCount(0);
     });
   });
+}
+
+/**
+ * The same plan on the new shell's Game Plans page (#280, W-000020), from
+ * the drawer: the New Game Plan dialog, the Add calls picker, each call's
+ * number, a Section's menu, Prepare for game and the print outputs, each
+ * inside the glass and a finger's size, none over another.
+ *
+ * W-000030 (#329): the new shell has no way to rename a Game Plan and no
+ * row actions on its list of plans. On a phone a call is one row that
+ * opens its Play, with no field for its number, and a Section has no menu
+ * to move it. So this does not rename the plan, number a call or move a
+ * Section.
+ */
+async function planInNewShell(
+  page: Page,
+  viewport: { width: number; height: number },
+) {
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: /football play$/ })).toBeVisible({
+    timeout: 30_000,
+  });
+  expect(
+    await page.evaluate(() => matchMedia("(pointer: coarse)").matches),
+  ).toBe(true);
+  const main = await phoneGamePlans(page);
+  await main.getByRole("button", { name: "+ New Game Plan" }).tap();
+  const form = page.getByRole("dialog", { name: "New Game Plan" });
+  const formBox = await inside(form, viewport);
+  const choices = form.getByRole("radiogroup", { name: "Coordinator" });
+  const choiceBoxes: Box[] = [];
+  for (const choice of await choices.getByRole("radio").all()) {
+    const box = await inside(choice, viewport);
+    expect(box.x + box.width).toBeLessThanOrEqual(
+      formBox.x + formBox.width + 0.5,
+    );
+    choiceBoxes.push(box);
+  }
+  disjoint(choiceBoxes);
+  await form
+    .getByRole("textbox", { name: "Plan name" })
+    .fill("Week 3 — Homecoming");
+  await form
+    .getByRole("textbox", { name: "Opponent" })
+    .fill("Central Catholic Crusaders");
+  const create = form.getByRole("button", { name: "Create plan" });
+  await inside(create, viewport);
+  await create.tap();
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+    "Week 3 — Homecoming",
+  );
+  await noRootOverflow(page);
+
+  await main.getByRole("button", { name: "+ Add calls" }).tap();
+  const picker = page.getByRole("dialog", { name: "Add calls" });
+  const plays = picker.getByRole("option");
+  await expect(plays.first()).toBeVisible();
+  const count = await plays.count();
+  expect(count).toBeGreaterThanOrEqual(2);
+  for (let index = 0; index < count; index += 1) {
+    await plays.nth(index).tap();
+  }
+  await picker
+    .getByRole("button", { name: new RegExp(`^Add ${count} to plan`) })
+    .tap();
+  await expect(picker).toBeHidden();
+  // Each call is a row a finger's size, one under another.
+  const calls = main
+    .getByRole("region", { name: "Openers", exact: true })
+    .getByRole("button", { name: /^Edit / });
+  await expect(calls).toHaveCount(count);
+  // Read at one scroll, so the boxes compare.
+  const callBoxes: Box[] = await calls.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { x, y, width, height };
+    }),
+  );
+  for (const box of callBoxes) {
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x).toBeGreaterThanOrEqual(-0.5);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 0.5);
+  }
+  disjoint(callBoxes);
+
+  // Prepare has an obvious button and a readable result.
+  const prepare = main.getByRole("button", { name: "Prepare for game" });
+  expect((await inside(prepare, viewport)).height).toBeGreaterThanOrEqual(44);
+  await prepareForGame(page);
+
+  // The outputs wrap whole, each a finger's size, none overlapping.
+  const outputs = main.getByRole("group", { name: "Print outputs" });
+  const outputBoxes: Box[] = [];
+  for (const name of [/^Call sheet/, /^QB wristband/, /^Install handout/]) {
+    const box = await inside(outputs.getByRole("button", { name }), viewport);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    outputBoxes.push(box);
+  }
+  disjoint(outputBoxes);
+  await noRootOverflow(page);
+
+  // The way to the list of plans is a finger's size.
+  touchSized(
+    await inside(
+      main.getByRole("button", { name: "Plans", exact: true }),
+      viewport,
+    ),
+  );
 }

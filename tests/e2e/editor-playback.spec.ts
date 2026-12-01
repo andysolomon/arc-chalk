@@ -1,4 +1,6 @@
-import { expect, test } from "./fixtures";
+import { expect, shellUnderTest, test } from "./fixtures";
+import { openPresent } from "./next-chrome";
+import { inspector } from "./next-inspector";
 
 test("scrubs with Tab, arrow keys and bounded Home/End keys", async ({
   page,
@@ -54,12 +56,21 @@ test("plays the seeded Play and leaves it editable at a frozen frame", async ({
     .getByRole("list", { name: "Everything on the field" })
     .getByRole("button", { name: "X route" })
     .press("Enter");
-  // Timing folds under Advanced on the route panel (issue #64).
-  await page
-    .getByRole("button", { name: /^Advanced/, expanded: false })
-    .click();
-  await expect(page.getByText("Timing")).toBeVisible();
-  await expect(page.getByLabel("Delay")).toBeEnabled();
+  if (shellUnderTest === "next") {
+    // The new shell's route panel shows its timing in its own section.
+    const timing = inspector(page).getByRole("region", {
+      name: "Timing and depth",
+    });
+    await expect(timing).toBeVisible();
+    await expect(timing.getByLabel("Delay")).toBeEnabled();
+  } else {
+    // Timing folds under Advanced on the route panel (issue #64).
+    await page
+      .getByRole("button", { name: /^Advanced/, expanded: false })
+      .click();
+    await expect(page.getByText("Timing")).toBeVisible();
+    await expect(page.getByLabel("Delay")).toBeEnabled();
+  }
 
   await bar
     .getByRole("button", { name: "Reset positions", exact: true })
@@ -69,10 +80,13 @@ test("plays the seeded Play and leaves it editable at a frozen frame", async ({
 
 test("space plays and pauses in Present", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Present" }).click();
-  const present = page.getByRole("region", { name: "Present" });
-  await expect(present).toBeVisible();
-  const bar = present.getByLabel("Playback controls");
+  const present = await openPresent(page);
+  // The new shell's Present has one bar, unnamed, so its own region holds
+  // the playback buttons.
+  const bar =
+    shellUnderTest === "old"
+      ? present.getByLabel("Playback controls")
+      : present;
   await expect(bar).toBeVisible();
 
   await page.keyboard.press(" ");

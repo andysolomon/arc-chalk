@@ -1,6 +1,7 @@
 import type { PlayDocument } from "@chalk/domain";
 import type { Page } from "@playwright/test";
 import { expect, startNewPlay, test } from "./fixtures";
+import { pressUndo, readPlayName } from "./next-inspector";
 
 test.use({ viewport: { width: 1440, height: 960 } });
 
@@ -21,9 +22,7 @@ async function selectPlayers(page: Page, ids: readonly string[]) {
 }
 
 async function savedPlay(page: Page): Promise<PlayDocument> {
-  const name = await page
-    .getByRole("textbox", { name: "Play name" })
-    .inputValue();
+  const name = await readPlayName(page);
   return page.evaluate(
     (name) =>
       new Promise<PlayDocument>((resolve, reject) => {
@@ -118,10 +117,7 @@ test("three receivers become trips, swap slots with their routes, persist and un
       pathAfter.points[0]!.lateralYards - pathBefore.points[0]!.lateralYards,
     ).toBeCloseTo(now.position.lateralYards - was.position.lateralYards, 3);
   }
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Undo", exact: true })
-    .click();
+  await pressUndo(page);
   await expect(
     toolbar(page).getByRole("combobox", { name: "Receiver 1", exact: true }),
   ).toHaveValue(order[0]!);
@@ -257,10 +253,7 @@ test("two linemen double team one target and keep other assignments", async ({
   await expect(
     toolbar(page).getByText("2 players selected", { exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Undo", exact: true })
-    .click();
+  await pressUndo(page);
   await expect(
     toolbar(page).getByRole("button", {
       name: "Remove designation",
@@ -319,10 +312,7 @@ test("a corner and safety run 2-man without changing the remaining defense", asy
     before.players.filter((man) => !ids.includes(man.id)),
   );
   expect(after.unitCalls).toEqual(before.unitCalls);
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Undo", exact: true })
-    .click();
+  await pressUndo(page);
   await expect
     .poll(async () => (await savedPlay(page)).paths)
     .toEqual(before.paths);

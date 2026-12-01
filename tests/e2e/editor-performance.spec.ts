@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, savedOnDevice, test } from "./fixtures";
 
 /**
  * Plan item 4.6: editor interaction sustains 60 FPS and p95 input-to-paint
@@ -101,9 +101,7 @@ test("dragging a Player holds frame-rate and input-to-paint budgets", async ({
     "transform",
     before!,
   );
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await expect(savedOnDevice(page)).toBeVisible();
 
   const commitsAfter = Number(await diagram.getAttribute("data-react-commits"));
   const commitDelta = commitsAfter - commitsBefore;

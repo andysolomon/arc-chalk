@@ -1,14 +1,22 @@
 import { type Page } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
-import { addDefense, savedPlay } from "./defense-helpers";
+import { expect, shellUnderTest, test } from "./fixtures";
+import { addDefense } from "./defense-helpers";
+import { storedPlay } from "./next-inspector";
+import {
+  phoneSheet,
+  sheetToRows,
+  tapManOnPhone,
+  toastGone,
+} from "./next-phone";
 
 /**
  * The selection's bar over the field is for a group (ADR 0052): two men or
  * more. One man picked, offense or defense, has his own sheet, and that is
  * where a lone defender's adjustments open — on him, with the rest of the
  * defense a choice away in the dialog. The sheet with his adjustments open
- * over it is the run's artifact.
+ * over it is the run's artifact. In the new shell (#280) his sheet is his
+ * rows, which the sheet raises to, and Defensive adjustments is in them.
  */
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -29,40 +37,55 @@ test("one defender picked has no bar over the field, and his sheet adjusts him",
 }, info) => {
   await page.goto("/");
   await addDefense(page);
-  const play = await savedPlay(page);
+  const play = await storedPlay(page);
   const free = play.players.find(
     (man) => man.unit === "defense" && man.label === "F",
   )!;
   expect(free).toBeDefined();
 
-  // One defender: no bar over the field.
-  const at = await stance(page, free.id);
-  await page.touchscreen.tap(at.x, at.y);
-  await expect(page.locator(`[data-scene-player="${free.id}"]`)).toHaveClass(
-    /selected/,
-  );
-  await expect(bar(page)).toHaveCount(0);
+  if (shellUnderTest === "next") {
+    await toastGone(page);
+    await tapManOnPhone(page, free.id);
+    await expect(bar(page)).toHaveCount(0);
+    await tapManOnPhone(page, "q");
+    await expect(bar(page)).toHaveCount(0);
+    await tapManOnPhone(page, free.id);
+    await sheetToRows(page);
+    await phoneSheet(page)
+      .getByRole("button", { name: "Defensive adjustments", exact: true })
+      .tap();
+  } else {
+    // One defender: no bar over the field.
+    const at = await stance(page, free.id);
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(page.locator(`[data-scene-player="${free.id}"]`)).toHaveClass(
+      /selected/,
+    );
+    await expect(bar(page)).toHaveCount(0);
 
-  // One man on offense: no bar either, as it always was.
-  const q = await stance(page, "q");
-  await page.touchscreen.tap(q.x, q.y);
-  await expect(page.locator('[data-scene-player="q"]')).toHaveClass(/selected/);
-  await expect(bar(page)).toHaveCount(0);
+    // One man on offense: no bar either, as it always was.
+    const q = await stance(page, "q");
+    await page.touchscreen.tap(q.x, q.y);
+    await expect(page.locator('[data-scene-player="q"]')).toHaveClass(
+      /selected/,
+    );
+    await expect(bar(page)).toHaveCount(0);
 
-  // Back to the defender — measured again, since the picked man's tray moves
-  // the field — and his sheet opens his adjustments, on him alone.
-  const again = await stance(page, free.id);
-  await page.touchscreen.tap(again.x, again.y);
-  await expect(page.locator(`[data-scene-player="${free.id}"]`)).toHaveClass(
-    /selected/,
-  );
-  await page
-    .getByRole("button", { name: "Show all assignments", exact: true })
-    .tap();
-  const sheet = page.locator('[data-sheet="full"]');
-  await sheet
-    .getByRole("button", { name: "Defensive adjustments", exact: true })
-    .tap();
+    // Back to the defender — measured again, since the picked man's tray moves
+    // the field — and his sheet opens his adjustments, on him alone.
+    const again = await stance(page, free.id);
+    await page.touchscreen.tap(again.x, again.y);
+    await expect(page.locator(`[data-scene-player="${free.id}"]`)).toHaveClass(
+      /selected/,
+    );
+    await page
+      .getByRole("button", { name: "Show all assignments", exact: true })
+      .tap();
+    const sheet = page.locator('[data-sheet="full"]');
+    await sheet
+      .getByRole("button", { name: "Defensive adjustments", exact: true })
+      .tap();
+  }
   const dialog = page.getByRole("dialog", {
     name: "Defensive adjustments",
     exact: true,

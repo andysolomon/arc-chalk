@@ -1,6 +1,7 @@
-import type { Page } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 
-import { expect, openGamePlans, test } from "./fixtures";
+import { expect, openGamePlans, shellUnderTest, test } from "./fixtures";
+import { toGamePlans } from "./next-library";
 import {
   PLAN,
   gamePlansMain,
@@ -22,6 +23,10 @@ import {
 test("builds a game plan from the library, prepares it, and keeps it across reload", async ({
   page,
 }, testInfo) => {
+  if (shellUnderTest === "next") {
+    await buildPlanInNewShell(page, testInfo);
+    return;
+  }
   await page.goto("/");
   await expect(
     page.getByRole("button", { name: "View & library" }),
@@ -85,6 +90,71 @@ test("builds a game plan from the library, prepares it, and keeps it across relo
   await expect(again.getByLabel(/^Call number for/).first()).toHaveValue("12");
   await expect(again.getByText(/^Prepared/)).toBeVisible();
 });
+
+/**
+ * The same story on the new shell's Game Plans page: a plan made from its
+ * dialog, two Calls from "+ Add calls", a refused number, the packet
+ * prepared and its call sheet printed, and all of it found after a reload.
+ */
+async function buildPlanInNewShell(page: Page, testInfo: TestInfo) {
+  await page.goto("/");
+  await expect(
+    page.getByRole("img", { name: "Stick — Thunder football play" }),
+  ).toBeVisible({ timeout: 30_000 });
+  const main = await toGamePlans(page);
+  await main.getByRole("button", { name: "+ New Game Plan" }).click();
+  const created = page.getByRole("dialog", { name: "New Game Plan" });
+  await created.getByRole("textbox", { name: "Plan name" }).fill("Week 3");
+  await created.getByRole("textbox", { name: "Opponent" }).fill("Central");
+  await created.getByRole("button", { name: "Create plan" }).click();
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Week 3");
+
+  // Pick from the library with the count stated before anything is added.
+  await main.getByRole("button", { name: "+ Add calls" }).click();
+  const picker = page.getByRole("dialog", { name: "Add calls" });
+  await picker
+    .getByRole("option", { name: "Stick — Thunder", exact: true })
+    .click();
+  await picker.getByRole("option", { name: "Four Verticals" }).click();
+  await expect(picker.locator("[data-preview]")).toHaveText("2 new calls");
+  await picker.getByRole("button", { name: "Add 2 to plan" }).click();
+  await expect(picker).toBeHidden();
+
+  const codes = main.getByRole("textbox", { name: /^Call number for/ });
+  await codes.nth(0).fill("12");
+  await codes.nth(0).press("Enter");
+  await codes.nth(1).fill("12");
+  await codes.nth(1).press("Enter");
+  await expect(main.getByRole("status")).toContainText("Stick — Thunder");
+  await codes.nth(1).fill("7");
+  await codes.nth(1).press("Enter");
+  await expect(main.getByRole("status")).toHaveCount(0);
+
+  await prepareForGame(page);
+  await page.screenshot({
+    path: testInfo.outputPath("game-plan-editor.png"),
+    fullPage: false,
+  });
+
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Call sheet (2-col)" }).click();
+  const sheet = await popup;
+  await expect(sheet.locator("body")).toContainText("Week 3");
+  await expect(sheet.locator("body")).toContainText("12");
+  await expect(sheet.locator("body")).toContainText("Stick — Thunder");
+  await sheet.close();
+
+  await page.reload();
+  await expect(
+    page.getByRole("img", { name: "Stick — Thunder football play" }),
+  ).toBeVisible({ timeout: 30_000 });
+  const again = await toGamePlans(page);
+  await expect(again.getByRole("heading", { level: 1 })).toHaveText("Week 3");
+  await expect(codes.first()).toHaveValue("12");
+  await expect(packetStatus(page)).toHaveText(
+    /Revision \d+ is frozen for print and the Game Day reader\./,
+  );
+}
 
 /**
  * Game Plans in the new shell (#280, W-000020), drawn from the Paper kit's

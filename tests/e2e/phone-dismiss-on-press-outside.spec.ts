@@ -1,12 +1,15 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { openPhoneMore } from "./next-phone";
 
 /**
  * A phone's More menu goes away on a press on a field handle, as it does on
  * a press on the open field. A handle keeps its press from the field, and the
  * menu's old listener waited for the press to bubble up and never heard it
- * (#240). The field after the press is the artifact.
+ * (#240). The field after the press is the artifact. The new shell's More
+ * (#280) is a menu that makes the rest of the page inert while it is open,
+ * so the press lands where the handle is drawn and puts the menu away.
  */
 
 const field = (page: Page) => page.locator("svg.field-diagram").first();
@@ -42,17 +45,25 @@ test("a phone's More menu closes on a press on a field handle", async ({
   const handle = page.locator("[data-node-handle]").last();
   await expect(handle).toBeVisible();
 
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "More actions", exact: true })
-    .click();
-  const panel = page.locator(".more-panel");
-  await expect(panel).toBeVisible();
+  if (shellUnderTest === "next") {
+    const more = await openPhoneMore(page);
+    const spot = await handle.boundingBox();
+    if (!spot) throw new Error("The handle is not on screen.");
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await expect(more).toBeHidden();
+  } else {
+    await page
+      .getByRole("banner")
+      .getByRole("button", { name: "More actions", exact: true })
+      .click();
+    const panel = page.locator(".more-panel");
+    await expect(panel).toBeVisible();
 
-  // A locator click lands only where the handle is the topmost thing under
-  // the pointer, so the press reaches the handle and not the menu.
-  await handle.click();
-  await expect(panel).toBeHidden();
+    // A locator click lands only where the handle is the topmost thing
+    // under the pointer, so the press reaches the handle and not the menu.
+    await handle.click();
+    await expect(panel).toBeHidden();
+  }
   await expect(handle).toBeVisible();
 
   await field(page).screenshot({

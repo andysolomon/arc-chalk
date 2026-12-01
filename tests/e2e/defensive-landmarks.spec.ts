@@ -1,5 +1,6 @@
 import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
+import { inShell, inspector, manPanel } from "./next-inspector";
 import { assignmentButton } from "./defense-helpers";
 
 /**
@@ -62,16 +63,22 @@ async function spotOf(man: Locator): Promise<{ x: number; y: number }> {
  */
 async function call(page: Page, man: Locator, name: string): Promise<void> {
   await man.click({ force: true });
-  await expect(page.locator(".player-heading")).toBeVisible();
+  await expect(manPanel(page)).toBeVisible();
   const button = await assignmentButton(page, name);
   await button.click();
   await expect(button).toHaveAttribute("aria-pressed", "true");
 }
 
 const quickAssignments = (page: Page) =>
-  page
-    .locator(".section-heading", { hasText: "Quick assignments" })
-    .locator("xpath=following-sibling::div[1]");
+  inShell(
+    page
+      .locator(".section-heading", { hasText: "Quick assignments" })
+      .locator("xpath=following-sibling::div[1]"),
+    inspector(page).getByRole("group", {
+      name: "Quick assignments",
+      exact: true,
+    }),
+  );
 
 /** Reads the field's frame in yards off the line of scrimmage. */
 async function yardsOf(page: Page) {
@@ -230,7 +237,7 @@ test("sends a backer through a named gap past the line, games the front in pairs
   const ends = await defendersLettered(page, "E");
   const rightEnd = ends.at(-1)!;
   await rightEnd.click({ force: true });
-  await expect(page.locator(".player-heading")).toBeVisible();
+  await expect(manPanel(page)).toBeVisible();
   const names = await quickAssignments(page)
     .getByRole("button")
     .allTextContents();

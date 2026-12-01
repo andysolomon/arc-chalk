@@ -1,5 +1,17 @@
 import { type Page, type TestInfo } from "@playwright/test";
-import { expect, openBlankEditor, startNewPlay, test } from "./fixtures";
+import {
+  expect,
+  openBlankEditor,
+  shellUnderTest,
+  startNewPlay,
+  test,
+} from "./fixtures";
+import {
+  manPanel,
+  putDownSet,
+  quickCallButton,
+  renamePlay,
+} from "./next-inspector";
 
 /**
  * Issue #161: the install page is what a position group studies, so every
@@ -18,12 +30,8 @@ async function quickCall(
   name: string,
 ): Promise<void> {
   await page.locator(`[aria-label="${man}"]`).click({ force: true });
-  await expect(page.locator(".player-heading")).toBeVisible();
-  await page
-    .locator(".section-heading", { hasText: grid })
-    .locator("xpath=following-sibling::div[1]")
-    .getByRole("button", { name, exact: true })
-    .click();
+  await expect(manPanel(page)).toBeVisible();
+  await quickCallButton(page, grid, name).click();
 }
 
 /** Opens the current Play's install page in the print preview. */
@@ -87,6 +95,10 @@ test("a quick route is named on the field and in the install table", async ({
   page,
   browserName,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): the new Print & export does not print the Install page yet",
+  );
   await openBlankEditor(page);
   await page.getByTitle("Browse formations — ⇧⌘F").click();
   await page
@@ -94,9 +106,8 @@ test("a quick route is named on the field and in the install table", async ({
     .getByText("Gun Doubles Right", { exact: true })
     .click();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
-  const name = page.getByRole("textbox", { name: "Play name" });
-  await name.fill("Doubles Rt Quick");
-  await name.press("Enter");
+  await putDownSet(page);
+  await renamePlay(page, "Doubles Rt Quick");
 
   await quickCall(page, "X offense player", "Quick routes", "Go");
   await quickCall(page, "Y offense player", "Quick routes", "Dig");
@@ -125,11 +136,13 @@ test("a defensive install page lists every defender's job under the call it is",
   page,
   browserName,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): the new Print & export does not print the Install page yet",
+  );
   await openBlankEditor(page);
   await startNewPlay(page, "defensive");
-  const name = page.getByRole("textbox", { name: "Play name" });
-  await name.fill("Cover 3 Mike");
-  await name.press("Enter");
+  await renamePlay(page, "Cover 3 Mike");
 
   await page.keyboard.press("Control+Shift+d");
   const browser = page.getByRole("dialog", { name: "Defenses" });

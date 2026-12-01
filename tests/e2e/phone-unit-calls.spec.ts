@@ -1,12 +1,18 @@
 import { type Page } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
+import { expect, shellUnderTest, test } from "./fixtures";
+import { phonePlaybooks, phoneSheet } from "./next-phone";
 
 /**
  * The coverage on a phone (ADR 0075, issue #188): the assignments sheet's
  * peek names it, its full height reaches the Coverage row, and a coverage
  * picked there drops the sheet back to its peek so the field shows what was
  * called. The field with the new coverage drawn is the run's artifact.
+ *
+ * The new shell (#280) starts a defensive Play from the Playbooks page's
+ * "+ New", which opens on the Defenses browser, and its sheet's peek names
+ * the coverage after the count. W-000030 (#329): its phone sheet has no
+ * Coverage row, so the new shell's path stops after the peek names it.
  */
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -26,15 +32,22 @@ test("names the coverage in the sheet's peek and changes it from the sheet", asy
     timeout: 30_000,
   });
 
-  await page.getByRole("button", { name: "New play", exact: true }).tap();
-  await page
-    .getByRole("group", { name: "New play" })
-    .getByRole("button", { name: /^New defensive play/ })
-    .tap();
+  if (shellUnderTest === "next") {
+    const main = await phonePlaybooks(page);
+    await main.getByRole("button", { name: "+ New" }).tap();
+    await page.getByRole("menuitem", { name: "Defensive Play" }).tap();
+  } else {
+    await page.getByRole("button", { name: "New play", exact: true }).tap();
+    await page
+      .getByRole("group", { name: "New play" })
+      .getByRole("button", { name: /^New defensive play/ })
+      .tap();
+  }
   await expect(page.locator("[data-scene-player]")).toHaveCount(0);
 
-  // 4-3 Cover 3 with its lines, over Gun Doubles Right.
-  await page.keyboard.press("Control+Shift+d");
+  // 4-3 Cover 3 with its lines, over Gun Doubles Right. The new shell opens
+  // the new Play on the Defenses browser already.
+  if (shellUnderTest === "old") await page.keyboard.press("Control+Shift+d");
   const defenses = page.getByRole("dialog", { name: "Defenses" });
   const toggle = defenses.getByRole("button", { name: "With assignments" });
   if ((await toggle.getAttribute("aria-pressed")) !== "true") {
@@ -47,6 +60,18 @@ test("names the coverage in the sheet's peek and changes it from the sheet", asy
   await page.keyboard.press("Control+Shift+f");
   await pickFrom(page, "Formations", "Gun Doubles Right");
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
+
+  if (shellUnderTest === "next") {
+    // A set put on picks every man in it; Escape puts the pick down.
+    await page.keyboard.press("Escape");
+    await expect(phoneSheet(page)).toHaveAttribute("data-height", "peek");
+    await expect(phoneSheet(page)).toContainText("11 of 11 · Cover 3");
+    await page
+      .locator("svg.field-diagram")
+      .first()
+      .screenshot({ path: testInfo.outputPath("phone-cover-3.png") });
+    return;
+  }
 
   // The peek says what the defense is in.
   const sheet = page.getByRole("complementary", { name: "Play inspector" });

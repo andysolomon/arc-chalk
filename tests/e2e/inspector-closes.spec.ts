@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
+import { expect, shellUnderTest, test } from "./fixtures";
 
 /**
  * An option picked in the inspector is the answer (product request
@@ -45,6 +45,15 @@ test.describe("tablet", () => {
 
     const routes = await page.locator("[data-scene-path]").count();
     const q = await onGlass(page, "q");
+    /**
+     * Opens the panel on Q. Today's tablet opens its drawer from a stub at
+     * the field's edge. The new shell slides his panel over the field when
+     * he is tapped, as board 10 draws it.
+     */
+    const openOnQ = async () => {
+      if (shellUnderTest === "old") await stub.tap();
+      else await page.touchscreen.tap(q.x, q.y);
+    };
     await page.touchscreen.tap(q.x, q.y);
     await expect(page.locator("[data-scene-player].selected")).toHaveAttribute(
       "data-scene-player",
@@ -52,14 +61,14 @@ test.describe("tablet", () => {
     );
 
     // A quick call closes the drawer.
-    await stub.tap();
+    await openOnQ();
     await expect(inspector).toBeVisible();
     await inspector.getByRole("button", { name: "3-step drop" }).tap();
     await expect(inspector).toHaveCount(0);
     await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 1);
 
     // So does a colour under Appearance.
-    await stub.tap();
+    await openOnQ();
     await expect(inspector).toBeVisible();
     const appearance = inspector.getByRole("button", { name: "Appearance" });
     if ((await appearance.getAttribute("aria-expanded")) !== "true") {

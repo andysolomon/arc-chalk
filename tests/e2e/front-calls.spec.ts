@@ -1,5 +1,6 @@
 import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
+import { manPanel, putDownSet } from "./next-inspector";
 import { assignmentButton } from "./defense-helpers";
 
 /**
@@ -46,6 +47,8 @@ async function putOnOffense(page: Page, name: string): Promise<void> {
   await browser.getByText(name, { exact: true }).click();
   await expect(browser).toBeHidden();
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
+  // The new shell picks every man in the set it puts on.
+  await putDownSet(page);
 }
 
 /** A defense over a set, with nothing drawn yet: the front is the Coach's. */
@@ -189,7 +192,7 @@ async function yardAcross(page: Page): Promise<number> {
 /** Picks a man and presses one of his calls, his own position's or not. */
 async function callOn(page: Page, man: Locator, name: string): Promise<void> {
   await man.click({ force: true });
-  await expect(page.locator(".player-heading")).toBeVisible();
+  await expect(manPanel(page)).toBeVisible();
   await (await assignmentButton(page, name)).click();
   await page.keyboard.press("Escape");
 }

@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 
 import type { FrameLocator, Page } from "@playwright/test";
 
-import { expect, openBlankEditor, test } from "./fixtures";
+import { expect, openBlankEditor, shellUnderTest, test } from "./fixtures";
 
 /**
  * Issue #156: a Full playbook is the book it came from. The cover and every
@@ -127,6 +127,10 @@ test("prints the book under its name, in its page's order, with every line call 
   page,
   browserName,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): renaming a Playbook and saving a new one, which this book's print needs",
+  );
   // Four plays made and two books printed: past the default budget on an iPad.
   test.setTimeout(90_000);
   await openBlankEditor(page);

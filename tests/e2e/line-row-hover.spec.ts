@@ -1,6 +1,10 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openSeededEditor, test } from "./fixtures";
+import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import {
+  meshFromGunTripsRight as meshPlay,
+  openNextFold,
+} from "./next-inspector";
 
 /**
  * On desktop, the mouse over one of a man's lines in his panel lights that
@@ -16,33 +20,18 @@ const inspector = (page: Page) =>
 /** A new offensive play, lined up in Gun Trips Right and running Mesh. */
 async function meshFromGunTripsRight(page: Page): Promise<void> {
   await openSeededEditor(page);
-  await page.getByRole("button", { name: "More actions", exact: true }).click();
-  await page.getByRole("banner").locator("button.new-play").click();
-  const name = page.getByRole("textbox", { name: "Play name" });
-  await name.fill("Mesh — line hover");
-  await name.press("Enter");
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
-  await page
-    .getByRole("dialog", { name: "Formations" })
-    .getByText("Gun Trips Right", { exact: true })
-    .click();
-  await inspector(page)
-    .getByRole("button", { name: /Concept ›/ })
-    .click();
-  await page
-    .getByRole("dialog", { name: "Concepts and line calls" })
-    .getByRole("button", { name: /^Mesh/ })
-    .first()
-    .click();
-  await expect(
-    inspector(page).getByRole("button", { name: "H: DIG — Slot" }),
-  ).toBeVisible();
+  await meshPlay(page, "Mesh — line hover");
 }
 
 test("lights the hovered line on the field", async ({ page }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): a line's row in the man's panel does not light the line on the field",
+  );
   test.setTimeout(60_000);
   await meshFromGunTripsRight(page);
   await inspector(page).getByRole("button", { name: "H: DIG — Slot" }).click();
+  await openNextFold(inspector(page), "Alternate route");
 
   const lit = page.locator("[data-highlighted-path]");
   const dig = page.getByRole("img", { name: "H route: DIG" });

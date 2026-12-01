@@ -1,6 +1,13 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-import { expect, openSeededEditor, test } from "./fixtures";
+import {
+  expect,
+  openSeededEditor,
+  savedOnDevice,
+  shellUnderTest,
+  test,
+  undoCommand,
+} from "./fixtures";
 
 /**
  * A gesture the Coach makes while his last edit is still saving is built
@@ -30,13 +37,31 @@ async function pickXRoute(page: Page) {
     .getByRole("list", { name: "Everything on the field" })
     .getByRole("button", { name: "X route" })
     .press("Enter");
-  return page.getByRole("complementary", { name: "Inspector" });
+  return page.getByRole("complementary", {
+    name: shellUnderTest === "next" ? "Play inspector" : "Inspector",
+  });
+}
+
+/**
+ * The route's coaching note. The new shell keeps it in a fold of the
+ * route panel, which this opens when it is closed.
+ */
+async function coachingNote(inspector: Locator) {
+  if (shellUnderTest === "next") {
+    const fold = inspector.getByRole("button", {
+      name: "Coaching note",
+      exact: true,
+    });
+    await expect(fold).toBeVisible();
+    if ((await fold.getAttribute("aria-expanded")) !== "true") {
+      await fold.click();
+    }
+  }
+  return inspector.getByRole("textbox", { name: "Coaching note" });
 }
 
 const saved = (page: Page) =>
-  expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible({ timeout: 20_000 });
+  expect(savedOnDevice(page)).toBeVisible({ timeout: 20_000 });
 
 test("keeps a coaching note typed just before Flip", async ({
   page,
@@ -46,21 +71,16 @@ test("keeps a coaching note typed just before Flip", async ({
   let inspector = await pickXRoute(page);
   await slowEveryHash(page);
 
-  await inspector
-    .getByRole("textbox", { name: "Coaching note" })
-    .fill("eyes up at the break");
+  await (await coachingNote(inspector)).fill("eyes up at the break");
   await inspector.getByRole("button", { name: "Flip", exact: true }).click();
   await saved(page);
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveAttribute(
-    "title",
-    "Undo Flip route",
-  );
+  await undoCommand(page).expectTitle("Undo Flip route");
 
   // Picked again, the field shows the note the Play holds, not a draft.
   inspector = await pickXRoute(page);
-  await expect(
-    inspector.getByRole("textbox", { name: "Coaching note" }),
-  ).toHaveValue("eyes up at the break");
+  await expect(await coachingNote(inspector)).toHaveValue(
+    "eyes up at the break",
+  );
   await page.screenshot({ path: testInfo.outputPath("note-kept-by-flip.png") });
 });
 
@@ -72,9 +92,7 @@ test("keeps a coaching note typed just before a nudge", async ({
   let inspector = await pickXRoute(page);
   await slowEveryHash(page);
 
-  await inspector
-    .getByRole("textbox", { name: "Coaching note" })
-    .fill("stem him inside");
+  await (await coachingNote(inspector)).fill("stem him inside");
   // Back on the field list, out of the text box, the arrow nudges the route.
   await page
     .getByRole("list", { name: "Everything on the field" })
@@ -85,9 +103,7 @@ test("keeps a coaching note typed just before a nudge", async ({
 
   // Picked again, the field shows the note the Play holds, not a draft.
   inspector = await pickXRoute(page);
-  await expect(
-    inspector.getByRole("textbox", { name: "Coaching note" }),
-  ).toHaveValue("stem him inside");
+  await expect(await coachingNote(inspector)).toHaveValue("stem him inside");
   await page.screenshot({
     path: testInfo.outputPath("note-kept-by-nudge.png"),
   });

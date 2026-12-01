@@ -1,5 +1,13 @@
 import { type Locator, type Page } from "@playwright/test";
-import { expect, openBlankEditor, test } from "./fixtures";
+import { expect, openBlankEditor, shellUnderTest, test } from "./fixtures";
+import {
+  addChoiceButton,
+  drawLine,
+  inShell,
+  manPanel,
+  openFold,
+  openNextFold,
+} from "./next-inspector";
 
 /**
  * A quarterback is offered a quarterback's calls. Picking him used to offer
@@ -69,7 +77,7 @@ async function pick(page: Page, spot: Point): Promise<void> {
   await page.keyboard.press("Escape");
   const at = await onScreen(page, spot);
   await page.mouse.click(at.x, at.y);
-  await expect(page.locator(".player-heading")).toBeVisible();
+  await expect(manPanel(page)).toBeVisible();
 }
 
 /** Every break of every line on the field, in the frame's coordinates. */
@@ -101,10 +109,45 @@ async function lineFrom(page: Page, spot: Point): Promise<Point[]> {
   return found[0]!;
 }
 
-/** Mirror off the More menu: the man picked and his lines, or the whole Play. */
+/**
+ * Mirror off the More menu: the man picked and his lines, or the whole
+ * Play. The new shell has no More menu, so it runs Mirror from the
+ * command palette.
+ */
 async function mirror(page: Page): Promise<void> {
+  if (shellUnderTest === "next") {
+    await page.keyboard.press("Control+k");
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await expect(palette).toBeVisible();
+    await page.keyboard.type("Mirror");
+    await palette
+      .getByRole("menu", { name: "Commands" })
+      .getByRole("menuitem", { name: "Mirror", exact: true })
+      .click();
+    await expect(palette).toHaveCount(0);
+    return;
+  }
   await page.getByTitle("More actions").click();
   await page.getByRole("button", { name: "Mirror", exact: true }).click();
+}
+
+/**
+ * Opens his line's own panel. The new shell lists a quarterback's line
+ * under his Assignment row and a receiver's under his Alternate route
+ * row, so the row he has is opened first.
+ */
+async function openHisLine(panel: Locator): Promise<void> {
+  const line = panel.getByRole("button", { name: /^Edit Route/ });
+  if (shellUnderTest === "next" && !(await line.isVisible())) {
+    const assignment = panel.getByRole("button", {
+      name: "Assignment",
+      exact: true,
+    });
+    const row =
+      (await assignment.count()) > 0 ? "Assignment" : "Alternate route";
+    await openFold(panel, row);
+  }
+  await line.click();
 }
 
 async function formation(page: Page, name: string): Promise<void> {
@@ -125,7 +168,12 @@ test("a quarterback under center is offered drops, fakes and runs, not routes", 
   const panel = inspector(page);
 
   // His own calls, and none of the receivers' tree or a back's blocks.
-  await expect(panel.getByText("Assignments", { exact: true })).toBeVisible();
+  await expect(
+    inShell(
+      panel.getByText("Assignments", { exact: true }),
+      panel.getByRole("region", { name: "Quick pass calls", exact: true }),
+    ),
+  ).toBeVisible();
   for (const name of QUARTERBACK_CALLS) {
     await expect(callButton(panel, name)).toBeVisible();
   }
@@ -151,12 +199,21 @@ test("a quarterback under center is offered drops, fakes and runs, not routes", 
     "true",
   );
 
-  // His line's quick call offers his calls too.
-  const select = panel.getByRole("combobox", { name: /^Quick call for/ });
-  await expect(select.locator("option", { hasText: "Boot right" })).toHaveCount(
-    1,
-  );
-  await expect(select.locator("option", { hasText: "Slant" })).toHaveCount(0);
+  // His line's quick call offers his calls too. The new shell offers them
+  // in the line's own panel rather than on its row in his.
+  if (shellUnderTest === "old") {
+    const select = panel.getByRole("combobox", { name: /^Quick call for/ });
+    await expect(
+      select.locator("option", { hasText: "Boot right" }),
+    ).toHaveCount(1);
+    await expect(select.locator("option", { hasText: "Slant" })).toHaveCount(0);
+  } else {
+    await openHisLine(panel);
+    await openFold(panel, "Quick pass calls");
+    await expect(callButton(panel, "Boot right")).toHaveCount(1);
+    await expect(callButton(panel, "Slant")).toHaveCount(0);
+    await pick(page, SPOT.qUnder);
+  }
 
   // A boot right fakes left first, then gets outside the tight end, still
   // behind the line, so he can throw on the move.
@@ -224,7 +281,8 @@ test("a call's own name turns over with it, and the Coach's words stay his", asy
   const named = (words: string) =>
     page.getByRole("img", { name: `Q route: ${words}` });
   const nameHisLine = async (words: string) => {
-    await panel.getByRole("button", { name: /^Edit Route/ }).click();
+    await openHisLine(panel);
+    await openNextFold(panel, "Coaching note");
     const assignment = panel.getByRole("textbox", { name: "Assignment" });
     await assignment.fill(words);
     await assignment.blur();
@@ -325,11 +383,19 @@ test("a quarterback has one call: no alternates, no second line by hand, no fork
   await formation(page, "I-Form Right");
   await pick(page, SPOT.qUnder);
   const panel = inspector(page);
-  const alternate = panel.getByRole("button", { name: /^\+ Alternate/ });
-  const choice = panel.getByRole("button", { name: /^\+ Choice at/ });
-  const drawRoute = panel
-    .getByRole("group", { name: "Draw by hand" })
-    .getByRole("button", { name: /^Route/ });
+  // The new shell keeps a receiver's alternates under his Alternate route
+  // row, which a quarterback is not given at all.
+  const alternate = inShell(
+    panel.getByRole("button", { name: /^\+ Alternate/ }),
+    panel.getByRole("button", { name: /^(Add a|A)lternate route$/ }),
+  );
+  const choice = addChoiceButton(page);
+  const drawRoute = inShell(
+    panel
+      .getByRole("group", { name: "Draw by hand" })
+      .getByRole("button", { name: /^Route/ }),
+    drawLine(page, "route"),
+  );
   const dot = page.locator("[data-route-dot]");
   const preview = page.locator("[data-drawing-preview]");
 
@@ -353,13 +419,17 @@ test("a quarterback has one call: no alternates, no second line by hand, no fork
   await expect(preview).toHaveCount(0);
   // Motion is still his to draw.
   await expect(
-    panel
-      .getByRole("group", { name: "Draw by hand" })
-      .getByRole("button", { name: /^Motion/ }),
+    inShell(
+      panel
+        .getByRole("group", { name: "Draw by hand" })
+        .getByRole("button", { name: /^Motion/ }),
+      drawLine(page, "motion"),
+    ),
   ).toBeEnabled();
 
   // … and his line is his whole call, so it has no stem to fork.
-  await panel.getByRole("button", { name: /^Edit Route/ }).click();
+  await openHisLine(panel);
+  await openNextFold(panel, "Coaching note");
   await expect(
     panel.getByRole("textbox", { name: "Assignment" }),
   ).toBeVisible();
@@ -372,8 +442,15 @@ test("a quarterback has one call: no alternates, no second line by hand, no fork
   // A receiver still has both.
   await pick(page, SPOT.xIForm);
   await callButton(panel, "Slant").click();
-  await expect(alternate).toHaveText("+ Alternate route");
-  await panel.getByRole("button", { name: /^Edit Route/ }).click();
+  if (shellUnderTest === "old") {
+    await expect(alternate).toHaveText("+ Alternate route");
+  } else {
+    await openFold(panel, "Alternate route");
+    await expect(
+      panel.getByRole("button", { name: "Add alternate route" }),
+    ).toBeVisible();
+  }
+  await openHisLine(panel);
   await expect(choice).toBeVisible();
 
   // The quarterback still has the one line, and nothing dotted beside it.

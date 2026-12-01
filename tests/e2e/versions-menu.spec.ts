@@ -1,17 +1,23 @@
-import { expect, test } from "./fixtures";
+import { expect, savedOnDevice, shellUnderTest, test } from "./fixtures";
+import {
+  openVersions,
+  paletteCommand,
+  tabBar,
+  versionsPanel,
+} from "./next-chrome";
 
 /**
  * Every edit is saved as it is made, so the header offers Versions, not a
- * Save that only flashed "Saved" (ADR 0084).
+ * Save that only flashed "Saved" (ADR 0084). The new shell (#280) keeps
+ * Versions in its app menu and says Saved at its tab bar's right end.
  */
 test("the header offers Versions, and nothing in it pretends to save", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
-  const header = page.getByRole("banner");
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  const header =
+    shellUnderTest === "old" ? page.getByRole("banner") : tabBar(page);
+  await expect(savedOnDevice(page)).toBeVisible();
 
   await expect(
     header.getByRole("button", { name: "Save", exact: true }),
@@ -19,7 +25,7 @@ test("the header offers Versions, and nothing in it pretends to save", async ({
 
   // ⌘S still opens the menu; it holds only what makes something new.
   await page.keyboard.press("ControlOrMeta+s");
-  const panel = page.locator(".menu-versions .menu-panel");
+  const panel = versionsPanel(page);
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("button", { name: /^Save ⌘S/ })).toHaveCount(0);
   await expect(
@@ -43,18 +49,23 @@ test("the header offers Versions, and nothing in it pretends to save", async ({
   await palette
     .getByPlaceholder("Type a command — formation, defense, export, clear…")
     .fill("save play");
-  await expect(palette.getByRole("button", { name: "Save play" })).toHaveCount(
-    0,
-  );
+  await expect(paletteCommand(page, "Save play")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  await header.getByRole("button", { name: "Versions", exact: true }).click();
+  await openVersions(page);
   await expect(panel.getByText("Install week")).toBeVisible();
   const viewport = page.viewportSize()!;
+  // Today's panel opens under the header's right end, the new shell's
+  // beside the app menu at its left.
   await page.screenshot({
     animations: "disabled",
     caret: "hide",
-    clip: { x: viewport.width - 520, y: 0, width: 520, height: 280 },
+    clip: {
+      x: shellUnderTest === "old" ? viewport.width - 520 : 0,
+      y: 0,
+      width: 520,
+      height: shellUnderTest === "old" ? 280 : 480,
+    },
     path: testInfo.outputPath("versions-menu.png"),
   });
 });

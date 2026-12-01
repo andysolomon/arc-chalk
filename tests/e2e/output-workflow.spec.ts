@@ -1,4 +1,4 @@
-import { expect, openGamePlans, test } from "./fixtures";
+import { expect, openGamePlans, shellUnderTest, test } from "./fixtures";
 
 /**
  * Issue #69: choose the source, choose the format, see the sheet, then
@@ -8,6 +8,10 @@ import { expect, openGamePlans, test } from "./fixtures";
 test("prints a game plan's call sheet from the workflow and keeps it under Recent", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): the Install page format in Print & export, and a Recent list of the outputs printed",
+  );
   await page.goto("/");
   await page.addInitScript(() => {
     // Headless print is a no-op; count the calls instead.

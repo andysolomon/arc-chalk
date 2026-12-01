@@ -1,6 +1,12 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test } from "./fixtures";
+import {
+  meshFromGunTripsRight as meshPlay,
+  openNextFold,
+  runHistory,
+  toast,
+} from "./next-inspector";
 
 /**
  * A route's name follows the route (issue #160). A concept names each man's
@@ -16,27 +22,7 @@ const inspector = (page: Page) =>
 /** A new offensive play, lined up in Gun Trips Right and running Mesh. */
 async function meshFromGunTripsRight(page: Page): Promise<void> {
   await openSeededEditor(page);
-  await page.getByRole("button", { name: "More actions", exact: true }).click();
-  await page.getByRole("banner").locator("button.new-play").click();
-  const name = page.getByRole("textbox", { name: "Play name" });
-  await name.fill("Mesh — route names");
-  await name.press("Enter");
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
-  await page
-    .getByRole("dialog", { name: "Formations" })
-    .getByText("Gun Trips Right", { exact: true })
-    .click();
-  await inspector(page)
-    .getByRole("button", { name: /Concept ›/ })
-    .click();
-  await page
-    .getByRole("dialog", { name: "Concepts and line calls" })
-    .getByRole("button", { name: /^Mesh/ })
-    .first()
-    .click();
-  await expect(
-    inspector(page).getByRole("button", { name: "H: DIG — Slot" }),
-  ).toBeVisible();
+  await meshPlay(page, "Mesh — route names");
 }
 
 /** Back from a man's panel to the roster. */
@@ -64,12 +50,12 @@ test("renames a concept's route when a quick route replaces it", async ({
   ).toBeVisible();
 
   // One undo takes the shape and its name back together.
-  await page.getByTitle("Undo Edit route").click();
+  await runHistory(page, "Undo Edit route");
   await expect(page.getByRole("img", { name: "H route: DIG" })).toHaveCount(1);
   await expect(
     inspector(page).getByRole("button", { name: "H: DIG — Slot" }),
   ).toBeVisible();
-  await page.getByTitle("Redo Edit route").click();
+  await runHistory(page, "Redo Edit route");
   await expect(page.getByRole("img", { name: "H route: CURL" })).toHaveCount(1);
   await expect(
     inspector(page).getByRole("button", { name: "H: CURL — Slot" }),
@@ -86,7 +72,9 @@ test("keeps a name the Coach typed, and says so", async ({ page }) => {
   await meshFromGunTripsRight(page);
 
   await inspector(page).getByRole("button", { name: "H: DIG — Slot" }).click();
+  await openNextFold(inspector(page), "Alternate route");
   await inspector(page).getByRole("button", { name: "Edit Route" }).click();
+  await openNextFold(inspector(page), "Coaching note");
   const assignment = inspector(page).getByRole("textbox", {
     name: "Assignment",
   });
@@ -105,8 +93,8 @@ test("keeps a name the Coach typed, and says so", async ({ page }) => {
   await inspector(page).getByRole("button", { name: "Curl" }).click();
 
   // The Coach's words stand, and the toast says they were kept.
-  await expect(page.getByRole("status")).toContainText("Sit vs zone");
-  await expect(page.getByRole("status")).toContainText("kept");
+  await expect(toast(page)).toContainText("Sit vs zone");
+  await expect(toast(page)).toContainText("kept");
   await expect(
     page.getByRole("img", { name: "H route: Sit vs zone" }),
   ).toHaveCount(1);
@@ -122,7 +110,9 @@ test("takes a deleted route's name off the roster and the count", async ({
 
   // H's route, named by hand.
   await roster.getByRole("button", { name: /^H: / }).click();
+  await openNextFold(roster, "Alternate route");
   await roster.getByRole("button", { name: "Edit Route" }).click();
+  await openNextFold(roster, "Coaching note");
   const assignment = roster.getByRole("textbox", { name: "Assignment" });
   await assignment.fill("BUBBLE");
   await assignment.blur();
@@ -134,6 +124,7 @@ test("takes a deleted route's name off the roster and the count", async ({
   await roster.getByRole("button", { name: "Back to H" }).click();
   await backToRoster(page);
   await roster.getByRole("button", { name: "H: BUBBLE — Back" }).click();
+  await openNextFold(roster, "Alternate route");
   await roster.getByRole("button", { name: "Delete Route" }).click();
   await expect(roster.getByText(/^No route yet/)).toBeVisible();
   await backToRoster(page);
@@ -151,7 +142,7 @@ test("takes a deleted route's name off the roster and the count", async ({
   });
 
   // One undo brings the line and its name back together.
-  await page.getByTitle("Undo Delete route").click();
+  await runHistory(page, "Undo Delete route");
   await expect(page.getByRole("img", { name: "H route: BUBBLE" })).toHaveCount(
     1,
   );

@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
+import { expect, shellUnderTest, test } from "./fixtures";
 
 /**
  * Issue #167: the smaller readability items a Coach comparing Chalk with his
@@ -107,6 +107,10 @@ test("a formation card draws the set in the middle of a card cut to its shape", 
 test("Share Link says it needs an account before it is pressed", async ({
   page,
 }, testInfo) => {
+  test.skip(
+    shellUnderTest === "next",
+    "Today's Share & assets under More; shell-menus.spec.ts covers the new shell's Share panel saying sharing needs an account before anything is pressed",
+  );
   await page.goto("/");
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Share & assets" }).click();
@@ -131,6 +135,10 @@ const statusHint = (page: Page) => page.locator(".statusbar > span").first();
 test("the status bar only calls labels small when they are, and never hidden", async ({
   page,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): a note that the route labels are small once the field is zoomed out; the new shell has no status bar",
+  );
   await page.goto("/");
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),

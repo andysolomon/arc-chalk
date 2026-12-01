@@ -2,7 +2,13 @@ import { writeFile } from "node:fs/promises";
 
 import { type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { expect, openSeededEditor, openViewAndLibrary, test } from "./fixtures";
+import {
+  expect,
+  openSeededEditor,
+  openViewAndLibrary,
+  shellUnderTest,
+  test,
+} from "./fixtures";
 
 /**
  * A route's words on the field (issue #158). X runs a Go named COMET
@@ -226,6 +232,10 @@ test("a route's conversion shares its Assignment's line, notes wait for the Note
   page,
   browserName,
 }, testInfo) => {
+  test.fixme(
+    shellUnderTest === "next",
+    "W-000030 (#329): the new Print & export does not print the Install page yet",
+  );
   await page.emulateMedia({ colorScheme: "light" });
   await openSeededEditor(page);
 
