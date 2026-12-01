@@ -12,6 +12,7 @@ import {
   type Player,
 } from "@chalk/domain";
 import { buildDeleteCommand } from "@chalk/editor";
+import { useEffect } from "react";
 import { Button } from "react-aria-components";
 
 import {
@@ -23,6 +24,7 @@ import {
   quickBlockCalls,
   routeColorChoices,
 } from "../../components/inspector-choices";
+import { bestMatchName, coverageNote } from "../../components/cover-words";
 import { drawChoicesFor } from "../../components/tool-labels";
 import type { PlayerPanelProps } from "../chrome";
 import { AddRow, SegmentedControl } from "../kit/controls";
@@ -66,6 +68,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
     onDeselect,
     onDraw,
     onFlip,
+    onHoverLine,
     onPickCover,
     onQuickCall,
     onRemoveLine,
@@ -102,6 +105,16 @@ export function PlayerPanel(props: PlayerPanelProps) {
       onExpandedChange: () => onToggle(key),
     };
   };
+  // Folded, the other positions' calls say the one he runs from them, so a
+  // corner sent through a gap still reads as sent; otherwise what is there.
+  const otherRunning = otherAssignmentCalls.filter(({ key }) =>
+    activePresets.has(key),
+  );
+  const otherSummary = (
+    otherRunning.length > 0 ? otherRunning : otherAssignmentCalls.slice(0, 4)
+  )
+    .map(({ name }) => name)
+    .join(" · ");
   const flipLabel =
     defense || quarterback
       ? "Flip his assignments"
@@ -252,13 +265,22 @@ export function PlayerPanel(props: PlayerPanelProps) {
         <AddRow {...fold("next-player-alternates")} title="Alternate route">
           <LineList
             lines={routes}
+            onHoverLine={onHoverLine}
             onRemoveLine={onRemoveLine}
             onSelectLine={onSelectLine}
           />
           {routes.length > 0 ? (
-            <PlainButton onPress={onAddAlternate}>
-              Add alternate route
-            </PlainButton>
+            <>
+              <PlainButton onPress={onAddAlternate}>
+                Add alternate route
+              </PlainButton>
+              <p className="next-note">
+                An <strong>alternate</strong> starts over at his stance: a
+                different call he could be asked to run, drawn dotted. A{" "}
+                <strong>choice</strong> stays inside one stem — he runs it, then
+                reads and forks. Open a line to add one.
+              </p>
+            </>
           ) : (
             <p className="next-note">
               No route yet. Pick one above, or draw one.
@@ -272,6 +294,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
         >
           <LineList
             lines={assigned}
+            onHoverLine={onHoverLine}
             onRemoveLine={onRemoveLine}
             onSelectLine={onSelectLine}
           />
@@ -282,6 +305,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
           {motions.length > 0 ? (
             <LineList
               lines={motions}
+              onHoverLine={onHoverLine}
               onRemoveLine={onRemoveLine}
               onSelectLine={onSelectLine}
             />
@@ -316,7 +340,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
                 onChange={(event) => onCover(event.target.value || undefined)}
                 value={coverage.chosen ? (coverage.receiverId ?? "") : ""}
               >
-                <option value="">Best match</option>
+                <option value="">{bestMatchName(coverage)}</option>
                 {coverage.receivers.map(({ id, name }) => (
                   <option key={id} value={id}>
                     {name}
@@ -326,11 +350,20 @@ export function PlayerPanel(props: PlayerPanelProps) {
             </label>
           ) : null}
           <PlainButton onPress={onPickCover}>Pick on field</PlainButton>
+          {coverage ? (
+            <p
+              className="next-note"
+              data-coverage-scheme={coverage.scheme?.name}
+            >
+              {coverageNote(coverage)}
+            </p>
+          ) : null}
         </AddRow>
       ) : null}
       {defense && otherAssignmentCalls.length > 0 ? (
         <AddRow
           {...fold("next-player-other-assignments")}
+          summary={otherSummary}
           title="Other assignments"
         >
           <CallGrid
@@ -386,10 +419,12 @@ export function PlayerPanel(props: PlayerPanelProps) {
 /** His lines, each opening its own panel, with the way to take it off him. */
 function LineList({
   lines,
+  onHoverLine,
   onRemoveLine,
   onSelectLine,
 }: {
   readonly lines: PlayerPanelProps["lines"];
+  readonly onHoverLine: PlayerPanelProps["onHoverLine"];
   readonly onRemoveLine: (pathId: string) => void;
   readonly onSelectLine: (pathId: string) => void;
 }) {
@@ -397,24 +432,62 @@ function LineList({
   return (
     <ul className="next-lines">
       {lines.map((line) => (
-        <li className="next-line" key={line.id}>
-          <Button
-            aria-label={`Edit ${line.name}`}
-            className="next-line-open"
-            onPress={() => onSelectLine(line.id)}
-          >
-            {line.name}
-          </Button>
-          <Button
-            aria-label={`Delete ${line.name}`}
-            className="next-line-remove"
-            onPress={() => onRemoveLine(line.id)}
-          >
-            <Icon name="close" />
-          </Button>
-        </li>
+        <LineItem
+          key={line.id}
+          line={line}
+          onHoverLine={onHoverLine}
+          onRemoveLine={onRemoveLine}
+          onSelectLine={onSelectLine}
+        />
       ))}
     </ul>
+  );
+}
+
+/** One of his lines. A mouse over it lights the line on the field. */
+function LineItem({
+  line,
+  onHoverLine,
+  onRemoveLine,
+  onSelectLine,
+}: {
+  readonly line: PlayerPanelProps["lines"][number];
+  readonly onHoverLine: PlayerPanelProps["onHoverLine"];
+  readonly onRemoveLine: (pathId: string) => void;
+  readonly onSelectLine: (pathId: string) => void;
+}) {
+  // Opening the line or deleting it takes the row away under the pointer,
+  // and no pointerleave follows, so the light goes out with the row.
+  useEffect(() => () => onHoverLine(line.id, false), [line.id, onHoverLine]);
+  // The call it was drawn as, such as "D gap" for a Blitz.
+  const call = line.presets.find(({ key }) => key === line.preset)?.name;
+  return (
+    <li
+      className="next-line"
+      onPointerEnter={(event) => {
+        // A finger's tap is a choice, not a look.
+        if (event.pointerType !== "touch") onHoverLine(line.id, true);
+      }}
+      onPointerLeave={() => onHoverLine(line.id, false)}
+    >
+      <Button
+        aria-label={`Edit ${line.name}`}
+        className="next-line-open"
+        onPress={() => onSelectLine(line.id)}
+      >
+        <span className="next-line-name">{line.name}</span>
+        {call && call !== line.name ? (
+          <span className="next-line-call">{call}</span>
+        ) : null}
+      </Button>
+      <Button
+        aria-label={`Delete ${line.name}`}
+        className="next-line-remove"
+        onPress={() => onRemoveLine(line.id)}
+      >
+        <Icon name="close" />
+      </Button>
+    </li>
   );
 }
 
@@ -441,6 +514,9 @@ function Appearance({
           </Button>
         ))}
       </div>
+      <span aria-hidden="true" className="next-field-label">
+        Fill
+      </span>
       <SegmentedControl
         label="Fill"
         onChange={(name) => {
@@ -453,6 +529,9 @@ function Appearance({
           "None"
         }
       />
+      <span aria-hidden="true" className="next-field-label">
+        Color
+      </span>
       <Swatches
         colors={routeColorChoices}
         label="Color"

@@ -58,6 +58,7 @@
 }
 .next-tab-open:focus-visible,
 .next-tab-close:focus-visible,
+.next-zoom:focus-visible,
 .next-zoom[data-focus-visible],
 .next-share[data-focus-visible],
 .next-avatar[data-focus-visible],
@@ -152,6 +153,7 @@
   height: 11px;
   color: var(--color-muted);
 }
+.next-zoom:hover,
 .next-zoom[data-hovered],
 .next-zoom[data-pressed],
 .next-zoom[aria-expanded="true"] {

@@ -63,21 +63,19 @@ const otherAssignments = (page: Page) =>
   page.locator('[data-disclosure="player-other-assignments"]');
 
 /**
- * Checks the folded Other assignments row names what is under it. Only
- * today's shell does: the new shell's "+" row says only its title, so the
- * check is left out there. W-000030 (#329): the folded Other assignments
- * row names none of its calls, nor the one he runs from it.
+ * Checks the folded Other assignments row names what is under it: today's
+ * shell in its summary, the new shell beside the "+" row's title.
  */
 async function expectFoldSummary(
   page: Page,
   summary: string,
   role?: string,
 ): Promise<void> {
-  if (shellUnderTest === "next") return;
-  await expect(
-    otherAssignments(page).locator(".disclosure-summary"),
-    role,
-  ).toHaveText(summary);
+  const said =
+    shellUnderTest === "old"
+      ? otherAssignments(page).locator(".disclosure-summary")
+      : page.locator(".kit-add-row-summary");
+  await expect(said, role).toHaveText(summary);
 }
 
 const positions: readonly {
@@ -232,12 +230,9 @@ test("keeps every other call his to be given, under Other assignments", async ({
   });
   await sent.click();
   await expect(sent).toHaveAttribute("aria-pressed", "true");
-  // The new shell's row names the line by its kind, Blitz, and not by the
-  // call drawn. W-000030 (#329): a line's row in his panel does not name
-  // its call.
-  await expect(await hisAssignments(page)).toContainText(
-    shellUnderTest === "old" ? "D gap" : "Blitz",
-  );
+  // His line's row names the call drawn. The new shell names its kind,
+  // Blitz, before it.
+  await expect(await hisAssignments(page)).toContainText("D gap");
 
   // Folded again, the heading says the call he is running from it.
   await otherAssignmentsToggle(page).click();

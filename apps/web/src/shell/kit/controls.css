@@ -330,6 +330,22 @@
   box-sizing: border-box;
   cursor: default;
 }
+.kit-add-row-title {
+  flex: none;
+}
+/* What a folded row holds, between its title and its sign. */
+.kit-add-row-summary {
+  flex: 1;
+  min-width: 0;
+  margin: 0 8px;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 400;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .kit-add-row-trigger[aria-expanded="true"] {
   color: var(--color-ink);
 }

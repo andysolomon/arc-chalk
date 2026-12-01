@@ -25,7 +25,6 @@ import {
   coverableReceivers,
   manCoverageFor,
   manCoverageScheme,
-  type ManCoverageScheme,
   type CoverableReceiver,
   type ReceiverKind,
   currentFormation,
@@ -393,6 +392,11 @@ import { readPlaybackNow } from "./playback-now";
 import { createDiagramRenderer } from "./export-diagram";
 import { downloadBlob, downloadText, pngFromSvg } from "./export-files";
 import { openPrintField, svgMarkupForPrint } from "./print-field";
+import {
+  bestMatchName,
+  coverageNote,
+  type PlayerCoverage,
+} from "./cover-words";
 import { openPrintWindow } from "./print-window";
 import {
   downloadFrameSequence,
@@ -1507,18 +1511,6 @@ function receiverName({ player, kind, side }: CoverableReceiver): string {
     : `${letter} — ${receiverKindNames[kind]} ${side}`;
 }
 
-/** Whom a defender in man covers, for the Covers row (ADR 0060). */
-interface PlayerCoverage {
-  /** The receiver his line follows, if there is one for him. */
-  readonly receiverId?: string;
-  /** Whether the Coach picked him, rather than the defense matching him. */
-  readonly chosen: boolean;
-  /** Everyone he could be given, named the way the field reads them. */
-  readonly receivers: readonly { readonly id: string; readonly name: string }[];
-  /** The man coverage the field shows, which says whether he lines up. */
-  readonly scheme?: ManCoverageScheme;
-}
-
 /**
  * The Covers row: a defender in man is matched to his man by the defense,
  * and the Coach can give him another — from the list, or by picking the
@@ -1535,14 +1527,6 @@ function CoverRow({
   onPickCover: () => void;
   picking: boolean;
 }) {
-  const current = coverage.receivers.find(
-    ({ id }) => id === coverage.receiverId,
-  );
-  const best = coverage.chosen
-    ? "Best match"
-    : current
-      ? `Best match — ${current.name}`
-      : "Best match — nobody left";
   return (
     <div aria-label="Man coverage" className="cover-row" role="group">
       <span className="section-heading">Covers</span>
@@ -1553,7 +1537,7 @@ function CoverRow({
         title="Who he covers. Best match gives him the receiver the defense would, and follows the offense when it changes"
         value={coverage.chosen ? (coverage.receiverId ?? "") : ""}
       >
-        <option value="">{best}</option>
+        <option value="">{bestMatchName(coverage)}</option>
         {coverage.receivers.map(({ id, name }) => (
           <option key={id} value={id}>
             {name}
@@ -1570,11 +1554,7 @@ function CoverRow({
         Pick on field
       </button>
       <p data-coverage-scheme={coverage.scheme?.name}>
-        {coverage.receivers.length === 0
-          ? "Nobody on offense to cover yet. Put a set on the field and the defense gives him his man."
-          : coverage.scheme?.linesUp
-            ? `${coverage.scheme.name} — nobody deep behind him, so he lines up a yard inside his man and goes where his man goes.`
-            : `${coverage.scheme?.name ?? "Man"} — with help deep he stays where he is put; his arrow shows his man.`}
+        {coverageNote(coverage)}
       </p>
     </div>
   );

@@ -6,7 +6,13 @@
  * picks the density, and a `data-density` attribute overrides it for
  * everything inside.
  */
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import {
   Button,
   Disclosure,
@@ -324,18 +330,22 @@ export function PanelSection({
 /** A panel row that opens with "+", such as "Read progression". Open, it shows "−" and its controls. */
 export function AddRow({
   title,
+  summary,
   defaultExpanded = false,
   isExpanded,
   onExpandedChange,
   children,
 }: {
   readonly title: string;
+  /** What is under the row, said beside its title while it is folded. */
+  readonly summary?: string | undefined;
   readonly defaultExpanded?: boolean;
   /** Open or folded when the caller remembers it, such as per device. */
   readonly isExpanded?: boolean;
   readonly onExpandedChange?: (isExpanded: boolean) => void;
   readonly children: ReactNode;
 }) {
+  const summaryId = useId();
   return (
     <Disclosure
       className="kit-add-row"
@@ -343,19 +353,32 @@ export function AddRow({
       {...(isExpanded === undefined ? {} : { isExpanded })}
       {...(onExpandedChange ? { onExpandedChange } : {})}
     >
-      {({ isExpanded }) => (
-        <>
-          <Heading className="kit-add-row-heading" level={3}>
-            <Button className="kit-add-row-trigger" slot="trigger">
-              <span>{title}</span>
-              <Icon name={isExpanded ? "minus" : "plus"} />
-            </Button>
-          </Heading>
-          <DisclosurePanel className="kit-add-row-panel">
-            <div className="kit-add-row-body">{children}</div>
-          </DisclosurePanel>
-        </>
-      )}
+      {({ isExpanded }) => {
+        const said = summary && !isExpanded ? summary : undefined;
+        return (
+          <>
+            <Heading className="kit-add-row-heading" level={3}>
+              <Button
+                aria-describedby={said ? summaryId : undefined}
+                aria-label={said ? title : undefined}
+                className="kit-add-row-trigger"
+                slot="trigger"
+              >
+                <span className="kit-add-row-title">{title}</span>
+                {said ? (
+                  <span className="kit-add-row-summary" id={summaryId}>
+                    {said}
+                  </span>
+                ) : null}
+                <Icon name={isExpanded ? "minus" : "plus"} />
+              </Button>
+            </Heading>
+            <DisclosurePanel className="kit-add-row-panel">
+              <div className="kit-add-row-body">{children}</div>
+            </DisclosurePanel>
+          </>
+        );
+      }}
     </Disclosure>
   );
 }
