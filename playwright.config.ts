@@ -28,9 +28,20 @@ const phoneSpecs = /phone-.*\.spec\.ts$/;
 const port = Number(process.env.CHALK_E2E_PORT ?? checkoutPort(4173, 4200));
 const baseURL = `http://127.0.0.1:${port}`;
 
+/**
+ * Each worker drives its own browser, and Playwright's default (half the
+ * cores) starts a dozen or more on a laptop that is also running dev servers
+ * and other checkouts' suites. Local runs use two unless CHALK_E2E_WORKERS
+ * says otherwise; CI keeps the default and splits the suite into shards.
+ */
+const workers = process.env.CI
+  ? undefined
+  : Number(process.env.CHALK_E2E_WORKERS ?? 2);
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
+  workers,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
