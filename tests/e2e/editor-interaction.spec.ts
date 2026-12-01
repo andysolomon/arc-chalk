@@ -21,6 +21,7 @@ import {
   openFold,
   openNextFold,
 } from "./next-inspector";
+import { openPresent } from "./next-chrome";
 
 /**
  * Drives real pointer gestures through the production field: the unified
@@ -313,6 +314,35 @@ test("draws a route from the selected man's inspector and commits it once", asyn
   await undo.expectTitle("Undo Draw route");
   await undo.click();
   await expect(page.locator("[data-scene-path]")).toHaveCount(6);
+});
+
+test("leaves a half-drawn route alone when Enter is pressed in Present", async ({
+  page,
+}, testInfo) => {
+  await openEditor(page);
+  await expect(page.locator("[data-scene-path]")).toHaveCount(6);
+  const start = await playerCenter(page, "q");
+  await page.mouse.click(start.x, start.y);
+  await inShell(
+    page
+      .getByRole("group", { name: "Draw by hand" })
+      .getByRole("button", { name: /^Route/ }),
+    drawLine(page, "route"),
+  ).click();
+  await page.mouse.click(start.x, start.y - 60);
+  await expect(page.locator("[data-drawing-preview]")).toHaveCount(1);
+
+  // Enter on a control in Present belongs to that control. It never ends
+  // the route left in hand on the editor.
+  const present = await openPresent(page);
+  await present.getByRole("button", { name: "Reset positions" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(present).toBeHidden();
+  await expect(page.locator("[data-scene-path]")).toHaveCount(6);
+  await page
+    .locator(".field-wrap")
+    .screenshot({ path: testInfo.outputPath("route-still-in-hand.png") });
 });
 
 test("brings the folded inspector back on the man clicked, not the man dragged", async ({

@@ -698,9 +698,7 @@ for (const viewport of WORKSPACES) {
       await page.keyboard.press("Escape");
     });
 
-    test("gives a picked man his routes from a tray above the tools", async ({
-      page,
-    }) => {
+    test("gives a picked man his routes in one tap", async ({ page }) => {
       await enterEditor(page);
       const tray = page.getByRole("navigation", { name: "Quick calls" });
       await expect(tray).toHaveCount(0);

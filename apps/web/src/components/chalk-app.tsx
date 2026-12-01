@@ -6300,9 +6300,20 @@ export function ChalkApp({
      * it still holds focus. The new shell's buttons press on keyup, after the
      * window's keydown has finished the line, so that press would start the
      * line over. Taking the key before it reaches the button stops both.
+     * Only on the editor with nothing open over it: Enter in Present, a
+     * dialog or a menu belongs to what is there.
      */
     const onEnterWhileDrawing = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || !drawingRef.current) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (
+        activeView !== "Editor" ||
+        overlay !== null ||
+        openMenu !== null ||
+        contextMenu !== undefined
+      ) {
+        return;
+      }
       const target = event.target as HTMLElement | null;
       if (
         target?.isContentEditable ||
@@ -6317,7 +6328,7 @@ export function ChalkApp({
     globalThis.addEventListener("keydown", onEnterWhileDrawing, true);
     return () =>
       globalThis.removeEventListener("keydown", onEnterWhileDrawing, true);
-  }, []);
+  }, [activeView, overlay, openMenu, contextMenu]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
