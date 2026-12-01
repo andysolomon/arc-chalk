@@ -8000,7 +8000,11 @@ export function ChalkApp({
     labelDensity * (fieldWidthPx / camera.width) < SMALL_LABEL_PX;
   const cameraNote = fieldCameraNote({
     tool: activeTool,
-    atFit: isAtFit(camera, EDITOR_FRAME),
+    zoom: !isAtFit(camera, EDITOR_FRAME)
+      ? "in"
+      : camera.width > EDITOR_FRAME.width * 1.005
+        ? "out"
+        : "fit",
     labelsTooSmall,
   });
   const statusHint = picking

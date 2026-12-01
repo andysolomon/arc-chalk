@@ -549,10 +549,11 @@
   box-sizing: border-box;
   pointer-events: none;
 }
-/* The camera's note, under the line chip (the new shell has no status bar). */
+/* The camera's note in the field's top corner, under the line chip when
+   there is one (the new shell has no status bar). */
 .next-field-note {
   position: absolute;
-  top: 46px;
+  top: 18px;
   left: 16px;
   z-index: 2;
   max-width: calc(100% - 32px);
@@ -563,6 +564,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   pointer-events: none;
+}
+.next-line-chip ~ .next-field-note {
+  top: 46px;
 }
 .next-line-chip-dot {
   width: 6px;
