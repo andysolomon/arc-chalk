@@ -9,8 +9,10 @@ import {
 import {
   assignmentGrid,
   hisAssignments,
+  linePanel,
   manPanel,
   manPanelShot,
+  openFold,
   otherAssignmentsToggle,
 } from "./next-inspector";
 
@@ -249,5 +251,31 @@ test("keeps every other call his to be given, under Other assignments", async ({
   await expectFoldSummary(page, "D gap");
   await manPanelShot(page).screenshot({
     path: testInfo.outputPath("corner-sent-d-gap.png"),
+  });
+  if (shellUnderTest === "old") return;
+
+  // The new shell's line panel redraws his line as another of his calls,
+  // as today's line row does from its Quick call list.
+  await (
+    await hisAssignments(page)
+  )
+    .getByRole("button", { name: "Edit Blitz" })
+    .click();
+  const line = linePanel(page);
+  await openFold(line, "Quick assignments");
+  const calls = line.getByRole("group", { name: "Quick assignments" });
+  await expect(calls.getByRole("button", { name: "D gap" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // A call pressed redraws the line and puts the pick down, as a quick
+  // call does from his own panel: the roster names his new call.
+  await calls.getByRole("button", { name: "C gap" }).click();
+  const inspector = page.getByRole("complementary", { name: "Play inspector" });
+  await expect(
+    inspector.getByRole("button", { name: "C: C gap — Corner" }),
+  ).toBeVisible();
+  await inspector.screenshot({
+    path: testInfo.outputPath("corner-redrawn-c-gap.png"),
   });
 });

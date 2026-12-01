@@ -70,6 +70,34 @@
   white-space: nowrap;
 }
 /* Saved is a check; the other states keep their words. */
+.next-phone-title-button {
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-phone-title-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
 .next-phone-name .kit-save[data-status="saved"] .kit-save-words {
   display: none;
 }
@@ -91,6 +119,9 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-field);
+  /* The card hands a press past the field's box to the field, so the
+     browser must not take a drag that starts there as a page pan. */
+  touch-action: none;
 }
 :root[data-theme="dark"]:not([data-field="paper"])
   .next-phone
@@ -98,8 +129,21 @@
   :is(.field-diagram, .minimap) {
   --paper: var(--color-field);
 }
+/* The map tucks into the grass under the fitted field's lower right, as
+   today's phone does, so it stays off the men while it shows: the field is
+   centred in the card at min(31cqw, 50cqh) either side of the middle. */
 .next-phone .field-wrap > .minimap {
-  display: none;
+  right: 10px;
+  bottom: max(10px, calc(50cqh - min(31cqw, 50cqh) - 90px));
+}
+/* A card too short to leave grass under the fitted field for the map, as
+   on a short phone or one held sideways, hides it: it would stand over the
+   men. The card is a size container, so this reads the card, not the
+   window that Safari's bars shrink. */
+@container (max-height: 420px) {
+  .next-phone .field-wrap > .minimap {
+    display: none;
+  }
 }
 
 /* The tools, in a row above the home indicator, over the sheet's foot. */
@@ -317,7 +361,11 @@
   bottom: calc(var(--next-phone-bottom) + var(--next-phone-tray));
   left: 0;
   z-index: 8;
+  /* Clip, not hidden: a hidden box can still be scrolled, and WebKit
+     scrolled it after a drag down the sheet's list, which left the sheet
+     drawn near the top while it read peek. */
   overflow: hidden;
+  overflow: clip;
   pointer-events: none;
 }
 .next-sheet {
@@ -529,6 +577,17 @@
 .next-sheet-row-role {
   color: var(--color-muted);
   font-size: var(--dim-small);
+}
+/* A unit call: its kind at the left, as wide as a man's mark, then the call. */
+.next-sheet-call .next-sheet-row-role {
+  width: 72px;
+  flex: none;
+}
+.next-sheet-call .next-sheet-row-job {
+  color: var(--color-ink);
+}
+.next-sheet-call:disabled {
+  opacity: 0.5;
 }
 .next-sheet-row-go {
   display: grid;

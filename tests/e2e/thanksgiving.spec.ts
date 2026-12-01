@@ -46,10 +46,6 @@ const fieldPaper = (page: Page) =>
 test("Thanksgiving Day wears autumn colours in light and dark, around an everyday field", async ({
   page,
 }, testInfo) => {
-  test.fixme(
-    shellUnderTest === "next",
-    "W-000030 (#329): autumn colours on the new shell's chrome in Thanksgiving week",
-  );
   await page.clock.install({ time: new Date("2026-11-26T10:00:00-06:00") });
   await followTheCalendar(page);
   await page.emulateMedia({ colorScheme: "light" });
@@ -76,7 +72,10 @@ test("Thanksgiving Day wears autumn colours in light and dark, around an everyda
     .poll(() => background(page, ".chalk-shell"))
     .toBe("rgb(20, 16, 12)");
   expect(await season(page)).toBe("thanksgiving");
-  expect(await fieldPaper(page)).toBe("rgb(24, 24, 24)");
+  // The everyday dark field. The new shell (#280) has its own.
+  expect(await fieldPaper(page)).toBe(
+    shellUnderTest === "old" ? "rgb(24, 24, 24)" : "rgb(20, 20, 21)",
+  );
   await page.screenshot({
     path: testInfo.outputPath("thanksgiving-dark.png"),
   });

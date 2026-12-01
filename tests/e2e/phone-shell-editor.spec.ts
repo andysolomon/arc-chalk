@@ -220,12 +220,7 @@ test("moves the sheet between four heights as boards 17, 11, 44 and 12", async (
 
 test("scrolls the list inside the sheet, and moves the sheet from the list's top", async ({
   page,
-  browserName,
 }, testInfo) => {
-  test.fixme(
-    browserName === "webkit",
-    "W-000030 (#329): on WebKit a drag down from the list's top can leave the sheet part way down while it reads peek",
-  );
   await openEditor(page);
   await sheet(page).getByRole("button", { name: "Show all 11" }).click();
   await expect(sheet(page)).toHaveAttribute("data-height", "all");

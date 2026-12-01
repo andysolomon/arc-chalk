@@ -21,6 +21,7 @@ import {
   sheetToRows,
   tapManOnPhone,
 } from "./next-phone";
+import { renamePlay } from "./next-inspector";
 
 /**
  * The editor on a phone (issues #98 and #99): the status bar's controls stay
@@ -1110,8 +1111,7 @@ async function lineByTaps(page: Page, breaks: number): Promise<void> {
 /**
  * Every action within reach in the new shell (#280, W-000018): the phone
  * bar, the tool row, the sheet's peek, the drawer's "+" and More, and the
- * field with most of the glass. W-000030 (#329): the new shell has no Play
- * type control, so it is not looked for.
+ * field with most of the glass, and the drawer's Play type row.
  */
 async function withinReachInNewShell(
   page: Page,
@@ -1149,6 +1149,11 @@ async function withinReachInNewShell(
     drawer.getByRole("button", { name: "New play", exact: true }),
     viewport,
   );
+  await insideViewport(
+    page,
+    drawer.locator('[data-row="play-type"] > button'),
+    viewport,
+  );
   await drawer.getByRole("button", { name: "Close the sidebar" }).tap();
   const more = await openPhoneMore(page);
   await expect(more.getByRole("menuitem", { name: /^New play/ })).toHaveCount(
@@ -1172,10 +1177,8 @@ async function withinReachInNewShell(
 }
 
 /**
- * The draft through the sheet, a turn and a reload in the new shell.
- * W-000030 (#329): the new shell has no field to rename the open Play on
- * a phone, so the draft is its formation and its new line, under the name
- * it opened with.
+ * The draft through the sheet, a turn and a reload in the new shell: a new
+ * name from a tap on the bar's title, its formation and its new line.
  */
 async function draftInNewShell(
   page: Page,
@@ -1183,9 +1186,17 @@ async function draftInNewShell(
 ) {
   const sheet = phoneSheet(page);
   await expectSheetHeight(page, "peek");
-  const sheetBox = await insideViewport(page, sheet, viewport);
-  expect(sheetBox.width).toBeGreaterThan(viewport.width * 0.9);
-  const name = (await barTitle(page).innerText()).trim();
+  // The sheet's box runs on below the glass under its peek, so its head is
+  // what has to be on the glass, the full width.
+  const head = await insideViewport(
+    page,
+    sheet.locator(".next-sheet-head").first(),
+    viewport,
+  );
+  expect(head.width).toBeGreaterThan(viewport.width * 0.9);
+  const name = "Phone draft";
+  await renamePlay(page, name);
+  await expectSavedOnThisDevice(page);
   await formationFromDrawer(page);
 
   // The Play survives the sheet coming and going and the phone turning.
@@ -1268,13 +1279,15 @@ async function moreOverSheetInNewShell(
 }
 
 /**
- * The first launch in the new shell. W-000030 (#329): the new shell has no
- * field to rename the open Play on a phone, so the first Play keeps the
- * name it opens with.
+ * The first launch in the new shell: the first Play opens as "Untitled
+ * play", takes a name from a tap on the bar's title, a formation and a
+ * line, and keeps all three through a reload.
  */
 async function firstPlayInNewShell(page: Page) {
   await expect(barTitle(page)).toHaveText("Untitled play");
   await expect(page.locator("[data-scene-player]")).toHaveCount(0);
+  await renamePlay(page, "First play on a phone");
+  await expect(barTitle(page)).toHaveText("First play on a phone");
   await formationFromDrawer(page);
   await expectSavedOnThisDevice(page);
   await lineByTaps(page, 1);
@@ -1284,8 +1297,9 @@ async function firstPlayInNewShell(page: Page) {
   await page.reload();
   await waitForPhoneWorkspace(page);
   await expect(
-    page.getByRole("img", { name: "Untitled play football play" }),
+    page.getByRole("img", { name: "First play on a phone football play" }),
   ).toBeVisible({ timeout: 30_000 });
+  await expect(barTitle(page)).toHaveText("First play on a phone");
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
   await expect(page.locator("[data-scene-path]")).toHaveCount(1);
   await expectSavedOnThisDevice(page);

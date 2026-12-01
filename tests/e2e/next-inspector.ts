@@ -208,6 +208,20 @@ export async function renamePlay(page: Page, name: string): Promise<void> {
     await field.press("Enter");
     return;
   }
+  // A phone's bar heads itself with the name, and a tap on it renames.
+  const phoneTitle = page
+    .getByRole("banner", { name: "Tab bar" })
+    .getByRole("heading", { level: 1 });
+  if (await phoneTitle.isVisible()) {
+    await phoneTitle.getByRole("button").click();
+    const field = page
+      .getByRole("banner", { name: "Tab bar" })
+      .getByRole("textbox", { name: "Play name" });
+    await field.fill(name);
+    await field.press("Enter");
+    await expect(phoneTitle).toHaveText(name);
+    return;
+  }
   await openTab(page).getByRole("button").first().dblclick();
   const field = openPlays(page).getByRole("textbox", { name: "Play name" });
   await field.fill(name);

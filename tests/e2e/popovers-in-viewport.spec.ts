@@ -50,10 +50,9 @@ test("a sidebar popover low on a short window stays inside it", async ({
 }, testInfo) => {
   await openSeededEditor(page);
   if (shellUnderTest === "next") {
-    // The new shell's Library row heads its sidebar's Play page. W-000030
-    // (#329): the new shell folds its sidebar to the tools alone, with no
-    // icons for the sidebar's rows, so the folded rail's Library and Help
-    // are not checked here.
+    // The new shell's Library row heads its sidebar's Play page. Folded,
+    // its sidebar leaves the tools alone: no board draws icons for the
+    // sidebar's rows, so there is no folded Library or Help to check.
     await openLibraryControls(page);
     await sidebarRow(page, "library").click();
     const library = sidebarPopover(page, "library");

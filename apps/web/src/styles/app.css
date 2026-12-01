@@ -4972,6 +4972,22 @@ button.library-dot.target.small {
   padding: 18px 22px;
   gap: 12px;
 }
+/* The tour's name over its field, in the new shell (no header names it). */
+.demo-heading {
+  width: 100%;
+  max-width: 1000px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.demo-heading-play {
+  color: var(--muted);
+  font-weight: 400;
+}
 .demo-canvas {
   width: 100%;
   max-width: 1000px;

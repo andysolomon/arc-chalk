@@ -128,12 +128,7 @@ for (const viewport of VIEWPORTS) {
 
     test("Select boxes in the line under one finger, and Hand moves the field from anywhere", async ({
       page,
-      browserName,
     }, testInfo) => {
-      test.fixme(
-        shellUnderTest === "next" && browserName === "webkit",
-        "W-000030 (#329): the field's svg is shorter than the field it draws, and WebKit can't press a man drawn below its box once the field is zoomed in",
-      );
       await openSeededEditor(page);
       await expect(page.locator(".chalk-shell.phone-workspace")).toBeVisible();
       const tools = page.getByRole("navigation", { name: "Drawing tools" });

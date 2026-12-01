@@ -12,7 +12,13 @@ import { Icon } from "../kit/icons";
 import { MenuIcon } from "../menus/menu-icons";
 import { KeepKeys, MenuRow, MenuRule } from "../menus/menu-parts";
 import { ShareSheet } from "../menus/share-panel";
-import { ConflictEntry, RetrySave, SaveState } from "../next-tab-bar";
+import { askToType } from "../../components/ask-to-type";
+import {
+  ConflictEntry,
+  RetrySave,
+  SaveState,
+  TabNameInput,
+} from "../next-tab-bar";
 import { usePlayTabs, useTrackOpenTabs } from "../play-tabs";
 import { saveWords, useSaveStatus } from "../save-status";
 import "../menus/menus.css";
@@ -122,6 +128,7 @@ export function NextPhoneBar({
 }) {
   useTrackOpenTabs(parts);
   const { undo, play } = parts;
+  const [renaming, setRenaming] = useState(false);
   return (
     <header aria-label="Tab bar" className="next-phone-bar">
       <Button
@@ -137,7 +144,34 @@ export function NextPhoneBar({
           className="kit-tab-dot"
           data-unit={play.unit}
         />
-        <h1 className="next-phone-title">{play.name}</h1>
+        {renaming ? (
+          <TabNameInput
+            className="next-phone-title-input"
+            rename={{
+              ...parts.rename,
+              commit: () => {
+                parts.rename.commit();
+                setRenaming(false);
+              },
+            }}
+          />
+        ) : (
+          // A tap on the name types a new one in its place, as a double
+          // click on a wider screen's tab does.
+          <h1 className="next-phone-title">
+            <button
+              className="next-phone-title-button"
+              onClick={() => {
+                askToType("play-name", "tab");
+                setRenaming(true);
+              }}
+              title={`${play.name} — tap to rename`}
+              type="button"
+            >
+              {play.name}
+            </button>
+          </h1>
+        )}
         <SaveState atoms={atoms} connectivity={connectivity} sync={sync} />
         <ConflictEntry onOpen={onOpenConflicts} sync={sync} />
         <RetrySave atoms={atoms} runtime={runtime} />
