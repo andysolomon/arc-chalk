@@ -1186,8 +1186,14 @@ async function draftInNewShell(
 ) {
   const sheet = phoneSheet(page);
   await expectSheetHeight(page, "peek");
-  const sheetBox = await insideViewport(page, sheet, viewport);
-  expect(sheetBox.width).toBeGreaterThan(viewport.width * 0.9);
+  // The sheet's box runs on below the glass under its peek, so its head is
+  // what has to be on the glass, the full width.
+  const head = await insideViewport(
+    page,
+    sheet.locator(".next-sheet-head").first(),
+    viewport,
+  );
+  expect(head.width).toBeGreaterThan(viewport.width * 0.9);
   const name = "Phone draft";
   await renamePlay(page, name);
   await expectSavedOnThisDevice(page);
