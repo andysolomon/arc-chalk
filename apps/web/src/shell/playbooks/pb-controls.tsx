@@ -54,6 +54,11 @@ function ChoiceList({
   const [query, setQuery] = useState("");
   const lower = label.toLowerCase();
   const needle = query.trim().toLowerCase();
+  // The list takes focus at its chosen row, so the arrow keys and a screen
+  // reader start there, and no field raises a phone's keyboard.
+  const focusAt =
+    options.find((option) => option.value === value)?.value ??
+    options[0]?.value;
   const shown = needle
     ? options.filter(
         (option) =>
@@ -87,6 +92,7 @@ function ChoiceList({
         {shown.map((option) => (
           <button
             aria-selected={option.value === value}
+            autoFocus={!needle && option.value === focusAt}
             className="pb-menu-row pb-choice"
             key={option.value}
             onClick={() => onPick(option.value)}
