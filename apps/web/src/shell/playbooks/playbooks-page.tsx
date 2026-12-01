@@ -9,15 +9,24 @@
  * W-000021 adds the library list's Concepts and Formations pages (boards
  * 57 and 58), the list (59), picking several Plays to move in one step
  * (60 and 62), and the first load before the shelf is read (61).
+ *
+ * W-000030 brings what today's Playbooks does and the boards leave out:
+ * the shelf, a Play's Rename, Copy to, Move to and install order, its
+ * Preview card, the Playbook, Set and Personnel filters with an Advanced
+ * row, defensive fronts on the Formations page, and on a phone a page that
+ * scrolls the document.
  */
 import { useAtom } from "@effect/atom-react";
 import {
+  movePlayInOrder,
   playUnits,
   type Concept,
+  type DefensiveCall,
   type Formation,
   type PlayTypeDefinition,
   type PlayUnit,
 } from "@chalk/domain";
+import type { Presentation } from "@chalk/render";
 import type { PlaySearchProjection, PlaybookSummary } from "@chalk/local-db";
 import {
   useEffect,
@@ -40,7 +49,12 @@ import {
   Popover,
 } from "react-aria-components";
 
-import type { ChalkLibrary, PlayMove } from "../../app/editor-runtime";
+import type {
+  ChalkLibrary,
+  PlaybookSort,
+  PlayMove,
+} from "../../app/editor-runtime";
+import { askToType } from "../../components/ask-to-type";
 import { ANY } from "../../library/filter-chip";
 import {
   emptyPlayFilters,
@@ -51,6 +65,11 @@ import {
 } from "../../library/play-filters";
 import { sortPlays } from "../../library/play-order";
 import {
+  PlaybookNameForm,
+  type ShelfActions,
+} from "../../library/playbooks-shelf";
+import type { ShelfSort } from "../../library/shelf-order";
+import {
   createPlaySearchClient,
   projectionsForHits,
 } from "../../library/play-search-client";
@@ -58,19 +77,32 @@ import { SegmentedControl } from "../kit/controls";
 import { Icon } from "../kit/icons";
 import { playCount, savedSets } from "./library-counts";
 import { CardBones, ConceptsSection, FormationsSection } from "./library-pages";
-import { FilterPicker, SearchBox, type Option } from "./pb-controls";
-import { PlayGrid, type GridLayout, type PageLayout } from "./play-grid";
+import {
+  FilterPicker,
+  PickerSheet,
+  SearchBox,
+  type Option,
+} from "./pb-controls";
+import {
+  PlayGrid,
+  type GridLayout,
+  type PageLayout,
+  type PlayEdits,
+} from "./play-grid";
 import { MoveToast, PickCapsule } from "./play-selection";
 import {
+  gridLayoutAtom,
   librarySectionAtom,
   moveNoticeAtom,
   pickedPlaysAtom,
   pickingAtom,
   type LibrarySection,
 } from "./playbooks-atoms";
+import { ShelfSection } from "./shelf";
 import { usePickKeys } from "./use-pick-keys";
 import "./playbooks.css";
 import "./playbooks-pages.css";
+import "./playbooks-more.css";
 
 /** What today's editor gives the page: its library and what it can do with a Play. */
 export interface PlaybooksPageData {
@@ -102,16 +134,71 @@ export interface PlaybooksPageData {
   readonly onPrint: () => void;
   /** The shell's tab bar, with "Playbooks" current. */
   readonly tabBar: ReactNode;
+  /** The book the editor works in, which a new Play goes into. */
+  readonly openPlaybookId: string;
+  /** The open book's install order, which its exports read in. */
+  readonly playOrder: readonly string[] | undefined;
+  /** How the shelf lists its books, kept on this device. */
+  readonly shelfSort: ShelfSort;
+  readonly onShelfSort: (sort: ShelfSort) => void;
+  /** Saves a new, empty book and opens it; its id, or nothing when the editor is busy. */
+  readonly onCreateBook: (name: string) => Promise<string | undefined>;
+  /** Makes a book the open one; false when the editor is busy saving. */
+  readonly onOpenBook: (playbookId: string) => Promise<boolean>;
+  readonly shelfActions: ShelfActions;
+  /** The sets and fronts the Coach saved into the open book. */
+  readonly savedSets: number;
+  readonly savedFronts: number;
+  readonly onRenamePlay: (playId: string, name: string) => Promise<void>;
+  readonly onTransfer: (
+    playId: string,
+    playbookId: string,
+    mode: "copy" | "move",
+  ) => Promise<void>;
+  /** Saves the open book's install order. */
+  readonly onReorder: (order: readonly string[]) => Promise<void>;
+  /** Every defensive call, for the fronts on the Formations page. */
+  readonly calls: readonly DefensiveCall[];
+  /** Starts a blank Play of the open book in a set, or with a call. */
+  readonly onStartIn: (
+    pick: { readonly formationId: string } | { readonly callId: string },
+  ) => void;
+  readonly presentation: Presentation;
+  /** What the last copy, move or shelf action did, said once. */
+  readonly notice: string | undefined;
+  readonly onNoticeDone: () => void;
+  /**
+   * How the Plays are sorted, kept on this device with today's Playbooks,
+   * so a Full playbook starts from it in Print & export.
+   */
+  readonly sort: PlaybookSort | undefined;
+  readonly onSort: (sort: PlaybookSort) => void;
 }
 
 const TABLET_QUERY = "(max-width: 1023px)";
 const PHONE_QUERY = "(max-width: 667px)";
+/** Glass too short for a box of cards: a phone held sideways. */
+const SHORT_QUERY = "(max-height: 520px)";
 
 function matches(query: string): boolean {
   return (
     typeof globalThis.matchMedia === "function" &&
     globalThis.matchMedia(query).matches
   );
+}
+
+/** Whether the page scrolls the document rather than a box (W-000030). */
+function usePageScroll(layout: PageLayout): boolean {
+  const short = useSyncExternalStore(
+    (listener) => {
+      if (typeof globalThis.matchMedia !== "function") return () => undefined;
+      const query = globalThis.matchMedia(SHORT_QUERY);
+      query.addEventListener("change", listener);
+      return () => query.removeEventListener("change", listener);
+    },
+    () => matches(SHORT_QUERY),
+  );
+  return layout === "phone" || short;
 }
 
 /** Under 1024 px the library list is a drawer; under 668 px the page is a phone's. */
@@ -138,7 +225,7 @@ function usePageLayout(): PageLayout {
   );
 }
 
-type Sort = "recent" | "name";
+type Sort = "recent" | "name" | "order";
 
 const UNIT_OPTIONS: readonly Option[] = [
   { value: ANY, name: "All" },
@@ -148,6 +235,9 @@ const SORT_OPTIONS: readonly Option[] = [
   { value: "recent", name: "Recent" },
   { value: "name", name: "Name" },
 ];
+/** A book's own order, offered while the page shows the open book. */
+const ORDER_OPTION: Option = { value: "order", name: "Install order" };
+const MOTION_OPTIONS: readonly Option[] = [{ value: ANY, name: "All" }];
 
 /** "+ New play": a menu with the two sides of the ball, as board 25 draws it. */
 function NewPlayMenu({
@@ -199,7 +289,9 @@ function LibraryList({
 }: {
   readonly books: readonly PlaybookSummary[];
   readonly place: Place;
-  readonly counts: Readonly<Record<LibrarySection, number | undefined>>;
+  readonly counts: Readonly<
+    Record<Exclude<LibrarySection, "shelf">, number | undefined>
+  >;
   readonly loading: boolean;
   readonly onChoose: (place: Place) => void;
 }) {
@@ -248,7 +340,14 @@ function LibraryList({
       </div>
       <div className="pb-library-rule" />
       <div className="pb-library-group">
-        <span className="pb-library-head">Playbooks</span>
+        <Button
+          aria-current={place === "shelf" ? "page" : undefined}
+          aria-label="Playbooks on this device"
+          className="pb-library-head pb-library-shelf"
+          onPress={() => onChoose("shelf")}
+        >
+          Playbooks
+        </Button>
         {loading
           ? (["long", "mid", "short"] as const).map((size) => (
               <span aria-hidden="true" className="pb-library-bone" key={size}>
@@ -309,19 +408,41 @@ export function PlaybooksPage({
   onDelete,
   onMove,
   onUndoMove,
-  onNewPlay,
+  onNewPlay: startNewPlay,
   onOpen,
   onPrint,
+  openPlaybookId,
+  playOrder,
+  shelfSort,
+  onShelfSort,
+  onCreateBook,
+  onOpenBook,
+  shelfActions,
+  savedSets: savedSetCount,
+  savedFronts,
+  onRenamePlay,
+  onTransfer,
+  onReorder,
+  calls,
+  onStartIn,
+  presentation,
+  notice: libraryNotice,
+  onNoticeDone,
+  sort: storedSort,
+  onSort: setSort,
 }: PlaybooksPageData) {
   const layout = usePageLayout();
+  const pageScroll = usePageScroll(layout);
   const [section, setSection] = useAtom(librarySectionAtom);
   const [pickedIds, setPicked] = useAtom(pickedPlaysAtom);
   const [picking, setPicking] = useAtom(pickingAtom);
   const [notice, setNotice] = useAtom(moveNoticeAtom);
   const [query, setQuery] = useState("");
   const [values, setValues] = useState<PlayFilterValues>(emptyPlayFilters);
-  const [sort, setSort] = useState<Sort>("recent");
-  const [chosenGrid, setGrid] = useState<GridLayout>("grid");
+  const chosenSort: Sort = storedSort ?? "recent";
+  const [advanced, setAdvanced] = useState(false);
+  const [renamingBook, setRenamingBook] = useState(false);
+  const [chosenGrid, setGrid] = useAtom(gridLayoutAtom);
   // A phone draws cards in one column and offers no list.
   const grid: GridLayout = layout === "phone" ? "grid" : chosenGrid;
 
@@ -360,18 +481,33 @@ export function PlaybooksPage({
     [concepts, shelved],
   );
 
-  const choices = useMemo(
-    () =>
+  // On a book's page the chips count that book's Plays; the Playbook chip
+  // still counts every book, so another is one pick away.
+  const choices = useMemo(() => {
+    const count = (members: readonly PlaySearchProjection[]) =>
       playFilterChoices({
-        concepts: [],
+        concepts: concepts ?? [],
         formationsById,
-        members: shelf,
+        members,
         playbooks: books,
         playTypes,
         unit: values.unit,
-      }),
-    [books, formationsById, shelf, playTypes, values.unit],
-  );
+      });
+    const book = values.playbookId;
+    if (book === ANY) return count(shelf);
+    return {
+      ...count(shelf.filter(({ playbookId }) => playbookId === book)),
+      playbooks: count(shelf).playbooks,
+    };
+  }, [
+    books,
+    concepts,
+    formationsById,
+    shelf,
+    playTypes,
+    values.playbookId,
+    values.unit,
+  ]);
   const typeOptions: readonly Option[] = [
     { value: ANY, name: "Any" },
     ...choices.playTypes.filter(({ count }) => (count ?? 0) > 0),
@@ -379,6 +515,10 @@ export function PlaybooksPage({
   const formationOptions: readonly Option[] = [
     { value: ANY, name: "Any" },
     ...choices.formationGroups,
+  ];
+  const optionsOf = (list: readonly Option[]): readonly Option[] => [
+    { value: ANY, name: "All" },
+    ...list,
   ];
   const setValue = <K extends keyof PlayFilterValues>(
     key: K,
@@ -412,6 +552,9 @@ export function PlaybooksPage({
       cancelled = true;
     };
   }, [scoped, search, text]);
+  // The install order is the open book's own, so it is offered on its page.
+  const ordered = values.playbookId === openPlaybookId && section === "plays";
+  const sort: Sort = chosenSort === "order" && !ordered ? "recent" : chosenSort;
   const answered = found?.text === text && found.scoped === scoped;
   const shown = useMemo(
     () =>
@@ -419,8 +562,8 @@ export function PlaybooksPage({
         ? answered
           ? found.hits
           : (found?.hits ?? [])
-        : sortPlays(scoped, sort),
-    [answered, found, scoped, sort, text],
+        : sortPlays(scoped, sort, playOrder),
+    [answered, found, playOrder, scoped, sort, text],
   );
   const pending = text !== "" && !answered;
 
@@ -507,6 +650,9 @@ export function PlaybooksPage({
   const go = (to: Place) => {
     stopPicking();
     setQuery("");
+    setRenamingBook(false);
+    // Another page opens at its top, where the document is what scrolls.
+    if (pageScroll) globalThis.scrollTo(0, 0);
     if (typeof to === "object") {
       setSection("plays");
       setValues({ ...emptyPlayFilters, playbookId: to.book });
@@ -534,26 +680,35 @@ export function PlaybooksPage({
   }`;
   const saved = savedSets(formations);
   const conceptCount = shelvedConcepts?.length;
+  const bookCount = books.length;
   const [title, subtitle] =
-    section === "concepts"
+    section === "shelf"
       ? [
-          "Concepts",
-          conceptCount === undefined
-            ? ""
-            : `${conceptCount} ${conceptCount === 1 ? "concept" : "concepts"} ${across}`,
+          "Playbooks",
+          `${bookCount} ${bookCount === 1 ? "playbook" : "playbooks"} on this device`,
         ]
-      : section === "formations"
+      : section === "concepts"
         ? [
-            "Formations",
-            `${formations.length} formations${saved > 0 ? `, ${saved} you saved` : ""}`,
+            "Concepts",
+            conceptCount === undefined
+              ? ""
+              : `${conceptCount} ${conceptCount === 1 ? "concept" : "concepts"} ${across}`,
           ]
-        : chosenBook
-          ? [chosenBook.name, playCount(chosenBook.playCount)]
-          : chosenConcept
-            ? [chosenConcept.name, `Concept, ${playCount(scoped.length)}`]
-            : chosenFormation
-              ? [chosenFormation.name, `Formation, ${playCount(scoped.length)}`]
-              : ["All Plays", `${playCount(shelf.length)} ${across}`];
+        : section === "formations"
+          ? [
+              "Formations",
+              `${formations.length} formations${saved > 0 ? `, ${saved} you saved` : ""}`,
+            ]
+          : chosenBook
+            ? [chosenBook.name, playCount(chosenBook.playCount)]
+            : chosenConcept
+              ? [chosenConcept.name, `Concept, ${playCount(scoped.length)}`]
+              : chosenFormation
+                ? [
+                    chosenFormation.name,
+                    `Formation, ${playCount(scoped.length)}`,
+                  ]
+                : ["All Plays", `${playCount(shelf.length)} ${across}`];
 
   const libraryList = (then?: () => void) => (
     <LibraryList
@@ -573,6 +728,7 @@ export function PlaybooksPage({
   );
   const drawer =
     layout === "desk" ? null : <LibraryDrawer>{libraryList}</LibraryDrawer>;
+  const sortOptions = ordered ? [...SORT_OPTIONS, ORDER_OPTION] : SORT_OPTIONS;
   const filters = (
     <div aria-label="Filter plays" className="pb-filters" role="group">
       <FilterPicker
@@ -595,19 +751,87 @@ export function PlaybooksPage({
         value={values.playType}
       />
       <FilterPicker
+        label="Playbook"
+        onChange={(id) => setValue("playbookId", id)}
+        options={optionsOf(choices.playbooks)}
+        value={values.playbookId}
+      />
+      <FilterPicker
         label="Formation"
         onChange={(group) => setValue("formationGroup", group)}
         options={formationOptions}
         value={values.formationGroup}
       />
       <FilterPicker
+        label="Set"
+        onChange={(set) => setValue("set", set)}
+        options={optionsOf(choices.sets)}
+        value={values.set}
+      />
+      <FilterPicker
+        label="Personnel"
+        onChange={(label) => setValue("personnel", label)}
+        options={optionsOf(choices.personnel)}
+        value={values.personnel}
+      />
+      <Button
+        aria-expanded={advanced}
+        className="pb-chip"
+        data-lit={
+          values.conceptId !== ANY ||
+          values.tag !== ANY ||
+          values.motion !== ANY
+            ? "true"
+            : undefined
+        }
+        onPress={() => setAdvanced((open) => !open)}
+      >
+        Advanced
+        <Icon name="chevronDown" />
+      </Button>
+      <FilterPicker
         label="Sort"
-        onChange={(next) => setSort(next === "name" ? "name" : "recent")}
-        options={SORT_OPTIONS}
+        onChange={(next) =>
+          setSort(next === "name" || next === "order" ? next : "recent")
+        }
+        options={sortOptions}
         value={sort}
       />
     </div>
   );
+  const moreFilters = advanced ? (
+    <div aria-label="More filters" className="pb-filters" role="group">
+      <FilterPicker
+        label="Concept"
+        onChange={(id) => setValue("conceptId", id)}
+        options={optionsOf(choices.concepts)}
+        value={values.conceptId}
+      />
+      <FilterPicker
+        label="Tag"
+        onChange={(tag) => setValue("tag", tag)}
+        options={optionsOf(choices.tags)}
+        value={values.tag}
+      />
+      <FilterPicker
+        label="Motion"
+        onChange={(motion) =>
+          setValue(
+            "motion",
+            motion === "with" || motion === "without" ? motion : ANY,
+          )
+        }
+        options={[...MOTION_OPTIONS, ...choices.motion]}
+        value={values.motion}
+      />
+    </div>
+  ) : null;
+  // How many of the Plays in view the filters leave, and a way back to all.
+  const placeTotal =
+    values.playbookId === ANY
+      ? shelf.length
+      : shelf.filter(({ playbookId }) => playbookId === values.playbookId)
+          .length;
   const layoutChoice =
     layout === "phone" ? null : (
       <div className="pb-layout-choice">
@@ -619,6 +843,82 @@ export function PlaybooksPage({
         />
       </div>
     );
+
+  // A new Play goes into the open book, so a Play started on another
+  // book's page opens that book first.
+  const onNewPlay = (unit: PlayUnit) => {
+    const book = values.playbookId;
+    if (section !== "plays" || book === ANY || book === openPlaybookId) {
+      startNewPlay(unit);
+      return;
+    }
+    void onOpenBook(book).then((opened) => {
+      if (opened) startNewPlay(unit);
+    });
+  };
+
+  // The install order as last set here, until the book reads it back.
+  const [held, setHeld] = useState<{
+    readonly from: readonly string[] | undefined;
+    readonly order: readonly string[];
+  }>();
+  const order = held && held.from === playOrder ? held.order : playOrder;
+  const orderedShown = useMemo(
+    () =>
+      sort === "order" && !text ? sortPlays(scoped, "order", order) : shown,
+    [order, scoped, shown, sort, text],
+  );
+  const placePlay = (
+    playId: string,
+    targetId: string,
+    where: "before" | "after",
+  ) => {
+    if (playId === targetId) return;
+    const whole = sortPlays(
+      shelf.filter(({ playbookId }) => playbookId === openPlaybookId),
+      "order",
+      order,
+    ).map((play) => play.playId);
+    const next = movePlayInOrder(whole, playId, targetId, where);
+    setHeld({ from: playOrder, order: next });
+    void onReorder(next);
+  };
+  const edits: PlayEdits = {
+    onRename: onRenamePlay,
+    destinations: (play) => books.filter(({ id }) => id !== play.playbookId),
+    onTransfer: (playId, playbookId, mode) =>
+      void onTransfer(playId, playbookId, mode),
+    ...(sort === "order" && !text ? { reorder: { onPlace: placePlay } } : {}),
+    presentation,
+  };
+
+  const bookShown =
+    section === "plays" && chosenBook && !chosenConcept && !chosenFormation
+      ? chosenBook
+      : undefined;
+  const clearHere = () => {
+    setQuery("");
+    setValues({
+      ...emptyPlayFilters,
+      playbookId: bookShown ? bookShown.id : ANY,
+    });
+  };
+  const narrowedHere =
+    text !== "" ||
+    playFiltersNarrow({
+      ...values,
+      playbookId: bookShown ? ANY : values.playbookId,
+    });
+  const countLine = narrowedHere ? (
+    <div className="pb-count-line">
+      <span className="pb-count" role="status">
+        {pending ? "" : `${shown.length} of ${playCount(placeTotal)}`}
+      </span>
+      <Button className="pb-button" data-kind="quiet" onPress={clearHere}>
+        Clear
+      </Button>
+    </div>
+  ) : null;
 
   const playsPage = (
     <>
@@ -633,10 +933,11 @@ export function PlaybooksPage({
         {layout === "phone" ? (
           <NewPlayMenu label="+ New" onNewPlay={onNewPlay} />
         ) : null}
-        {layout === "desk" ? filters : null}
         {layoutChoice}
       </div>
-      {layout === "desk" ? null : filters}
+      {filters}
+      {moreFilters}
+      {countLine}
       {loading ? (
         <CardBones label="Reading the library" layout={layout} />
       ) : (
@@ -645,8 +946,9 @@ export function PlaybooksPage({
           currentPlayId={currentPlayId}
           deletable={deletable}
           deletePrompt={deletePrompt}
+          edits={edits}
           empty={
-            shelf.length === 0 ? (
+            placeTotal === 0 ? (
               <div className="pb-empty">
                 <span aria-hidden="true" className="pb-empty-mark">
                   <Icon name="formation" />
@@ -669,7 +971,7 @@ export function PlaybooksPage({
                     ? `Nothing in ${title} matches "${text}".`
                     : `Nothing in ${title} matches these filters.`}
                 </span>
-                {text || playFiltersNarrow(values) ? (
+                {narrowedHere ? (
                   <Button className="pb-button" onPress={clear}>
                     Clear search and filters
                   </Button>
@@ -686,82 +988,159 @@ export function PlaybooksPage({
           onPick={pick}
           picked={picked}
           picking={picking}
-          plays={shown}
+          plays={orderedShown}
+          windowed={pageScroll}
         />
       )}
     </>
   );
 
+  const shownNotice = useMemo(
+    () => (libraryNotice ? { text: libraryNotice } : undefined),
+    [libraryNotice],
+  );
+  const titleBlock =
+    bookShown && renamingBook ? (
+      <PlaybookNameForm
+        className="pb-name-form pb-title-rename"
+        field="playbook-name"
+        initial={bookShown.name}
+        label="Playbook name"
+        onCancel={() => setRenamingBook(false)}
+        onSave={async (name) => {
+          await shelfActions.onRename(bookShown.id, name);
+          setRenamingBook(false);
+        }}
+        placeholder="Name this playbook…"
+        taken={playbooks
+          .filter(({ id }) => id !== bookShown.id)
+          .map(({ name }) => name)}
+      />
+    ) : (
+      <div className="pb-title">
+        <span className="pb-title-line">
+          <Heading className="pb-title-name" level={1}>
+            {title}
+          </Heading>
+          {bookShown ? (
+            <Button
+              aria-label={`Rename ${bookShown.name}`}
+              className="pb-button"
+              data-kind="quiet"
+              onPress={() => {
+                askToType("playbook-name");
+                setRenamingBook(true);
+              }}
+            >
+              Rename
+            </Button>
+          ) : null}
+        </span>
+        {loading ? (
+          <span aria-hidden="true" className="pb-bone" data-size="sub" />
+        ) : (
+          <span className="pb-title-sub">{subtitle}</span>
+        )}
+      </div>
+    );
+
   return (
-    <div className="pb-shell" data-layout={layout}>
-      {tabBar}
-      <div className="pb-body">
-        {layout === "desk" ? (
-          <aside className="pb-sidebar">{libraryList()}</aside>
-        ) : null}
-        <main aria-label="Playbooks" className="pb-main">
-          <div className="pb-head">
-            {layout === "tablet" ? drawer : null}
-            <div className="pb-title">
-              <Heading className="pb-title-name" level={1}>
-                {title}
-              </Heading>
-              {loading ? (
-                <span aria-hidden="true" className="pb-bone" data-size="sub" />
-              ) : (
-                <span className="pb-title-sub">{subtitle}</span>
+    <PickerSheet value={layout === "phone"}>
+      <div
+        className="pb-shell"
+        data-layout={layout}
+        data-scroll={pageScroll ? "page" : undefined}
+      >
+        {tabBar}
+        <div className="pb-body">
+          {layout === "desk" ? (
+            <aside className="pb-sidebar">{libraryList()}</aside>
+          ) : null}
+          <main aria-label="Playbooks" className="pb-main">
+            <div className="pb-head">
+              {layout === "tablet" ? drawer : null}
+              {titleBlock}
+              {layout === "phone" ? null : (
+                <div className="pb-head-actions">
+                  <Button className="pb-button" onPress={onPrint}>
+                    Print playbook
+                  </Button>
+                  <NewPlayMenu label="+ New play" onNewPlay={onNewPlay} />
+                </div>
               )}
             </div>
-            {layout === "phone" ? null : (
-              <div className="pb-head-actions">
-                <Button className="pb-button" onPress={onPrint}>
-                  Print playbook
-                </Button>
-                <NewPlayMenu label="+ New play" onNewPlay={onNewPlay} />
-              </div>
+            {section === "shelf" ? (
+              <ShelfSection
+                actions={shelfActions}
+                books={playbooks}
+                lead={layout === "phone" ? drawer : null}
+                onCreate={async (name) => {
+                  const id = await onCreateBook(name);
+                  if (id) go({ book: id });
+                }}
+                onOpen={(id) =>
+                  void onOpenBook(id).then((opened) => {
+                    if (opened) go({ book: id });
+                  })
+                }
+                onSort={onShelfSort}
+                openPlaybookId={openPlaybookId}
+                savedFronts={savedFronts}
+                savedSets={savedSetCount}
+                sort={shelfSort}
+              />
+            ) : section === "concepts" ? (
+              <ConceptsSection
+                books={books}
+                concepts={shelvedConcepts}
+                lead={layout === "phone" ? drawer : null}
+                library={library}
+                onChoose={showConcept}
+                plays={shelf}
+              />
+            ) : section === "formations" ? (
+              <FormationsSection
+                books={books}
+                calls={calls}
+                formations={formations}
+                lead={layout === "phone" ? drawer : null}
+                onChoose={showFormation}
+                onStartIn={onStartIn}
+                plays={shelf}
+              />
+            ) : (
+              playsPage
             )}
-          </div>
-          {section === "concepts" ? (
-            <ConceptsSection
-              books={books}
-              concepts={shelvedConcepts}
-              lead={layout === "phone" ? drawer : null}
-              library={library}
-              onChoose={showConcept}
-              plays={shelf}
-            />
-          ) : section === "formations" ? (
-            <FormationsSection
-              formations={formations}
-              lead={layout === "phone" ? drawer : null}
-              onChoose={showFormation}
-              plays={shelf}
-            />
-          ) : (
-            playsPage
-          )}
-          {notice || (picking && section === "plays") ? (
-            // A toast sits over the capsule, as board 28 stacks them.
-            <div className="pb-float">
-              {notice ? (
-                <MoveToast
-                  notice={notice}
-                  onDone={() => setNotice(undefined)}
-                  onUndo={undo}
-                />
-              ) : null}
-              {picking && section === "plays" ? (
-                <PickCapsule
-                  books={books}
-                  count={pickedIds.length}
-                  onCancel={stopPicking}
-                  onMove={(target) => void move(target)}
-                />
-              ) : null}
-            </div>
-          ) : null}
-        </main>
+            {notice || shownNotice || (picking && section === "plays") ? (
+              // A toast sits over the capsule, as board 28 stacks them.
+              <div className="pb-float">
+                {shownNotice ? (
+                  <MoveToast
+                    notice={shownNotice}
+                    onDone={onNoticeDone}
+                    onUndo={() => undefined}
+                  />
+                ) : null}
+                {notice ? (
+                  <MoveToast
+                    notice={notice}
+                    onDone={() => setNotice(undefined)}
+                    onUndo={undo}
+                  />
+                ) : null}
+                {picking && section === "plays" ? (
+                  <PickCapsule
+                    books={books}
+                    count={pickedIds.length}
+                    onCancel={stopPicking}
+                    onMove={(target) => void move(target)}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+          </main>
+        </div>
       </div>
-    </div>
+    </PickerSheet>
   );
 }
