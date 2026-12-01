@@ -91,7 +91,12 @@ import {
   SectionHead,
   type PlanEdit,
 } from "./plan-editing";
-import { dropCall, moveKeys, type CallDrag } from "./plan-moves";
+import {
+  dropCall,
+  moveKeys,
+  useFirstPressAfterDrag,
+  type CallDrag,
+} from "./plan-moves";
 import "./game-plans.css";
 
 /** What today's editor gives the page: its library and how to open a Play. */
@@ -807,6 +812,7 @@ export function GamePlansPage({
   }>();
   const [drag, setDrag] = useState<CallDrag>();
   const [dropOn, setDropOn] = useState<string>();
+  const firstPressAfterDrag = useFirstPressAfterDrag();
   const plan = state.openPlan;
   const revision =
     plan && state.revision?.id === plan.preparedRevisionId
@@ -1408,7 +1414,7 @@ export function GamePlansPage({
   );
 
   return (
-    <div className="gp-shell" data-layout={layout}>
+    <div className="gp-shell" data-layout={layout} {...firstPressAfterDrag}>
       {tabBar}
       <div className="gp-body">
         {desk ? <aside className="gp-sidebar">{planList()}</aside> : null}
