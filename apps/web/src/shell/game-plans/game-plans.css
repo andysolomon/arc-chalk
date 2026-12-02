@@ -230,6 +230,13 @@
 .gp-shell[data-layout="tablet"] .gp-main {
   padding: 18px;
 }
+/* On a phone the picker's Look in and Unit choices are a finger tall. */
+.gp-modal[data-layout="phone"] .gp-picker .kit-segmented {
+  height: 48px;
+}
+.gp-modal[data-layout="phone"] .gp-picker .kit-segment {
+  height: 44px;
+}
 .gp-shell[data-layout="phone"] .gp-main {
   gap: 14px;
   padding: 12px;
@@ -306,6 +313,12 @@
 }
 .gp-packet-text {
   color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+/* What the last Prepare did: the calls it froze, carried and missed. */
+.gp-packet-report {
+  margin: 0;
+  color: var(--color-ink-soft);
   font-size: var(--dim-small);
 }
 .gp-packet-text[data-state="behind"] {

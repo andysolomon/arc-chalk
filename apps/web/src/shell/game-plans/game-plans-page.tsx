@@ -80,6 +80,7 @@ import {
   useGamePlans,
   type GamePlansState,
 } from "../../library/use-game-plans";
+import { prepareReportWords } from "../../library/prepare-report-words";
 import { SegmentedControl } from "../kit/controls";
 import { Icon } from "../kit/icons";
 import { GameDayReader } from "./game-day-reader";
@@ -451,6 +452,8 @@ function NewPlanDialog({
 }
 
 const SCOPES = ["This Playbook", "All Playbooks"] as const;
+/** The picker's unit filter, worded as the Playbooks page's Unit chip. */
+const UNITS = ["All", "Offense", "Defense"] as const;
 
 /** "+ Add calls": picks Plays from this book or every book, into one Section. */
 function AddCallsDialog({
@@ -469,6 +472,7 @@ function AddCallsDialog({
   readonly now: () => number;
 }) {
   const [query, setQuery] = useState("");
+  const [unit, setUnit] = useState<(typeof UNITS)[number]>("All");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [sectionId, setSectionId] = useState<string>();
   const section =
@@ -483,6 +487,11 @@ function AddCallsDialog({
         )
         .filter(
           (member) =>
+            unit === "All" ||
+            member.unit === (unit === "Defense" ? "defense" : "offense"),
+        )
+        .filter(
+          (member) =>
             !text ||
             member.name.toLowerCase().includes(text) ||
             member.tags.some((tag) => tag.toLowerCase().includes(text)),
@@ -493,7 +502,7 @@ function AddCallsDialog({
               Number(right.unit !== plan.unit) ||
             left.name.localeCompare(right.name),
         ),
-    [members, plan.playbookId, plan.unit, state.pickScope, text],
+    [members, plan.playbookId, plan.unit, state.pickScope, text, unit],
   );
   const preview = previewAddition(plan, [...picked]);
   /** A Play the plan already calls, with the number it answers to. */
@@ -507,6 +516,7 @@ function AddCallsDialog({
         if (!open) {
           setPicked(new Set());
           setQuery("");
+          setUnit("All");
         }
       }}
     >
@@ -530,6 +540,15 @@ function AddCallsDialog({
                   }
                   options={SCOPES}
                   value={state.pickScope === "all" ? SCOPES[1] : SCOPES[0]}
+                />
+                <SegmentedControl
+                  label="Unit"
+                  onChange={(choice) => {
+                    const next = UNITS.find((each) => each === choice);
+                    if (next) setUnit(next);
+                  }}
+                  options={UNITS}
+                  value={unit}
                 />
                 <SearchField
                   aria-label="Search plays"
@@ -1133,7 +1152,18 @@ export function GamePlansPage({
       onPress={() => {
         // The packet carries a number or a note still being typed.
         leaveField();
-        void state.prepare(plan, now());
+        // The packet's own line says a plain Prepare froze the plan. When
+        // it carried a Play from the last revision or could not find one,
+        // it says so too, in today's words, until another plan is opened.
+        void state
+          .prepare(plan, now())
+          .then((result) =>
+            state.setReport(
+              result.carriedPlayIds.length || result.missingPlayIds.length
+                ? prepareReportWords(result)
+                : undefined,
+            ),
+          );
       }}
     >
       Prepare for game
@@ -1169,6 +1199,12 @@ export function GamePlansPage({
       </div>
       <PacketPill state={packet.state} />
     </div>
+  ) : null;
+  /** What the last Prepare did, under the packet's own line. */
+  const prepareReport = state.report ? (
+    <p className="gp-packet-report" role="status">
+      {state.report}
+    </p>
   ) : null;
 
   const sections = plan
@@ -1222,6 +1258,7 @@ export function GamePlansPage({
       {desk || !packet ? null : (
         <section aria-label="Prepared packet" className="gp-packet-card">
           {packetHead}
+          {prepareReport}
           <Outputs
             layout={layout}
             onPrint={print}
@@ -1521,6 +1558,7 @@ export function GamePlansPage({
               >
                 {packet.text}
               </span>
+              {prepareReport}
             </div>
             <div className="gp-panel-block">
               <span className="gp-panel-title">Print outputs</span>

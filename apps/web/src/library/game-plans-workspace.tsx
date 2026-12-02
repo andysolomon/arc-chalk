@@ -55,6 +55,7 @@ import { agoStamp } from "../components/ago-stamp";
 import { openPrintWindow } from "../components/print-window";
 import { UNCLASSIFIED, typeChipsFor } from "./type-chips";
 import { useGamePlans, type GamePlansState } from "./use-game-plans";
+import { prepareReportWords } from "./prepare-report-words";
 
 /**
  * The Playbooks workspace: the Coach's Game Plans, each a curated, numbered
@@ -867,18 +868,9 @@ function PlanEditor({
             onClick={() => {
               // The packet must carry a number or note still being typed.
               leaveField();
-              void state.prepare(plan, now()).then((result) => {
-                const parts = [
-                  `Prepared ${result.callCount} ${result.callCount === 1 ? "call" : "calls"}`,
-                  result.carriedPlayIds.length
-                    ? `${result.carriedPlayIds.length} carried from the last revision`
-                    : undefined,
-                  result.missingPlayIds.length
-                    ? `${result.missingPlayIds.length} missing`
-                    : undefined,
-                ].filter(Boolean);
-                state.setReport(parts.join(" · "));
-              });
+              void state
+                .prepare(plan, now())
+                .then((result) => state.setReport(prepareReportWords(result)));
             }}
             title="Freeze every diagram in this plan into the packet the sheets and the reader use"
             type="button"
