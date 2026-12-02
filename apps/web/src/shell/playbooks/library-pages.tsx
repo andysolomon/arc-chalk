@@ -6,24 +6,39 @@
  * narrowed to it.
  */
 import {
-  formationGroupOf,
   playUnits,
+  STOCK_PLAYBOOK_ID,
   type Concept,
+  type DefensiveCall,
   type Formation,
+  type PlayUnit,
 } from "@chalk/domain";
 import type { PlaySearchProjection, PlaybookSummary } from "@chalk/local-db";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button, Heading } from "react-aria-components";
 
 import type { ChalkLibrary } from "../../app/editor-runtime";
+import { defenseThumbnail } from "../../components/defense-thumbnail";
 import {
   FORMATION_THUMBNAIL,
   formationThumbnail,
 } from "../../components/formation-thumbnail";
-import { ANY } from "../../library/filter-chip";
+import { ANY, type FilterChoice } from "../../library/filter-chip";
+import {
+  AXIS_NAMES,
+  formationCards,
+  groupRank,
+  type FormationCard,
+} from "../../library/formation-cards";
+import {
+  countBy,
+  personnelChoices,
+  setChoices,
+} from "../../library/play-filters";
 import { createThumbnailScheduler } from "../../library/thumbnail-scheduler";
 import { playCount } from "./library-counts";
 import { FilterPicker, SearchBox, type Option } from "./pb-controls";
+import { Icon } from "../kit/icons";
 import { Thumbnail, type PageLayout } from "./play-grid";
 
 const UNIT_OPTIONS: readonly Option[] = [
@@ -237,61 +252,191 @@ function SetArt({ formation }: { readonly formation: Formation }) {
   );
 }
 
+/** A defensive call's front and secondary, as today's Formations page draws it. */
+function CallArt({ call }: { readonly call: DefensiveCall }) {
+  const shape = defenseThumbnail(call, false);
+  return (
+    <span className="pb-card-thumb pb-set-thumb">
+      <svg
+        aria-hidden="true"
+        preserveAspectRatio="xMidYMid meet"
+        viewBox="0 0 180 96"
+      >
+        <line
+          className="pb-set-line"
+          x1={4}
+          x2={176}
+          y1={shape.lineOfScrimmage}
+          y2={shape.lineOfScrimmage}
+        />
+        {shape.line.map((dot, index) => (
+          <circle
+            className="pb-set-man"
+            cx={dot.x}
+            cy={dot.y}
+            key={`line-${index}`}
+            r={3}
+          />
+        ))}
+        {shape.defenders.map((dot, index) => (
+          <circle
+            className="pb-set-man"
+            cx={dot.x}
+            cy={dot.y}
+            data-filled="true"
+            key={index}
+            r={4.6}
+          />
+        ))}
+      </svg>
+    </span>
+  );
+}
+
+const wordOrder = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: "base",
+});
+
+/** Choices counted over the cards in view, in word order. */
+function counted(
+  cards: readonly FormationCard[],
+  facet: (card: FormationCard) => string | undefined,
+): readonly Option[] {
+  return [...countBy(cards, facet).entries()]
+    .sort(([left], [right]) => wordOrder.compare(left, right))
+    .map(([value, count]) => ({ value, name: value, count }));
+}
+
+const all = (options: readonly FilterChoice[]): readonly Option[] => [
+  { value: ANY, name: "All" },
+  ...options,
+];
+
 export function FormationsSection({
   formations,
+  calls,
+  books,
   plays,
   lead,
   onChoose,
+  onStartIn,
 }: {
   readonly formations: readonly Formation[];
+  /** The defense's calls, each a card beside the sets (W-000030). */
+  readonly calls: readonly DefensiveCall[];
+  readonly books: readonly PlaybookSummary[];
   readonly plays: readonly PlaySearchProjection[];
   readonly lead?: ReactNode;
   readonly onChoose: (formation: Formation) => void;
+  /** A blank Play of the open book in this set, or with this call. */
+  readonly onStartIn: (
+    pick: { readonly formationId: string } | { readonly callId: string },
+  ) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [unit, setUnit] = useState<typeof ANY | PlayUnit>(ANY);
+  const [playbookId, setPlaybookId] = useState(ANY);
   const [group, setGroup] = useState(ANY);
+  const [set, setSet] = useState(ANY);
+  const [people, setPeople] = useState(ANY);
+  const [pkg, setPackage] = useState(ANY);
   const [sort, setSort] = useState<"used" | "name">("used");
 
-  const uses = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const { formationId } of plays) {
-      if (formationId)
-        counts.set(formationId, (counts.get(formationId) ?? 0) + 1);
-    }
-    return counts;
-  }, [plays]);
-  const groups: readonly Option[] = useMemo(
-    () => [
-      { value: ANY, name: "Any" },
-      ...[...new Set(formations.map(formationGroupOf))].map((name) => ({
-        value: name,
-        name,
-      })),
-    ],
-    [formations],
+  const cards = useMemo(
+    () => formationCards({ calls, formations, members: plays }),
+    [calls, formations, plays],
   );
-  const cards = useMemo(() => {
-    const text = query.trim().toLowerCase();
+  const order = useMemo(
+    () => new Map(cards.map((card, index) => [card.id, index])),
+    [cards],
+  );
+  const inUnit = cards.filter((card) => unit === ANY || card.unit === unit);
+  const text = query.trim().toLowerCase();
+  const shown = inUnit
+    .filter(
+      (card) =>
+        (playbookId === ANY || card.playbookId === playbookId) &&
+        (group === ANY || card.group === group) &&
+        (set === ANY || card.set === set) &&
+        (people === ANY || card.personnel === people) &&
+        (pkg === ANY || card.package === pkg) &&
+        (!text ||
+          `${card.name} ${card.group} ${card.setName} ${card.personnel} ${
+            card.package ?? ""
+          } ${card.description}`
+            .toLowerCase()
+            .includes(text)),
+    )
     // The catalogue's order breaks a tie, so Right sits before Left.
-    return formations
-      .map((formation, order) => ({
-        formation,
-        order,
-        count: uses.get(formation.id) ?? 0,
-      }))
-      .filter(
-        ({ formation }) => !text || formation.name.toLowerCase().includes(text),
-      )
-      .filter(
-        ({ formation }) =>
-          group === ANY || formationGroupOf(formation) === group,
-      )
-      .sort((left, right) =>
-        sort === "name"
-          ? left.formation.name.localeCompare(right.formation.name)
-          : right.count - left.count || left.order - right.order,
-      );
-  }, [formations, group, query, sort, uses]);
+    .sort((left, right) =>
+      sort === "name"
+        ? wordOrder.compare(left.name, right.name)
+        : right.plays - left.plays ||
+          (order.get(left.id) ?? 0) - (order.get(right.id) ?? 0),
+    );
+
+  const axis = AXIS_NAMES[unit];
+  const groupChoices = [...countBy(inUnit, (card) => card.group).entries()]
+    .map(([value, count]) => ({
+      value,
+      count,
+      rank: groupRank(
+        inUnit.find((card) => card.group === value) ?? inUnit[0]!,
+      ),
+    }))
+    .sort(
+      (left, right) =>
+        left.rank - right.rank || wordOrder.compare(left.value, right.value),
+    )
+    .map(({ value, count }) => ({ value, name: value, count }));
+  const setChoiceList: readonly Option[] =
+    unit === "defense"
+      ? counted(inUnit, (card) => card.set)
+      : [
+          ...setChoices(
+            countBy(
+              inUnit.filter((card) => card.unit === "offense"),
+              (card) => card.set,
+            ),
+          ),
+          ...(unit === ANY
+            ? counted(inUnit, (card) =>
+                card.unit === "defense" ? card.set : undefined,
+              )
+            : []),
+        ];
+  const bookChoices: readonly Option[] = [
+    {
+      value: STOCK_PLAYBOOK_ID,
+      name: "Shipped with Chalk",
+      count: inUnit.filter((card) => card.playbookId === STOCK_PLAYBOOK_ID)
+        .length,
+    },
+    ...books.map((book) => ({
+      value: book.id,
+      name: book.name,
+      count: inUnit.filter((card) => card.playbookId === book.id).length,
+    })),
+  ];
+  const narrowed =
+    text !== "" ||
+    unit !== ANY ||
+    [playbookId, group, set, people, pkg].some((value) => value !== ANY);
+  // A front chosen under Defense means nothing under Offense, so the axes
+  // open back up when the side of the ball changes.
+  const chooseUnit = (next: string) => {
+    setUnit(next === "offense" || next === "defense" ? next : ANY);
+    setGroup(ANY);
+    setSet(ANY);
+    setPeople(ANY);
+    setPackage(ANY);
+  };
+  const clear = () => {
+    setQuery("");
+    setPlaybookId(ANY);
+    chooseUnit(ANY);
+  };
 
   return (
     <>
@@ -305,11 +450,45 @@ export function FormationsSection({
         />
         <div aria-label="Filter formations" className="pb-filters" role="group">
           <FilterPicker
-            label="Formation"
+            label="Unit"
+            onChange={chooseUnit}
+            options={UNIT_OPTIONS}
+            value={unit}
+          />
+          <FilterPicker
+            label="Playbook"
+            onChange={setPlaybookId}
+            options={all(bookChoices)}
+            value={playbookId}
+          />
+          <FilterPicker
+            label={axis.group}
             onChange={setGroup}
-            options={groups}
+            options={all(groupChoices)}
             value={group}
           />
+          <FilterPicker
+            label={axis.set}
+            onChange={setSet}
+            options={all(setChoiceList)}
+            value={set}
+          />
+          <FilterPicker
+            label="Personnel"
+            onChange={setPeople}
+            options={all(
+              personnelChoices(countBy(inUnit, (card) => card.personnel)),
+            )}
+            value={people}
+          />
+          {unit === "defense" ? null : (
+            <FilterPicker
+              label="Package"
+              onChange={setPackage}
+              options={all(counted(inUnit, (card) => card.package))}
+              value={pkg}
+            />
+          )}
           <FilterPicker
             label="Sort"
             onChange={(next) => setSort(next === "name" ? "name" : "used")}
@@ -321,38 +500,84 @@ export function FormationsSection({
           />
         </div>
       </div>
-      <div className="pb-scroll" data-count={cards.length} data-sets="true">
+      {narrowed ? (
+        <div className="pb-count-line">
+          <span className="pb-count" role="status">
+            {`${shown.length} of ${cards.length} formations`}
+          </span>
+          <Button className="pb-button" data-kind="quiet" onPress={clear}>
+            Clear
+          </Button>
+        </div>
+      ) : null}
+      <div className="pb-scroll" data-count={shown.length} data-sets="true">
         <div className="pb-cards">
-          {cards.map(({ formation, count }) => (
-            <div
-              className="pb-card"
-              data-formation-id={formation.id}
-              key={formation.id}
-            >
-              <Button
-                className="pb-card-open"
-                onPress={() => onChoose(formation)}
-              >
-                <SetArt formation={formation} />
-                <span className="pb-card-info">
-                  <span className="pb-card-line">
-                    <strong className="pb-card-name">{formation.name}</strong>
-                    <span className="pb-pill" data-unit={formation.unit}>
-                      {formationGroupOf(formation)}
-                    </span>
-                  </span>
-                  <span className="pb-card-line pb-card-meta">
-                    <span className="pb-card-set">
-                      {personnel(formation.personnelLabel)}
-                    </span>
-                    <span>{playCount(count)}</span>
+          {shown.map((card) => {
+            const art = card.formation ? (
+              <SetArt formation={card.formation} />
+            ) : card.call ? (
+              <CallArt call={card.call} />
+            ) : null;
+            const info = (
+              <span className="pb-card-info">
+                <span className="pb-card-line">
+                  <strong className="pb-card-name">{card.name}</strong>
+                  <span className="pb-pill" data-unit={card.unit}>
+                    {card.group}
                   </span>
                 </span>
-              </Button>
-            </div>
-          ))}
+                <span className="pb-card-line pb-card-meta">
+                  <span className="pb-card-set">
+                    {card.unit === "defense"
+                      ? `${card.setName} · ${card.personnel}`
+                      : `${personnel(card.personnel)} · ${card.package ?? ""}`}
+                  </span>
+                  {card.unit === "offense" ? (
+                    <span>{playCount(card.plays)}</span>
+                  ) : null}
+                </span>
+              </span>
+            );
+            const formation = card.formation;
+            return (
+              <div
+                className="pb-card"
+                data-formation-id={card.id}
+                data-unit={card.unit}
+                key={card.id}
+              >
+                {formation ? (
+                  <Button
+                    className="pb-card-open"
+                    onPress={() => onChoose(formation)}
+                  >
+                    {art}
+                    {info}
+                  </Button>
+                ) : (
+                  <div className="pb-card-open">
+                    {art}
+                    {info}
+                  </div>
+                )}
+                <Button
+                  aria-label={`Start a play in ${card.name}`}
+                  className="pb-card-more pb-card-start"
+                  onPress={() =>
+                    onStartIn(
+                      card.call
+                        ? { callId: card.id }
+                        : { formationId: card.id },
+                    )
+                  }
+                >
+                  <Icon name="plus" />
+                </Button>
+              </div>
+            );
+          })}
         </div>
-        {cards.length === 0 ? (
+        {shown.length === 0 ? (
           <Empty
             text="Nothing in Formations matches."
             title="No Formations match"

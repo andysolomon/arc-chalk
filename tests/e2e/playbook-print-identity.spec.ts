@@ -129,7 +129,7 @@ test("prints the book under its name, in its page's order, with every line call 
 }, testInfo) => {
   test.fixme(
     shellUnderTest === "next",
-    "W-000030 (#329): renaming a Playbook and saving a new one, which this book's print needs",
+    "W-000030 (#329): the new shell renames a Playbook and saves a new one now; this test also drives today's editor (\"Line call ›\" and its picker) and Print & export (the export panel's Full playbook, the Print order combobox), and has no new-shell path for them yet",
   );
   // Four plays made and two books printed: past the default budget on an iPad.
   test.setTimeout(90_000);

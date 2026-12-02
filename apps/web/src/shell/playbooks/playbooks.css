@@ -653,6 +653,9 @@
   color: var(--color-muted);
   font-size: var(--dim-body);
 }
+.pb-confirm-problem {
+  color: var(--color-status-error);
+}
 .pb-confirm-actions {
   display: flex;
   justify-content: flex-end;

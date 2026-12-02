@@ -7,6 +7,8 @@ import {
   shellUnderTest,
   test,
 } from "./fixtures";
+import { nextPick, nextPlayAction } from "./next-library";
+import { phonePlaybooks } from "./next-phone";
 
 /**
  * A Play's card on a phone: a tap on a Play in the open book raises its card
@@ -49,10 +51,14 @@ for (const viewport of VIEWPORTS) {
     test("raises a play's card from the list and opens it in the editor", async ({
       page,
     }, testInfo) => {
-      test.fixme(
-        shellUnderTest === "next",
-        "W-000030 (#329): a Play's card over the Playbooks page, with arrows through the book; a press on a card opens the editor",
-      );
+      if (shellUnderTest === "next") {
+        await raisesInNewShell(
+          page,
+          viewport,
+          testInfo.outputPath("phone-play-card.png"),
+        );
+        return;
+      }
       await page.goto("/");
       await expect(page.locator("header.topbar.phone-topbar")).toBeVisible();
       await chooseWorkspaceView(page, "Playbooks");
@@ -109,4 +115,63 @@ for (const viewport of VIEWPORTS) {
       await expect(await playNameField(page)).toHaveValue("Four Verticals");
     });
   });
+}
+
+/**
+ * The same card in the new shell: its Plays are cards, a tap on
+ * one opens the editor, and its menu's Preview raises the card.
+ */
+async function raisesInNewShell(
+  page: Page,
+  viewport: { readonly width: number; readonly height: number },
+  shot: string,
+) {
+  await page.goto("/");
+  const main = await phonePlaybooks(page);
+  await nextPick(
+    main.getByRole("group", { name: "Filter plays" }),
+    "Sort",
+    "Name",
+  );
+
+  // The card's picture is big enough to read a Play by.
+  const row = main.locator("[data-play-id]", { hasText: "Four Verticals" });
+  const thumb = await box(row.locator(".pb-card-thumb"));
+  expect(thumb.width).toBeGreaterThanOrEqual(120);
+  expect(thumb.height).toBeGreaterThanOrEqual(64);
+
+  // Preview raises the card from the bottom, full width.
+  await nextPlayAction(page, "Four Verticals", "Preview");
+  const card = page.getByRole("dialog", { name: "Four Verticals" });
+  await expect(card).toBeVisible();
+  const rect = await box(card);
+  expect(Math.round(rect.y + rect.height)).toBe(viewport.height);
+  expect(Math.round(rect.width)).toBe(viewport.width);
+  const field = card.getByRole("img", {
+    name: "Four Verticals football play",
+  });
+  await expect(field.locator("[data-scene-path]")).not.toHaveCount(0);
+  expect((await box(field)).width).toBeGreaterThanOrEqual(viewport.width - 40);
+  for (const button of await card.getByRole("button").all()) {
+    expect((await box(button)).height).toBeGreaterThanOrEqual(36);
+  }
+  const open = card.getByRole("button", { name: "Open in editor" });
+  expect((await box(open)).height).toBeGreaterThanOrEqual(44);
+
+  // Next walks the book; the page stays where it was under the card.
+  await card.getByRole("button", { name: "Next play" }).tap();
+  await expect(card).toBeHidden();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Previous play" })
+    .tap();
+  await expect(card).toBeVisible();
+  await noRootOverflow(page);
+  await page.screenshot({ path: shot });
+
+  await open.tap();
+  await expect(card).toBeHidden();
+  await expect(
+    page.getByRole("img", { name: "Four Verticals football play" }),
+  ).toBeVisible();
 }

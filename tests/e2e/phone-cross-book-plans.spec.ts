@@ -66,7 +66,7 @@ test.describe(`cross-book game plans on a phone at ${VIEWPORT.width}×${VIEWPORT
   }, testInfo) => {
     test.fixme(
       shellUnderTest === "next",
-      "W-000030 (#329): saving a new Playbook from the shelf, which this test needs for its second book",
+      "W-000030 (#329): the new shell's shelf saves this test's second book now; its phone Game Plans steps (a call's number, Prepare) are the phone Game Plans gaps",
     );
     test.setTimeout(120_000);
     await page.goto("/");

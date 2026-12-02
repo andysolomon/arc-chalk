@@ -442,8 +442,6 @@ const NEXT_SCREENS: readonly Screen[] = [
       await phonePlaybooks(page);
       return null;
     },
-    nextBug: () =>
-      "W-000030 (#329): on a phone the Playbooks page's filter chips run 1 px past the left edge of the glass, and held sideways its cards run past the bottom",
   },
   {
     name: "Settings",

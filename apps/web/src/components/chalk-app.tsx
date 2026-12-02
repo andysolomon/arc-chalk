@@ -8483,21 +8483,57 @@ export function ChalkApp({
       return (
         <>
           <NextPlaybooks
+            calls={defensiveCalls}
             currentPlayId={editor.document.id}
             deletable={inOpenBook}
             deletePrompt={deletePlayPrompt}
             formations={allFormations}
             library={runtime.library}
             loadConcepts={loadConcepts}
+            notice={libraryNotice}
+            onCreateBook={async (name) => {
+              if (!canSwitchPlay(editorStore.getSnapshot().localSave.phase)) {
+                return undefined;
+              }
+              const id = await runtime.createPlaybook(name);
+              return (await openBook(id)) ? id : undefined;
+            }}
             onDelete={(playId) => playbook.removePlay(playId, true)}
             onMove={movePlays}
-            onUndoMove={undoMove}
             onNewPlay={startPlay}
+            onNoticeDone={() => setLibraryNotice(undefined)}
             onOpen={openPlay}
+            onOpenBook={openBook}
             onPrint={() => actions.printPlaybook?.()}
+            onRenamePlay={renamePlay}
+            onReorder={reorderBook}
+            onSort={(sort) =>
+              playbook.rememberBrowser({ ...playbook.browserState, sort })
+            }
+            onShelfSort={(next) => {
+              setShelfSort(next);
+              void runtime.repository
+                .setPreference({
+                  key: SHELF_SORT_KEY,
+                  value: next,
+                  updatedAtMs: Date.now(),
+                })
+                .catch(() => undefined);
+            }}
+            onStartIn={(pick) => void startPlayIn(pick)}
+            onTransfer={transferPlay}
+            onUndoMove={undoMove}
+            openPlaybookId={runtime.library.playbookId}
             playbooks={playbookSummaries}
+            playOrder={playbook.snapshot.playbook.playOrder}
             plays={everyPlay.length > 0 ? everyPlay : playbook.snapshot.members}
             playTypes={playbook.snapshot.playbook.playTypes}
+            presentation={presentation}
+            savedFronts={coachFormations.length - coachSets.length}
+            savedSets={coachSets.length}
+            shelfActions={shelfActions}
+            shelfSort={shelfSort}
+            sort={playbook.browserState.sort}
             tabBar={header}
           />
           {overlay === "palette" ? paletteOverlay : null}

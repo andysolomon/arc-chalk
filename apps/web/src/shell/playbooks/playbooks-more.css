@@ -1,0 +1,547 @@
+/*
+ * What W-000030 adds to Playbooks in the new shell: the chip's list with
+ * counts and its sheet on a phone, the shelf, a Play's Preview card, the
+ * count line under the filters, the name fields, and a phone page that
+ * scrolls the document. No board draws these, so they keep the kit's
+ * buttons, chips, menus and cards.
+ */
+
+/* "Playbooks" in the library list opens the shelf; it reads as the heading. */
+.pb-library-shelf {
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  font: inherit;
+  font-size: var(--dim-small);
+  text-align: left;
+  cursor: default;
+}
+.pb-library-shelf[data-hovered] {
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+.pb-library-shelf[aria-current="page"] {
+  color: var(--color-ink);
+}
+
+/* A chip that narrows, and the Advanced chip while its row is open. */
+.pb-chip[data-lit],
+.pb-chip[aria-expanded="true"] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+
+/* A chip's list: each choice with its count, and a line to filter by. */
+.pb-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(420px, 70dvh);
+  outline: none;
+}
+.pb-picker-popover {
+  min-width: max(var(--trigger-width, 0px), 220px);
+}
+.pb-picker-list {
+  min-height: 0;
+  overflow: auto;
+}
+.pb-picker-search {
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-chrome);
+}
+.pb-choice {
+  width: 100%;
+  height: auto;
+  min-height: var(--dim-ctl);
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--dim-body);
+  text-align: left;
+}
+.pb-choice[aria-selected="true"] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.pb-choice:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: -2px;
+}
+.pb-choice-name {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 3px 0;
+}
+.pb-choice-detail {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.pb-choice-count {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-variant-numeric: tabular-nums;
+}
+.pb-choice-none {
+  margin: 0;
+  padding: 8px;
+  color: var(--color-muted);
+}
+
+/* On a phone a list, a menu or a small window rises from the bottom. */
+.pb-sheet-scrim {
+  display: flex;
+  align-items: flex-end;
+}
+.pb-sheet {
+  width: 100%;
+  max-height: 85dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-top: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  box-sizing: border-box;
+  overflow: auto;
+}
+.pb-sheet > [role="dialog"],
+.pb-sheet > [role="alertdialog"],
+.pb-sheet > .pb-playcard-frame > [role="dialog"] {
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+.pb-sheet .pb-picker {
+  max-height: none;
+}
+.pb-sheet .pb-menu-row,
+.pb-sheet .pb-choice {
+  min-height: 44px;
+}
+.pb-sheet-title {
+  padding: 0 8px 6px;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* How many of the Plays the filters leave, and Clear. */
+.pb-count-line {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: -6px;
+}
+.pb-count {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.pb-button[data-kind="quiet"] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-ink-soft);
+}
+.pb-button[data-kind="quiet"][data-hovered] {
+  background: var(--color-well);
+}
+.pb-button[data-disabled] {
+  opacity: 0.45;
+}
+.pb-menu-row[data-disabled] {
+  opacity: 0.45;
+}
+.pb-title-line {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A name and Save: a new Playbook, a book's or a Play's new name. */
+.pb-name-form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.pb-name-form input {
+  min-width: 0;
+  height: var(--dim-ctl);
+  flex: 1 1 200px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-chrome);
+  box-shadow: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+  box-sizing: border-box;
+}
+.pb-name-form input:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.pb-name-form input[aria-invalid="true"] {
+  border-color: var(--color-status-error);
+  box-shadow: none;
+}
+.pb-name-form .playbook-name-save,
+.pb-name-form .playbook-name-cancel {
+  height: var(--dim-ctl);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 500;
+}
+.pb-name-form .playbook-name-save {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.pb-name-form .playbook-name-save:hover:not(:disabled) {
+  background: var(--color-accent);
+  filter: brightness(1.08);
+}
+.pb-name-form .playbook-name-cancel {
+  background: transparent;
+  color: var(--color-ink-soft);
+}
+.pb-name-form .playbook-name-clash {
+  color: var(--color-status-error);
+  font-size: var(--dim-small);
+}
+@media (pointer: coarse) {
+  .pb-name-form .playbook-name-save,
+  .pb-name-form .playbook-name-cancel {
+    padding: 0 16px;
+  }
+}
+.pb-shelf-new {
+  max-width: 520px;
+}
+.pb-title-rename {
+  max-width: 560px;
+}
+
+/* The shelf: one card a book, its spine, counts and buttons. */
+.pb-shelf {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pb-books {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+.pb-shell[data-layout="phone"] .pb-books {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.pb-book {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  gap: 12px;
+  padding: 12px 12px 12px 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-chrome);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.pb-book[data-open] {
+  border-color: var(--color-edge);
+}
+.pb-book[data-archived] {
+  opacity: 0.8;
+}
+.pb-book-spine {
+  width: 6px;
+  flex: none;
+  background: var(--color-border-strong);
+}
+.pb-book[data-open] .pb-book-spine {
+  background: var(--color-accent);
+}
+.pb-book-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pb-book-units {
+  color: var(--color-ink-soft);
+  font-size: var(--dim-body);
+}
+.pb-book-when {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.pb-book-buttons {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.pb-archived {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+.pb-archived-toggle {
+  align-self: flex-start;
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--dim-body);
+  cursor: default;
+}
+.pb-archived-toggle[data-hovered] {
+  background: var(--color-well);
+}
+
+/* A Play's Preview: the Play drawn large, its walk, and Open in editor. */
+.pb-playcard {
+  width: min(880px, 100%);
+  max-height: calc(100dvh - 32px);
+  padding: 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  box-sizing: border-box;
+  overflow: auto;
+}
+.pb-sheet.pb-playcard {
+  width: 100%;
+  max-height: 92dvh;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+}
+.pb-playcard-body {
+  outline: none;
+}
+.pb-playcard-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pb-playcard-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pb-playcard-title {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pb-card-type {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.pb-playcard-art {
+  aspect-ratio: 16 / 9;
+  display: flex;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-desk);
+  overflow: hidden;
+}
+.pb-playcard-art > svg {
+  width: 100%;
+  height: 100%;
+}
+.pb-playcard-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-ink-soft);
+  font-size: var(--dim-body);
+}
+.pb-playcard-facts p {
+  flex-basis: 100%;
+}
+.pb-playcard-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pb-playcard-steps {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+}
+.pb-playcard-steps .pb-tile {
+  border-color: var(--color-border-strong);
+  font-size: 18px;
+}
+.pb-playcard-place {
+  min-width: 56px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.pb-sheet .pb-playcard-open {
+  height: 44px;
+}
+.pb-sheet .pb-playcard-steps .pb-tile {
+  width: 44px;
+  height: 44px;
+}
+
+/* A Formations card starts a Play in its set from its corner. */
+.pb-card-start .kit-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+}
+.pb-card[data-unit] > div.pb-card-open {
+  cursor: default;
+}
+
+/*
+ * On a phone, or glass too short for a box of cards, the page scrolls the
+ * document, so a phone's browser can fold its bars away; the tab bar stays
+ * pinned at the top (W-000030).
+ */
+html:has(.pb-shell[data-scroll="page"]),
+html:has(.pb-shell[data-scroll="page"]) body,
+html:has(.pb-shell[data-scroll="page"]) #root {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+.pb-shell[data-scroll="page"] {
+  height: auto;
+  min-height: 100dvh;
+}
+.pb-shell[data-scroll="page"] > header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.pb-shell[data-scroll="page"] .pb-body,
+.pb-shell[data-scroll="page"] .pb-shelf {
+  flex: none;
+  min-height: auto;
+}
+.pb-shell[data-scroll="page"] .pb-main {
+  min-height: auto;
+}
+.pb-shell[data-scroll="page"] .pb-scroll {
+  flex: none;
+  min-height: auto;
+  overflow: visible;
+}
+.pb-shell[data-scroll="page"] .pb-sidebar {
+  position: sticky;
+  /* Under the pinned tab bar, not behind it. */
+  top: var(--dim-bar);
+  align-self: flex-start;
+}
+
+/* The chips wrap on a desk and an iPad, where a hidden scroll would leave
+   Sort off the edge with nothing to say so, and scroll inside their row on
+   a phone, where the row is a finger's swipe. */
+.pb-shell:not([data-layout="phone"]) .pb-filters {
+  flex-wrap: wrap;
+}
+.pb-shell[data-layout="phone"] .pb-filters {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* A row's box takes its gap, so the rows abut down the page. */
+.pb-row {
+  padding-bottom: var(--pb-gap);
+  box-sizing: border-box;
+}
+
+/* Where the document scrolls, the toast and the capsule stay on the glass. */
+.pb-shell[data-scroll="page"] .pb-float {
+  position: fixed;
+}
+
+/* The shelf's tools: the name and Save on one line, the sort beside or under. */
+.pb-shelf .pb-tools {
+  flex-wrap: wrap;
+}
+.pb-shelf-new {
+  flex: 1 1 280px;
+  flex-wrap: nowrap;
+}
+.pb-shelf-new input {
+  flex: 1 1 120px;
+}
+.pb-book-spine {
+  margin: -12px 0;
+}
+
+/* Off a desk, chips that share the search row take a line of their own. */
+.pb-shell:not([data-layout="desk"]) .pb-tools {
+  flex-wrap: wrap;
+}
+.pb-shell:not([data-layout="desk"]) .pb-tools > .pb-filters {
+  flex: 1 1 100%;
+}
+.pb-shell[data-layout="desk"] .pb-tools > .pb-filters {
+  min-width: 0;
+}
+
+/* On a phone, Open in editor takes a line of its own under the walk. */
+.pb-sheet .pb-playcard-foot {
+  flex-wrap: wrap;
+}
+.pb-sheet .pb-playcard-open {
+  flex: 1 1 100%;
+}
