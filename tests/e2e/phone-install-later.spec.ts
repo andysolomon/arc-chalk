@@ -26,4 +26,9 @@ test("keeps Install in More after Not now", async ({ page }, testInfo) => {
   });
   await install.click();
   await expect.poll(() => installPrompts(page)).toBe(1);
+
+  // Installed, the row goes.
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await expect(page.getByRole("menu", { name: "More" })).toBeVisible();
+  await expect(install).toHaveCount(0);
 });
