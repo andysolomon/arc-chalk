@@ -299,3 +299,10 @@ export function createAppLifecycle(options: LifecycleOptions): AppLifecycle {
     },
   };
 }
+
+/**
+ * The install offer, once read, while the browser still holds its prompt:
+ * the app menu keeps an "Install Chalk" row for it.
+ */
+export const installQuiet = (snapshot: LifecycleSnapshot): boolean =>
+  snapshot.install === "available" && snapshot.acknowledged.has("install");

@@ -251,7 +251,7 @@ import {
   type Ref,
 } from "react";
 
-import type { AppLifecycle } from "../app/app-lifecycle";
+import { installQuiet, type AppLifecycle } from "../app/app-lifecycle";
 import type {
   NextChrome,
   RouteCoachingField,
@@ -1738,6 +1738,12 @@ export interface PresentView {
   readonly onLeave: () => void;
 }
 
+/** A subscription for a load with no installed-app lifecycle. */
+const noLifecycle = (listener: () => void) => {
+  void listener;
+  return () => undefined;
+};
+
 /** One part of the new shell's chrome, drawn from what the editor hands it. */
 function ChromeSlot<P>({
   draw,
@@ -1797,6 +1803,11 @@ export function ChalkApp({
         return () => undefined;
       }),
     sync?.getSnapshot ?? (() => localSyncSnapshot),
+  );
+  /** The browser's install offer, once the Coach set its notice aside. */
+  const installLater = useSyncExternalStore(
+    lifecycle?.subscribe ?? noLifecycle,
+    () => (lifecycle ? installQuiet(lifecycle.getSnapshot()) : false),
   );
   const [activeView, setActiveView] = useState<View>(
     initialView === "Game Plans" ? "Playbooks" : initialView,
@@ -3555,8 +3566,8 @@ export function ChalkApp({
     };
   });
   // The field captures every press, but WebKit does not always keep the lift
-  // with it. On a phone held sideways a press on a man brings the Quick calls
-  // tray up under the finger, and the lift is delivered to the tray. Unheard,
+  // with it. When a press opens something over the field under the finger,
+  // the lift is delivered to that instead. Unheard,
   // the field would hold that press, and the finger it believes is still
   // down, for good — every tap after it taken for the second finger of a
   // pinch. So a lift the field missed is handed to it from the window.
@@ -5795,6 +5806,9 @@ export function ChalkApp({
     // Board 26 draws Focus mode on a desktop; a narrower screen keeps its bar.
     focused: focused && !sidebarFloats,
     ...(canResetPositions ? { resetPositions: resetPlay } : {}),
+    ...(installLater && lifecycle
+      ? { install: () => void lifecycle.install() }
+      : {}),
     versions: {
       open: openMenu === "versions",
       onOpenChange: (open) => setOpenMenu(open ? "versions" : null),

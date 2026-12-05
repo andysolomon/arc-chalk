@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from "react";
 
-import type { AppLifecycle, LifecycleSnapshot } from "../app/app-lifecycle";
+import {
+  installQuiet,
+  type AppLifecycle,
+  type LifecycleSnapshot,
+} from "../app/app-lifecycle";
 
-/** The shell's own notice, once read, is a word in the status bar. */
+/** The shell's own notice, once read, is not shown again. */
 const offlineReadyQuiet = (snapshot: LifecycleSnapshot): boolean =>
   snapshot.offlineReady && snapshot.acknowledged.has("offline-ready");
-
-const installQuiet = (snapshot: LifecycleSnapshot): boolean =>
-  snapshot.install === "available" && snapshot.acknowledged.has("install");
 
 function lifecycleNoticeCount(snapshot: LifecycleSnapshot): number {
   return [
@@ -28,8 +29,8 @@ function lifecycleNoticeCount(snapshot: LifecycleSnapshot): number {
  * waits for the Coach, and for the save in flight.
  *
  * The two routine ones — install, offline-ready — can be set aside for good
- * on this device (ADR 0051); they then read as a quiet word in the status
- * bar through `LifecycleIndicator`. A fault never condenses: a shell that
+ * on this device (ADR 0051). Install then stays in the app menu and the
+ * phone's More menu while the browser offers it. A fault never condenses: a shell that
  * could not be prepared for offline stays a notice until it is.
  */
 export function LifecycleNotices({
@@ -109,7 +110,7 @@ export function LifecycleNotices({
             <button
               className="quiet"
               onClick={lifecycle.dismissInstall}
-              title="Keep a small Install in the status bar instead"
+              title="Keep Install in the menu instead"
               type="button"
             >
               Not now

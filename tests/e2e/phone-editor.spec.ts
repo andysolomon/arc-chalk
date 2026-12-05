@@ -305,7 +305,7 @@ for (const viewport of WORKSPACES) {
         await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
       }
       // Tapping men moved none of them.
-      await expect(await headerCommand(page, "Undo")).toBeDisabled();
+      await expect(headerCommand(page, "Undo")).toBeDisabled();
     });
 
     test("opens the header's menus over the assignments sheet, not under it", async ({

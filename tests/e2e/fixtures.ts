@@ -182,19 +182,9 @@ export async function chooseWorkspaceView(
   await expect(page.getByRole("img", { name: /football play$/ })).toBeVisible();
 }
 
-/** The command's single visible home is either the row or More. */
-export async function headerCommand(
-  page: Page,
-  name: "Undo" | "Redo" | "Play type",
-) {
-  const header = page.getByRole("banner");
-  const command = header.getByRole("button", { name, exact: true });
-  if (!(await command.isVisible())) {
-    await header
-      .getByRole("button", { name: "More actions", exact: true })
-      .click();
-  }
-  return command;
+/** Undo or Redo in the phone's bar. */
+export function headerCommand(page: Page, name: "Undo" | "Redo") {
+  return page.getByRole("banner").getByRole("button", { name, exact: true });
 }
 
 /**

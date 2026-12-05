@@ -35,9 +35,9 @@ test("prints the receivers' Position view from the command palette", async ({
     .click();
   const sheet = await popup;
   await expect(sheet).toHaveTitle("Stick — Thunder — Receivers — Chalk");
-  // The receivers print at full weight; everyone else is faded, not gone.
+  // The receivers' assignments are the ones listed under the diagram.
   await expect(sheet.locator("svg").first()).toBeVisible();
-  await expect(sheet.locator(".as").first()).toBeVisible();
+  await expect(sheet.locator(".as > b")).toHaveText(["X", "Y", "Z"]);
 
   // The sheet as printed, kept beside the run for anyone to open.
   await writeFile(

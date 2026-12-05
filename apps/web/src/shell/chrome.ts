@@ -74,6 +74,11 @@ export interface TabBarParts {
   readonly focused: boolean;
   /** "Reset positions", while the play has run off its start. */
   readonly resetPositions?: () => void;
+  /**
+   * Installs Chalk from the browser's held prompt. Present once the Coach
+   * has set the install notice aside and the browser still offers one.
+   */
+  readonly install?: () => void;
   /** "Versions…" in the app menu, and ⌘S. */
   readonly versions: VersionsParts;
   /**

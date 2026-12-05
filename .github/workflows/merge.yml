@@ -45,7 +45,7 @@ jobs:
         run: git diff --exit-code
 
   browser:
-    name: Browser ${{ matrix.shell }} ${{ matrix.shard }}/4
+    name: Browser ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
     strategy:
       # Let every shard finish, so one run shows all the failures.
