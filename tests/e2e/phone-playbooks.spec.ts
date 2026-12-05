@@ -1,12 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { chooseWorkspaceView, expect, shellUnderTest, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { phonePlaybooks } from "./next-phone";
 
 /**
- * The Playbooks destination on a phone (ADR 0060): three pages across one
- * row, the book's plays as a list a finger can read, and every filter a
- * sheet up from the bottom with a line to narrow it by.
+ * The Playbooks page on a phone (ADR 0060): every filter is a sheet up from
+ * the bottom with a line to narrow it by, and the Formations page lays its
+ * cards two across with its filters on one row.
  */
 const VIEWPORTS = [
   { name: "360×800", width: 360, height: 800 },
@@ -30,15 +30,6 @@ const noRootOverflow = (page: Page) =>
     )
     .toBeLessThanOrEqual(0);
 
-const openPlaybooks = async (page: Page) => {
-  await page.goto("/");
-  await expect(page.locator("header.topbar.phone-topbar")).toBeVisible();
-  await chooseWorkspaceView(page, "Playbooks");
-  const pages = page.getByRole("navigation", { name: "Playbooks pages" });
-  await expect(pages).toBeVisible();
-  return pages;
-};
-
 for (const viewport of VIEWPORTS) {
   test.describe(`phone playbooks at ${viewport.name}`, () => {
     test.use({
@@ -48,56 +39,12 @@ for (const viewport of VIEWPORTS) {
       deviceScaleFactor: 2,
     });
 
-    test("puts the three pages on one row and lists the book's plays", async ({
-      page,
-    }, testInfo) => {
-      test.skip(
-        shellUnderTest === "next",
-        "Today's three Playbooks pages and its List and Cards layouts; the new-shell test below that matches board 18 covers the phone's search row, filter row and one column of cards",
-      );
-      const pages = await openPlaybooks(page);
-      const tabs = pages.getByRole("button");
-      await expect(tabs).toHaveCount(3);
-      const rows = new Set<number>();
-      for (const tab of await tabs.all()) {
-        const rect = await box(tab);
-        expect(rect.height).toBeGreaterThanOrEqual(44);
-        rows.add(Math.round(rect.y));
-      }
-      expect(rows.size).toBe(1);
-
-      // A phone lists by default; cards are one tap away.
-      const scroller = page.locator(".playbook-scroll");
-      await expect(scroller).toHaveAttribute("data-layout", "list");
-      await page
-        .getByRole("group", { name: "Layout" })
-        .getByRole("button", { name: "Cards" })
-        .tap();
-      await expect(scroller).toHaveAttribute("data-layout", "grid");
-      await expect(scroller).toHaveAttribute("data-grid-columns", "1");
-      await page
-        .getByRole("group", { name: "Layout" })
-        .getByRole("button", { name: "List" })
-        .tap();
-      await expect(scroller).toHaveAttribute("data-layout", "list");
-      await noRootOverflow(page);
-      await page.screenshot({
-        path: testInfo.outputPath("phone-playbooks-book.png"),
-        fullPage: true,
-      });
-    });
-
     test("opens a filter as a sheet from the bottom", async ({
       page,
     }, testInfo) => {
-      if (shellUnderTest === "next") {
-        // The new shell's Playbooks opens on every Play.
-        await page.goto("/");
-        await phonePlaybooks(page);
-      } else {
-        const pages = await openPlaybooks(page);
-        await pages.getByRole("button", { name: "Plays", exact: true }).tap();
-      }
+      // Playbooks opens on every Play.
+      await page.goto("/");
+      await phonePlaybooks(page);
       const filters = page.getByRole("group", { name: "Filter plays" });
       const personnel = filters.getByRole("button", { name: "Personnel" });
       await personnel.scrollIntoViewIfNeeded();
@@ -117,11 +64,7 @@ for (const viewport of VIEWPORTS) {
       });
       const first = sheet.getByRole("option").nth(1);
       const label =
-        (await first
-          .locator(
-            shellUnderTest === "next" ? ".pb-choice-name" : ".choice-name",
-          )
-          .textContent()) ?? "";
+        (await first.locator(".pb-choice-name").textContent()) ?? "";
       await first.tap();
       await expect(sheet).toBeHidden();
       await expect(
@@ -134,50 +77,16 @@ for (const viewport of VIEWPORTS) {
     test("lays the Formations page out two across with its filters on one line", async ({
       page,
     }, testInfo) => {
-      if (shellUnderTest === "next") {
-        await formationsInNewShell(
-          page,
-          testInfo.outputPath("phone-formations.png"),
-        );
-        return;
-      }
-      const pages = await openPlaybooks(page);
-      await pages
-        .getByRole("button", { name: "Formations", exact: true })
-        .tap();
-      const formations = page.getByRole("region", { name: "Formations" });
-      await expect(formations).toBeVisible();
-      const cards = formations.locator(".formation-card");
-      await expect(cards.first()).toBeVisible();
-      const first = await box(cards.nth(0));
-      const second = await box(cards.nth(1));
-      expect(Math.abs(first.y - second.y)).toBeLessThan(12);
-      expect(first.width).toBeGreaterThanOrEqual(140);
-      expect(second.x).toBeGreaterThan(first.x + first.width / 2);
-      const third = await box(cards.nth(2));
-      expect(third.y).toBeGreaterThan(first.y + first.height / 2);
-      const filters = formations.getByRole("group", {
-        name: "Filter formations",
-      });
-      const chipRows = new Set<number>();
-      for (const chip of await filters.getByRole("button").all()) {
-        chipRows.add(Math.round((await box(chip)).y));
-      }
-      expect(chipRows.size).toBe(1);
-      await noRootOverflow(page);
-      await page.screenshot({
-        path: testInfo.outputPath("phone-formations.png"),
-        fullPage: true,
-      });
+      await formationsPage(page, testInfo.outputPath("phone-formations.png"));
     });
   });
 }
 
 /**
- * The new shell's Formations page (#280, W-000021), from the Library list
- * on the Playbooks page: two cards across and its filters on one row.
+ * The Formations page (#280, W-000021), from the Library list on the
+ * Playbooks page: two cards across and its filters on one row.
  */
-async function formationsInNewShell(page: Page, shot: string) {
+async function formationsPage(page: Page, shot: string) {
   await page.goto("/");
   const main = await phonePlaybooks(page);
   await main.getByRole("button", { name: "Library", exact: true }).tap();
@@ -208,14 +117,14 @@ async function formationsInNewShell(page: Page, shot: string) {
 }
 
 /**
- * Playbooks in the new shell on an iPhone (#280, W-000019), drawn from the
+ * Playbooks on an iPhone (#280, W-000019), drawn from the
  * Paper kit's board 18 at 390×844: search and "+ New" on one row, the
  * filters in a row that scrolls, and the cards in one column. A card's
  * menu asks before it deletes the Play. W-000021: the library button opens
  * the library list, and a card's menu picks Plays to move in one step that
  * the toast's Undo takes back.
  */
-test.describe("phone playbooks in the new shell at 390×844", () => {
+test.describe("phone playbooks page, board 18, at 390×844", () => {
   test.use({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -235,7 +144,7 @@ test.describe("phone playbooks in the new shell at 390×844", () => {
       }
       localStorage.setItem("chalk.theme", "dark");
     });
-    await page.goto("/?shell=next&seed=starter&page=playbooks");
+    await page.goto("/?seed=starter&page=playbooks");
     const main = page.getByRole("main", { name: "Playbooks" });
     await expect(main).toBeVisible({ timeout: 30_000 });
     const scroller = main.locator(".pb-scroll");
@@ -316,7 +225,7 @@ test.describe("phone playbooks in the new shell at 390×844", () => {
       }
       localStorage.setItem("chalk.theme", "dark");
     });
-    await page.goto("/?shell=next&seed=starter&page=playbooks");
+    await page.goto("/?seed=starter&page=playbooks");
     const main = page.getByRole("main", { name: "Playbooks" });
     await expect(main.locator(".pb-scroll")).toHaveAttribute(
       "data-count",

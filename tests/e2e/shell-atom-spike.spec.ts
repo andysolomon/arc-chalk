@@ -99,7 +99,7 @@ test("a drag re-renders the atom's readers at most twice and still paints live",
     .poll(async () => (await storedPlay(page)).players.length)
     .toBe(22);
 
-  await page.goto("/?shell=next&spike=atom");
+  await page.goto("/?spike=atom");
   await expect(page.getByRole("heading", { name: "Atom spike" })).toBeVisible();
   const players = page.locator("[data-scene-player]");
   await expect(players).toHaveCount(22);

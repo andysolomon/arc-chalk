@@ -88,7 +88,6 @@ export async function pinFonts(page: Page) {
 export const EDITOR_CONTROLS = [
   "Undo",
   "Redo",
-  "More actions",
   "Versions…",
   "Share",
   "Present",

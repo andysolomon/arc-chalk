@@ -1,6 +1,6 @@
-# Playbooks in the new shell
+# Playbooks
 
-With the new shell on (`?shell=next`), Playbooks is a grid of Play cards drawn from the Paper kit's boards 07, 19 and 18. Each card shows the Play's diagram, its name, its type, its set and when it changed. A search and four filters narrow the cards, and each card has a menu that opens or deletes the Play.
+Playbooks is a grid of Play cards drawn from the Paper kit's boards 07, 19 and 18. Each card shows the Play's diagram, its name, its type, its set and when it changed. A search and four filters narrow the cards, and each card has a menu that opens or deletes the Play.
 
 ## Sub-features
 
@@ -14,18 +14,18 @@ With the new shell on (`?shell=next`), Playbooks is a grid of Play cards drawn f
 
 ## How to get to it (user POV)
 
-- From the editor in the new shell, press "Playbooks" in the tab bar. Under 668 px the tab bar hides it.
+- From the editor, press "Playbooks" in the tab bar. Under 668 px the tab bar hides it.
 - From the editor, open the command palette with Control+K and run "Playbooks".
-- Open Chalk with `?shell=next&page=playbooks`.
+- Open Chalk with `?page=playbooks`.
 
 ## Driving it with chalk-verify
 
 Preconditions:
 
 - `$V doctor` reads `ok` on every line.
-- The starter Playbook is open with `/?shell=next&seed=starter&page=playbooks`.
+- The starter Playbook is open with `/?seed=starter&page=playbooks`.
 
-`tests/e2e/playbook-library.spec.ts` drives the desktop and iPad sub-features under "Playbooks in the new shell". `tests/e2e/phone-playbooks.spec.ts` drives the phone under "phone playbooks in the new shell".
+`tests/e2e/playbook-library.spec.ts` drives the desktop and iPad sub-features. `tests/e2e/phone-playbooks.spec.ts` drives the phone.
 
 - **Page.** `page.getByRole("banner", { name: "Tab bar" }).getByRole("button", { name: "Playbooks", exact: true })` opens it. `page.getByRole("main", { name: "Playbooks" })` holds 8 `.pb-card` elements, and the tab bar shows no Zoom or Share.
 - **Search.** Fill `getByRole("searchbox", { name: "Search plays" })`. A string no Play matches shows `getByRole("status")` with "No Plays match".
@@ -37,5 +37,5 @@ Preconditions:
 
 - A card's "116 days ago" reads the clock, so a screenshot masks `.pb-card-when`.
 - The baselines need the dark theme and Liberation fonts, which the specs set before the picture.
-- A phone in the new shell has no control yet that opens Playbooks from the editor. Use `?page=playbooks`.
+- A phone's tab bar hides "Playbooks". Open it from the drawer's "Playbooks" row, or with `?page=playbooks`.
 - WebKit may lack system libraries on this machine. The baselines are taken on Chromium only.

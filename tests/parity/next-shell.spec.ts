@@ -1,17 +1,16 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * The new shell's baseline at the Paper chrome boards' desktop size,
- * 1440×960. It replaces the production shell's parity spec (#280, W-000009):
- * the boards are now the design, so a redraw is checked against its own
- * baseline, not against the original prototype.
+ * The editor's baseline at the Paper chrome boards' desktop size,
+ * 1440×960. The boards are the design (#280, W-000009), so a redraw is
+ * checked against its own baseline, not against the original prototype.
  *
  * The baseline is captured on Linux. CI allows for the small difference in
  * how Chromium draws text on GitHub's runners.
  */
 const CI_RASTERIZATION_DELTA = 0.02;
 
-test("the new shell's editor at 1440×960", async ({ page }) => {
+test("the editor at 1440×960", async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.clear();
     indexedDB.deleteDatabase("chalk-production-beta");
@@ -24,7 +23,7 @@ test("the new shell's editor at 1440×960", async ({ page }) => {
     }
   });
 
-  await page.goto("/?shell=next&seed=starter");
+  await page.goto("/?seed=starter");
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
   ).toBeVisible({ timeout: 30_000 });

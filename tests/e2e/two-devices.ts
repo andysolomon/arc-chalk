@@ -82,7 +82,7 @@ async function connect(context: BrowserContext, cloud: CloudReplica) {
 }
 
 async function openSynced(page: Page) {
-  await page.goto("/?shell=next&seed=starter&cloud=test");
+  await page.goto("/?seed=starter&cloud=test");
   await expect(
     page.getByRole("img", { name: `${PLAY} football play` }),
   ).toBeVisible({ timeout: 30_000 });
@@ -133,7 +133,7 @@ export async function conflictOnSecondDevice(
   await selectPlayers(second, ["z"]);
   await second.keyboard.press("Delete");
   // Z's route and its branch are gone, Z stays, and every other line is as
-  // it was. The new shell has no status bar to count them, so the field says it.
+  // it was. There is no status bar to count them, so the field says it.
   await expect(second.locator("[data-scene-player]")).toHaveCount(11);
   await expect
     .poll(lines)

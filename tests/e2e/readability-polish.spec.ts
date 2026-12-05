@@ -1,6 +1,6 @@
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 
-import { expect, shellUnderTest, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { zoomMenu } from "./next-chrome";
 
 /**
@@ -105,77 +105,15 @@ test("a formation card draws the set in the middle of a card cut to its shape", 
   await book.screenshot({ path: testInfo.outputPath("formation-cards.png") });
 });
 
-test("Share Link says it needs an account before it is pressed", async ({
+test("the field's note only calls labels small when they are, and never hidden", async ({
   page,
 }, testInfo) => {
-  test.skip(
-    shellUnderTest === "next",
-    "Today's Share & assets under More; shell-menus.spec.ts covers the new shell's Share panel saying sharing needs an account before anything is pressed",
-  );
-  await page.goto("/");
-  await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: "Share & assets" }).click();
-  const create = page.getByRole("button", { name: "Create Share Link" });
-  // The end-to-end build has no account configured.
-  await expect(create).toBeDisabled();
-  await expect(create).toHaveAccessibleDescription(
-    "Sharing needs an account. Images and Film References still stay on this device.",
-  );
-  await expect(
-    page.getByText("Sharing needs an account.", { exact: false }),
-  ).toBeVisible();
-
-  const block = page.locator(".share-assets-block", {
-    has: page.getByRole("heading", { name: "Share Link" }),
-  });
-  await block.screenshot({ path: testInfo.outputPath("share-link.png") });
-});
-
-const statusHint = (page: Page) => page.locator(".statusbar > span").first();
-
-test("the status bar only calls labels small when they are, and never hidden", async ({
-  page,
-}, testInfo) => {
-  if (shellUnderTest === "next") {
-    await labelNoteInNewShell(page, testInfo);
-    return;
-  }
   await page.goto("/");
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
   ).toBeVisible();
-  // At 100 % the route labels are drawn and readable; the bar says nothing
-  // about them.
-  await expect(statusHint(page)).not.toBeEmpty();
-  await expect(statusHint(page)).not.toContainText("labels");
-
-  // Stood well back, they are small, and it says so — truthfully.
-  const zoomOut = page.getByRole("button", { name: "Zoom out" });
-  for (let step = 0; step < 6; step += 1) {
-    if ((await statusHint(page).textContent())?.includes("labels")) break;
-    await zoomOut.click();
-  }
-  await expect(statusHint(page)).toContainText(
-    "labels are small — zoom in to read them",
-  );
-  await expect(statusHint(page)).not.toContainText("hidden");
-  await expect(page.locator("[data-scene-label]").first()).toBeVisible();
-
-  await page
-    .locator(".statusbar")
-    .screenshot({ path: testInfo.outputPath("status-bar.png") });
-});
-
-/**
- * The new shell has no status bar. Its note under the line chip says
- * nothing at fit, and calls the labels small once the field is zoomed
- * out far enough that they are, without ever calling them hidden.
- */
-async function labelNoteInNewShell(page: Page, testInfo: TestInfo) {
-  await page.goto("/");
-  await expect(
-    page.getByRole("img", { name: "Stick — Thunder football play" }),
-  ).toBeVisible();
+  // The note under the line chip says nothing at fit, and calls the labels
+  // small once the field is zoomed out far enough that they are.
   const note = page.locator(".next-field-note");
   await expect(note).toHaveCount(0);
 
@@ -190,4 +128,4 @@ async function labelNoteInNewShell(page: Page, testInfo: TestInfo) {
   await page
     .locator(".field-wrap")
     .screenshot({ path: testInfo.outputPath("status-bar.png") });
-}
+});

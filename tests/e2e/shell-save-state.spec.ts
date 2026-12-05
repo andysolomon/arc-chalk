@@ -166,7 +166,7 @@ test("a refused write says save failed, and a retry that lands says Saved", asyn
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "The iPad test below.");
-  await open(page, "/?shell=next&seed=starter");
+  await open(page, "/?seed=starter");
   await expect(saveState(page)).toHaveText("Saved");
 
   const written = await restampStoredPlay(page, PLAY, "another-writer");
@@ -190,7 +190,7 @@ test("Offline while the network is gone, Synced once edits reach the cloud, Sync
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "The iPad test below.");
   const cloud = await fakeCloud(page);
-  await open(page, "/?shell=next&seed=starter&cloud=test");
+  await open(page, "/?seed=starter&cloud=test");
   await expect(saveState(page)).toHaveText("Synced", { timeout: 15_000 });
   const playId = await openPlayId(page, PLAY);
 
@@ -223,7 +223,7 @@ test.describe("on an iPad upright", () => {
   test("Saved is a check named Saved, and save failed keeps its words", async ({
     page,
   }, testInfo) => {
-    await open(page, "/?shell=next&seed=starter");
+    await open(page, "/?seed=starter");
     const saved = tabBar(page).getByRole("status", { name: "Saved" });
     await expect(saved).toBeVisible();
     await expect(saved.locator("svg")).toBeVisible();
@@ -267,7 +267,7 @@ test("the offline notice, playback, a toast and the drawing capsule never overla
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "A desktop layout.");
-  await open(page, "/?shell=next&seed=starter");
+  await open(page, "/?seed=starter");
   await context.setOffline(true);
   await expect(saveState(page)).toHaveText("Offline");
 

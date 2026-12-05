@@ -53,8 +53,8 @@ export interface LifecycleSnapshot {
    */
   readonly offlineReady: boolean;
   /**
-   * What the Coach has already read. An acknowledged note condenses to a
-   * quiet indicator in the status bar instead of a band over the field.
+   * What the Coach has already read. An acknowledged note leaves the field;
+   * an acknowledged install offer stays in the app menu as "Install Chalk".
    */
   readonly acknowledged: ReadonlySet<Acknowledgement>;
   readonly fault?: ShellFault;
@@ -78,11 +78,11 @@ export interface AppLifecycle {
    * Local data is untouched — it lives in IndexedDB, never in a cache.
    */
   readonly repairShell: () => Promise<void>;
-  /** The offline-ready note has been read; it becomes a quiet indicator. */
+  /** The offline-ready note has been read; it is not shown again. */
   readonly dismissOfflineReady: () => void;
   /**
-   * The install offer has been read. The browser's prompt is kept, so a
-   * quiet Install in the status bar can still use it.
+   * The install offer has been read. The browser's prompt is kept, so
+   * "Install Chalk" in the app menu can still use it.
    */
   readonly dismissInstall: () => void;
 }
@@ -261,10 +261,11 @@ export function createAppLifecycle(options: LifecycleOptions): AppLifecycle {
       try {
         await prompt.prompt();
         const { outcome } = await prompt.userChoice;
-        if (outcome === "accepted") {
-          pendingPrompt = undefined;
-          publish({ install: "installed" });
-        }
+        // The browser shows a prompt once, so a dismissed one is spent too.
+        pendingPrompt = undefined;
+        publish({
+          install: outcome === "accepted" ? "installed" : "unavailable",
+        });
       } catch (error) {
         publish({
           error:
@@ -299,3 +300,10 @@ export function createAppLifecycle(options: LifecycleOptions): AppLifecycle {
     },
   };
 }
+
+/**
+ * The install offer, once read, while the browser still holds its prompt:
+ * the app menu keeps an "Install Chalk" row for it.
+ */
+export const installQuiet = (snapshot: LifecycleSnapshot): boolean =>
+  snapshot.install === "available" && snapshot.acknowledged.has("install");

@@ -43,7 +43,7 @@ async function putOnOffense(page: Page, name: string): Promise<void> {
   await browser.getByText(name, { exact: true }).click();
   await expect(browser).toBeHidden();
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
-  // The new shell picks every man in the set it puts on.
+  // Putting a set on picks every man in it.
   await putDownSet(page);
 }
 

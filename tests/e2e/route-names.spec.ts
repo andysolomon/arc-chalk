@@ -3,7 +3,7 @@ import { type Page } from "@playwright/test";
 import { expect, openSeededEditor, test } from "./fixtures";
 import {
   meshFromGunTripsRight as meshPlay,
-  openNextFold,
+  openFold,
   runHistory,
   toast,
 } from "./next-inspector";
@@ -72,9 +72,9 @@ test("keeps a name the Coach typed, and says so", async ({ page }) => {
   await meshFromGunTripsRight(page);
 
   await inspector(page).getByRole("button", { name: "H: DIG — Slot" }).click();
-  await openNextFold(inspector(page), "Alternate route");
+  await openFold(inspector(page), "Alternate route");
   await inspector(page).getByRole("button", { name: "Edit Route" }).click();
-  await openNextFold(inspector(page), "Coaching note");
+  await openFold(inspector(page), "Coaching note");
   const assignment = inspector(page).getByRole("textbox", {
     name: "Assignment",
   });
@@ -110,9 +110,9 @@ test("takes a deleted route's name off the roster and the count", async ({
 
   // H's route, named by hand.
   await roster.getByRole("button", { name: /^H: / }).click();
-  await openNextFold(roster, "Alternate route");
+  await openFold(roster, "Alternate route");
   await roster.getByRole("button", { name: "Edit Route" }).click();
-  await openNextFold(roster, "Coaching note");
+  await openFold(roster, "Coaching note");
   const assignment = roster.getByRole("textbox", { name: "Assignment" });
   await assignment.fill("BUBBLE");
   await assignment.blur();
@@ -124,7 +124,7 @@ test("takes a deleted route's name off the roster and the count", async ({
   await roster.getByRole("button", { name: "Back to H" }).click();
   await backToRoster(page);
   await roster.getByRole("button", { name: "H: BUBBLE — Back" }).click();
-  await openNextFold(roster, "Alternate route");
+  await openFold(roster, "Alternate route");
   await roster.getByRole("button", { name: "Delete Route" }).click();
   await expect(roster.getByText(/^No route yet/)).toBeVisible();
   await backToRoster(page);

@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openBlankEditor, shellUnderTest, test } from "./fixtures";
+import { expect, openBlankEditor, test } from "./fixtures";
 import { newPlayFromDrawer } from "./next-phone";
 
 /**
@@ -17,16 +17,8 @@ test.use({ viewport: { width: 390, height: 844 } });
 /** All eleven of Gun Doubles Right picked, and the Arrange menu open. */
 async function openArrange(page: Page) {
   await openBlankEditor(page);
-  // The new shell (#280) starts a Play from the "+" in its drawer.
-  if (shellUnderTest === "next") {
-    await newPlayFromDrawer(page);
-  } else {
-    await page.getByRole("button", { name: "New play", exact: true }).tap();
-    await page
-      .getByRole("group", { name: "New play" })
-      .getByRole("button", { name: /^New offensive play/ })
-      .tap();
-  }
+  // A Play starts from the "+" in the drawer.
+  await newPlayFromDrawer(page);
   const browser = page.getByRole("dialog", { name: "Formations" });
   await browser.getByText("Gun Doubles Right", { exact: true }).tap();
   await expect(browser).toBeHidden();

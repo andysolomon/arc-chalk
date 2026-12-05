@@ -2,8 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 /**
  * What the print formats specs share (W-000025): a clean dark device at a
- * fixed time, the new shell's Print & export, its Preview frame and the
- * board baselines.
+ * fixed time, Print & export, its Preview frame and the board baselines.
  */
 
 /** The baselines are drawn on Linux; CI's runners draw text a little differently. */
@@ -27,9 +26,9 @@ export async function cleanDevice(page: Page) {
   });
 }
 
-/** The new shell's Print & export, from the command palette. */
+/** Print & export, from the command palette. */
 export async function openPrintExport(page: Page) {
-  await page.goto("/?shell=next");
+  await page.goto("/");
   await expect(
     page.getByRole("img", { name: /football play$/ }).first(),
   ).toBeVisible({ timeout: 30_000 });

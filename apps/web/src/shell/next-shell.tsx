@@ -30,8 +30,9 @@ import "./inspector/inspector.css";
 
 type NextShellProps = Omit<
   ComponentProps<typeof ChalkApp>,
-  | "tabBar"
   | "present"
+  | "printExport"
+  | "settingsDialog"
   | "conflictInbox"
   | "nextChrome"
   | "nextPlaybooks"
@@ -40,7 +41,7 @@ type NextShellProps = Omit<
 >;
 
 /**
- * `?page=playbooks` opens the new shell on Playbooks (W-000019), and
+ * `?page=playbooks` opens Chalk on Playbooks (W-000019), and
  * `?page=game-plans` on Game Plans (W-000020).
  */
 function initialView(): "Playbooks" | "Game Plans" | undefined {
@@ -62,8 +63,8 @@ const INSPECTOR_PANELS = {
 } as const;
 
 /**
- * The redesign's shell (#280). Today's sidebar, field and inspector render
- * inside it under the new tab bar until each one is redrawn.
+ * Chalk's shell (#280): the tab bar, sidebar, rail, panels, pages and the
+ * phone's bar and sheet, drawn around the editor's field.
  */
 export default function NextShell(props: NextShellProps) {
   return (
@@ -107,8 +108,7 @@ function NextShellBody(props: NextShellProps) {
           <PrintExport key={openingKey(screen.initial)} {...screen} />
         )}
         present={NextPresent}
-        // Today's ways in, the status bar and Settings' Account page, open
-        // the new inbox too.
+        // Settings' Account page opens the inbox too.
         conflictInbox={
           sync
             ? (close) => <ConflictInbox onClose={close} sync={sync} />
@@ -161,7 +161,7 @@ function NextShellBody(props: NextShellProps) {
 }
 
 /**
- * Today's editor, with every `applyEdit` it makes run as the `applyEdit`
+ * The editor, with every `applyEdit` it makes run as the `applyEdit`
  * atom. The store's queue still orders and saves each edit; the atom gives
  * the edit a typed error that the tab bar reads, and the caller still gets
  * its own edit's outcome.

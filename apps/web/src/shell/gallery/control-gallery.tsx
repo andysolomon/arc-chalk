@@ -1,6 +1,6 @@
 /**
  * The control gallery (#280, W-000010), behind the new shell's flag as
- * `?shell=next&gallery=controls`. It draws board 01 of the Paper kit in
+ * `?gallery=controls`. It draws board 01 of the Paper kit in
  * both themes with the new shell's own controls: the palettes, the type
  * scale, the radii, and each control at 28 px and 44 px. Under it, the tab
  * bar, the tool rail and a panel take the device's density.

@@ -1,14 +1,4 @@
-import type { Page, TestInfo } from "@playwright/test";
-
-import {
-  chooseWorkspaceView,
-  closePlayName,
-  expect,
-  headerCommand,
-  playNameField,
-  shellUnderTest,
-  test,
-} from "./fixtures";
+import { expect, test } from "./fixtures";
 import { renamePlay } from "./next-inspector";
 import { openPhoneDrawer, phoneBar, phonePlaybooks } from "./next-phone";
 
@@ -20,86 +10,20 @@ const VIEWPORTS = [
 ];
 
 test.use({ hasTouch: true, isMobile: true });
+
+/**
+ * The phone bar (W-000018) at four sizes: one row a finger tall, every
+ * control on the glass and on the row's middle. A tap on the Play's name
+ * renames it in place, and Undo and Redo on the row take the rename back
+ * and forth. The drawer's Play type row opens the Play's classification.
+ * Off the editor the narrow tab bar takes its place, and a press on the
+ * Play's card goes back.
+ */
 test("keeps one row through portrait, destinations and rotation", async ({
   page,
 }, info) => {
   // Four sizes, each renaming through the drawer.
   test.setTimeout(90_000);
-  if (shellUnderTest === "next") {
-    await oneRowInNewShell(page, info);
-    return;
-  }
-  for (const viewport of VIEWPORTS) {
-    await page.setViewportSize(viewport);
-    await page.goto("/");
-    const header = page.getByRole("banner");
-    // The row names no play; the drawer does.
-    await expect(
-      header.getByRole("button", { name: "New play", exact: true }),
-    ).toBeVisible();
-    await expect(
-      header.getByRole("textbox", { name: "Play name" }),
-    ).toHaveCount(0);
-    const name = await playNameField(page);
-    const originalName = await name.inputValue();
-    await closePlayName(page);
-    const renamed = `A long play name stays on the row at ${viewport.width}`;
-    const check = async () => {
-      const rect = (await header.boundingBox())!;
-      expect(rect.height).toBeLessThanOrEqual(56);
-      const controls = await header
-        .locator("button:visible, input:visible, select:visible")
-        .evaluateAll((nodes) =>
-          nodes.map((node) => {
-            const { x, y, width, height } = node.getBoundingClientRect();
-            return { x, y, width, height };
-          }),
-        );
-      for (const control of controls) {
-        expect(control.x).toBeGreaterThanOrEqual(0);
-        expect(control.x + control.width).toBeLessThanOrEqual(viewport.width);
-        expect(control.height).toBeGreaterThanOrEqual(44);
-        expect(
-          Math.abs(control.y + control.height / 2 - rect.y - rect.height / 2),
-        ).toBeLessThanOrEqual(1);
-      }
-    };
-    await check();
-    await (await playNameField(page)).fill(renamed);
-    await (await playNameField(page)).press("Enter");
-    await closePlayName(page);
-    await check();
-    await expect(await headerCommand(page, "Undo")).toBeEnabled();
-    await (await headerCommand(page, "Undo")).click();
-    await expect(await playNameField(page)).toHaveValue(originalName);
-    await closePlayName(page);
-    await (await headerCommand(page, "Redo")).click();
-    await expect(await playNameField(page)).toHaveValue(renamed);
-    await closePlayName(page);
-    await (await headerCommand(page, "Play type")).click();
-    await expect(
-      page.getByRole("group", { name: "Play classification" }),
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
-    for (const view of ["Playbooks", "Editor"] as const) {
-      await chooseWorkspaceView(page, view);
-      await check();
-    }
-    await page.screenshot({
-      path: info.outputPath(`header-${viewport.width}.png`),
-    });
-  }
-});
-
-/**
- * The new shell's phone bar (#280, W-000018) at the same four sizes: one
- * row a finger tall, every control on the glass and on the row's middle.
- * A tap on the Play's name renames it in place, and Undo and Redo on the
- * row take the rename back and forth. The drawer's Play type row opens
- * the Play's classification. Off the editor the narrow tab bar takes its
- * place, and a press on the Play's card goes back.
- */
-async function oneRowInNewShell(page: Page, info: TestInfo) {
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await page.goto("/");
@@ -180,4 +104,4 @@ async function oneRowInNewShell(page: Page, info: TestInfo) {
       path: info.outputPath(`header-${viewport.width}.png`),
     });
   }
-}
+});

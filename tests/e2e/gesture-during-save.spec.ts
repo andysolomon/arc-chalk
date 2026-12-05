@@ -4,7 +4,6 @@ import {
   expect,
   openSeededEditor,
   savedOnDevice,
-  shellUnderTest,
   test,
   undoCommand,
 } from "./fixtures";
@@ -37,25 +36,21 @@ async function pickXRoute(page: Page) {
     .getByRole("list", { name: "Everything on the field" })
     .getByRole("button", { name: "X route" })
     .press("Enter");
-  return page.getByRole("complementary", {
-    name: shellUnderTest === "next" ? "Play inspector" : "Inspector",
-  });
+  return page.getByRole("complementary", { name: "Play inspector" });
 }
 
 /**
- * The route's coaching note. The new shell keeps it in a fold of the
- * route panel, which this opens when it is closed.
+ * The route's coaching note, in a fold of the route panel, which this
+ * opens when it is closed.
  */
 async function coachingNote(inspector: Locator) {
-  if (shellUnderTest === "next") {
-    const fold = inspector.getByRole("button", {
-      name: "Coaching note",
-      exact: true,
-    });
-    await expect(fold).toBeVisible();
-    if ((await fold.getAttribute("aria-expanded")) !== "true") {
-      await fold.click();
-    }
+  const fold = inspector.getByRole("button", {
+    name: "Coaching note",
+    exact: true,
+  });
+  await expect(fold).toBeVisible();
+  if ((await fold.getAttribute("aria-expanded")) !== "true") {
+    await fold.click();
   }
   return inspector.getByRole("textbox", { name: "Coaching note" });
 }

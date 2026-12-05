@@ -1,12 +1,6 @@
 import type { Page, ViewportSize } from "@playwright/test";
 
-import {
-  expect,
-  openSeededEditor,
-  openSettings,
-  shellUnderTest,
-  test,
-} from "./fixtures";
+import { expect, openSeededEditor, openSettings, test } from "./fixtures";
 import { openSettingsDialog } from "./next-chrome";
 
 /**
@@ -26,37 +20,21 @@ test("Settings groups its tabs and picks Page and Type from labeled choices", as
 
   const settings = await openSettingsDialog(page);
   const tabs = settings.getByRole("tab");
-  if (shellUnderTest === "old") {
-    await expect(tabs).toHaveText([
-      "Field",
-      "Print & export",
-      "History",
-      "Playbook",
-      "Appearance",
-      "Account",
-      "About",
-    ]);
-    await expect(
-      settings.getByText("This play", { exact: true }),
-    ).toBeVisible();
-    await expect(settings.getByText("General", { exact: true })).toBeVisible();
-  } else {
-    // The new shell lists its pages in board 09's order, each tab named by
-    // its page. That order sets Playbook and History between the Play's own
-    // pages, so the board heads no "This play" and "General" groups.
-    const names = await tabs.evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute("aria-label")),
-    );
-    expect(names).toEqual([
-      "Field",
-      "Playbook",
-      "History",
-      "Print & export",
-      "Appearance",
-      "Account",
-      "About",
-    ]);
-  }
+  // Settings lists its pages in board 09's order, each tab named by
+  // its page. That order sets Playbook and History between the Play's own
+  // pages, so the board heads no "This play" and "General" groups.
+  const names = await tabs.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("aria-label")),
+  );
+  expect(names).toEqual([
+    "Field",
+    "Playbook",
+    "History",
+    "Print & export",
+    "Appearance",
+    "Account",
+    "About",
+  ]);
 
   // The head names the tab and says what it changes, not what it is set to.
   await expect(settings.getByRole("heading", { level: 2 })).toHaveText("Field");
@@ -116,16 +94,15 @@ test("Settings groups its tabs and picks Page and Type from labeled choices", as
 });
 
 /*
- * W-000023 (#297): the new shell's Settings, behind `?shell=next`. It is a
- * dialog over the editor at 1440 × 960 (board 09) and a full page at
- * 390 × 844 (board 23). Theme and field ground are set under Appearance,
+ * W-000023 (#297): Settings is a dialog over the editor at 1440 × 960
+ * (board 09) and a full page at 390 × 844 (board 23). Theme and field ground are set under Appearance,
  * and both reach the field. Each test ends on a baseline of its board.
  */
 
 /** The baselines are drawn on Linux; CI's runners draw text a little differently. */
 const CI_RASTERIZATION_DELTA = 0.02;
 
-/** The new shell's dark field: the kit's field colour (board 02). */
+/** The dark field: the kit's field colour (board 02). */
 const DARK_FIELD = "rgb(20, 20, 21)";
 
 const fieldFill = (page: Page) =>
@@ -137,7 +114,7 @@ const fieldFill = (page: Page) =>
 const rootData = (page: Page, key: "theme" | "field") =>
   page.evaluate((name) => document.documentElement.dataset[name], key);
 
-async function openNextShell(page: Page, viewport: ViewportSize) {
+async function openDarkEditor(page: Page, viewport: ViewportSize) {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.setViewportSize(viewport);
   await page.addInitScript(() => {
@@ -145,7 +122,7 @@ async function openNextShell(page: Page, viewport: ViewportSize) {
     window.localStorage.clear();
     indexedDB.deleteDatabase("chalk-production-beta");
   });
-  await page.goto("/?shell=next&seed=starter");
+  await page.goto("/?seed=starter");
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
   ).toBeVisible({ timeout: 30_000 });
@@ -159,14 +136,14 @@ async function pinFonts(page: Page) {
   await page.evaluate(async () => document.fonts.ready);
 }
 
-test("the new shell's Settings sets the theme and the field ground under Appearance, and matches board 09", async ({
+test("Settings sets the theme and the field ground under Appearance, and matches board 09", async ({
   page,
 }, testInfo) => {
   test.skip(
     testInfo.project.name !== "chromium",
     "The board 09 baseline is drawn in Chromium.",
   );
-  await openNextShell(page, { width: 1440, height: 960 });
+  await openDarkEditor(page, { width: 1440, height: 960 });
   expect(await fieldFill(page)).toBe(DARK_FIELD);
 
   const settings = await openSettings(page);
@@ -226,16 +203,17 @@ test("the new shell's Settings sets the theme and the field ground under Appeara
   });
 });
 
-test("the new shell's Settings is a full page at 390 px, and matches board 23", async ({
+test("Settings is a full page at 390 px, and matches board 23", async ({
   page,
 }, testInfo) => {
   test.skip(
     testInfo.project.name !== "chromium",
     "The board 23 baseline is drawn in Chromium.",
   );
-  await openNextShell(page, { width: 390, height: 844 });
+  await openDarkEditor(page, { width: 390, height: 844 });
 
-  // The new tab bar has no menu yet, so Settings opens from the palette.
+  // On a phone the tab bar's Menu opens the drawer, so Settings opens
+  // from the palette.
   await page.keyboard.press("Control+k");
   await page.keyboard.type("Settings");
   await page.keyboard.press("Enter");

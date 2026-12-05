@@ -53,7 +53,7 @@ async function openEditor(
     indexedDB.deleteDatabase("chalk-production-beta");
     if (dark) window.localStorage.setItem("chalk.theme", "dark");
   }, theme === "dark");
-  await page.goto("/?shell=next&seed=starter");
+  await page.goto("/?seed=starter");
   await expect(
     page.getByRole("img", { name: `${PLAY} football play` }),
   ).toBeVisible({ timeout: 30_000 });

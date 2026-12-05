@@ -1,6 +1,6 @@
-# The iPad editor in the new shell
+# The iPad editor
 
-With the new shell on (`?shell=next`) and an iPad, the editor draws the Paper kit's boards 10, 14, 15 and 68. Upright, under 1024 px, a man's panel slides over the field's right side and the field keeps its width. The sidebar is a drawer, and the rail's first tile opens it. Sideways, at 1194 px, the sidebar, the rail and the panel stand side by side. Every target under a finger is 44 px.
+On an iPad the editor draws the Paper kit's boards 10, 14, 15 and 68. Upright, under 1024 px, a man's panel slides over the field's right side and the field keeps its width. The sidebar is a drawer, and the rail's first tile opens it. Sideways, at 1194 px, the sidebar, the rail and the panel stand side by side. Every target under a finger is 44 px.
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ With the new shell on (`?shell=next`) and an iPad, the editor draws the Paper ki
 
 ## How to get to it (user POV)
 
-- Open Chalk with `?shell=next` on an iPad, held upright or sideways.
+- Open Chalk on an iPad, held upright or sideways.
 - Tap a man on the field to open his panel. Tap the grass to close it.
 - Upright, tap the rail's first tile to open the sidebar. Tap its × or the dimmed field to close it.
 - From the app menu, "Sidebar on / off" also opens and closes the drawer.
@@ -22,7 +22,7 @@ With the new shell on (`?shell=next`) and an iPad, the editor draws the Paper ki
 Preconditions:
 
 - `$V doctor` reads `ok` on every line.
-- The starter Playbook is open with `/?shell=next&seed=starter` in the dark theme.
+- The starter Playbook is open with `/?seed=starter` in the dark theme.
 - `webkit-ipad` runs sideways at 1194×834. The upright tests set 834×1194.
 
 `tests/e2e/shell-ipad.spec.ts` drives every sub-feature on `webkit-ipad`. Run it with `$V drive tests/e2e/shell-ipad.spec.ts --project webkit-ipad`.
@@ -37,5 +37,5 @@ Preconditions:
 ## Gotchas
 
 - WebKit may lack system libraries on this machine. The `mcr.microsoft.com/playwright` image of the repo's Playwright version runs `webkit-ipad`; the baselines were taken there.
-- A pick in the panel, such as a quick route, puts the panel away, as today's drawer does. A drag across a well or the slider keeps it open.
+- A pick in the panel, such as a quick route, puts the panel away. A drag across a well or the slider keeps it open.
 - The scrim and the drawer's close mark are both named "Close the sidebar". Scope a locator to the Sidebar navigation for the close mark.

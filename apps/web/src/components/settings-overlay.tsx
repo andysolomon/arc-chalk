@@ -1,7 +1,8 @@
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import { PRODUCT_NAME } from "@chalk/domain";
 import type { EditorVersionSummary } from "@chalk/editor";
+import type { IdentityPort, SyncOrchestrator, SyncSnapshot } from "@chalk/sync";
 import {
   pageKindCatalog,
   typePresetCatalog,
@@ -14,14 +15,8 @@ import {
   type FieldPreference,
   type ThemePreference,
 } from "../app/theme";
-import type { AccountPanel } from "./account-panel";
 import { agoStamp } from "./ago-stamp";
-import {
-  PageKindThumb,
-  SettingsIcon,
-  ThemeThumb,
-  type SettingsGlyph,
-} from "./settings-icons";
+import { PageKindThumb, SettingsIcon, ThemeThumb } from "./settings-icons";
 
 const themeChoices: readonly {
   readonly id: ThemePreference;
@@ -56,75 +51,6 @@ export type SettingsTab =
   | "appearance"
   | "account"
   | "about";
-
-interface TabSpec {
-  readonly id: SettingsTab;
-  readonly name: string;
-  readonly icon: SettingsGlyph;
-  /** What the tab changes, under its name at the head of the page. */
-  readonly description: string;
-}
-
-const tabGroups: readonly {
-  readonly name: string;
-  readonly tabs: readonly TabSpec[];
-}[] = [
-  {
-    name: "This play",
-    tabs: [
-      {
-        id: "field",
-        name: "Field",
-        icon: "field",
-        description: "The hash marks this play is drawn on.",
-      },
-      {
-        id: "print",
-        name: "Print & export",
-        icon: "print",
-        description:
-          "What's drawn under this play and how big its words are, on screen and on paper.",
-      },
-      {
-        id: "history",
-        name: "History",
-        icon: "history",
-        description: "Named snapshots of this play you can go back to.",
-      },
-    ],
-  },
-  {
-    name: "General",
-    tabs: [
-      {
-        id: "playbook",
-        name: "Playbook",
-        icon: "playbook",
-        description: "Defaults every play in this playbook shares.",
-      },
-      {
-        id: "appearance",
-        name: "Appearance",
-        icon: "appearance",
-        description: "How Chalk looks on this device.",
-      },
-      {
-        id: "account",
-        name: "Account",
-        icon: "account",
-        description: "Sign-in, sync and backups for your playbooks.",
-      },
-      {
-        id: "about",
-        name: "About",
-        icon: "about",
-        description: `What ${PRODUCT_NAME} is, and which version this is.`,
-      },
-    ],
-  },
-];
-
-const allTabs = tabGroups.flatMap(({ tabs }) => tabs);
 
 /**
  * One titled block of settings: a name, a line on what it does, then its
@@ -180,100 +106,27 @@ export interface SettingsOverlayProps {
   versions: readonly EditorVersionSummary[];
 }
 
+/** The Account page's identity, sync and sign-out. */
+export interface SettingsCloud {
+  readonly identity: IdentityPort;
+  readonly sync: SyncOrchestrator | undefined;
+  readonly snapshot: SyncSnapshot;
+  readonly onOpenConflicts: () => void;
+  readonly onKeepLocalData: () => Promise<void>;
+  readonly onRemoveLocalData: () => Promise<void>;
+}
+
 /**
- * What the new shell's Settings (#280) is handed: today's settings, with
- * the Account panel's identity, sync and sign-out in place of the panel.
+ * What the Settings dialog (#280) is handed: the settings, with the Account
+ * page's identity, sync and sign-out.
  */
 export interface SettingsDialogProps extends Omit<
   SettingsOverlayProps,
   "account"
 > {
-  readonly cloud: Omit<ComponentProps<typeof AccountPanel>, "expanded">;
-  /** Today's backup and restore, behind "Back up Playbooks…". */
+  readonly cloud: SettingsCloud;
+  /** Backup and restore, behind "Back up Playbooks…". */
   readonly backup: ReactNode;
-}
-
-export function SettingsOverlay(props: SettingsOverlayProps) {
-  const { onClose, onTab, tab } = props;
-  const current = allTabs.find(({ id }) => id === tab) ?? allTabs[0]!;
-
-  return (
-    <div
-      className="overlay settings-overlay"
-      onClick={onClose}
-      role="presentation"
-    >
-      <div
-        aria-label="Settings"
-        className="settings-panel"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-      >
-        <div className="settings-side">
-          <div className="settings-title">Settings</div>
-          <div
-            aria-label="Settings tabs"
-            className="settings-tabs"
-            role="tablist"
-          >
-            {tabGroups.map((group) => (
-              <div className="settings-tab-group" key={group.name}>
-                <div aria-hidden="true" className="settings-group-label">
-                  {group.name}
-                </div>
-                {group.tabs.map((entry) => (
-                  <button
-                    aria-controls="settings-tab-body"
-                    aria-label={entry.name}
-                    aria-selected={entry.id === current.id}
-                    className={`settings-tab${entry.id === current.id ? " active" : ""}`}
-                    key={entry.id}
-                    onClick={() => onTab(entry.id)}
-                    role="tab"
-                    type="button"
-                  >
-                    <span className="settings-tab-icon">
-                      <SettingsIcon glyph={entry.icon} />
-                    </span>
-                    <span className="settings-tab-name">{entry.name}</span>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="settings-main">
-          <div className="settings-head">
-            <span aria-hidden="true" className="settings-head-icon">
-              <SettingsIcon glyph={current.icon} />
-            </span>
-            <div className="settings-head-text">
-              <h2 className="settings-heading">{current.name}</h2>
-              <p className="settings-summary">{current.description}</p>
-            </div>
-            <button
-              aria-label="Close"
-              autoFocus
-              className="settings-close"
-              onClick={onClose}
-              title="Close (Esc)"
-              type="button"
-            >
-              <SettingsIcon glyph="close" />
-            </button>
-          </div>
-          <div
-            aria-label={current.name}
-            className="settings-body"
-            id="settings-tab-body"
-            role="tabpanel"
-          >
-            <SettingsTabBody {...props} tab={current.id} />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 /** What one tab of Settings holds, below its head. */

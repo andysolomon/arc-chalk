@@ -312,34 +312,3 @@ export interface FieldLayerToggle {
   readonly name: string;
   readonly on: boolean;
 }
-
-/** The layer switches themselves — in the bar's popover, or laid into a sheet. */
-export function LayerToggles({
-  layers,
-  onToggle,
-}: {
-  layers: readonly FieldLayerToggle[];
-  onToggle: (id: string) => void;
-}) {
-  return (
-    <div className="layer-toggles">
-      {layers.map((layer) => (
-        <button
-          aria-pressed={layer.on}
-          className={layer.on ? "active" : undefined}
-          key={layer.id}
-          onClick={() => onToggle(layer.id)}
-          title={
-            layer.on
-              ? `Hide ${layer.name.toLowerCase()} everywhere, exports included`
-              : `Show ${layer.name.toLowerCase()} again`
-          }
-          type="button"
-        >
-          <span className="layer-dot" />
-          {layer.name}
-        </button>
-      ))}
-    </div>
-  );
-}

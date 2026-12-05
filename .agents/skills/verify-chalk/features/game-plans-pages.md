@@ -1,6 +1,6 @@
-# Game Plans pages in the new shell
+# Game Plans pages
 
-With the new shell on (`?shell=next`), Game Plans on a desk lets a Coach build the whole plan. "+ Add calls" says which Plays the plan already calls. Each Call has a grip and a "More" menu that move it, and each Section has a "More" menu that renames, moves, sorts or removes it. "+ New Section" adds one at the end. Removing a Section keeps its Calls in the plan, under "Unsectioned". At 1280 px and wider the Game Day reader adds "Up next" beside the field. The Paper kit's boards 63 to 67 draw these screens.
+Game Plans on a desk lets a Coach build the whole plan. "+ Add calls" says which Plays the plan already calls. Each Call has a grip and a "More" menu that move it, and each Section has a "More" menu that renames, moves, sorts or removes it. "+ New Section" adds one at the end. Removing a Section keeps its Calls in the plan, under "Unsectioned". At 1280 px and wider the Game Day reader adds "Up next" beside the field. The Paper kit's boards 63 to 67 draw these screens.
 
 ## Sub-features
 
@@ -13,7 +13,7 @@ With the new shell on (`?shell=next`), Game Plans on a desk lets a Coach build t
 
 ## How to get to it (user POV)
 
-- Open Game Plans as `next-game-plans.md` says. The menus, the grip and "+ New Section" show at 1024 px and wider. Under 1024 px a Call opens its Play.
+- Open Game Plans as [Game Plans](./game-plans.md) says. The menus, the grip and "+ New Section" show at 1024 px and wider. Under 1024 px a Call opens its Play.
 - The grip shows in the gutter left of a Call while the pointer is over it or a field in it has the focus.
 - "Up next" shows in the reader at 1280 px and wider.
 
@@ -22,9 +22,9 @@ With the new shell on (`?shell=next`), Game Plans on a desk lets a Coach build t
 Preconditions:
 
 - `$V doctor` reads `ok` on every line.
-- The starter Playbook is open with `/?shell=next&seed=starter`. `seedGamePlans` in `tests/e2e/next-game-plans.ts` writes "Week 4 vs Central" before Game Plans opens.
+- The starter Playbook is open with `/?seed=starter`. `seedGamePlans` in `tests/e2e/next-game-plans.ts` writes "Week 4 vs Central" before Game Plans opens.
 
-`tests/e2e/game-plans.spec.ts` drives every sub-feature under "Game Plans in the new shell, boards 63 to 67" on Chromium at 1440×960.
+`tests/e2e/game-plans.spec.ts` drives every sub-feature in the tests for boards 63 to 67 on Chromium at 1440×960.
 
 - **Add calls.** `getByRole("dialog", { name: "Add calls" })`. Each option is named by its Play, and its description reads "Offense · In the plan as 102" for a Play the plan calls. The footer's `[data-preview]` reads "1 new call · 1 already in the plan, placed in 3rd & Medium (4–7)".
 - **A Call's menu.** `getByRole("button", { name: "More for Outside Zone — Pull" }).first()` opens `getByRole("menu", { name: "More for Outside Zone — Pull" })`.

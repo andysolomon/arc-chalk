@@ -2,9 +2,9 @@ import { expect, test } from "./fixtures";
 import { expectRows, MENUS, openKitSpike } from "./kit-spike";
 
 /**
- * The headless kit spike (#282) at TOUCH on a phone, behind
- * `?shell=next&spike=kit`. React Aria Components opens board 25's four
- * menus and board 09's Settings with a tap. Every trigger and every menu
+ * The headless kit spike (#282) at TOUCH on a phone, behind `?spike=kit`.
+ * React Aria Components opens board 25's four menus and board 09's Settings
+ * with a tap. Every trigger and every menu
  * row is at least 44 px tall, a tapped row closes its menu, and Settings
  * fills the screen under 668 px. Ends on kit-menus-react-aria-touch.png
  * with the App menu open. The keyboard checks are in

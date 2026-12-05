@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, openGamePlans, shellUnderTest, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { prepareForGame } from "./next-game-plans";
 import { toGamePlans } from "./next-library";
 
@@ -29,10 +29,7 @@ test("prints a prepared plan's wristband that reads on a wrist", async ({
   });
   await page.goto("/");
 
-  const band =
-    shellUnderTest === "next"
-      ? await wristbandInNewShell(page)
-      : await wristbandInTodaysShell(page);
+  const band = await wristbandOfWeek6(page);
   await band.waitForLoadState();
   await band.setViewportSize({ width: 816, height: 1056 });
   const cells = band.locator(".wc");
@@ -93,44 +90,11 @@ test("prints a prepared plan's wristband that reads on a wrist", async ({
   });
 });
 
-/** Week 6 made, called and prepared in today's Game plans, then its band. */
-async function wristbandInTodaysShell(page: Page): Promise<Page> {
-  const workspace = await openGamePlans(page);
-  await workspace.getByRole("button", { name: "New plan" }).click();
-  await workspace.getByLabel("Plan name").fill("Week 6");
-  await workspace.getByRole("button", { name: "Create plan" }).click();
-  await workspace
-    .getByRole("group", { name: "Unit" })
-    .getByRole("button", { name: "All" })
-    .click();
-  for (const name of [
-    /^Stick — Thunder$/,
-    /^Four Verticals/,
-    /^Cover 3 — Fire Zone/,
-  ]) {
-    await workspace.getByRole("checkbox", { name }).check();
-  }
-  await workspace.getByRole("button", { name: /^Add 3 to plan/ }).click();
-  const codes = workspace.getByLabel(/^Call number for/);
-  for (const [index, code] of ["10", "12", "40"].entries()) {
-    await codes.nth(index).fill(code);
-    await codes.nth(index).press("Enter");
-  }
-  await workspace.getByRole("button", { name: "Prepare for game" }).click();
-  await expect(workspace.getByText(/^Prepared/)).toBeVisible();
-
-  const [band] = await Promise.all([
-    page.waitForEvent("popup"),
-    workspace.getByRole("button", { name: "Wristband", exact: true }).click(),
-  ]);
-  return band;
-}
-
 /**
- * The same plan on the new shell's Game Plans page, and its band from the
- * packet's "QB wristband".
+ * Week 6 made, called and prepared on the Game Plans page, then its band
+ * from the packet's "QB wristband".
  */
-async function wristbandInNewShell(page: Page): Promise<Page> {
+async function wristbandOfWeek6(page: Page): Promise<Page> {
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
   ).toBeVisible({ timeout: 30_000 });

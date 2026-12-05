@@ -1,17 +1,10 @@
 import { type Locator, type Page } from "@playwright/test";
-import {
-  expect,
-  openSeededEditor,
-  shellUnderTest,
-  startNewPlay,
-  test,
-} from "./fixtures";
+import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
 import {
   assignmentGrid,
   hisAssignments,
   linePanel,
   manPanel,
-  manPanelShot,
   openFold,
   otherAssignmentsToggle,
 } from "./next-inspector";
@@ -61,30 +54,24 @@ async function leftmost(page: Page, label: string): Promise<Locator> {
 const quickAssignments = (page: Page) =>
   assignmentGrid(page, "Quick assignments");
 
-const otherAssignments = (page: Page) =>
-  page.locator('[data-disclosure="player-other-assignments"]');
-
 /**
- * Checks the folded Other assignments row names what is under it: today's
- * shell in its summary, the new shell beside the "+" row's title.
+ * Checks the folded Other assignments row names what is under it, beside
+ * the "+" row's title.
  */
 async function expectFoldSummary(
   page: Page,
   summary: string,
   role?: string,
 ): Promise<void> {
-  const said =
-    shellUnderTest === "old"
-      ? otherAssignments(page).locator(".disclosure-summary")
-      : manPanel(page)
-          .locator(".kit-add-row")
-          .filter({
-            has: page.getByRole("button", {
-              name: "Other assignments",
-              exact: true,
-            }),
-          })
-          .locator(".kit-add-row-summary");
+  const said = manPanel(page)
+    .locator(".kit-add-row")
+    .filter({
+      has: page.getByRole("button", {
+        name: "Other assignments",
+        exact: true,
+      }),
+    })
+    .locator(".kit-add-row-summary");
   await expect(said, role).toHaveText(summary);
 }
 
@@ -206,7 +193,7 @@ test("offers each defender his own position's calls and folds the rest away", as
       0,
     );
     await expectFoldSummary(page, other.slice(0, 4).join(" · "), role);
-    await manPanelShot(page).screenshot({
+    await manPanel(page).screenshot({
       path: testInfo.outputPath(`${label}-assignments.png`),
     });
   }
@@ -240,22 +227,19 @@ test("keeps every other call his to be given, under Other assignments", async ({
   });
   await sent.click();
   await expect(sent).toHaveAttribute("aria-pressed", "true");
-  // His line's row names the call drawn. The new shell names its kind,
-  // Blitz, before it.
+  // His line's row names the call drawn, and its kind, Blitz, before it.
   const row = await hisAssignments(page);
   await expect(row).toContainText("D gap");
-  if (shellUnderTest === "next") await expect(row).toContainText("Blitz");
+  await expect(row).toContainText("Blitz");
 
   // Folded again, the heading says the call he is running from it.
   await otherAssignmentsToggle(page).click();
   await expectFoldSummary(page, "D gap");
-  await manPanelShot(page).screenshot({
+  await manPanel(page).screenshot({
     path: testInfo.outputPath("corner-sent-d-gap.png"),
   });
-  if (shellUnderTest === "old") return;
 
-  // The new shell's line panel redraws his line as another of his calls,
-  // as today's line row does from its Quick call list.
+  // His line panel redraws his line as another of his calls.
   await (
     await hisAssignments(page)
   )

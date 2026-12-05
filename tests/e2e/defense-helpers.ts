@@ -1,42 +1,13 @@
 import type { PlayDocument } from "@chalk/domain";
 import type { Locator, Page } from "@playwright/test";
-import {
-  closePlayName,
-  expect,
-  playNameField,
-  shellUnderTest,
-} from "./fixtures";
+import { closePlayName, expect, playNameField } from "./fixtures";
 /**
  * The button for one of the picked defender's calls: among his Quick
  * assignments when his position plays it, and otherwise under Other
- * assignments, which is unfolded to reach it. The new shell names each
- * grid as a group in his panel, and folds Other assignments under a "+"
- * row.
+ * assignments, whose "+" row is opened to reach it. Each grid is a group
+ * in his panel.
  */
 export async function assignmentButton(
-  page: Page,
-  name: string,
-): Promise<Locator> {
-  if (shellUnderTest === "next") return nextAssignmentButton(page, name);
-  const heading = page.locator(".section-heading", {
-    hasText: "Quick assignments",
-  });
-  await expect(heading).toBeVisible();
-  const own = heading
-    .locator("xpath=following-sibling::div[1]")
-    .getByRole("button", { name, exact: true });
-  if ((await own.count()) > 0) return own;
-  const fold = page.locator('[data-disclosure="player-other-assignments"]');
-  const toggle = fold.getByRole("button", { name: "Other assignments" });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
-    await toggle.click();
-  }
-  return fold
-    .locator(".button-grid")
-    .getByRole("button", { name, exact: true });
-}
-
-async function nextAssignmentButton(
   page: Page,
   name: string,
 ): Promise<Locator> {

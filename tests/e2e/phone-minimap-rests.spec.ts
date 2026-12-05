@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { expect, openSeededEditor, test } from "./fixtures";
 import { zoomField } from "./next-phone";
 
 /**
@@ -8,22 +8,12 @@ import { zoomField } from "./next-phone";
  * right, where the men it maps are drawn; left up it hides the field it is
  * there to find. So it comes up while the view moves, fades once the view
  * has been still a moment, and stays up for as long as a finger holds it.
- * The zoomed field with the map rested away is the run's artifact. The new
- * shell (#280) has no zoom buttons on a phone, so the test zooms it with
- * the field's zoom shortcut.
+ * A phone has no zoom buttons, so the test zooms with the field's zoom
+ * shortcut. The zoomed field with the map rested away is the run's artifact.
  */
 
 const map = (page: Page) => page.locator(".minimap");
 const field = (page: Page) => page.locator("svg.field-diagram").first();
-
-/** Zooms in or out: today's buttons, or the new shell's zoom shortcut. */
-async function zoom(page: Page, way: "in" | "out"): Promise<void> {
-  if (shellUnderTest === "old") {
-    await page.getByRole("button", { name: `Zoom ${way}` }).tap();
-  } else {
-    await zoomField(page, way);
-  }
-}
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -42,8 +32,8 @@ test("the map comes up as the view moves and rests away when it stops", async ({
   await expect(map(page)).toHaveAttribute("data-shown", "false");
 
   // Zoomed in, it comes up — and goes once the view is still.
-  await zoom(page, "in");
-  await zoom(page, "in");
+  await zoomField(page, "in");
+  await zoomField(page, "in");
   await expect(map(page)).toHaveAttribute("data-shown", "true");
   await expect(map(page)).toHaveAttribute("data-shown", "false", {
     timeout: 5_000,
@@ -52,7 +42,7 @@ test("the map comes up as the view moves and rests away when it stops", async ({
 
   // Moving the view again brings it back, and it rests again after.
   const before = await field(page).getAttribute("viewBox");
-  await zoom(page, "out");
+  await zoomField(page, "out");
   await expect(field(page)).not.toHaveAttribute("viewBox", before!);
   await expect(map(page)).toHaveAttribute("data-shown", "true");
 
