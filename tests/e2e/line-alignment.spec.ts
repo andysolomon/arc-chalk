@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { expect, openSeededEditor, test } from "./fixtures";
 
 /**
  * Lining a formation up (ADR 0073, ADR 0081), on the Stick — Thunder
@@ -23,16 +23,16 @@ const OFF_THE_LINE_Y = 460;
 const field = (page: Page) => page.locator("svg.field-diagram").first();
 
 /**
- * Checks the count of men on the line and in the backfield: today's shell
- * says it in the status bar, the new shell in the chip over the field,
- * which it draws while nothing is picked, so the pick is put down first.
+ * Checks the count of men on the line and in the backfield, said in the
+ * chip over the field. The chip shows while nothing is picked, so the pick
+ * is put down first.
  */
 async function expectLineStatus(
   page: Page,
   text: string,
   legal?: "legal" | "illegal",
 ): Promise<void> {
-  if (shellUnderTest === "next") await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
   const status = page.locator("[data-line-status]");
   await expect(status).toHaveText(text);
   if (legal) await expect(status).toHaveAttribute("data-line-status", legal);
@@ -83,12 +83,10 @@ async function pickUp(
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   if (options.free) await page.keyboard.down("Control");
-  if (shellUnderTest === "next") {
-    // The new shell's iPad docks the sidebar, the rail and the inspector
-    // beside a narrower field, where a move of a few yards is shorter than
-    // the press a drag needs. Going out a little first makes it a drag.
-    await page.mouse.move(start.x, start.y + 24, { steps: 4 });
-  }
+  // An iPad docks the sidebar, the rail and the inspector beside a
+  // narrower field, where a move of a few yards is shorter than the press a
+  // drag needs. Going out a little first makes it a drag.
+  await page.mouse.move(start.x, start.y + 24, { steps: 4 });
   await page.mouse.move(end.x, end.y, { steps: 8 });
 }
 

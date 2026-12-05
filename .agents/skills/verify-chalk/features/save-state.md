@@ -1,6 +1,6 @@
 # Save and sync state
 
-With the new shell on (`?shell=next`), the right end of the tab bar says where the open Play stands. "Saved" means it is stored on this device. "Synced" means it reached the cloud. "Saving…", "save failed", "Sync failed" and "Offline" name the other states. Under 1024 px "Saved" is a check, and the other states keep their words.
+The right end of the tab bar says where the open Play stands. "Saved" means it is stored on this device. "Synced" means it reached the cloud. "Saving…", "save failed", "Sync failed" and "Offline" name the other states. Under 1024 px "Saved" is a check, and the other states keep their words.
 
 ## Sub-features
 
@@ -13,7 +13,7 @@ With the new shell on (`?shell=next`), the right end of the tab bar says where t
 
 ## How to get to it (user POV)
 
-- Open Chalk with `?shell=next`. The device remembers the choice until `?shell=old`.
+- Open Chalk and open a Play.
 - The cloud states need a signed-in Coach. On the dev server, `?cloud=test` signs one in and sends sync to `/__test-cloud/<call>`, which a spec answers with `page.route`.
 
 ## Driving it with chalk-verify
@@ -21,7 +21,7 @@ With the new shell on (`?shell=next`), the right end of the tab bar says where t
 Preconditions:
 
 - `$V doctor` reads `ok` on every line.
-- The starter Playbook is open on `Stick — Thunder` with `/?shell=next&seed=starter`.
+- The starter Playbook is open on `Stick — Thunder` with `/?seed=starter`.
 
 The spec `tests/e2e/shell-save-state.spec.ts` drives every sub-feature. Run it with `$V drive tests/e2e/shell-save-state.spec.ts`. It has 4 tests, and 3 of them skip on `webkit-ipad`.
 

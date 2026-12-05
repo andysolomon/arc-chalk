@@ -1,10 +1,4 @@
-import {
-  closeNewPlayBrowser,
-  expect,
-  openBlankEditor,
-  shellUnderTest,
-  test,
-} from "./fixtures";
+import { closeNewPlayBrowser, expect, openBlankEditor, test } from "./fixtures";
 import {
   backToEditor,
   openPresent,
@@ -16,8 +10,8 @@ import {
 import { newPlayInBrowser, renamePlay } from "./next-inspector";
 
 /**
- * Today's header and the new shell's tab bar (#280) each keep one row at
- * every width a tablet or a desk gives them, however long the Play's name.
+ * The tab bar keeps one row at every width a tablet or a desk gives it,
+ * however long the Play's name.
  */
 
 for (const touch of [false, true]) {
@@ -34,16 +28,8 @@ for (const touch of [false, true]) {
         await page.goto("/");
         const long =
           "A very long play name that must never push Save onto another row";
-        const header =
-          shellUnderTest === "old" ? page.getByRole("banner") : tabBar(page);
-        if (shellUnderTest === "old") {
-          const name = header.getByRole("textbox", { name: "Play name" });
-          await expect(name).toHaveValue("Stick — Thunder");
-          await name.fill(long);
-          await name.press("Enter");
-        } else {
-          await renamePlay(page, long);
-        }
+        const header = tabBar(page);
+        await renamePlay(page, long);
         const check = async () => {
           const rect = await header.boundingBox();
           expect(rect!.height).toBeLessThanOrEqual(60);
@@ -59,7 +45,7 @@ for (const touch of [false, true]) {
           for (const box of boxes) {
             expect(box.x).toBeGreaterThanOrEqual(0);
             expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
-            // The new shell's kit draws a tab's close mark at 16 px under a
+            // The kit draws a tab's close mark at 16 px under a
             // mouse, beside its 26 px tab, and at 44 px under a finger.
             const least = touch ? 44 : box.close ? 16 : 26;
             expect(box.height).toBeGreaterThanOrEqual(least);
@@ -77,26 +63,16 @@ for (const touch of [false, true]) {
         await page.screenshot({
           path: info.outputPath("editor-single-row.png"),
         });
-        if (shellUnderTest === "old") {
-          for (const view of ["Playbooks", "Editor"]) {
-            await header
-              .getByRole("button", { name: view, exact: true })
-              .click();
-            await check();
-          }
-        } else {
-          // The new shell goes to Playbooks from its tab bar, and back by
-          // the Play's tab.
-          await header
-            .getByRole("button", { name: "Playbooks", exact: true })
-            .click();
-          await expect(
-            page.getByRole("main", { name: "Playbooks" }),
-          ).toBeVisible();
-          await check();
-          await backToEditor(page, long);
-          await check();
-        }
+        // Playbooks opens from the tab bar, and the Play's tab goes back.
+        await header
+          .getByRole("button", { name: "Playbooks", exact: true })
+          .click();
+        await expect(
+          page.getByRole("main", { name: "Playbooks" }),
+        ).toBeVisible();
+        await check();
+        await backToEditor(page, long);
+        await check();
         await page.screenshot({
           path: info.outputPath("returned-editor-single-row.png"),
         });
@@ -115,74 +91,16 @@ test.describe("iPad portrait overflow actions", () => {
     page,
   }, info) => {
     await openBlankEditor(page);
-    if (shellUnderTest === "next") {
-      await newShellOverflowActions(page, info.outputPath.bind(info));
-      return;
-    }
-    const header = page.getByRole("banner");
-    const more = page.locator(".more-panel");
-    const openMore = () =>
-      header.getByRole("button", { name: "More actions", exact: true }).click();
-    for (const theme of ["light", "dark"]) {
-      await page.evaluate((theme) => {
-        localStorage.setItem("chalk.theme", theme);
-        window.dispatchEvent(new Event("chalk-theme-change"));
-      }, theme);
-      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await page.screenshot({
-        path: info.outputPath(`ipad-portrait-${theme}.png`),
-      });
-      await openMore();
-      await expect(
-        more.getByRole("button", { name: "Reset positions", exact: true }),
-      ).toBeDisabled();
-      await more
-        .getByRole("button", { name: "New defensive play", exact: true })
-        .click();
-      await expect(
-        header.getByRole("button", { name: "Play type", exact: true }),
-      ).toContainText("Defense");
-      await closeNewPlayBrowser(page, "defensive");
-      await openMore();
-      await more.getByRole("button", { name: "Present", exact: true }).click();
-      await expect(
-        page.getByRole("region", { name: "Present", exact: true }),
-      ).toBeVisible();
-      await page.keyboard.press("Escape");
-      await openMore();
-      await more
-        .getByRole("button", { name: "Print & export", exact: true })
-        .click();
-      await expect(
-        page.getByRole("region", { name: "Print & export" }),
-      ).toBeVisible();
-      await page.keyboard.press("Escape");
-      await header
-        .getByRole("button", { name: "Versions", exact: true })
-        .click();
-      await expect(page.locator(".menu-versions .menu-panel")).toBeVisible();
-      await page.keyboard.press("Escape");
-      await openMore();
-      await more
-        .getByRole("button", { name: "New offensive play", exact: true })
-        .click();
-      await expect(
-        header.getByRole("button", { name: "Play type", exact: true }),
-      ).toContainText("Offense");
-      await closeNewPlayBrowser(page, "offensive");
-    }
-    await page.screenshot({
-      path: info.outputPath("ipad-portrait-dark-final.png"),
-    });
+    await overflowActions(page, info.outputPath.bind(info));
   });
 });
 
 /**
- * The same actions in the new shell's tab bar at 834: New play is its "+",
+ * The tab bar's actions at 834: New play is its "+",
  * Present and Print are the Share panel's, and Reset positions and
  * Versions are the app menu's. The open Play's tab carries its unit.
  */
-async function newShellOverflowActions(
+async function overflowActions(
   page: import("@playwright/test").Page,
   outputPath: (name: string) => string,
 ) {

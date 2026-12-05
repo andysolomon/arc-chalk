@@ -12,8 +12,8 @@ A Coach picks a Defensive call from the Defenses browser and Chalk stands its el
 ## How to get to it (user POV)
 
 - Press `Ctrl+Shift+D` in the editor.
-- Choose the `Shadow defense` row under This play in the sidebar, then the call row in the popover it opens.
-- Choose `New play` in the header, then `New defensive play`. The new play opens on the Defenses browser.
+- Choose the `Shadow defense` row under "On the field" on the sidebar's Play page, then the call row in the popover it opens.
+- Press "New play" in the tab bar, then "Defensive Play". The new play opens on the Defenses browser.
 - For the depths, choose `Settings` at the foot of the sidebar, then the `Playbook` tab.
 
 ## Driving it with chalk-verify

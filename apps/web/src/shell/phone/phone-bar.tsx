@@ -91,6 +91,13 @@ function MoreMenu({
                 label="Account"
                 onAction={run(actions.account)}
               />
+              {parts.install ? (
+                <MenuRow
+                  icon="download"
+                  label="Install Chalk"
+                  onAction={parts.install}
+                />
+              ) : null}
             </Menu>
           </KeepKeys>
         </Popover>

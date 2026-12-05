@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, shellUnderTest, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { addDefense, openDefense } from "./defense-helpers";
 import { storedPlay } from "./next-inspector";
 import {
@@ -13,18 +13,10 @@ import {
 test.use({ viewport: { width: 390, height: 844 } });
 
 /**
- * Brings the sheet up to where Defensive adjustments opens. Today's sheet
- * has it under the roster at full height. The new shell (#280) keeps it in
- * a defender's panel, so the Mike is picked and the sheet raised to his
- * rows.
+ * Brings the sheet up to where Defensive adjustments opens. It is in a
+ * defender's panel, so the Mike is picked and the sheet raised to his rows.
  */
 async function sheetWithAdjustments(page: Page): Promise<void> {
-  if (shellUnderTest === "old") {
-    await page
-      .getByRole("button", { name: "Show all assignments", exact: true })
-      .tap();
-    return;
-  }
   const picked = page.locator("[data-scene-player].selected");
   if ((await picked.count()) === 0) {
     const play = await storedPlay(page);

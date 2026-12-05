@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect as baseExpect, shellUnderTest, test } from "./fixtures";
+import { expect as baseExpect, test } from "./fixtures";
 import {
   answerShare,
   EDITOR_CONTROLS,
@@ -12,7 +12,7 @@ import {
   TITLE,
 } from "./share-link";
 
-// The redrawn page loads in its own chunk, which a busy dev server can take
+// The Share Link page loads in its own chunk, which a busy dev server can take
 // a few seconds to build on first use.
 const expect = baseExpect.configure({ timeout: 15_000 });
 
@@ -49,7 +49,7 @@ test("Share Link keeps the fragment off the network and asks for it when missing
   ).toBe(true);
 });
 
-test("Share & assets lives in the More menu, not the idle inspector", async ({
+test("Share & assets lives in the Share panel, not the idle inspector", async ({
   page,
 }) => {
   await page.goto("/");
@@ -60,16 +60,10 @@ test("Share & assets lives in the More menu, not the idle inspector", async ({
     page.getByRole("button", { name: "Share & assets" }),
   ).toHaveCount(0);
 
-  if (shellUnderTest === "next") {
-    // The new shell's Share & assets is the Share panel in its tab bar.
-    await page
-      .getByRole("banner", { name: "Tab bar" })
-      .getByRole("button", { name: "Share", exact: true })
-      .click();
-  } else {
-    await page.getByRole("button", { name: "More actions" }).click();
-    await page.getByRole("button", { name: "Share & assets" }).click();
-  }
+  await page
+    .getByRole("banner", { name: "Tab bar" })
+    .getByRole("button", { name: "Share", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Attach image" }),
   ).toBeVisible();
@@ -89,28 +83,23 @@ const ORANGE_PNG = Buffer.from(
 );
 
 /**
- * Share & assets, open: the More menu's panel in today's shell, the tab
- * bar's Share panel in the new one, with each section's fields showing.
+ * Share & assets, open: the tab bar's Share panel, with each section's
+ * fields showing.
  */
 async function openShareAssets(page: Page) {
-  if (shellUnderTest === "next") {
-    await page
-      .getByRole("banner", { name: "Tab bar" })
-      .getByRole("button", { name: "Share", exact: true })
+  await page
+    .getByRole("banner", { name: "Tab bar" })
+    .getByRole("button", { name: "Share", exact: true })
+    .click();
+  const panel = page.getByRole("dialog", { name: "Share" });
+  // "Attach image" and "Film Reference" fold under their headings.
+  for (const name of ["Attach image", "Film Reference"]) {
+    await panel
+      .getByRole("heading", { name })
+      .getByRole("button", { name })
       .click();
-    const panel = page.getByRole("dialog", { name: "Share" });
-    // "Attach image" and "Film Reference" fold under their headings.
-    for (const name of ["Attach image", "Film Reference"]) {
-      await panel
-        .getByRole("heading", { name })
-        .getByRole("button", { name })
-        .click();
-    }
-    return panel;
   }
-  await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: "Share & assets" }).click();
-  return page.locator(".share-assets-panel");
+  return panel;
 }
 
 test("attaches an image and a Film Reference to the open Play, and keeps both", async ({
@@ -132,13 +121,9 @@ test("attaches an image and a Film Reference to the open Play, and keeps both", 
     mimeType: "image/png",
     buffer: ORANGE_PNG,
   };
-  if (shellUnderTest === "next") {
-    const chooser = page.waitForEvent("filechooser");
-    await panel.getByRole("button", { name: "Choose image…" }).click();
-    await (await chooser).setFiles(image);
-  } else {
-    await panel.getByLabel("Attach image").setInputFiles(image);
-  }
+  const chooser = page.waitForEvent("filechooser");
+  await panel.getByRole("button", { name: "Choose image…" }).click();
+  await (await chooser).setFiles(image);
   await expect(panel.getByRole("status")).toHaveText(
     "Image attached on this device.",
   );
@@ -170,9 +155,8 @@ test("attaches an image and a Film Reference to the open Play, and keeps both", 
 });
 
 /*
- * W-000012 (#286): the page a Share Link opens, redrawn to boards 38 and 40
- * of the Paper kit behind `?shell=next`. Without the flag the page stays as
- * it is. The phone's board, 39, is in phone-share-link.spec.ts. Ends on
+ * W-000012 (#286): the page a Share Link opens, drawn to boards 38 and 40
+ * of the Paper kit. The phone's board, 39, is in phone-share-link.spec.ts. Ends on
  * share-link-board-38.png and share-link-revoked.png, baselines drawn in
  * Chromium at 1440 by 960, and on a picture of each state.
  */
@@ -181,12 +165,11 @@ test("attaches an image and a Film Reference to the open Play, and keeps both", 
 const CI_RASTERIZATION_DELTA = 0.02;
 
 const redrawn = (page: Page) => page.locator(".share-next");
-const today = (page: Page) => page.locator(".present-mode.share-shell");
 
 /** Boards 38 and 76: the shared Play, dark and light. */
 async function drawsSharedPlay(page: Page, name: string) {
   await answerShare(page, { outcome: "granted" });
-  await page.goto(shareLink("shell=next"));
+  await page.goto(shareLink());
   const shared = page.getByRole("main", { name: "Share Link" });
   await expect(
     shared.getByRole("img", { name: `${PLAY} football play` }),
@@ -201,9 +184,7 @@ async function drawsSharedPlay(page: Page, name: string) {
   });
 }
 
-test("draws the shared Play as board 38 under the flag", async ({
-  page,
-}, testInfo) => {
+test("draws the shared Play as board 38", async ({ page }, testInfo) => {
   test.skip(
     testInfo.project.name !== "chromium",
     "The board 38 baseline is drawn in Chromium.",
@@ -216,7 +197,7 @@ test("plays the shared Play and offers nothing to edit", async ({
   page,
 }, testInfo) => {
   await answerShare(page, { outcome: "granted" });
-  await page.goto(shareLink("shell=next"));
+  await page.goto(shareLink());
 
   const shared = page.getByRole("main", { name: "Share Link" });
   await expect(shared).toHaveAttribute("data-layout", "wide");
@@ -300,7 +281,7 @@ test("says why a link opens nothing, in board 40's words", async ({
   for (const [outcome, words] of states) {
     await page.unrouteAll();
     await answerShare(page, { outcome });
-    await page.goto(shareLink(`shell=next&state=${outcome}`));
+    await page.goto(shareLink(`state=${outcome}`));
     await expect(page.getByRole("alert")).toHaveText(words);
     await expect(redrawn(page)).toBeVisible();
     await page.screenshot({
@@ -309,7 +290,7 @@ test("says why a link opens nothing, in board 40's words", async ({
   }
 
   // The address cut short at the #.
-  await page.goto("/s/share_public?cloud=test&shell=next");
+  await page.goto("/s/share_public?cloud=test");
   await expect(page.getByRole("alert")).toHaveText(
     "This Share Link needs its full address, including the part after #. Anyone with the complete link can view the publication.",
   );
@@ -326,7 +307,7 @@ test("says why a link opens nothing, in board 40's words", async ({
       release = resolve;
     }),
   });
-  await page.goto(shareLink("shell=next&state=opening"));
+  await page.goto(shareLink("state=opening"));
   const opening = page.locator("main[aria-busy='true']");
   await expect(opening).toHaveText("Opening the publication…");
   await page.screenshot({
@@ -342,7 +323,7 @@ test("says why a link opens nothing, in board 40's words", async ({
 /** Boards 40 and 78: a revoked link, dark and light. */
 async function drawsRevoked(page: Page, name: string) {
   await answerShare(page, { outcome: "revoked" });
-  await page.goto(shareLink("shell=next"));
+  await page.goto(shareLink());
   await expect(page.getByRole("alert")).toHaveText(
     "This Share Link has been revoked.",
   );
@@ -386,52 +367,4 @@ test.describe("in the light theme", () => {
     await drawsRevoked(page, "share-link-revoked-board-78.png");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   });
-});
-
-test("opens today's page without the flag and the redrawn one with it", async ({
-  page: fixturePage,
-}, testInfo) => {
-  // Five page loads.
-  test.slow();
-  // The flag is what this test turns on and off, so in the new shell's run
-  // it opens a tab of its own, whose addresses are left as written.
-  const page =
-    shellUnderTest === "next"
-      ? await fixturePage.context().newPage()
-      : fixturePage;
-  await answerShare(page, { outcome: "granted" });
-
-  await page.goto(shareLink());
-  await expect(today(page)).toBeVisible();
-  await expect(today(page).getByText(PLAY, { exact: true })).toBeVisible();
-  await expect(redrawn(page)).toHaveCount(0);
-  await page.screenshot({
-    path: testInfo.outputPath("share-link-today.png"),
-  });
-
-  await page.goto(shareLink("shell=next"));
-  await expect(redrawn(page)).toBeVisible();
-  await expect(redrawn(page).getByText(PLAY, { exact: true })).toBeVisible();
-  await expect(today(page)).toHaveCount(0);
-  await page.screenshot({
-    path: testInfo.outputPath("share-link-redrawn.png"),
-  });
-
-  // The device remembers the flag, as the editor's shell does.
-  await page.goto(shareLink("state=remembered"));
-  await expect(redrawn(page)).toBeVisible();
-
-  // `?shell=old` turns the flag off again.
-  await page.goto(shareLink("shell=old"));
-  await expect(today(page)).toBeVisible();
-  await expect(redrawn(page)).toHaveCount(0);
-
-  // Today's page states a revoked link the way it always has.
-  await page.unrouteAll();
-  await answerShare(page, { outcome: "revoked" });
-  await page.goto(shareLink("state=revoked"));
-  await expect(page.getByRole("alert")).toHaveText(
-    "This Share Link has been revoked.",
-  );
-  await expect(redrawn(page)).toHaveCount(0);
 });

@@ -1,11 +1,4 @@
-import {
-  expect,
-  openViewAndLibrary,
-  savedOnDevice,
-  shellUnderTest,
-  startNewPlay,
-  test,
-} from "./fixtures";
+import { expect, savedOnDevice, startNewPlay, test } from "./fixtures";
 import {
   backToEditor,
   historyCommand,
@@ -74,8 +67,7 @@ const storedIds = (page: import("@playwright/test").Page, key: string) =>
 
 /** Opens the sidebar's Library row (issue #64, ADR 0058, ADR 0074). */
 const unfoldLibrary = async (page: import("@playwright/test").Page) => {
-  if (shellUnderTest === "next") await openLibraryControls(page);
-  else await openViewAndLibrary(page);
+  await openLibraryControls(page);
   const toggle = page
     .getByRole("navigation", { name: "Sidebar" })
     .getByRole("button", { name: /^Library/ });
@@ -99,19 +91,10 @@ const unfoldOpponentLook = async (page: import("@playwright/test").Page) => {
   }
 };
 
-/**
- * The guided tour: today's sidebar Help, or the new shell's app menu.
- */
+/** The guided tour, from the app menu. */
 const openDemo = async (page: import("@playwright/test").Page) => {
-  if (shellUnderTest === "next") {
-    const menu = await openTabBarMenu(page, "Menu");
-    await menu.getByRole("menuitem", { name: "Demo" }).click();
-  } else {
-    await page.getByRole("button", { name: "Help", exact: true }).click();
-    await page
-      .getByRole("button", { name: "Demo — guided tour", exact: true })
-      .click();
-  }
+  const menu = await openTabBarMenu(page, "Menu");
+  await menu.getByRole("menuitem", { name: "Demo" }).click();
   const demo = page.getByRole("region", { name: "Demo" });
   await expect(demo).toBeVisible();
   return demo;
@@ -119,9 +102,7 @@ const openDemo = async (page: import("@playwright/test").Page) => {
 
 /** Where Present says which variation is up, such as "1 / 5". */
 const presentPosition = (page: import("@playwright/test").Page) =>
-  page.locator(
-    shellUnderTest === "old" ? ".present-pos" : ".next-present-position",
-  );
+  page.locator(".next-present-position");
 
 test("opens the original field-first editor shell and its modes", async ({
   page,
@@ -129,11 +110,7 @@ test("opens the original field-first editor shell and its modes", async ({
   await page.goto("/");
 
   await expect(page).toHaveTitle("Chalk");
-  await expect(
-    shellUnderTest === "old"
-      ? page.getByRole("navigation", { name: "Workspace views" })
-      : tabBar(page),
-  ).toBeVisible();
+  await expect(tabBar(page)).toBeVisible();
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
   ).toBeVisible();
@@ -153,11 +130,11 @@ test("opens the original field-first editor shell and its modes", async ({
     present.getByText("Stick — Thunder", { exact: true }),
   ).toBeVisible();
   await expect(presentPosition(page)).toContainText("1 / 5");
-  // The new shell's Present drops its keys' hint under a finger.
-  const fingerInNewShell =
-    shellUnderTest === "next" &&
-    (await page.evaluate(() => matchMedia("(pointer: coarse)").matches));
-  if (fingerInNewShell) {
+  // Present drops its keys' hint under a finger.
+  const finger = await page.evaluate(
+    () => matchMedia("(pointer: coarse)").matches,
+  );
+  if (finger) {
     await expect(present.getByText("← → variations")).toBeHidden();
   } else {
     await expect(present.getByText("← → variations")).toBeVisible();
@@ -175,12 +152,8 @@ test("opens the original field-first editor shell and its modes", async ({
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(demo.getByText("Player tool")).toBeVisible();
   await expect(page.getByText("Drawing tools — guided tour")).toBeVisible();
-  if (shellUnderTest === "old") {
-    await page.getByRole("button", { name: "Editor", exact: true }).click();
-  } else {
-    // The Play's tab leaves the tour.
-    await backToEditor(page, "Stick — Thunder");
-  }
+  // The Play's tab leaves the tour.
+  await backToEditor(page, "Stick — Thunder");
   await expect(
     page.getByRole("navigation", { name: "Drawing tools" }),
   ).toBeVisible();
@@ -223,67 +196,30 @@ test("opens Print & export on the letter-landscape sheet and leaves on Escape", 
   page,
 }) => {
   await page.goto("/");
-  if (shellUnderTest === "next") {
-    // The new shell's Print & export (W-000024), from the Share panel,
-    // opens on the field sheet of the open Play.
-    const share = await openSharePanel(page);
-    await share.getByRole("menuitem", { name: "Print…" }).click();
-    const screen = page.getByRole("region", { name: "Print & export" });
-    await expect(screen).toBeVisible();
-    const paper = screen.getByRole("region", { name: "Paper" });
-    const sheet = paper.getByRole("img", { name: "Field sheet" });
-    await expect(sheet).toContainText("Stick — Thunder");
-    await expect(sheet).toContainText("Offense · Pass");
-    await expect(paper).toContainText(
-      "letter landscape · half-inch margins · Coach type",
-    );
-    // The source and the paper are stated before anything prints.
-    await expect(
-      screen.getByRole("radio", { name: "Current play Stick — Thunder" }),
-    ).toBeChecked();
-    await expect(
-      screen.getByRole("region", { name: "What prints" }),
-    ).toContainText("Stick — Thunder · Offense");
-    await expect(screen.getByRole("button", { name: "Print…" })).toBeEnabled();
-
-    await page.keyboard.press("Escape");
-    await expect(screen).toHaveCount(0);
-    await expect(
-      page.getByRole("navigation", { name: "Drawing tools" }),
-    ).toBeVisible();
-    return;
-  }
-
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "Print & export", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Print preview", exact: true })
-    .click();
-
-  const workspace = page.getByRole("region", { name: "Print & export" });
-  await expect(workspace).toBeVisible();
-  const sheet = workspace.getByRole("region", { name: "Print preview" });
-  await expect(sheet.getByText("Stick — Thunder")).toBeVisible();
-  await expect(sheet.getByText("Offense · Pass")).toBeVisible();
-  await expect(
-    sheet.getByText("letter landscape · half-inch margins · coach type"),
-  ).toBeVisible();
-  await expect(page.locator(".print-diagram svg.field-diagram")).toBeVisible();
-  // The source and the paper are stated before anything prints.
-  await expect(workspace.getByRole("status")).toContainText(
-    "Current play: Stick — Thunder · Offense · 1 play",
+  // Print & export (W-000024), from the Share panel, opens on the field
+  // sheet of the open Play.
+  const share = await openSharePanel(page);
+  await share.getByRole("menuitem", { name: "Print…" }).click();
+  const screen = page.getByRole("region", { name: "Print & export" });
+  await expect(screen).toBeVisible();
+  const paper = screen.getByRole("region", { name: "Paper" });
+  const sheet = paper.getByRole("img", { name: "Field sheet" });
+  await expect(sheet).toContainText("Stick — Thunder");
+  await expect(sheet).toContainText("Offense · Pass");
+  await expect(paper).toContainText(
+    "letter landscape · half-inch margins · Coach type",
   );
-  await expect(workspace.getByRole("button", { name: "Print…" })).toBeEnabled();
+  // The source and the paper are stated before anything prints.
   await expect(
-    page.getByText(
-      "letter landscape, half-inch margins — this is what export → print produces · esc returns to the editor",
-    ),
-  ).toBeVisible();
+    screen.getByRole("radio", { name: "Current play Stick — Thunder" }),
+  ).toBeChecked();
+  await expect(
+    screen.getByRole("region", { name: "What prints" }),
+  ).toContainText("Stick — Thunder · Offense");
+  await expect(screen.getByRole("button", { name: "Print…" })).toBeEnabled();
 
   await page.keyboard.press("Escape");
-  await expect(workspace).toHaveCount(0);
+  await expect(screen).toHaveCount(0);
   await expect(
     page.getByRole("navigation", { name: "Drawing tools" }),
   ).toBeVisible();
@@ -385,10 +321,7 @@ test("changes the markings and the words from the inspector without moving the P
   await expect(settings).toHaveCount(0);
 
   await openFieldControls(page);
-  // The new shell's layers stand on the sidebar's Field page, unfolded.
-  if (shellUnderTest === "old") {
-    await sidebar.getByRole("button", { name: /^Show on field/ }).click();
-  }
+  // The layers stand on the sidebar's Field page, unfolded.
   await sidebar.getByRole("button", { name: "Text" }).click();
   await expect(page.locator("[data-scene-label]")).toHaveCount(0);
   await sidebar.getByRole("button", { name: "Text" }).click();
@@ -396,12 +329,11 @@ test("changes the markings and the words from the inspector without moving the P
 });
 
 /**
- * The same camera in the new shell, from its Zoom menu at the tab bar's
- * right end, whose trigger reads the zoom and whose Snap to grid row reads
- * the snap. Zoomed in, the note under the line chip says the grass moves
- * the view.
+ * The camera from the Zoom menu at the tab bar's right end, whose trigger
+ * reads the zoom and whose Snap to grid row reads the snap. Zoomed in, the
+ * note under the line chip says the grass moves the view.
  */
-async function newShellCamera(
+async function cameraFromZoomMenu(
   page: import("@playwright/test").Page,
   testInfo: import("@playwright/test").TestInfo,
 ) {
@@ -481,7 +413,7 @@ async function newShellCamera(
     .poll(async () => (await cameraOf(page)).width)
     .toBeLessThan(zoomed.width!);
   const selection = await cameraOf(page);
-  // The new shell takes the formation's line away while a man is picked.
+  // The formation's line goes away while a man is picked.
   await expect(page.locator("[data-formation-status]")).toHaveCount(0);
 
   await zoomMenu(page, "Center on the ball");
@@ -502,93 +434,7 @@ test("drives the snap key and live status-bar camera controls", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
-  if (shellUnderTest === "next") {
-    await newShellCamera(page, testInfo);
-    return;
-  }
-
-  // Snap has no rail button any more (ADR 0052); S is its switch and the
-  // status bar reads it back.
-  await expect(
-    page.getByRole("button", { name: "Angle snap 45 degrees — S" }),
-  ).toHaveCount(0);
-  await expect(page.locator(".status-controls")).not.toContainText("SNAP OFF");
-  await expect(page.locator("[data-formation-status]")).toHaveText(
-    "CUSTOM ALIGNMENT",
-  );
-  await expect(
-    page.getByRole("button", { name: "Fit the field — 100% zoom" }),
-  ).toBeVisible();
-
-  await page.keyboard.press("s");
-  await expect(page.locator(".status-controls")).toContainText("SNAP OFF");
-  await page.keyboard.press("s");
-  await expect(page.locator(".status-controls")).not.toContainText("SNAP OFF");
-
-  // The readout is a switch too: a click flips it as S does.
-  const snap = page.getByRole("button", { name: "Snapping" });
-  await expect(snap).toHaveAttribute("aria-pressed", "true");
-  await snap.click();
-  await expect(snap).toHaveText("SNAP OFF");
-  await expect(snap).toHaveAttribute("aria-pressed", "false");
-  await page.locator(".status-controls").screenshot({
-    path: testInfo.outputPath("status-bar-snap-off.png"),
-  });
-  await snap.click();
-  await expect(snap).toHaveText("SNAP ON");
-
-  const fit = await cameraOf(page);
-
-  // Fit is the middle of the range, not the back of it: he can stand off the
-  // field and then step straight back onto it.
-  await page.getByRole("button", { name: "Zoom out" }).click();
-  await expect
-    .poll(async () => (await cameraOf(page)).width)
-    .toBeGreaterThan(fit.width!);
-  await expect(
-    page.getByRole("button", { name: "Fit the field — 80% zoom" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Fit the field — 80% zoom" }).click();
-  await expect.poll(async () => (await cameraOf(page)).width).toBe(fit.width!);
-
-  await page.getByRole("button", { name: "Zoom in" }).click();
-  await expect
-    .poll(async () => (await cameraOf(page)).width)
-    .toBeLessThan(fit.width!);
-  await expect(
-    page.getByRole("button", { name: "Fit the field — 125% zoom" }),
-  ).toBeVisible();
-  await expect(page.locator(".statusbar")).toContainText(
-    "drag the grass to move the view",
-  );
-  await expect(page.locator(".minimap")).toHaveAttribute("data-shown", "true");
-  const zoomed = await cameraOf(page);
-
-  const fieldItem = page
-    .getByRole("list", { name: "Everything on the field" })
-    .getByRole("button", { name: "Q offense player" });
-  await fieldItem.focus();
-  await page.keyboard.press("Enter");
-  await expect(fieldItem).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Fit to selection" }).click();
-  await expect
-    .poll(async () => (await cameraOf(page)).width)
-    .toBeLessThan(zoomed.width!);
-  const selection = await cameraOf(page);
-  await expect(page.locator("[data-formation-status]")).toBeEmpty();
-
-  await page.getByRole("button", { name: "Center on the ball" }).click();
-  await expect.poll(async () => (await cameraOf(page)).y).not.toBe(selection.y);
-
-  await page.keyboard.press("Escape");
-  await expect(page.locator("[data-formation-status]")).toHaveText(
-    "CUSTOM ALIGNMENT",
-  );
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
-  await page.getByText("Empty Right", { exact: true }).click();
-  await expect(page.locator("[data-formation-status]")).toHaveText(
-    "EMPTY RIGHT · 11",
-  );
+  await cameraFromZoomMenu(page, testInfo);
 });
 
 test("stars a set, keeps the offense as one of his own, and reopens both", async ({
@@ -709,21 +555,14 @@ test("reaches a saved set from the command palette and pans from the map", async
   await palette
     .getByPlaceholder("Type a command — formation, defense, export, clear…")
     .fill("andy");
-  // The new shell's palette names a formation by its name alone.
-  await paletteCommand(
-    page,
-    shellUnderTest === "old" ? "Formation: Andy's Empty" : "Andy's Empty",
-  ).click();
+  // The palette names a formation by its name alone.
+  await paletteCommand(page, "Andy's Empty").click();
   await expect(page.locator("[data-formation-status]")).toHaveText(
     /ANDY'S EMPTY/,
   );
 
   const before = await cameraOf(page);
-  if (shellUnderTest === "old") {
-    await page.getByRole("button", { name: "Zoom in" }).click();
-  } else {
-    await zoomMenu(page, "Zoom in");
-  }
+  await zoomMenu(page, "Zoom in");
   await expect(page.locator(".minimap")).toHaveAttribute("data-shown", "true");
   const map = page.locator(".minimap svg");
   const box = await map.boundingBox();
@@ -787,11 +626,9 @@ test("names a version and restores it after a reload", async ({ page }) => {
   // button carries the same word.
   await versions.getByRole("button", { name: "Snapshot" }).click();
   await expect(versions.getByText("Install week")).toBeVisible();
-  if (shellUnderTest === "next") {
-    // The new shell's Versions is a dialog; Escape puts it away.
-    await page.keyboard.press("Escape");
-    await expect(versions).toHaveCount(0);
-  }
+  // Versions is a dialog; Escape puts it away.
+  await page.keyboard.press("Escape");
+  await expect(versions).toHaveCount(0);
 
   // History lives in the Settings overlay now, with the same words.
   const settings = await openSettingsDialog(page);
@@ -852,75 +689,31 @@ test("opens a library variation, searches the Playbook, and restores browser scr
   await expect(page.getByRole("region", { name: "Present" })).toBeVisible();
 });
 
+test("opens Game Plans from the Playbook browser", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/");
+  await unfoldLibrary(page);
+  await page.getByRole("button", { name: "Browse Playbook" }).click();
+  const book = page.getByRole("dialog", { name: "Playbook" });
+  await book.getByRole("button", { name: "Game plans", exact: true }).click();
+  await expect(book).toBeHidden();
+  await expect(page.getByRole("main", { name: "Game Plans" })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("game-plans-from-browser.png"),
+  });
+});
+
 /**
  * Issue #63: the header said Pass whatever Play was open, because the
- * original's category control was never bound to the document. The pill now
- * reads the Play — Unit, and the Type inside it — and writes back through a
- * command that survives a reload.
+ * original's category control was never bound to the document. The Play
+ * type row at the head of the sidebar's Play page now reads the Play's Unit
+ * and the Type inside it: a new defensive Play reads "Defense", its panel
+ * offers only defensive types, and the type chosen is kept on a reload.
  */
 test("shows a defensive play's real unit in the header and keeps a chosen type across reload", async ({
   page,
 }) => {
-  if (shellUnderTest === "next") {
-    await newShellPlayType(page);
-    return;
-  }
-  await page.goto("/");
-  await unfoldLibrary(page);
-  const pill = page.getByRole("button", { name: "Play type" });
-  await expect(pill).toHaveText("Offense · Pass");
-
-  await page.getByRole("button", { name: "Browse Playbook" }).click();
-  const book = page.getByRole("dialog", { name: "Playbook" });
-  await expect(book).toBeVisible();
-  // Defense is a unit, not a type: the chip finds every defensive play,
-  // classified or not, and offers only defensive types beside it.
-  await book.getByRole("button", { name: "Defense", exact: true }).click();
-  await expect(
-    book.getByRole("button", { name: "Pass", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    book.getByRole("button", { name: "Coverage", exact: true }),
-  ).toBeVisible();
-  await expect(book.locator("[data-play-id]")).toHaveCount(1);
-  const card = book.getByRole("button", { name: /Cover 3 — Fire Zone/ });
-  await expect(card).toContainText("Defense");
-  await card.click();
-
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Cover 3 — Fire Zone",
-  );
-  await expect(pill).toHaveText("Defense");
-
-  await pill.click();
-  const panel = page.getByRole("group", { name: "Play classification" });
-  await expect(panel.getByRole("button", { name: "Run" })).toHaveCount(0);
-  await panel.getByRole("button", { name: "Coverage" }).click();
-  await expect(pill).toHaveText("Defense · Coverage");
-  await expect(page.getByRole("button", { name: "Undo" })).toHaveAttribute(
-    "title",
-    "Undo Change Play Type",
-  );
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
-
-  await page.reload();
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Cover 3 — Fire Zone",
-    { timeout: 30_000 },
-  );
-  await expect(page.getByRole("button", { name: "Play type" })).toHaveText(
-    "Defense · Coverage",
-  );
-});
-
-/**
- * The same in the new shell, from the Play type row at the head of the
- * sidebar's Play page. A new defensive Play reads "Defense", its panel
- * offers only defensive types, and the type chosen is kept on a reload.
- */
-async function newShellPlayType(page: import("@playwright/test").Page) {
   await page.goto("/");
   const side = await openLibraryControls(page);
   const row = sidebarRow(page, "play-type");
@@ -944,7 +737,7 @@ async function newShellPlayType(page: import("@playwright/test").Page) {
   await expect(
     sidebarRow(page, "play-type").locator(".next-sidebar-value"),
   ).toHaveText("Defense · Coverage", { timeout: 30_000 });
-}
+});
 
 test("keeps undo and redo inside the Play after saving it and starting a new one", async ({
   page,

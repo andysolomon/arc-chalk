@@ -1,13 +1,7 @@
 import { type Locator, type Page } from "@playwright/test";
 
-import { expect, openBlankEditor, shellUnderTest, test } from "./fixtures";
-import {
-  inShell,
-  linePanel,
-  manPanel,
-  openFold,
-  openNextFold,
-} from "./next-inspector";
+import { expect, openBlankEditor, test } from "./fixtures";
+import { linePanel, manPanel, openFold } from "./next-inspector";
 
 /**
  * Motion by type, and lines that open (ADR 0080), the way a Coach meets it on
@@ -17,8 +11,8 @@ import {
  * Moving and Set move where the timeline starts; his slant follows the motion
  * across the formation and goes back to his stance when the motion is taken
  * off; a line clicked on the field brings back a folded inspector; and the
- * alternate's help opens under its row instead of on top of it. The panels
- * and the field are the run's artifacts.
+ * Alternate route row, opened, says what an alternate and a choice are. The
+ * panels and the field are the run's artifacts.
  */
 
 test.use({ viewport: { width: 1440, height: 960 } });
@@ -93,9 +87,8 @@ test("a man is given a motion by type, and its panel is three choices", async ({
   await pickZ(page);
 
   // His panel says what he does in the order he does it, and offers the
-  // five types where he has no motion yet. The new shell keeps them under
-  // its Motion at snap row.
-  await openNextFold(panel, "Motion at snap");
+  // five types where he has no motion yet, under its Motion at snap row.
+  await openFold(panel, "Motion at snap");
   const add = panel.getByRole("group", { name: "Add a pre-snap motion" });
   await expect(add.getByRole("button")).toHaveText([
     "Jet",
@@ -221,11 +214,9 @@ test("his route follows the motion, and goes back when it is taken off", async (
   expect(Math.abs(fromStance.start.x - z.x)).toBeLessThan(1);
 
   // A route cannot be turned into a motion any more: he is given one.
-  await openNextFold(panel, "Alternate route");
+  await openFold(panel, "Alternate route");
   await panel.getByRole("button", { name: "Edit Route" }).click();
-  await expect(
-    inShell(panel.getByRole("group", { name: "Z — Route" }), linePanel(page)),
-  ).toBeVisible();
+  await expect(linePanel(page)).toBeVisible();
   await expect(panel.getByRole("group", { name: "Kind of line" })).toHaveCount(
     0,
   );
@@ -233,7 +224,7 @@ test("his route follows the motion, and goes back when it is taken off", async (
   // Across the formation: the slant sets out from where the motion leaves
   // him, the same shape, on the other side of the ball.
   await pickZ(page);
-  await openNextFold(panel, "Motion at snap");
+  await openFold(panel, "Motion at snap");
   await panel
     .getByRole("group", { name: "Add a pre-snap motion" })
     .getByRole("button", { name: "Across" })
@@ -259,7 +250,7 @@ test("his route follows the motion, and goes back when it is taken off", async (
   });
 
   // Both are his: a motion, and a route that is no alternate to it.
-  await openNextFold(panel, "Alternate route");
+  await openFold(panel, "Alternate route");
   await expect(
     panel.getByRole("button", { name: "Edit Across · set at the snap" }),
   ).toBeVisible();
@@ -310,18 +301,13 @@ test("a line clicked on the field opens its panel, and the alternate's help has 
       return { x: at.x, y: at.y };
     });
   await page.mouse.click(along.x, along.y);
-  await expect(
-    inShell(panel.getByRole("group", { name: "Z — Route" }), linePanel(page)),
-  ).toBeVisible();
+  await expect(linePanel(page)).toBeVisible();
   // Its own actions each keep to one line of words. Counted in lines, not
   // pixels: under a finger the button is 44 px tall either way.
-  // The new shell's button holds its words in a span of their own.
-  const choice = inShell(
-    panel.getByRole("button", { name: /^\+ Choice/ }),
-    panel
-      .getByRole("button", { name: "Add choice branch" })
-      .getByText("Add choice branch"),
-  );
+  // The button holds its words in a span of their own.
+  const choice = panel
+    .getByRole("button", { name: "Add choice branch" })
+    .getByText("Add choice branch");
   const lines = await choice.evaluate((node) => {
     const range = document.createRange();
     range.selectNodeContents(node);
@@ -334,62 +320,20 @@ test("a line clicked on the field opens its panel, and the alternate's help has 
   // A click on the grass puts it down again.
   const grass = await field(page).boundingBox();
   await page.mouse.click(grass!.x + grass!.width / 2, grass!.y + 60);
-  await expect(
-    inShell(panel.locator(".route-heading"), linePanel(page)),
-  ).toHaveCount(0);
+  await expect(linePanel(page)).toHaveCount(0);
 
-  if (shellUnderTest === "next") {
-    // The new shell's Alternate route row sits below Quick routes, as
-    // board 03 draws it. Opened, it says what an alternate and a choice
-    // are, and adds an alternate from inside the row.
-    await pickZ(page);
-    await openFold(panel, "Alternate route");
-    await expect(
-      panel.getByText(/^An alternate starts over at his stance/),
-    ).toBeVisible();
-    await panel.getByRole("button", { name: "Add alternate route" }).click();
-    await expect(linePanel(page)).toHaveAccessibleName("Z · Alternate 1 panel");
-    await pickZ(page);
-    await openFold(panel, "Alternate route");
-    await expect(
-      panel.getByRole("button", { name: "Edit Alternate 1" }),
-    ).toBeVisible();
-    await panel.screenshot({
-      path: testInfo.outputPath("route-and-alternate.png"),
-    });
-    return;
-  }
-
-  // Another call he could run goes with the route it is an alternate to,
-  // above the quick routes rather than at the foot of the panel.
+  // The Alternate route row sits below Quick routes, as board 03 draws it.
+  // Opened, it says what an alternate and a choice are, and adds an
+  // alternate from inside the row.
   await pickZ(page);
-  const alternate = panel.getByRole("button", { name: "+ Alternate route" });
-  const rowBox = (await panel
-    .getByRole("button", { name: "Edit Route" })
-    .boundingBox())!;
-  const before = (await alternate.boundingBox())!;
-  const quick = (await panel.getByText("Quick routes").boundingBox())!;
-  expect(before.y).toBeGreaterThan(rowBox.y);
-  expect(before.y).toBeLessThan(quick.y);
-
-  // Its help opens under the row and leaves the button the width it was.
-  await panel
-    .getByRole("button", { name: "About alternates and choices" })
-    .click();
-  const help = panel.getByText(/^An alternate starts over at his stance/);
-  await expect(help).toBeVisible();
-  const after = (await alternate.boundingBox())!;
-  const words = (await help.boundingBox())!;
-  expect(after.width).toBeCloseTo(before.width, 0);
-  expect(after.height).toBeCloseTo(before.height, 0);
-  expect(words.y).toBeGreaterThanOrEqual(after.y + after.height);
-  expect(words.width).toBeGreaterThan(after.width);
-
-  await alternate.click();
+  await openFold(panel, "Alternate route");
   await expect(
-    panel.getByRole("group", { name: "Z — Alternate 1" }),
+    panel.getByText(/^An alternate starts over at his stance/),
   ).toBeVisible();
+  await panel.getByRole("button", { name: "Add alternate route" }).click();
+  await expect(linePanel(page)).toHaveAccessibleName("Z · Alternate 1 panel");
   await pickZ(page);
+  await openFold(panel, "Alternate route");
   await expect(
     panel.getByRole("button", { name: "Edit Alternate 1" }),
   ).toBeVisible();

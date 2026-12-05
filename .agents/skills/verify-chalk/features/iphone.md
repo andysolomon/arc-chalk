@@ -1,6 +1,6 @@
-# The iPhone editor in the new shell
+# The iPhone editor
 
-With the new shell on (`?shell=next`) and a screen under 668 px, the editor draws the Paper kit's boards 11, 12, 16, 17, 44, 45 and 69. The bar holds the menu, the Play's name with its save state, Undo, Redo and More. The menu opens the drawer, where the open Plays sit above the sidebar. One sheet sits over the tools and never leaves the screen: it peeks, opens to "All 11", opens to one man's rows, and keeps one row while a line is drawn. Playback is a pill on the field. Nothing sits in the top 47 px or the bottom 34 px.
+On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17, 44, 45 and 69. The bar holds the menu, the Play's name with its save state, Undo, Redo and More. The menu opens the drawer, where the open Plays sit above the sidebar. One sheet sits over the tools and never leaves the screen: it peeks, opens to "All 11", opens to one man's rows, and keeps one row while a line is drawn. Playback is a pill on the field. Nothing sits in the top 47 px or the bottom 34 px.
 
 ## Sub-features
 
@@ -15,7 +15,7 @@ With the new shell on (`?shell=next`) and a screen under 668 px, the editor draw
 
 ## How to get to it (user POV)
 
-- Open Chalk with `?shell=next` on an iPhone, or any screen under 668 px wide.
+- Open Chalk on an iPhone, or on any screen under 668 px wide.
 - Tap the menu at the left of the bar for the drawer. Tap its × or the dimmed field to close it.
 - Drag the sheet's grabber up or down. Tap a man's chip or his row in "All 11" for his rows. "Done" lowers the sheet to its peek, and "All 11" goes back to the list.
 - Tap "More" at the right of the bar, then "Share…".
@@ -26,7 +26,7 @@ With the new shell on (`?shell=next`) and a screen under 668 px, the editor draw
 Preconditions:
 
 - `$V doctor` reads `ok` on every line.
-- The starter Playbook is open with `/?shell=next&seed=starter` in the dark theme, at 390×844.
+- The starter Playbook is open with `/?seed=starter` in the dark theme, at 390×844.
 
 `tests/e2e/phone-shell-editor.spec.ts` drives every sub-feature on `phone-chromium` and `phone-webkit`. Run it with `$V drive tests/e2e/phone-shell-editor.spec.ts --project all`.
 

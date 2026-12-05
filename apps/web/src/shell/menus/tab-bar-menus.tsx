@@ -117,6 +117,16 @@ export function AppMenu({ parts }: { parts: TabBarParts }) {
                 label="Demo"
                 onAction={run(actions.demo)}
               />
+              {parts.install ? (
+                <>
+                  <MenuRule />
+                  <MenuRow
+                    icon="download"
+                    label="Install Chalk"
+                    onAction={parts.install}
+                  />
+                </>
+              ) : null}
             </Menu>
           </KeepKeys>
         </Popover>

@@ -1,6 +1,6 @@
 import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
-import { inShell, inspector, manPanel } from "./next-inspector";
+import { inspector, manPanel } from "./next-inspector";
 import { assignmentButton } from "./defense-helpers";
 
 /**
@@ -70,15 +70,10 @@ async function call(page: Page, man: Locator, name: string): Promise<void> {
 }
 
 const quickAssignments = (page: Page) =>
-  inShell(
-    page
-      .locator(".section-heading", { hasText: "Quick assignments" })
-      .locator("xpath=following-sibling::div[1]"),
-    inspector(page).getByRole("group", {
-      name: "Quick assignments",
-      exact: true,
-    }),
-  );
+  inspector(page).getByRole("group", {
+    name: "Quick assignments",
+    exact: true,
+  });
 
 /** Reads the field's frame in yards off the line of scrimmage. */
 async function yardsOf(page: Page) {

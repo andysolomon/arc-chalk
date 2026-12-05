@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import { addDefense, openDefense, selectPlayers } from "./defense-helpers";
-import { inShell, pressUndo, storedPlay as savedPlay } from "./next-inspector";
+import { pressUndo, storedPlay as savedPlay } from "./next-inspector";
 
 test.use({ viewport: { width: 1440, height: 960 } });
 
@@ -351,14 +351,8 @@ test("Tips searches and applies a complete defensive setup as one undoable edit"
   await page.getByRole("searchbox").fill("Quick flats");
   await expect(page.getByRole("article")).toHaveCount(1);
   await page.getByRole("button", { name: "Apply setup", exact: true }).click();
-  // Back in the editor: today's shell shows the header's name field, and
-  // the new shell, which names the Play on its tab, shows the field.
-  await expect(
-    inShell(
-      page.getByRole("textbox", { name: "Play name", exact: true }),
-      page.getByRole("img", { name: /football play$/ }),
-    ),
-  ).toBeVisible();
+  // Back in the editor, which shows the field.
+  await expect(page.getByRole("img", { name: /football play$/ })).toBeVisible();
   await expect
     .poll(
       async () =>

@@ -1,4 +1,4 @@
-import { expect, savedOnDevice, shellUnderTest, test } from "./fixtures";
+import { expect, savedOnDevice, test } from "./fixtures";
 import {
   openVersions,
   paletteCommand,
@@ -8,15 +8,14 @@ import {
 
 /**
  * Every edit is saved as it is made, so the header offers Versions, not a
- * Save that only flashed "Saved" (ADR 0084). The new shell (#280) keeps
- * Versions in its app menu and says Saved at its tab bar's right end.
+ * Save that only flashed "Saved" (ADR 0084). Versions sits in the app
+ * menu, and the tab bar says Saved at its right end.
  */
 test("the header offers Versions, and nothing in it pretends to save", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
-  const header =
-    shellUnderTest === "old" ? page.getByRole("banner") : tabBar(page);
+  const header = tabBar(page);
   await expect(savedOnDevice(page)).toBeVisible();
 
   await expect(
@@ -54,17 +53,15 @@ test("the header offers Versions, and nothing in it pretends to save", async ({
 
   await openVersions(page);
   await expect(panel.getByText("Install week")).toBeVisible();
-  const viewport = page.viewportSize()!;
-  // Today's panel opens under the header's right end, the new shell's
-  // beside the app menu at its left.
+  // The panel opens beside the app menu, at the left.
   await page.screenshot({
     animations: "disabled",
     caret: "hide",
     clip: {
-      x: shellUnderTest === "old" ? viewport.width - 520 : 0,
+      x: 0,
       y: 0,
       width: 520,
-      height: shellUnderTest === "old" ? 280 : 480,
+      height: 480,
     },
     path: testInfo.outputPath("versions-menu.png"),
   });

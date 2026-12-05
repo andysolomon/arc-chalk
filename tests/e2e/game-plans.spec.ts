@@ -1,6 +1,6 @@
-import type { Page, TestInfo } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
-import { expect, openGamePlans, shellUnderTest, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { toGamePlans } from "./next-library";
 import {
   PLAN,
@@ -18,85 +18,14 @@ import {
 /**
  * Issue #66: a Game Plan is a curated, numbered view of the library. It is
  * kept on the device, prepared into a frozen revision, and the call sheet
- * reads that revision. A reload must find all of it again.
+ * reads that revision. On the Game Plans page a plan is made from its
+ * dialog, two Calls come from "+ Add calls", a clashing number is refused,
+ * and the packet is prepared and its call sheet printed. A reload must find
+ * all of it again.
  */
 test("builds a game plan from the library, prepares it, and keeps it across reload", async ({
   page,
 }, testInfo) => {
-  if (shellUnderTest === "next") {
-    await buildPlanInNewShell(page, testInfo);
-    return;
-  }
-  await page.goto("/");
-  await expect(
-    page.getByRole("button", { name: "View & library" }),
-  ).toBeVisible();
-
-  const workspace = await openGamePlans(page);
-  await expect(workspace).toBeVisible();
-
-  await workspace.getByRole("button", { name: "New plan" }).click();
-  await workspace.getByLabel("Plan name").fill("Week 3");
-  await workspace.getByLabel("Opponent").fill("Central");
-  await workspace.getByRole("button", { name: "Create plan" }).click();
-  await expect(
-    workspace.getByRole("button", { name: "Openers", exact: true }),
-  ).toBeVisible();
-
-  // Pick from the library with the count stated before anything is added.
-  const stick = workspace.getByRole("checkbox", { name: /^Stick — Thunder$/ });
-  await stick.check();
-  await workspace.getByRole("checkbox", { name: /^Four Verticals/ }).check();
-  await expect(workspace.locator("[data-preview]")).toContainText(
-    "2 new calls",
-  );
-  await workspace.getByRole("button", { name: /^Add 2 to plan/ }).click();
-  await expect(
-    workspace.getByLabel("Call number for Stick — Thunder"),
-  ).toBeVisible();
-
-  const codes = workspace.getByLabel(/^Call number for/);
-  await codes.first().fill("12");
-  await codes.first().press("Enter");
-  await codes.nth(1).fill("12");
-  await codes.nth(1).press("Enter");
-  await expect(
-    workspace.getByText(/already a call in this plan/),
-  ).toBeVisible();
-  await codes.nth(1).fill("7");
-  await codes.nth(1).press("Enter");
-
-  await workspace.getByRole("button", { name: "Prepare for game" }).click();
-  await expect(workspace.getByText(/^Prepared/)).toBeVisible();
-  await page.screenshot({
-    path: testInfo.outputPath("game-plan-editor.png"),
-    fullPage: false,
-  });
-
-  const popup = page.waitForEvent("popup");
-  await workspace.getByRole("button", { name: "Call sheet" }).click();
-  const sheet = await popup;
-  await expect(sheet.locator("body")).toContainText("Week 3");
-  await expect(sheet.locator("body")).toContainText("12");
-  await expect(sheet.locator("body")).toContainText("Stick — Thunder");
-  await sheet.close();
-
-  await page.reload();
-  await expect(
-    page.getByRole("button", { name: "View & library" }),
-  ).toBeVisible();
-  const again = await openGamePlans(page);
-  await again.getByRole("button", { name: /^Week 3 /, exact: false }).click();
-  await expect(again.getByLabel(/^Call number for/).first()).toHaveValue("12");
-  await expect(again.getByText(/^Prepared/)).toBeVisible();
-});
-
-/**
- * The same story on the new shell's Game Plans page: a plan made from its
- * dialog, two Calls from "+ Add calls", a refused number, the packet
- * prepared and its call sheet printed, and all of it found after a reload.
- */
-async function buildPlanInNewShell(page: Page, testInfo: TestInfo) {
   await page.goto("/");
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
@@ -154,10 +83,10 @@ async function buildPlanInNewShell(page: Page, testInfo: TestInfo) {
   await expect(packetStatus(page)).toHaveText(
     /Revision \d+ is frozen for print and the Game Day reader\./,
   );
-}
+});
 
 /**
- * Game Plans in the new shell (#280, W-000020), drawn from the Paper kit's
+ * Game Plans (W-000020), drawn from the Paper kit's
  * boards 08 at 1440×960 and 22 at 834×1194, and the Game Day reader from
  * board 21 at 1194×834 on the iPad. The reader shows the plan's Prepared
  * Revision, so a Play renamed after "Prepare for game" still reads as it
@@ -174,7 +103,7 @@ const CI_RASTERIZATION_DELTA = 0.02;
 /** WebKit takes a while to draw a high-density screen twice over. */
 const SCREENSHOT_TIMEOUT = 20_000;
 
-/** Renames the open Play: a double-click on its tab, as the new shell does. */
+/** Renames the open Play with a double-click on its tab. */
 const renameOpenPlay = async (page: Page, name: string) => {
   const tabs = page
     .getByRole("banner", { name: "Tab bar" })
@@ -200,7 +129,7 @@ const renameFourVerticals = async (page: Page, name: string) => {
   await renameOpenPlay(page, name);
 };
 
-test.describe("Game Plans in the new shell", () => {
+test.describe("Game Plans", () => {
   test.describe.configure({ timeout: 60_000 });
 
   test("matches board 08 at 1440×960, prepares a plan, and says when it falls behind", async ({
@@ -590,7 +519,7 @@ test.describe("Game Plans in the new shell", () => {
  * the plan, under "Unsectioned". Each test takes its board's baseline, then
  * saves a picture of the page it leaves the Coach on.
  */
-test.describe("Game Plans in the new shell, boards 63 to 67", () => {
+test.describe("Game Plans, boards 63 to 67", () => {
   test.describe.configure({ timeout: 90_000 });
   // The spec runs on chromium and webkit-ipad; these baselines are the desk's.
   test.skip(({ browserName }) => browserName !== "chromium", "Desk baselines.");

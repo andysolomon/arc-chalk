@@ -1,5 +1,10 @@
 import type { AuthSession } from "@chalk/contracts";
-import type { PlayAnimationPlan, PlayDocument } from "@chalk/domain";
+import type {
+  MovementPath,
+  PlayAnimationPlan,
+  PlayDocument,
+  Player,
+} from "@chalk/domain";
 import type {
   BuildEdit,
   EditorUndoState,
@@ -7,25 +12,23 @@ import type {
   FieldItemRef,
   PlaybackClock,
   PlaybackRate,
+  PlayerAppearance,
+  RouteTimingField,
 } from "@chalk/editor";
-import type { ComponentType, ReactNode, Ref } from "react";
+import type { ComponentType, ReactElement, ReactNode, Ref } from "react";
 
-import type {
-  PlayerInspectorProps,
-  RouteInspectorProps,
-} from "../components/chalk-app";
+import type { PlayerCoverage } from "../components/cover-words";
 import type {
   ActionMap,
   MenuEntry,
 } from "../components/editor-command-surface";
 import type { FieldLayerToggle } from "../components/inspector-sections";
-import type { SidebarRowSpec } from "../components/play-sidebar";
 import type { SettingsTab } from "../components/settings-overlay";
 
 /**
- * What today's editor hands the new shell's chrome (#280, W-000014), and
- * the chrome the shell hands back. Types only: today's shell imports this
- * file, and must never load the new shell's code.
+ * What the editor hands the shell's chrome (#280, W-000014), and the chrome
+ * the shell hands back. Types only, so the editor can import them without
+ * loading the shell's components.
  */
 
 /** Where the Coach is: a Play, a Playbooks page, or a screen with no tabs. */
@@ -71,6 +74,11 @@ export interface TabBarParts {
   readonly focused: boolean;
   /** "Reset positions", while the play has run off its start. */
   readonly resetPositions?: () => void;
+  /**
+   * Installs Chalk from the browser's held prompt. Present once the Coach
+   * has set the install notice aside and the browser still offers one.
+   */
+  readonly install?: () => void;
   /** "Versions…" in the app menu, and ⌘S. */
   readonly versions: VersionsParts;
   /**
@@ -101,6 +109,36 @@ export interface PaletteParts {
   readonly onClose: () => void;
 }
 
+/** The glyphs a sidebar row can name for its icon. */
+export type SidebarGlyph =
+  "ball" | "layers" | "library" | "print" | "settings" | "help" | "sidebar";
+
+/** One row of the sidebar: its icon, label and value, and what it opens. */
+export interface SidebarRowSpec {
+  readonly id: string;
+  /** One of the sidebar's glyphs, or a mark drawn elsewhere: a side's letter. */
+  readonly icon: SidebarGlyph | ReactElement;
+  readonly label: string;
+  /** What it currently says, at the row's right. */
+  readonly value?: string;
+  readonly title?: string;
+  /** The control the row opens: a popover on a desktop, a page in the drawer. */
+  readonly detail?: ReactNode;
+  /**
+   * What stands at the head of that control, after its title: a count, an
+   * action, the ? that explains it. The title is the row's label, so every
+   * popover opens the same way — name, then controls, then words.
+   */
+  readonly aside?: ReactNode;
+  /** Runs instead of opening a detail: a browser, a destination, a dialog. */
+  readonly onOpen?: () => void;
+  /** Sits under the row whether or not it is open. */
+  readonly below?: ReactNode;
+  /** What assistive tech calls the row, when its label alone would clash. */
+  readonly name?: string;
+  readonly data?: Readonly<Record<string, string | undefined>>;
+}
+
 export interface SidebarParts {
   readonly playbookName: string;
   /** What the Play is filed as: its unit, and the type inside it. */
@@ -128,7 +166,7 @@ export interface SidebarParts {
 }
 
 /**
- * What the new shell's panels need beyond today's props (W-000015). Every
+ * What the panels need beyond the editor's props (W-000015). Every
  * edit goes through `edit`, so it is one entry in the undo history.
  */
 export interface PanelEdits {
@@ -145,7 +183,143 @@ export interface PanelEdits {
   readonly endGesture: () => void;
 }
 
-/** A man's panel: today's props, and what boards 03, 24 and 27 add. */
+/** One of a man's lines, as his panel lists it. */
+export interface PlayerLine {
+  readonly id: string;
+  readonly kind: MovementPath["kind"];
+  readonly name: string;
+  /** The calls that belong to this kind of line, if it has any. */
+  readonly presets: readonly {
+    readonly key: string;
+    readonly name: string;
+  }[];
+  /** Which call off the tree it was last drawn as, if it was. */
+  readonly preset?: string;
+}
+
+/** What a man's panel shows and does (ADR 0058, ADR 0080). */
+export interface PlayerInspectorProps {
+  /** Every call he is already running, so a button can say so. */
+  activePresets: ReadonlySet<string>;
+  /** What a defender's own position plays, in the order he is offered it. */
+  assignmentCalls: readonly { readonly key: string; readonly name: string }[];
+  /** The rest of the defense's calls, folded away under his own. */
+  otherAssignmentCalls: readonly {
+    readonly key: string;
+    readonly name: string;
+  }[];
+  /** Where the back arrow goes: the panel before this one, or the play. */
+  backLabel?: string | undefined;
+  /** Without its own heading: the phone sheet's head names him instead. */
+  bare?: boolean;
+  /** Whom his man call follows, while he is in man (ADR 0060). */
+  coverage?: PlayerCoverage;
+  /** Gives him the receiver picked, or the best match when there is none. */
+  onCover: (receiverId: string | undefined) => void;
+  /** Picks his receiver on the field instead, the way Arc Play Flag does. */
+  onPickCover: () => void;
+  pickingCover: boolean;
+  /** Start a line of this kind by hand from his stance (ADR 0052). */
+  onDraw: (kind: FieldDrawingKind) => void;
+  /** Whether a line by hand is traced under the pointer or clicked in breaks. */
+  freeDraw: boolean;
+  onFreeDraw: (enabled: boolean) => void;
+  lines: readonly PlayerLine[];
+  onAddAlternate: () => void;
+  /** Gives him a motion of this type, drawn from his stance (ADR 0080). */
+  onAddMotion: (key: string) => void;
+  onApplyPreset: (pathId: string, presetKey: string) => void;
+  onAppearance: (appearance: PlayerAppearance) => void;
+  /** Lights one of his lines on the field while its row is hovered. */
+  onHoverLine: (pathId: string, hovering: boolean) => void;
+  onDeselect: () => void;
+  onFlip: () => void;
+  onQuickCall: (presetKey: string, kind: "route" | "line") => void;
+  onRemoveLine: (pathId: string) => void;
+  onSelectLine: (pathId: string) => void;
+  onText: (field: "label" | "sublabel", value: string) => void;
+  onTextCommitted: (field: "label" | "sublabel") => void;
+  onToggle: (id: string) => void;
+  open: Readonly<Record<string, boolean>>;
+  player: Player;
+  /** He takes the snap: he drops, fakes and hands off rather than runs routes. */
+  quarterback: boolean;
+  /** What he plays, said the way the roster says it: Tight end, Mike. */
+  role: string;
+  /** His letter, or the spot he plays when he has none (LT, C). */
+  mark?: string;
+  text: Readonly<Record<"label" | "sublabel", string>>;
+  scopeBadge?: string;
+}
+
+/** The Coaching fields a line's panel types into. */
+export type RouteCoachingField =
+  "readOrder" | "assignment" | "conversion" | "coachingNote";
+
+/** What a line's panel shows and does (ADR 0080). */
+export interface RouteInspectorProps {
+  /** Where the back arrow goes: the panel before this one, or the play. */
+  backLabel?: string | undefined;
+  /** Without its own heading: the phone sheet's head names it instead. */
+  bare?: boolean;
+  branchIndex?: number;
+  /**
+   * The calls off the tree this route can be redrawn as, the same grids his
+   * own panel offers: a route and its alternate are both his to shape, so a
+   * new alternate is given a call where it lands rather than through a
+   * dropdown back in his panel. Absent for a line that is not a route.
+   */
+  quickCalls?: {
+    readonly groups: readonly {
+      readonly heading: string;
+      readonly calls: readonly {
+        readonly key: string;
+        readonly name: string;
+      }[];
+      readonly columns?: 2 | 3;
+    }[];
+    readonly onApply: (presetKey: string) => void;
+  };
+  coaching: Readonly<Record<RouteCoachingField, string>>;
+  /**
+   * Whether a route of his can fork into a choice. A quarterback's line is
+   * his whole call (a drop, a boot, a handoff), not a stem he reads off
+   * (ADR 0086).
+   */
+  forks?: boolean;
+  /** What the line is: Route, Alternate 1, Block, Man. */
+  lineTitle?: string;
+  /** Whose line it is. */
+  ownerLetter?: string;
+  scopeBadge?: string;
+  nodeIndex?: number;
+  onAddChoice: () => void;
+  onCoaching: (field: RouteCoachingField, value: string) => void;
+  onCoachingCommitted: (field: RouteCoachingField) => void;
+  onDelete: () => void;
+  onDeselect: () => void;
+  onFlip: () => void;
+  onKind: (kind: MovementPath["kind"]) => void;
+  onRemoveChoice: () => void;
+  onStraighten: () => void;
+  onStyle: (style: Partial<MovementPath["style"]>) => void;
+  onTiming: (field: RouteTimingField, value: string) => void;
+  onTimingCommitted: (field: RouteTimingField) => void;
+  onToggle: (id: string) => void;
+  open: Readonly<Record<string, boolean>>;
+  path: MovementPath;
+  segmentIndex?: number;
+  timing: Readonly<Record<RouteTimingField, string>>;
+  /**
+   * What this line can still be turned into. A back's route can become the
+   * ball's flight, a defender's drop a blitz or a stunt, and a receiver's
+   * route or a lineman's block only ever what it is (ADR 0080). With nothing
+   * else to offer, no picker is shown.
+   */
+  kinds: readonly MovementPath["kind"][];
+}
+
+/** A man's panel, with what boards 03, 24 and 27 add. */
 export type PlayerPanelProps = PlayerInspectorProps & {
   readonly next: PanelEdits & {
     readonly document: PlayDocument;
@@ -156,7 +330,7 @@ export type PlayerPanelProps = PlayerInspectorProps & {
   };
 };
 
-/** A line's panel: today's props, and the tabs board 04 adds. */
+/** A line's panel, with the tabs board 04 adds. */
 export type RoutePanelProps = RouteInspectorProps & {
   readonly next: PanelEdits & {
     readonly document: PlayDocument;
@@ -201,7 +375,7 @@ export interface DrawingCapsuleParts {
   readonly cancel: () => void;
 }
 
-/** Today's tools, and on an upright iPad the way to the sidebar's drawer. */
+/** The drawing tools, and on an upright iPad the way to the sidebar's drawer. */
 export interface RailParts {
   readonly tools: ReactNode;
   /** Opens the sidebar as a drawer, where it does not stand beside the field (W-000017). */
@@ -280,31 +454,30 @@ export interface PhonePlaybackParts {
   readonly onRate: (rate: PlaybackRate) => void;
 }
 
-/** The new shell's chrome, drawn in place of today's header, sidebar and rail. */
+/** The chrome the shell draws around the editor. */
 export interface NextChrome {
   readonly tabBar: (parts: TabBarParts) => ReactNode;
   readonly sidebar: (parts: SidebarParts) => ReactNode;
-  /** Today's tools, in the new rail. */
+  /** The drawing tools, in the rail. */
   readonly rail: (parts: RailParts) => ReactNode;
   /** Every tab is closed: this stands where the editor was. */
   readonly empty?: (parts: TabBarParts) => ReactNode;
-  /** The command palette, drawn in place of today's. */
-  readonly palette?: (parts: PaletteParts) => ReactNode;
-  /** The inspector's panels, drawn in place of today's (W-000015). */
-  readonly inspector?: InspectorPanels;
+  readonly palette: (parts: PaletteParts) => ReactNode;
+  /** The inspector's panels (W-000015). */
+  readonly inspector: InspectorPanels;
   /** The capsule over the field while a line is drawn (W-000015). */
-  readonly drawingCapsule?: (parts: DrawingCapsuleParts) => ReactNode;
+  readonly drawingCapsule: (parts: DrawingCapsuleParts) => ReactNode;
   /**
    * Under 668 px (W-000018): the bar with the menu, the Play's name, Undo,
    * Redo and More, in place of the tab bar. The menu opens the drawer.
    */
-  readonly phoneBar?: (
+  readonly phoneBar: (
     parts: TabBarParts & { readonly openDrawer: () => void },
   ) => ReactNode;
   /** Under 668 px, the one sheet in place of the inspector. */
-  readonly phoneSheet?: (
+  readonly phoneSheet: (
     parts: PhoneSheetParts & { readonly ref: Ref<HTMLElement> },
   ) => ReactNode;
-  /** Under 668 px, playback on the field in place of the status bar's. */
-  readonly phonePlayback?: (parts: PhonePlaybackParts) => ReactNode;
+  /** Under 668 px, playback on the field. */
+  readonly phonePlayback: (parts: PhonePlaybackParts) => ReactNode;
 }

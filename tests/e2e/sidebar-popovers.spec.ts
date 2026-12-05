@@ -1,12 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import {
-  expect,
-  openSeededEditor,
-  openViewAndLibrary,
-  shellUnderTest,
-  test,
-} from "./fixtures";
+import { expect, openSeededEditor, test } from "./fixtures";
 import { sidebarRow } from "./next-chrome";
 
 /**
@@ -20,27 +14,18 @@ import { sidebarRow } from "./next-chrome";
  */
 test.use({ viewport: { width: 1440, height: 960 }, colorScheme: "dark" });
 
-const rowButton = (page: Page, id: string) =>
-  shellUnderTest === "old"
-    ? page.locator(`[data-row="${id}"] > button.sidebar-row`)
-    : sidebarRow(page, id);
+const rowButton = (page: Page, id: string) => sidebarRow(page, id);
 
 const popover = (page: Page) =>
-  shellUnderTest === "old"
-    ? page.locator(".sidebar-row-wrap .sidebar-popover")
-    : page.locator(".next-sidebar-row-wrap .sidebar-popover");
+  page.locator(".next-sidebar-row-wrap .sidebar-popover");
 
 /**
- * The rows that open a popover. The new shell's Show on field is no
- * popover: its eye toggles stand on the sidebar's Field page (board 05), so
- * the new shell checks the other three.
+ * The rows that open a popover. Show on field is no popover: its eye
+ * toggles stand on the sidebar's Field page (board 05).
  */
 const ROWS = [
   { id: "ball", title: "Ball on" },
   { id: "shadow", title: "Shadow defense" },
-  ...(shellUnderTest === "old"
-    ? [{ id: "layers", title: "Show on field" }]
-    : []),
   { id: "library", title: "Library" },
 ];
 
@@ -73,7 +58,6 @@ test("each sidebar popover leads with its name and sits on one even inset", asyn
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  if (shellUnderTest === "old") await openViewAndLibrary(page);
 
   for (const { id, title } of ROWS) {
     await rowButton(page, id).click();

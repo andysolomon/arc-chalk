@@ -103,7 +103,7 @@ async function openNextShell(
     window.localStorage.clear();
     indexedDB.deleteDatabase("chalk-production-beta");
   });
-  await page.goto(`/?shell=next&seed=starter${query}`);
+  await page.goto(`/?seed=starter${query}`);
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
   ).toBeVisible({ timeout: 30_000 });
@@ -234,7 +234,7 @@ test("says cloud sign-in is not configured in a build with no cloud", async ({
   );
   await expect(emailField(sync)).toHaveCount(0);
 
-  // "Back up Playbooks…" opens today's backup and restore.
+  // "Back up Playbooks…" opens backup and restore.
   const backup = settings.getByRole("region", { name: "Backup" });
   await backup.getByRole("button", { name: "Back up Playbooks…" }).click();
   await expect(backup.getByLabel("Backup passphrase")).toBeVisible();

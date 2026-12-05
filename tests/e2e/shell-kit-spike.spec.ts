@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 import { expectRows, MENUS, openKitSpike } from "./kit-spike";
 
 /**
- * The headless kit spike (#282) at POINTER, behind `?shell=next&spike=kit`.
+ * The headless kit spike (#282) at POINTER, behind `?spike=kit`.
  * React Aria Components opens board 25's four menus and board 09's Settings
  * dialog. Arrow keys move through a menu, Escape gives focus back to its
  * trigger, and the dialog holds focus until it closes. Ends on

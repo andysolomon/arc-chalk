@@ -1,12 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * The new shell on a phone (#280, W-000018), for the phone specs that run
- * in both shells (W-000029). Under 668 px wide, or 450 px high, the new
- * shell draws a phone bar named "Tab bar", a drawer named "Sidebar", and
- * one sheet named "Play inspector" with four heights: "peek", "all", "man"
- * and "drawing". These helpers only reach the new shell's chrome. Each
- * spec keeps today's path beside them.
+ * The app on a phone (#280, W-000018), for the phone specs. Under 668 px
+ * wide, or 450 px high, it draws a phone bar named "Tab bar", a drawer
+ * named "Sidebar", and one sheet named "Play inspector" with four heights:
+ * "peek", "all", "man" and "drawing".
  */
 
 /** The phone bar: Menu, the Play's name, Undo, Redo and More. */
@@ -63,7 +61,7 @@ export async function manOnGlass(
 }
 
 /**
- * Waits for the new shell's toast to go. It sits over the top of the
+ * Waits for the toast to go. It sits over the top of the
  * field, so a tap there would land on it.
  */
 export async function toastGone(page: Page): Promise<void> {
@@ -194,7 +192,7 @@ export async function phoneGamePlans(page: Page): Promise<Locator> {
 
 /**
  * Zooms the field in or out by two steps of its zoom shortcut, Control and
- * = or -. The new shell has no zoom buttons on a phone, and mobile WebKit
+ * = or -. A phone has no zoom buttons, and mobile WebKit
  * has no mouse wheel to pinch with.
  */
 export async function zoomField(page: Page, way: "in" | "out"): Promise<void> {

@@ -1,13 +1,7 @@
 import type { Page } from "@playwright/test";
 
-import {
-  expect,
-  openViewAndLibrary,
-  savedOnDevice,
-  shellUnderTest,
-  test,
-} from "./fixtures";
-import { expectPlayName, openNextFold, renamePlay } from "./next-inspector";
+import { expect, savedOnDevice, test } from "./fixtures";
+import { expectPlayName, openFold, renamePlay } from "./next-inspector";
 
 /**
  * Issue #64: the idle inspector leads with the coach's next action and folds
@@ -64,10 +58,8 @@ for (const [label, viewport] of [
       // The roster follows: the first man's row is in reach.
       await within(/^X: /);
       // Formation, the shadow and the library are sidebar rows (ADR 0058);
-      // the library folds under View & library (ADR 0074). The new shell's
-      // sidebar shows the library row on its Play page.
+      // the sidebar shows the library row on its Play page.
       const sidebar = page.getByRole("navigation", { name: "Sidebar" });
-      if (shellUnderTest === "old") await openViewAndLibrary(page);
       await expect(
         sidebar.getByRole("button", {
           name: /Browse formations|Custom alignment|Formation/,
@@ -112,9 +104,9 @@ for (const [label, viewport] of [
         .getByRole("button", { name: "X route" })
         .press("Enter");
       const inspector = await inspectorFits(page);
-      // The new shell keeps the Assignment and the note under Coaching
-      // note, below the timing, as board 04 draws them.
-      await openNextFold(inspector, "Coaching note");
+      // The Assignment and the note sit under Coaching note, below the
+      // timing, as board 04 draws them.
+      await openFold(inspector, "Coaching note");
       const box = (await inspector.boundingBox())!;
       const assignment = inspector.getByRole("textbox", { name: "Assignment" });
       const rect = (await assignment.boundingBox())!;
@@ -125,20 +117,13 @@ for (const [label, viewport] of [
       await note.press("Tab");
       // The route panel keeps a note to 90 characters, as it always did.
       await expect(note).toHaveValue(DENSE_NOTE.slice(0, 90));
-      // Line style and timing stay folded until asked for. Board 04 puts
-      // the timing at the top of the new shell's panel.
-      if (shellUnderTest === "old") {
-        await expect(inspector.getByLabel("Dashed")).toHaveCount(0);
-        await expect(inspector.getByLabel("Delay")).toHaveCount(0);
-        await inspector.getByRole("button", { name: /^Advanced/ }).click();
-      } else {
-        // A closed "+" row keeps its controls on the page, hidden until
-        // found, which WebKit and Chromium report differently. The row's
-        // own button says it is folded.
-        await expect(
-          inspector.getByRole("button", { name: "Line style and ending" }),
-        ).toHaveAttribute("aria-expanded", "false");
-      }
+      // Line style stays folded until asked for. Board 04 puts the timing
+      // at the top of the panel. A closed "+" row keeps its controls on the
+      // page, hidden until found, which WebKit and Chromium report
+      // differently, so the row's own button says it is folded.
+      await expect(
+        inspector.getByRole("button", { name: "Line style and ending" }),
+      ).toHaveAttribute("aria-expanded", "false");
       await expect(inspector.getByLabel("Delay")).toBeVisible();
       await inspectorFits(page);
       await page.screenshot({ path: test.info().outputPath("route.png") });

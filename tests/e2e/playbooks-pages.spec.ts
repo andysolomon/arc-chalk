@@ -1,12 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 
-import type { TestInfo } from "@playwright/test";
-
 import {
   chooseWorkspaceView,
   expect,
   openSeededEditor,
-  shellUnderTest,
   test,
 } from "./fixtures";
 import {
@@ -18,85 +15,71 @@ import {
 } from "./next-library";
 
 /**
- * The Playbooks destination's three pages (ADR 0060): the open book with its
- * Plays as cards or a list, the book of sets and calls with the filters that
- * narrow it, and every Play with a chip per axis and a picker behind each.
- * Each test ends with a screenshot of the page it left the Coach on.
+ * The Playbooks page (ADR 0060): the open book with its Plays as cards or a
+ * list, the book of sets and calls with the filters that narrow it, and
+ * every Play with a chip per axis and a picker behind each. Its library
+ * list holds All Plays, Concepts, Formations and each book; its
+ * "Playbooks" heading opens the shelf. A filter is a chip whose list counts
+ * each choice. Each test ends with a screenshot of the page it left the
+ * Coach on.
  */
 
-const openPlaybooks = async (page: Page) => {
+const nextPage = (page: Page) => page.getByRole("main", { name: "Playbooks" });
+
+/** The starter book's own page. */
+const nextBook = async (page: Page) => {
   await openSeededEditor(page);
-  await page
-    .getByRole("navigation", { name: "Workspace views" })
-    .getByRole("button", { name: "Playbooks", exact: true })
-    .click();
-  const pages = page.getByRole("navigation", { name: "Playbooks pages" });
-  await expect(pages).toBeVisible();
-  return pages;
+  const main = await toPlaybooks(page);
+  await chooseInLibrary(page, /^Chalk Starter Playbook/);
+  await expect(nextTitle(page)).toHaveText("Chalk Starter Playbook");
+  return main;
 };
 
 test("opens on the book, which lists its plays as cards or a list", async ({
   page,
 }, testInfo) => {
-  if (shellUnderTest === "next") {
-    await bookInNewShell(page, testInfo);
-    return;
-  }
-  const pages = await openPlaybooks(page);
-  for (const name of ["Playbooks", "Formations", "Plays"]) {
-    await expect(
-      pages.getByRole("button", { name, exact: true }),
-    ).toBeVisible();
+  await openSeededEditor(page);
+  const main = await toPlaybooks(page);
+  const library = page.getByRole("navigation", { name: "Library" });
+  for (const name of [/^All Plays/, /^Concepts/, /^Formations/]) {
+    await expect(library.getByRole("button", { name })).toBeVisible();
   }
   await expect(
-    pages.getByRole("button", { name: "Playbooks", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+    library.getByRole("button", { name: /^All Plays/ }),
+  ).toHaveAttribute("aria-current", "page");
 
-  // The open book's bar: its name, a way back to the shelf, its two pages.
-  const book = page.getByRole("navigation", { name: "Book pages" });
-  await expect(book.getByRole("button", { name: "Plays" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.locator(".book-title strong")).toHaveText(
-    "Chalk Starter Playbook",
-  );
+  // The book's own page: its name, and a way to the shelf.
+  await chooseInLibrary(page, /^Chalk Starter Playbook/);
+  await expect(nextTitle(page)).toHaveText("Chalk Starter Playbook");
+  await expect(
+    library.getByRole("button", { name: "Playbooks on this device" }),
+  ).toBeVisible();
 
   // Cards on a desk, and a list when asked for.
-  const scroller = page.locator(".playbook-scroll");
-  await expect(scroller).toHaveAttribute("data-layout", "grid");
-  const layout = page.getByRole("group", { name: "Layout" });
-  await layout.getByRole("button", { name: "List" }).click();
-  await expect(scroller).toHaveAttribute("data-layout", "list");
-  await expect(scroller).toHaveAttribute("data-grid-columns", "1");
-  await expect(page.locator(".playbook-row").first()).toBeVisible();
+  const scroller = main.locator(".pb-scroll");
+  await expect(scroller).toHaveAttribute("data-grid", "grid");
+  await main
+    .getByRole("radiogroup", { name: "Layout" })
+    .getByRole("radio", { name: "List" })
+    .click();
+  await expect(scroller).toHaveAttribute("data-grid", "list");
+  await expect(scroller).toHaveAttribute("data-columns", "1");
+  await expect(main.locator(".pb-card").first()).toBeVisible();
 
   // The choice survives leaving and coming back.
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("textbox", { name: "Play name" })).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "Workspace views" })
-    .getByRole("button", { name: "Playbooks", exact: true })
-    .click();
-  await expect(page.locator(".playbook-scroll")).toHaveAttribute(
-    "data-layout",
-    "list",
-  );
+  await chooseWorkspaceView(page, "Editor");
+  await expect(main).toHaveCount(0);
+  await toPlaybooks(page);
+  await expect(main.locator(".pb-scroll")).toHaveAttribute("data-grid", "list");
 
-  // Back out to the shelf, where the open book is the one that opens.
-  await page
-    .getByRole("button", { name: /Playbooks$/ })
-    .last()
-    .click();
-  const shelf = page.getByRole("region", { name: "Playbooks" });
-  await expect(shelf.locator(".shelf-card.open")).toHaveCount(1);
-  await expect(shelf.locator(".shelf-card.open strong")).toHaveText(
+  // Out to the shelf, where the open book is the one that opens.
+  const shelf = await toNextShelf(page);
+  await expect(shelf.locator(".pb-book[data-open]")).toHaveCount(1);
+  await expect(shelf.locator(".pb-book[data-open] .pb-card-name")).toHaveText(
     "Chalk Starter Playbook",
   );
   await shelf.getByRole("button", { name: "Open" }).click();
-  await expect(page.locator(".book-title strong")).toHaveText(
-    "Chalk Starter Playbook",
-  );
+  await expect(nextTitle(page)).toHaveText("Chalk Starter Playbook");
   await page.screenshot({
     path: testInfo.outputPath("playbooks-book-list.png"),
     fullPage: true,
@@ -106,24 +89,20 @@ test("opens on the book, which lists its plays as cards or a list", async ({
 test("filters the book's plays by formation and personnel from a picker", async ({
   page,
 }, testInfo) => {
-  if (shellUnderTest === "next") {
-    await filtersInNewShell(page, testInfo);
-    return;
-  }
-  await openPlaybooks(page);
-  const filters = page.getByRole("group", { name: "Filter plays" });
-  // The count reads the book once it has loaded, not the empty one before.
-  await expect(page.locator("[data-play-id]").nth(1)).toBeVisible();
-  const count = page.locator(".playbook-count");
-  const total = Number((await count.textContent())?.match(/\d+/)?.[0]);
+  const main = await nextBook(page);
+  const filters = main.getByRole("group", { name: "Filter plays" });
+  const scroller = main.locator(".pb-scroll");
+  await expect(main.locator("[data-play-id]").nth(1)).toBeVisible();
+  const total = Number(await scroller.getAttribute("data-count"));
   expect(total).toBeGreaterThan(1);
+  const count = main.locator(".pb-count");
 
   // Formation opens its choices with how many plays stand in each.
   await filters.getByRole("button", { name: "Formation" }).click();
   const picker = page.getByRole("dialog", { name: "Filter formation" });
   await expect(picker).toBeVisible();
   const options = picker.getByRole("option");
-  await expect(options.first()).toHaveText("All");
+  await expect(options.first()).toHaveText("Any");
   await expect(options).not.toHaveCount(1);
   const gun = picker.getByRole("option", { name: /^Gun/ });
   await expect(gun).toBeVisible();
@@ -147,10 +126,11 @@ test("filters the book's plays by formation and personnel from a picker", async 
   ).toBeVisible();
 
   // Clear opens the whole book back up.
-  await page.getByRole("button", { name: "Clear", exact: true }).click();
-  await expect(count).toHaveText(`${total} plays`);
+  await main.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(count).toHaveCount(0);
+  await expect(scroller).toHaveAttribute("data-count", String(total));
   await expect(
-    filters.getByRole("button", { name: "Formation" }),
+    filters.getByRole("button", { name: "Formation", exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("playbooks-book-filters.png"),
@@ -161,78 +141,62 @@ test("filters the book's plays by formation and personnel from a picker", async 
 test("lists sets and calls on the Formations page and finds the plays in a set", async ({
   page,
 }, testInfo) => {
-  if (shellUnderTest === "next") {
-    await formationsInNewShell(page, testInfo);
-    return;
-  }
-  const pages = await openPlaybooks(page);
-  await pages.getByRole("button", { name: "Formations", exact: true }).click();
-  const formations = page.getByRole("region", { name: "Formations" });
-  await expect(formations).toBeVisible();
-  const filters = formations.getByRole("group", {
-    name: "Filter formations",
-  });
+  await openSeededEditor(page);
+  const main = await toPlaybooks(page);
+  await chooseInLibrary(page, /^Formations/);
+  await expect(nextTitle(page)).toHaveText("Formations");
+  const filters = main.getByRole("group", { name: "Filter formations" });
 
-  // Both sides of the ball are on the page, grouped by what they are called from.
+  // Both sides of the ball are on the page, each card saying what it is
+  // called from.
+  const offenseCards = main.locator(".pb-card[data-unit=offense]");
+  const defenseCards = main.locator(".pb-card[data-unit=defense]");
   await expect(
-    formations.locator(".browser-group-head", { hasText: /^Gun/ }),
+    offenseCards.locator(".pb-pill", { hasText: /^Gun$/ }).first(),
   ).toBeVisible();
   await expect(
-    formations.locator(".browser-group-head", { hasText: "4-3 front" }),
-  ).toBeVisible();
-  const offenseCards = formations.locator(".formation-card[data-unit=offense]");
-  const defenseCards = formations.locator(".formation-card[data-unit=defense]");
+    defenseCards.locator(".pb-pill", { hasText: /^4-3$/ }).first(),
+  ).toBeAttached();
   await expect(offenseCards).toHaveCount(20);
   expect(await defenseCards.count()).toBeGreaterThan(5);
 
   // Under Defense the axes are the front and the coverage; Package steps aside.
-  await filters.getByRole("button", { name: "Defense" }).click();
+  await nextPick(filters, "Unit", "Defense");
   await expect(offenseCards).toHaveCount(0);
   await expect(filters.getByRole("button", { name: "Front" })).toBeVisible();
   await expect(filters.getByRole("button", { name: "Coverage" })).toBeVisible();
   await expect(filters.getByRole("button", { name: "Package" })).toHaveCount(0);
-  await filters.getByRole("button", { name: "Coverage" }).click();
-  await page
-    .getByRole("dialog", { name: "Filter coverage" })
-    .getByRole("option", { name: /^Cover 3/ })
-    .click();
+  await nextPick(filters, "Coverage", /^Cover 3/);
   for (const card of await defenseCards.all()) {
-    await expect(card.locator(".browser-chip")).toContainText("Cover 3");
+    await expect(card.locator(".pb-card-set")).toContainText("Cover 3");
   }
 
   // Under Offense: Formation, Set, Personnel and Package, each counted.
-  await filters.getByRole("button", { name: "Offense" }).click();
+  await nextPick(filters, "Unit", "Offense");
   await expect(defenseCards).toHaveCount(0);
   await filters.getByRole("button", { name: "Package" }).click();
   const packages = page.getByRole("dialog", { name: "Filter package" });
   await expect(packages.getByRole("option", { name: /^3 WR/ })).toBeVisible();
   await packages.getByRole("option", { name: /^2 TE/ }).click();
   for (const card of await offenseCards.all()) {
-    await expect(card.locator(".browser-chip")).toContainText("· 2 TE ·");
+    await expect(card.locator(".pb-card-set")).toContainText("· 2 TE");
   }
-  await formations.getByRole("button", { name: "Clear" }).click();
+  await main.getByRole("button", { name: "Clear", exact: true }).click();
   await page.screenshot({
     path: testInfo.outputPath("formations-page.png"),
     fullPage: true,
   });
 
   // A set's card leads to the plays that stand in it.
-  const seeded = formations.locator(".formation-card", {
-    hasText: /\d+ plays?$/,
-  });
+  const seeded = offenseCards.filter({ hasText: /[1-9]\d* plays?$/ });
   await expect(seeded.first()).toBeVisible();
-  const setName = await seeded.first().locator(".browser-name").textContent();
-  await seeded.first().locator(".browser-name").click();
-  await expect(
-    pages.getByRole("button", { name: "Plays", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  const pinned = page.getByRole("button", { name: `Set: ${setName}. Remove` });
-  await expect(pinned).toBeVisible();
-  await expect(page.locator("[data-play-id]").first()).toBeVisible();
-  await expect(
-    page.locator(".playbook-card-type").filter({ hasNotText: setName! }),
-  ).toHaveCount(0);
-  expect(await page.locator(".playbook-card-type").count()).toBeGreaterThan(0);
+  const setName = await seeded.first().locator(".pb-card-name").textContent();
+  await seeded.first().locator(".pb-card-open").click();
+  await expect(nextTitle(page)).toHaveText(setName!);
+  const sets = main.locator("[data-play-id] .pb-card-set");
+  await expect(sets.first()).toBeVisible();
+  await expect(sets.filter({ hasNotText: setName! })).toHaveCount(0);
+  expect(await sets.count()).toBeGreaterThan(0);
   await page.screenshot({
     path: testInfo.outputPath("plays-from-a-set.png"),
     fullPage: true,
@@ -242,21 +206,17 @@ test("lists sets and calls on the Formations page and finds the plays in a set",
 test("the Plays page carries every axis and an Advanced row", async ({
   page,
 }, testInfo) => {
-  if (shellUnderTest === "next") {
-    await axesInNewShell(page, testInfo);
-    return;
-  }
-  const pages = await openPlaybooks(page);
-  await pages.getByRole("button", { name: "Plays", exact: true }).click();
-  const filters = page.getByRole("group", { name: "Filter plays" });
+  await openSeededEditor(page);
+  const main = await toPlaybooks(page);
+  const filters = main.getByRole("group", { name: "Filter plays" });
   for (const name of ["Type", "Playbook", "Formation", "Set", "Personnel"]) {
     await expect(filters.getByRole("button", { name })).toBeVisible();
   }
-  await expect(page.getByRole("group", { name: "More filters" })).toHaveCount(
+  await expect(main.getByRole("group", { name: "More filters" })).toHaveCount(
     0,
   );
   await filters.getByRole("button", { name: "Advanced" }).click();
-  const more = page.getByRole("group", { name: "More filters" });
+  const more = main.getByRole("group", { name: "More filters" });
   for (const name of ["Concept", "Tag", "Motion"]) {
     await expect(more.getByRole("button", { name })).toBeVisible();
   }
@@ -273,15 +233,10 @@ test("the Plays page carries every axis and an Advanced row", async ({
   await expect(
     filters.getByRole("button", { name: "Set: Trips" }),
   ).toBeVisible();
-  const count = page.locator(".playbook-count");
-  await expect(count).toHaveText(/\d+ of \d+ plays/);
+  await expect(main.locator(".pb-count")).toHaveText(/\d+ of \d+ plays/);
 
   // Motion narrows to the plays that carry a motion line.
-  await more.getByRole("button", { name: "Motion" }).click();
-  await page
-    .getByRole("dialog", { name: "Filter motion" })
-    .getByRole("option", { name: /With motion/ })
-    .click();
+  await nextPick(more, "Motion", /With motion/);
   await expect(
     more.getByRole("button", { name: "Motion: With motion" }),
   ).toBeVisible();
@@ -294,53 +249,38 @@ test("the Plays page carries every axis and an Advanced row", async ({
 test("starts a play in a set from the Formations page, and the shelf reopens the book", async ({
   page,
 }, testInfo) => {
-  if (shellUnderTest === "next") {
-    await startInNewShell(page, testInfo);
-    return;
-  }
-  const pages = await openPlaybooks(page);
+  await openSeededEditor(page);
+  const main = await toPlaybooks(page);
 
   // The shelf's Open on the open book just opens it again.
-  await page
-    .getByRole("button", { name: /Playbooks$/ })
-    .last()
-    .click();
-  await page
-    .getByRole("region", { name: "Playbooks" })
+  const shelf = await toNextShelf(page);
+  await shelf
     .getByRole("button", { name: "Open Chalk Starter Playbook" })
     .click();
-  await expect(page.locator(".book-title strong")).toHaveText(
-    "Chalk Starter Playbook",
-  );
+  await expect(nextTitle(page)).toHaveText("Chalk Starter Playbook");
 
-  // The plus beside a set is a blank play of the open book in that set.
-  await pages.getByRole("button", { name: "Formations", exact: true }).click();
-  const formations = page.getByRole("region", { name: "Formations" });
-  await formations
+  // The plus on a set is a blank play of the open book in that set.
+  await chooseInLibrary(page, /^Formations/);
+  await main
     .getByRole("button", { name: "Start a play in Gun Bunch Right" })
     .click();
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Untitled play",
-  );
-  await expect(page.getByRole("status")).toContainText("Gun Bunch Right");
+  await expect(
+    page.getByRole("img", { name: "Untitled play football play" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Gun Bunch Right" }),
+  ).toBeVisible();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
 
-  // It is a play of the book now, in that set. The destination comes back
-  // where it was left, on Formations, so the book is one press away.
-  await page
-    .getByRole("navigation", { name: "Workspace views" })
-    .getByRole("button", { name: "Playbooks", exact: true })
-    .click();
-  await page
-    .getByRole("navigation", { name: "Playbooks pages" })
-    .getByRole("button", { name: "Playbooks", exact: true })
-    .click();
-  await page.getByRole("textbox", { name: "Search plays" }).fill("Untitled");
-  const card = page.locator("[data-play-id]").first();
+  // It is a play of the book now, in that set.
+  await toPlaybooks(page);
+  await chooseInLibrary(page, /^Chalk Starter Playbook/);
+  await nextPage(page)
+    .getByRole("searchbox", { name: "Search plays" })
+    .fill("Untitled");
+  const card = nextPage(page).locator("[data-play-id]").first();
   await expect(card).toBeVisible();
-  await expect(card.locator(".playbook-card-type")).toContainText(
-    "Gun Bunch Right",
-  );
+  await expect(card.locator(".pb-card-set")).toContainText("Gun Bunch Right");
   await page.screenshot({
     path: testInfo.outputPath("play-started-in-a-set.png"),
     fullPage: true,
@@ -350,20 +290,12 @@ test("starts a play in a set from the Formations page, and the shelf reopens the
 test("draws the play art as a field with its zones", async ({
   page,
 }, testInfo) => {
-  let image: Locator;
-  if (shellUnderTest === "next") {
-    // The new shell's Playbooks draws each Play's art on its card.
-    await openSeededEditor(page);
-    const main = await toPlaybooks(page);
-    image = main
-      .locator(".pb-card", { hasText: "Cover 3 — Fire Zone" })
-      .locator(".pb-card-thumb img");
-  } else {
-    await openPlaybooks(page);
-    image = page
-      .locator("[data-play-id]", { hasText: "Cover 3 — Fire Zone" })
-      .locator(".playbook-thumb img");
-  }
+  // Playbooks draws each Play's art on its card.
+  await openSeededEditor(page);
+  const main = await toPlaybooks(page);
+  const image = main
+    .locator(".pb-card", { hasText: "Cover 3 — Fire Zone" })
+    .locator(".pb-card-thumb img");
   await expect(image).toBeVisible();
   const src = await image.getAttribute("src");
   expect(src).toBeTruthy();
@@ -383,7 +315,7 @@ test("draws the play art as a field with its zones", async ({
 });
 
 /**
- * The Playbooks screens W-000021 adds to the new shell, each held to its
+ * The Playbooks screens W-000021 adds, each held to its
  * board in the Paper kit: the Concepts page (57), the Formations page (58),
  * the list (59), three Plays picked with "Move to" open (60), the first
  * load before the shelf is read (61), and two Plays picked on an iPhone
@@ -473,9 +405,9 @@ const thumbnailsDrawn = async (main: Locator) => {
   }
 };
 
-/** `?page=playbooks` opens the new shell on Playbooks, with every card drawn. */
+/** `?page=playbooks` opens on Playbooks, with every card drawn. */
 const openNextPlaybooks = async (page: Page, cards = 8) => {
-  await page.goto("/?shell=next&seed=starter&page=playbooks");
+  await page.goto("/?seed=starter&page=playbooks");
   const main = page.getByRole("main", { name: "Playbooks" });
   await expect(main).toBeVisible({ timeout: 30_000 });
   await expect(main.locator(".pb-scroll")).toHaveAttribute(
@@ -548,7 +480,7 @@ const addRedZone = (page: Page) =>
     db.close();
   }, DATABASE);
 
-test.describe("Playbooks pages in the new shell", () => {
+test.describe("Playbooks pages held to their boards", () => {
   // Playwright reads the fixtures from a destructured first argument.
   test.beforeEach(({ browserName }, testInfo) => {
     void browserName;
@@ -727,7 +659,7 @@ test.describe("Playbooks pages in the new shell", () => {
     page,
   }) => {
     await cleanDevice(page, true);
-    await page.goto("/?shell=next&seed=starter&page=playbooks");
+    await page.goto("/?seed=starter&page=playbooks");
     const main = page.getByRole("main", { name: "Playbooks" });
     await expect(main).toBeVisible({ timeout: 30_000 });
     await expect(main.locator('.pb-scroll[data-loading="true"]')).toBeVisible();
@@ -776,262 +708,3 @@ test.describe("Playbooks pages in the new shell", () => {
     });
   });
 });
-
-/*
- * The same pages in the new shell. Its library list holds All
- * Plays, Concepts, Formations and each book; its "Playbooks" heading opens
- * the shelf. A filter is a chip whose list counts each choice.
- */
-
-const nextPage = (page: Page) => page.getByRole("main", { name: "Playbooks" });
-
-/** The starter book's own page in the new shell. */
-const nextBook = async (page: Page) => {
-  await openSeededEditor(page);
-  const main = await toPlaybooks(page);
-  await chooseInLibrary(page, /^Chalk Starter Playbook/);
-  await expect(nextTitle(page)).toHaveText("Chalk Starter Playbook");
-  return main;
-};
-
-async function bookInNewShell(page: Page, testInfo: TestInfo) {
-  await openSeededEditor(page);
-  const main = await toPlaybooks(page);
-  const library = page.getByRole("navigation", { name: "Library" });
-  for (const name of [/^All Plays/, /^Concepts/, /^Formations/]) {
-    await expect(library.getByRole("button", { name })).toBeVisible();
-  }
-  await expect(
-    library.getByRole("button", { name: /^All Plays/ }),
-  ).toHaveAttribute("aria-current", "page");
-
-  // The book's own page: its name, and a way to the shelf.
-  await chooseInLibrary(page, /^Chalk Starter Playbook/);
-  await expect(nextTitle(page)).toHaveText("Chalk Starter Playbook");
-  await expect(
-    library.getByRole("button", { name: "Playbooks on this device" }),
-  ).toBeVisible();
-
-  // Cards on a desk, and a list when asked for.
-  const scroller = main.locator(".pb-scroll");
-  await expect(scroller).toHaveAttribute("data-grid", "grid");
-  await main
-    .getByRole("radiogroup", { name: "Layout" })
-    .getByRole("radio", { name: "List" })
-    .click();
-  await expect(scroller).toHaveAttribute("data-grid", "list");
-  await expect(scroller).toHaveAttribute("data-columns", "1");
-  await expect(main.locator(".pb-card").first()).toBeVisible();
-
-  // The choice survives leaving and coming back.
-  await chooseWorkspaceView(page, "Editor");
-  await expect(main).toHaveCount(0);
-  await toPlaybooks(page);
-  await expect(main.locator(".pb-scroll")).toHaveAttribute("data-grid", "list");
-
-  // Out to the shelf, where the open book is the one that opens.
-  const shelf = await toNextShelf(page);
-  await expect(shelf.locator(".pb-book[data-open]")).toHaveCount(1);
-  await expect(shelf.locator(".pb-book[data-open] .pb-card-name")).toHaveText(
-    "Chalk Starter Playbook",
-  );
-  await shelf.getByRole("button", { name: "Open" }).click();
-  await expect(nextTitle(page)).toHaveText("Chalk Starter Playbook");
-  await page.screenshot({
-    path: testInfo.outputPath("playbooks-book-list.png"),
-    fullPage: true,
-  });
-}
-
-async function filtersInNewShell(page: Page, testInfo: TestInfo) {
-  const main = await nextBook(page);
-  const filters = main.getByRole("group", { name: "Filter plays" });
-  const scroller = main.locator(".pb-scroll");
-  await expect(main.locator("[data-play-id]").nth(1)).toBeVisible();
-  const total = Number(await scroller.getAttribute("data-count"));
-  expect(total).toBeGreaterThan(1);
-  const count = main.locator(".pb-count");
-
-  // Formation opens its choices with how many plays stand in each.
-  await filters.getByRole("button", { name: "Formation" }).click();
-  const picker = page.getByRole("dialog", { name: "Filter formation" });
-  await expect(picker).toBeVisible();
-  const options = picker.getByRole("option");
-  await expect(options.first()).toHaveText("Any");
-  await expect(options).not.toHaveCount(1);
-  const gun = picker.getByRole("option", { name: /^Gun/ });
-  await expect(gun).toBeVisible();
-  const inGun = Number((await gun.textContent())?.match(/\d+$/)?.[0]);
-  await gun.click();
-  await expect(picker).toBeHidden();
-  await expect(
-    filters.getByRole("button", { name: "Formation: Gun" }),
-  ).toBeVisible();
-  await expect(count).toHaveText(`${inGun} of ${total} plays`);
-
-  // Personnel says what a label puts on the field.
-  await filters.getByRole("button", { name: "Personnel" }).click();
-  const personnel = page.getByRole("dialog", { name: "Filter personnel" });
-  await expect(personnel.getByRole("option", { name: /^11/ })).toContainText(
-    "1 RB, 1 TE, 3 WR",
-  );
-  await personnel.getByRole("option", { name: /^11/ }).click();
-  await expect(
-    filters.getByRole("button", { name: "Personnel: 11" }),
-  ).toBeVisible();
-
-  // Clear opens the whole book back up.
-  await main.getByRole("button", { name: "Clear", exact: true }).click();
-  await expect(count).toHaveCount(0);
-  await expect(scroller).toHaveAttribute("data-count", String(total));
-  await expect(
-    filters.getByRole("button", { name: "Formation", exact: true }),
-  ).toBeVisible();
-  await page.screenshot({
-    path: testInfo.outputPath("playbooks-book-filters.png"),
-    fullPage: true,
-  });
-}
-
-async function formationsInNewShell(page: Page, testInfo: TestInfo) {
-  await openSeededEditor(page);
-  const main = await toPlaybooks(page);
-  await chooseInLibrary(page, /^Formations/);
-  await expect(nextTitle(page)).toHaveText("Formations");
-  const filters = main.getByRole("group", { name: "Filter formations" });
-
-  // Both sides of the ball are on the page, each card saying what it is
-  // called from.
-  const offenseCards = main.locator(".pb-card[data-unit=offense]");
-  const defenseCards = main.locator(".pb-card[data-unit=defense]");
-  await expect(
-    offenseCards.locator(".pb-pill", { hasText: /^Gun$/ }).first(),
-  ).toBeVisible();
-  await expect(
-    defenseCards.locator(".pb-pill", { hasText: /^4-3$/ }).first(),
-  ).toBeAttached();
-  await expect(offenseCards).toHaveCount(20);
-  expect(await defenseCards.count()).toBeGreaterThan(5);
-
-  // Under Defense the axes are the front and the coverage; Package steps aside.
-  await nextPick(filters, "Unit", "Defense");
-  await expect(offenseCards).toHaveCount(0);
-  await expect(filters.getByRole("button", { name: "Front" })).toBeVisible();
-  await expect(filters.getByRole("button", { name: "Coverage" })).toBeVisible();
-  await expect(filters.getByRole("button", { name: "Package" })).toHaveCount(0);
-  await nextPick(filters, "Coverage", /^Cover 3/);
-  for (const card of await defenseCards.all()) {
-    await expect(card.locator(".pb-card-set")).toContainText("Cover 3");
-  }
-
-  // Under Offense: Formation, Set, Personnel and Package, each counted.
-  await nextPick(filters, "Unit", "Offense");
-  await expect(defenseCards).toHaveCount(0);
-  await filters.getByRole("button", { name: "Package" }).click();
-  const packages = page.getByRole("dialog", { name: "Filter package" });
-  await expect(packages.getByRole("option", { name: /^3 WR/ })).toBeVisible();
-  await packages.getByRole("option", { name: /^2 TE/ }).click();
-  for (const card of await offenseCards.all()) {
-    await expect(card.locator(".pb-card-set")).toContainText("· 2 TE");
-  }
-  await main.getByRole("button", { name: "Clear", exact: true }).click();
-  await page.screenshot({
-    path: testInfo.outputPath("formations-page.png"),
-    fullPage: true,
-  });
-
-  // A set's card leads to the plays that stand in it.
-  const seeded = offenseCards.filter({ hasText: /[1-9]\d* plays?$/ });
-  await expect(seeded.first()).toBeVisible();
-  const setName = await seeded.first().locator(".pb-card-name").textContent();
-  await seeded.first().locator(".pb-card-open").click();
-  await expect(nextTitle(page)).toHaveText(setName!);
-  const sets = main.locator("[data-play-id] .pb-card-set");
-  await expect(sets.first()).toBeVisible();
-  await expect(sets.filter({ hasNotText: setName! })).toHaveCount(0);
-  expect(await sets.count()).toBeGreaterThan(0);
-  await page.screenshot({
-    path: testInfo.outputPath("plays-from-a-set.png"),
-    fullPage: true,
-  });
-}
-
-async function axesInNewShell(page: Page, testInfo: TestInfo) {
-  await openSeededEditor(page);
-  const main = await toPlaybooks(page);
-  const filters = main.getByRole("group", { name: "Filter plays" });
-  for (const name of ["Type", "Playbook", "Formation", "Set", "Personnel"]) {
-    await expect(filters.getByRole("button", { name })).toBeVisible();
-  }
-  await expect(main.getByRole("group", { name: "More filters" })).toHaveCount(
-    0,
-  );
-  await filters.getByRole("button", { name: "Advanced" }).click();
-  const more = main.getByRole("group", { name: "More filters" });
-  for (const name of ["Concept", "Tag", "Motion"]) {
-    await expect(more.getByRole("button", { name })).toBeVisible();
-  }
-
-  // The picker filters its own choices by a typed line.
-  await filters.getByRole("button", { name: "Set" }).click();
-  const picker = page.getByRole("dialog", { name: "Filter set" });
-  const search = picker.getByRole("searchbox", { name: "Filter set" });
-  if (await search.isVisible()) {
-    await search.fill("trips");
-    await expect(picker.getByRole("option")).toHaveCount(1);
-  }
-  await picker.getByRole("option", { name: /Trips/ }).click();
-  await expect(
-    filters.getByRole("button", { name: "Set: Trips" }),
-  ).toBeVisible();
-  await expect(main.locator(".pb-count")).toHaveText(/\d+ of \d+ plays/);
-
-  // Motion narrows to the plays that carry a motion line.
-  await nextPick(more, "Motion", /With motion/);
-  await expect(
-    more.getByRole("button", { name: "Motion: With motion" }),
-  ).toBeVisible();
-  await page.screenshot({
-    path: testInfo.outputPath("plays-page-filters.png"),
-    fullPage: true,
-  });
-}
-
-async function startInNewShell(page: Page, testInfo: TestInfo) {
-  await openSeededEditor(page);
-  const main = await toPlaybooks(page);
-
-  // The shelf's Open on the open book just opens it again.
-  const shelf = await toNextShelf(page);
-  await shelf
-    .getByRole("button", { name: "Open Chalk Starter Playbook" })
-    .click();
-  await expect(nextTitle(page)).toHaveText("Chalk Starter Playbook");
-
-  // The plus on a set is a blank play of the open book in that set.
-  await chooseInLibrary(page, /^Formations/);
-  await main
-    .getByRole("button", { name: "Start a play in Gun Bunch Right" })
-    .click();
-  await expect(
-    page.getByRole("img", { name: "Untitled play football play" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Gun Bunch Right" }),
-  ).toBeVisible();
-  await expect(page.locator("[data-scene-player]")).toHaveCount(11);
-
-  // It is a play of the book now, in that set.
-  await toPlaybooks(page);
-  await chooseInLibrary(page, /^Chalk Starter Playbook/);
-  await nextPage(page)
-    .getByRole("searchbox", { name: "Search plays" })
-    .fill("Untitled");
-  const card = nextPage(page).locator("[data-play-id]").first();
-  await expect(card).toBeVisible();
-  await expect(card.locator(".pb-card-set")).toContainText("Gun Bunch Right");
-  await page.screenshot({
-    path: testInfo.outputPath("play-started-in-a-set.png"),
-    fullPage: true,
-  });
-}
