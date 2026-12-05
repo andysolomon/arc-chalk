@@ -1,25 +1,16 @@
 import { type Page } from "@playwright/test";
-import {
-  expect,
-  headerCommand,
-  savedOnDevice,
-  shellUnderTest,
-  test,
-  undoCommand,
-} from "./fixtures";
+import { expect, savedOnDevice, test, undoCommand } from "./fixtures";
 import {
   addAlternateRoute,
   addChoiceButton,
   drawLine,
   expectFreeDraw,
   hisRouteNames,
-  inShell,
   inspector,
   linePanel,
   linePanelNamed,
   manPanel,
   openFold,
-  openNextFold,
 } from "./next-inspector";
 import { openPresent } from "./next-chrome";
 
@@ -122,11 +113,11 @@ async function openEditor(page: Page): Promise<void> {
 }
 
 /**
- * A point on the choice off Z's stem. The new shell's iPad draws a
- * narrower field, where the choice's "YES / NO" covers the middle of it,
- * so the point there is nearer the choice's tip.
+ * A point on the choice off Z's stem. The iPad draws a narrow field, where
+ * the choice's "YES / NO" covers the middle of it, so the point is near the
+ * choice's tip.
  */
-const choicePoint: [number, number] = inShell([899, 208], [910, 135]);
+const choicePoint: [number, number] = [910, 135];
 
 /** What the field says once a step is done, with its own Undo. */
 const fieldToast = (page: Page) =>
@@ -276,12 +267,7 @@ test("draws a route from the selected man's inspector and commits it once", asyn
   const start = await playerCenter(page, "q");
   await page.mouse.click(start.x, start.y);
   await expect(page.locator('[data-scene-player="q"]')).toHaveClass(/selected/);
-  await inShell(
-    page
-      .getByRole("group", { name: "Draw by hand" })
-      .getByRole("button", { name: /^Route/ }),
-    drawLine(page, "route"),
-  ).click();
+  await drawLine(page, "route").click();
 
   // Break downfield, then out. The preview is measured by its path data: a
   // straight vertical line has no bounding box, so visibility would say
@@ -323,12 +309,7 @@ test("leaves a half-drawn route alone when Enter is pressed in Present", async (
   await expect(page.locator("[data-scene-path]")).toHaveCount(6);
   const start = await playerCenter(page, "q");
   await page.mouse.click(start.x, start.y);
-  await inShell(
-    page
-      .getByRole("group", { name: "Draw by hand" })
-      .getByRole("button", { name: /^Route/ }),
-    drawLine(page, "route"),
-  ).click();
+  await drawLine(page, "route").click();
   await page.mouse.click(start.x, start.y - 60);
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(1);
 
@@ -445,15 +426,6 @@ test("draws a route by hand off the blue dot with Free draw off, and keeps it in
   await openEditor(page);
   const start = await playerCenter(page, "z");
   await page.mouse.click(start.x, start.y);
-  // The new shell offers Free draw only while a line is in hand; the bar
-  // below says it is off.
-  if (shellUnderTest === "old") {
-    await expect(
-      page
-        .getByRole("group", { name: "Draw by hand" })
-        .getByRole("switch", { name: "Free draw" }),
-    ).toHaveAttribute("aria-checked", "false");
-  }
   const dot = page.locator('[data-route-dot="z"]');
   const box = (await dot.boundingBox())!;
   const press = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -596,12 +568,7 @@ test("ends a route from Done over the field, without Enter or a double click (AD
   // call, and R starts nothing once he has it (ADR 0086).
   const start = await playerCenter(page, "z");
   await page.mouse.click(start.x, start.y);
-  await inShell(
-    page
-      .getByRole("group", { name: "Draw by hand" })
-      .getByRole("button", { name: /^Route/ }),
-    drawLine(page, "route"),
-  ).click();
+  await drawLine(page, "route").click();
   const bar = page.getByRole("group", { name: "Route in hand" });
   await expect(bar).toBeVisible();
   await expectFreeDraw(page, false);
@@ -640,19 +607,10 @@ test("traces a route with Free draw on, finishing the moment the pointer lifts (
   const start = await playerCenter(page, "q");
   await page.mouse.click(start.x, start.y);
   const bar = page.getByRole("group", { name: "Route in hand" });
-  if (shellUnderTest === "old") {
-    const draw = page.getByRole("group", { name: "Draw by hand" });
-    await draw.getByRole("switch", { name: "Free draw" }).click();
-    await expect(
-      draw.getByRole("switch", { name: "Free draw" }),
-    ).toHaveAttribute("aria-checked", "true");
-    await draw.getByRole("button", { name: /^Route/ }).click();
-  } else {
-    // The new shell's Free draw is a check box on the line in hand.
-    await drawLine(page, "route").click();
-    // Its box is drawn over the input, so the press goes to its words.
-    await bar.getByText("Free draw").click();
-  }
+  // Free draw is a check box on the line in hand.
+  await drawLine(page, "route").click();
+  // Its box is drawn over the input, so the press goes to its words.
+  await bar.getByText("Free draw").click();
   await expectFreeDraw(page, true);
 
   // A stem, then a wheel bending out to the flat — the shape of a hand.
@@ -886,44 +844,6 @@ test("will not paste a twelfth man onto a full side", async ({ page }) => {
   await undoCommand(page).expectNothing();
 });
 
-test("mirrors the whole Play and back again from the More menu", async ({
-  page,
-}) => {
-  test.skip(
-    shellUnderTest === "next",
-    "The new shell's app menu takes More's commands in W-000016 (#290).",
-  );
-  await openEditor(page);
-
-  const before = (await page
-    .locator('[data-scene-player="z"]')
-    .getAttribute("transform"))!;
-  const routeBefore = (await page
-    .locator('[data-scene-path="rz"]')
-    .getAttribute("d"))!;
-
-  await page.getByTitle("More actions").click();
-  await page.getByRole("button", { name: "Mirror", exact: true }).click();
-
-  await expect(page.locator('[data-scene-player="z"]')).not.toHaveAttribute(
-    "transform",
-    before,
-  );
-  await undoCommand(page).expectTitle("Undo Mirror Play");
-
-  // Mirroring twice puts the Play back exactly as it was.
-  await page.getByTitle("More actions").click();
-  await page.getByRole("button", { name: "Mirror", exact: true }).click();
-  await expect(page.locator('[data-scene-player="z"]')).toHaveAttribute(
-    "transform",
-    before,
-  );
-  await expect(page.locator('[data-scene-path="rz"]')).toHaveAttribute(
-    "d",
-    routeBefore,
-  );
-});
-
 test("narrows to one segment of a route, then to a branch", async ({
   page,
 }) => {
@@ -973,13 +893,9 @@ test("restyles a route, then one segment of it on its own", async ({
   await expect(linePanel(page)).toBeVisible();
 
   // Line, ending and color fold under Appearance (issue #64); once opened it
-  // stays open through the narrowing below. The new shell folds them under
-  // Line style and ending.
-  if (shellUnderTest === "old") {
-    await page.getByRole("button", { name: /^Appearance/ }).click();
-  } else {
-    await openFold(inspector(page), "Line style and ending");
-  }
+  // stays open through the narrowing below. They sit under Line style and
+  // ending.
+  await openFold(inspector(page), "Line style and ending");
   // Restyling with nothing picked out takes the whole line.
   await page.getByRole("button", { name: "Dashed" }).click();
   await expect(page.locator('[data-scene-path="rx"]')).toHaveAttribute(
@@ -1009,75 +925,6 @@ test("restyles a route, then one segment of it on its own", async ({
   ).toHaveCount(1);
 });
 
-test("clears the concept and leaves the formation standing", async ({
-  page,
-}) => {
-  test.skip(
-    shellUnderTest === "next",
-    "The new shell's app menu takes More's commands in W-000016 (#290).",
-  );
-  await openEditor(page);
-  const routes = page.locator("[data-scene-path]");
-  const routesBefore = await routes.count();
-  expect(routesBefore).toBeGreaterThan(0);
-
-  await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: "Clear a layer" }).click();
-  await page.getByRole("button", { name: "Routes", exact: true }).click();
-
-  // The eleven men stay where they are; only their lines come off.
-  await expect(page.locator("[data-scene-player]")).toHaveCount(11);
-  await expect(routes).toHaveCount(0);
-  // The Clear's toast offers its own Undo (issue #153); the header's is the
-  // one that names the step.
-  const undo = page.getByRole("banner").getByRole("button", { name: "Undo" });
-  await expect(undo).toHaveAttribute("title", "Undo Clear offensive routes");
-
-  // One erasure is one step back.
-  await undo.click();
-  await expect(routes).toHaveCount(routesBefore);
-});
-
-test("greys a Clear that would take nothing", async ({ page }) => {
-  test.skip(
-    shellUnderTest === "next",
-    "The new shell's app menu takes More's commands in W-000016 (#290).",
-  );
-  await openEditor(page);
-  await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: "Clear a layer" }).click();
-
-  // Stick — Thunder is an offensive Play: there is no call on the field to
-  // wipe, so the button offering it cannot be pressed.
-  const coverage = page
-    .locator(".clear-panel")
-    .getByRole("button", { name: "Coverage", exact: true });
-  await expect(coverage).toBeDisabled();
-  // Clear items fill the panel grid — not the rail's 40px tool size — so
-  // labels like Coverage stay inside the cell.
-  const coverageBox = await coverage.boundingBox();
-  expect(coverageBox?.width).toBeGreaterThan(60);
-  await expect(
-    page.getByRole("button", { name: "Defense", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Routes", exact: true }),
-  ).toBeEnabled();
-
-  // Clearing the offense empties the field, so the Clear that just ran is
-  // itself greyed the moment it has nothing left to take.
-  await page.getByRole("button", { name: "Offense", exact: true }).click();
-  await expect(page.locator("[data-scene-player]")).toHaveCount(0);
-  await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: "Clear a layer" }).click();
-  await expect(
-    page.getByRole("button", { name: "Offense", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "All", exact: true }),
-  ).toBeDisabled();
-});
-
 test("says what a route is for, and prints it at the end of the line", async ({
   page,
 }) => {
@@ -1097,13 +944,12 @@ test("says what a route is for, and prints it at the end of the line", async ({
     await field.fill(value);
     await field.blur();
   };
-  // The new shell folds the Assignment under Coaching note, and picks the
-  // read from four numbers.
-  await openNextFold(inspector(page), "Coaching note");
+  // The Assignment folds under Coaching note, and the read is one of four
+  // numbers.
+  await openFold(inspector(page), "Coaching note");
   await write("Assignment", "Stick");
   await write("Conversion", "vs man: fade");
-  if (shellUnderTest === "old") await write("Read", "2");
-  else await page.getByRole("radio", { name: "#2" }).click();
+  await page.getByRole("radio", { name: "#2" }).click();
 
   // Four fields typed one after another are four saves, and each one has to
   // land before the mark it draws appears. Under a full suite on a slower
@@ -1133,15 +979,11 @@ test("says what a route is for, and prints it at the end of the line", async ({
   // behind puts the segment somewhere else.
   const onSegmentAgain = await fieldPoint(page, 262, 405);
   await page.mouse.click(onSegmentAgain.x, onSegmentAgain.y);
-  await openNextFold(inspector(page), "Coaching note");
+  await openFold(inspector(page), "Coaching note");
   await expect(page.getByRole("textbox", { name: "Assignment" })).toHaveValue(
     "Stick",
   );
-  if (shellUnderTest === "old") {
-    await expect(page.getByRole("textbox", { name: "Read" })).toHaveValue("2");
-  } else {
-    await expect(page.getByRole("radio", { name: "#2" })).toBeChecked();
-  }
+  await expect(page.getByRole("radio", { name: "#2" })).toBeChecked();
 });
 
 test("takes the wording off a route when the Coach empties it", async ({
@@ -1150,7 +992,7 @@ test("takes the wording off a route when the Coach empties it", async ({
   await openEditor(page);
   const onSegment = await fieldPoint(page, 262, 405);
   await page.mouse.click(onSegment.x, onSegment.y);
-  await openNextFold(inspector(page), "Coaching note");
+  await openFold(inspector(page), "Coaching note");
 
   const assignment = page.getByRole("textbox", { name: "Assignment" });
   await assignment.fill("Stick");
@@ -1920,43 +1762,19 @@ test("redraws one man's line as a call off the route tree", async ({
 
   const before = await page.locator('[data-scene-path="rz"]').getAttribute("d");
 
-  if (shellUnderTest === "next") {
-    // The new shell offers the tree as his panel's Quick routes, as board
-    // 03 draws it, and keeps his panel open after a pick.
-    const corner = inspector(page)
-      .getByRole("group", { name: "Quick routes" })
-      .getByRole("button", { name: "Corner", exact: true });
-    await corner.click();
-    await expect
-      .poll(async () =>
-        page.locator('[data-scene-path="rz"]').getAttribute("d"),
-      )
-      .not.toBe(before);
-    await expect(manPanel(page, "Z")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await page.mouse.click(z.x, z.y);
-    await expect(corner).toHaveAttribute("aria-pressed", "true");
-    return;
-  }
-
-  // The tree is offered on the line itself, where he is already looking.
-  const picker = page.getByLabel(/^Quick call for/).first();
-  await expect(picker).toBeVisible();
-  await picker.selectOption("corner");
-
+  // His panel offers the tree as its Quick routes, as board 03 draws it,
+  // and stays open after a pick.
+  const corner = inspector(page)
+    .getByRole("group", { name: "Quick routes" })
+    .getByRole("button", { name: "Corner", exact: true });
+  await corner.click();
   await expect
     .poll(async () => page.locator('[data-scene-path="rz"]').getAttribute("d"))
     .not.toBe(before);
-  // Picking it follows him onto the line.
-  await expect(linePanel(page)).toBeVisible();
-
-  // And going back to the man, the picker says which call the line now is
-  // rather than having forgotten.
+  await expect(manPanel(page, "Z")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.mouse.click(z.x, z.y);
-  await expect(page.getByLabel(/^Quick call for/).first()).toHaveValue(
-    "corner",
-  );
+  await expect(corner).toHaveAttribute("aria-pressed", "true");
 });
 
 test("puts a call off the tree on the man himself, drawn or redrawn", async ({
@@ -2336,27 +2154,18 @@ test("lets a control the Coach tabbed to have its own Enter and Space", async ({
   await openEditor(page);
   // The field wants both keys — Enter finishes a route, Space pans it — and
   // swallowing them left every button in the app dead to anyone working
-  // without a pointer. Shortcuts is in the Help menu at the sidebar's foot
-  // (ADR 0074); the new shell's sidebar names it at its foot.
+  // without a pointer. Shortcuts sits at the sidebar's foot.
   const sidebar = page.getByRole("navigation", { name: "Sidebar" });
-  const openHelp = async () => {
-    if (shellUnderTest === "old") {
-      await sidebar.getByRole("button", { name: /^Help/ }).click();
-    }
-  };
-  await openHelp();
-  const shortcuts =
-    shellUnderTest === "old"
-      ? page.getByRole("button", { name: "Keyboard shortcuts ?", exact: true })
-      : sidebar.getByRole("button", { name: "Shortcuts", exact: true });
+  const shortcuts = sidebar.getByRole("button", {
+    name: "Shortcuts",
+    exact: true,
+  });
   await shortcuts.press("Enter");
   await expect(
     page.getByRole("dialog", { name: "Keyboard shortcuts" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Choosing Shortcuts put the Help menu away; open it again for Space.
-  await openHelp();
   await shortcuts.press(" ");
   await expect(
     page.getByRole("dialog", { name: "Keyboard shortcuts" }),
@@ -2696,114 +2505,4 @@ test("boxes in a group under one finger on the grass, and moves the field under 
   await finger.tap(open);
   await expect(page.locator("[data-scene-player].selected")).toHaveCount(0);
   expect(await cameraOf(page)).toEqual(moved);
-});
-
-/**
- * A phone opens on the editor laid out for it (issue #92), with no read-only
- * stop on the way in. These run at a phone's own size on whichever browser
- * the project names, because what makes a screen a phone here is how big it
- * is, not what it is.
- */
-test.describe("on a phone", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-  test.skip(
-    shellUnderTest === "next",
-    "The new shell's phone editor is W-000018 (#292).",
-  );
-
-  const phoneShell = (page: Page) =>
-    page.locator(".chalk-shell.phone-workspace");
-
-  test("opens on the editor, ready to draw, with the Play whole", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await expect(
-      page.getByRole("img", { name: "Stick — Thunder football play" }),
-    ).toBeVisible();
-    await expect(phoneShell(page)).toBeVisible();
-    await expect(page.locator("[data-scene-player]")).toHaveCount(11);
-    await expect(page.getByText("Read only", { exact: true })).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Edit on this screen" }),
-    ).toHaveCount(0);
-    await expect(page.getByLabel("Drawing tools")).toBeVisible();
-    await expect(await headerCommand(page, "Undo")).toBeVisible();
-    // The whole field, to begin with.
-    await expect
-      .poll(async () => (await cameraOf(page)).width)
-      .toBeCloseTo(VIEWBOX_WIDTH, 3);
-
-    // And the Play is still readable without sight: every man, line and note
-    // is named, in the order a Coach would read them out.
-    const outline = page.getByRole("list", { name: "Everything on the field" });
-    await expect(outline).toHaveCount(1);
-    // Stick — Thunder is eleven men, five lines and twelve notes.
-    await expect(outline.getByRole("listitem")).toHaveCount(11 + 5 + 12);
-
-    // A reload — what a phone browser does to a page left in the background —
-    // comes back to the editor, not to a screen he has to talk his way past.
-    await page.reload();
-    await expect(phoneShell(page)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByLabel("Drawing tools")).toBeVisible();
-    await expect(page.getByText("Read only", { exact: true })).toHaveCount(0);
-  });
-
-  test("gives the full editor back when the screen is big enough again", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await expect(phoneShell(page)).toBeVisible();
-
-    // A phone turned on its side is still a phone: wide enough now, and
-    // nowhere near deep enough.
-    await page.setViewportSize({ width: 844, height: 390 });
-    await expect(phoneShell(page)).toBeVisible();
-
-    // A tablet is not, and its editor comes back without a reload.
-    await page.setViewportSize({ width: 834, height: 1194 });
-    await expect(page.getByLabel("Drawing tools")).toBeVisible();
-    await expect(phoneShell(page)).toHaveCount(0);
-
-    // Gone in for a close look at one man, and then the window is a phone
-    // again: the phone starts from the whole field.
-    await page.keyboard.press("Control+Equal");
-    await expect
-      .poll(async () => (await cameraOf(page)).width)
-      .toBeLessThan(VIEWBOX_WIDTH);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(phoneShell(page)).toBeVisible();
-    await expect
-      .poll(async () => (await cameraOf(page)).width)
-      .toBeCloseTo(VIEWBOX_WIDTH, 3);
-
-    // A close look taken on the phone is his, and picking the tablet back up
-    // does not throw it away.
-    const first = contact(page, "touch", 73);
-    const second = contact(page, "touch", 74);
-    const at = await fieldPoint(page, 500, 260);
-    await first.down({ x: at.x - 40, y: at.y });
-    await second.down({ x: at.x + 40, y: at.y });
-    await second.move({ x: at.x + 130, y: at.y });
-    await expect
-      .poll(async () => (await cameraOf(page)).width)
-      .toBeLessThan(VIEWBOX_WIDTH);
-    const close = await cameraOf(page);
-    await first.up({ x: at.x - 40, y: at.y });
-    await second.up({ x: at.x + 130, y: at.y });
-
-    await page.setViewportSize({ width: 834, height: 1194 });
-    await expect(page.getByLabel("Drawing tools")).toBeVisible();
-    expect((await cameraOf(page)).width).toBeCloseTo(close.width, 3);
-
-    const qBefore = await playerAt(page, "q");
-    const finger = contact(page, "touch", 72);
-    const q = await playerCenter(page, "q");
-    await finger.down(q);
-    await finger.move({ x: q.x + 60, y: q.y });
-    await finger.up({ x: q.x + 60, y: q.y });
-    await expect
-      .poll(async () => (await playerAt(page, "q")).x)
-      .toBeGreaterThan(qBefore.x);
-  });
 });

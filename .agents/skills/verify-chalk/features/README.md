@@ -45,21 +45,19 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 - [Formations](./formations.md) covers the Formations browser, its filters, putting a set on the field, and the left-handed twin.
 - [Routes](./routes.md) covers drawing a route for a selected man, finishing it, and undoing it.
 - [Defensive calls](./defensive-calls.md) covers the Defenses browser, putting a call on the field, and the coverage depth settings.
-- [Game plans](./game-plans.md) covers building a plan from the library, numbering calls, preparing it, and keeping it across a reload.
-- [Print and export](./print-export.md) covers choosing a source and a format, the preview, and sending to print.
-- [Save and sync state](./save-state.md) covers the new shell's tab bar saying "Saved", "save failed", "Synced", "Sync failed" and "Offline".
-- [Share Links](./share-links.md) covers the page a Share Link opens, its states, and the flag that redraws it.
-- [Conflict Inbox](./conflict-inbox.md) covers a Play changed on two devices, the new shell's inbox, and keeping one version.
-- [Playbooks in the new shell](./next-playbooks.md) covers the card grid, its search and filters, the library list, and deleting a Play from its card.
-- [Game Plans in the new shell](./next-game-plans.md) covers the plan page, its packet, a plan behind its Prepared Revision, and the Game Day reader.
-- [Game Plans pages in the new shell](./next-game-plans-pages.md) covers "+ Add calls", moving Calls, editing Sections, a plan with no Calls, and the Game Day reader on a desk.
-- [Menus, Share, Zoom and the command palette](./menus.md) covers the new shell's app, New Play, Zoom and Account menus, the Share panel, "Versions…", Focus mode and the palette.
-- [The inspector in the new shell](./next-inspector.md) covers the panels for a man, a line, two men and a defender, the drawing capsule, and undoing a panel edit.
-- [Print & export in the new shell](./next-print-export.md) covers the Field sheet and the four other formats, a Game Plan's Prepared Revision, and saving each format as a PDF.
-- [Playbooks pages in the new shell](./next-playbooks-pages.md) covers Concepts, Formations, the list, moving several Plays in one step with one undo, and the first load.
-- [The iPad editor in the new shell](./next-ipad.md) covers the panel sliding over the field upright, the sidebar's drawer, the docked layout sideways, and 44 px targets.
+- [Save and sync state](./save-state.md) covers the tab bar saying "Saved", "save failed", "Synced", "Sync failed" and "Offline".
+- [Share Links](./share-links.md) covers the page a Share Link opens and its states.
+- [Conflict Inbox](./conflict-inbox.md) covers a Play changed on two devices, the inbox, and keeping one version.
+- [Playbooks](./playbooks.md) covers the card grid, its search and filters, the library list, and deleting a Play from its card.
+- [Playbooks pages](./playbooks-pages.md) covers Concepts, Formations, the list, moving several Plays in one step with one undo, and the first load.
+- [Game Plans](./game-plans.md) covers the plan page, its packet, a plan behind its Prepared Revision, and the Game Day reader.
+- [Game Plans pages](./game-plans-pages.md) covers "+ Add calls", moving Calls, editing Sections, a plan with no Calls, and the Game Day reader on a desk.
+- [Menus, Share, Zoom and the command palette](./menus.md) covers the app, New Play, Zoom and Account menus, the Share panel, "Versions…", Focus mode and the palette.
+- [The inspector](./inspector.md) covers the panels for a man, a line, two men and a defender, the drawing capsule, and undoing a panel edit.
+- [Print & export](./print-export.md) covers the Field sheet and the five other formats, an empty selection, a Game Plan's Prepared Revision, and saving each format as a PDF.
+- [The iPad editor](./ipad.md) covers the panel sliding over the field upright, the sidebar's drawer, the docked layout sideways, and 44 px targets.
+- [The iPhone editor](./iphone.md) covers the bar and More, the drawer with the open Plays, the sheet's four heights and its scroll, the Share sheet, playback on the field, and the safe areas.
 
 ## Not mapped yet
 
 Playback and Present, Playbook pages, versions, appearance settings and the offline shell have specs in `tests/e2e` and no feature file. Add a file here when you first verify a change to one of them.
-- [The iPhone editor in the new shell](./next-iphone.md) covers the bar and More, the drawer with the open Plays, the sheet's four heights and its scroll, the Share sheet, playback on the field, and the safe areas.

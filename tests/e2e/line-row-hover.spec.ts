@@ -1,10 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test } from "./fixtures";
-import {
-  meshFromGunTripsRight as meshPlay,
-  openNextFold,
-} from "./next-inspector";
+import { meshFromGunTripsRight as meshPlay, openFold } from "./next-inspector";
 
 /**
  * On desktop, the mouse over one of a man's lines in his panel lights that
@@ -27,7 +24,7 @@ test("lights the hovered line on the field", async ({ page }, testInfo) => {
   test.setTimeout(60_000);
   await meshFromGunTripsRight(page);
   await inspector(page).getByRole("button", { name: "H: DIG — Slot" }).click();
-  await openNextFold(inspector(page), "Alternate route");
+  await openFold(inspector(page), "Alternate route");
 
   const lit = page.locator("[data-highlighted-path]");
   const dig = page.getByRole("img", { name: "H route: DIG" });

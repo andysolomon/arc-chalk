@@ -1,6 +1,6 @@
 ---
 name: verify-sync
-description: Model-check cloud sync with TLA+, the path from a Play saved on this device to Convex and from the Coach's other device back to this one. Use when a diff touches packages/sync/src/orchestrator.ts, packages/sync/src/engine.ts, convex/sync.ts, convex/lib/store.ts, the sync functions in packages/local-db/src/repository.ts (commitPlay's mutation, readSyncMutationBatch, setPlayCloudHead, applyRemotePlay, scheduleSyncMutationRetry, acknowledgeSyncMutations, putConflict), or the resolution buttons in apps/web/src/components/conflict-inbox.tsx or apps/web/src/shell/conflict-inbox.tsx. Use when `bun run check:models` fails on a config in models/sync.
+description: Model-check cloud sync with TLA+, the path from a Play saved on this device to Convex and from the Coach's other device back to this one. Use when a diff touches packages/sync/src/orchestrator.ts, packages/sync/src/engine.ts, convex/sync.ts, convex/lib/store.ts, the sync functions in packages/local-db/src/repository.ts (commitPlay's mutation, readSyncMutationBatch, setPlayCloudHead, applyRemotePlay, scheduleSyncMutationRetry, acknowledgeSyncMutations, putConflict), or the resolution buttons in apps/web/src/shell/conflict-inbox.tsx. Use when `bun run check:models` fails on a config in models/sync.
 ---
 
 # Verify cloud sync
@@ -28,7 +28,7 @@ Each `Bug*.cfg` replays a sync bug a commit fixed, with a constant that puts the
 ## 1. Find out whether your change is covered
 
 ```sh
-git diff d703c75 -- packages/sync/src/orchestrator.ts packages/sync/src/engine.ts convex/sync.ts convex/lib/store.ts packages/local-db/src/repository.ts apps/web/src/components/conflict-inbox.tsx apps/web/src/shell/conflict-inbox.tsx apps/web/src/app/cloud-session.tsx apps/web/src/app/clerk-session.tsx
+git diff d703c75 -- packages/sync/src/orchestrator.ts packages/sync/src/engine.ts convex/sync.ts convex/lib/store.ts packages/local-db/src/repository.ts apps/web/src/shell/conflict-inbox.tsx apps/web/src/app/cloud-session.tsx apps/web/src/app/clerk-session.tsx
 ```
 
 `d703c75` is the sync commit, the last commit at which someone confirmed that the model describes this code. Read each changed function against its row in the action map below. Your change is covered when it alters what one of those functions reads, writes, waits on or hands to another. In `repository.ts`, only the functions the action map names count. A change to copy, styling or how a payload is parsed is not covered.
@@ -110,7 +110,7 @@ After the check matches every expected line on a model that you confirmed descri
 | `Acknowledge`          | `acknowledgeSyncMutations`.                                                                                                                                                                             |
 | `PushCursor`           | `writeCursor(result.headCursor)`.                                                                                                                                                                       |
 | `DrainEnd`             | `refreshCounts`, `setStatus`, which clears `lastError`, and the `drainTail` that queues another drain while `pendingCount > 0` and there is no conflict.                                                |
-| `CoachResolvesOne`     | "Use this device's version" or "Use the other version" in each `conflict-inbox.tsx`. Each is disabled while its side's Play is missing. `resolveConflict` finds the conflict and calls `ensureDevice`.  |
+| `CoachResolvesOne`     | "Use this device's version" or "Use the other version" in `shell/conflict-inbox.tsx`. Each is disabled while its side's Play is missing. `resolveConflict` finds the conflict and calls `ensureDevice`.  |
 | `ResolveSend`          | `replica.resolveConflict`, one Convex mutation through `applyResolveConflict`. It throws "Conflict not found" for an id Convex never made.                                                              |
 | `ResolveApply`         | "remote": `applyRemotePlay` with `conflict.remoteDocument`. "local": `setPlayCloudHead`'s `plays.get`.                                                                                                  |
 | `ResolveCloudWrite`    | "local": `setPlayCloudHead`'s `plays.put`.                                                                                                                                                              |

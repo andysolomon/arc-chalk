@@ -17,8 +17,6 @@ import {
   configuredWristbandHtml,
   detailLayers,
   exportFileName,
-  frameSequenceManifest,
-  frameSequenceName,
   gamePlanCallSheetHtml,
   gamePlanHandoutHtml,
   gamePlanWristbandHtml,
@@ -26,7 +24,6 @@ import {
   handoutSheetHtml,
   installPageHtml,
   outputFormat,
-  playFileBase,
   playbookHtml,
   playbookOrderWords,
   positionViewHtml,
@@ -348,17 +345,4 @@ export function buildOutputDocument(
       );
     }
   }
-}
-
-/** The manifest a frame sequence downloads beside its PNGs. */
-export function framesManifest(play: PlayDocument): {
-  readonly name: string;
-  readonly text: string;
-  readonly frameName: (index: number) => string;
-} {
-  return {
-    name: `${playFileBase(play.name)}-frames.txt`,
-    text: frameSequenceManifest(play),
-    frameName: (index) => frameSequenceName(play.name, index),
-  };
 }

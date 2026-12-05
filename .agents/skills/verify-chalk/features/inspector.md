@@ -1,6 +1,6 @@
-# The inspector in the new shell
+# The inspector
 
-With the new shell on (`?shell=next`) and a desktop window, the right panel draws the Paper kit's boards 03, 04, 06, 24, 27, 50 and 51 for what the Coach has picked: one man, one of his lines, two men or more, or a defender. While a route is in hand, a capsule over the field holds the count of breaks, "Free draw" as a check box, "Done" and "Cancel", and the man's panel stays open beside it.
+On a desktop window the right panel draws the Paper kit's boards 03, 04, 06, 24, 27, 50 and 51 for what the Coach has picked: one man, one of his lines, two men or more, or a defender. While a route is in hand, a capsule over the field holds the count of breaks, "Free draw" as a check box, "Done" and "Cancel", and the man's panel stays open beside it.
 
 ## Sub-features
 
@@ -24,7 +24,7 @@ With the new shell on (`?shell=next`) and a desktop window, the right panel draw
 Preconditions:
 
 - `$V doctor` reads `ok` on every line.
-- The starter Playbook is open with `/?shell=next&seed=starter` in the dark theme, at 1440×960.
+- The starter Playbook is open with `/?seed=starter` in the dark theme, at 1440×960.
 
 `tests/e2e/shell-editor.spec.ts` drives every sub-feature in the tests after the W-000015 comment. `tests/e2e/shell-save-state.spec.ts` drives the drawing capsule against the offline notice and a toast.
 
@@ -32,14 +32,14 @@ Preconditions:
 - **Pick his route.** In the panel, press `getByRole("button", { name: "Alternate route" })`, then `getByRole("button", { name: "Edit Route", exact: true })`. The heading reads "Y · Route" and `getByRole("radio", { name: "Route" })` is checked.
 - **Speed and depth.** Drag `.kit-slider-thumb` past the track's right end. The value reads "2.0×". Drag the D well's `.kit-scrub-prefix` 16 px right for two yards deeper. The saved Play in IndexedDB has the route `ry` at speed 2 and its depth two yards more.
 - **Two men.** Press Shift+Period to fold the sidebar, then click Y and Shift-click Z. The panel's heading reads "2 players selected", with `getByRole("spinbutton", { name: "Split" })` and `{ name: "Depth" }`.
-- **A defender.** Press "New play" in the tab bar, then "New defensive play", then "4-3 Cover 3" in the Defenses dialog. Click `[data-scene-player][aria-label="M defense player"]`. The heading reads "Mike".
+- **A defender.** Press "New play" in the tab bar, then "Defensive Play", then "4-3 Cover 3" in the Defenses dialog. Click `[data-scene-player][aria-label="M defense player"]`. The heading reads "Mike".
 - **Drawing.** With Y picked press R and click two points on the field. `getByRole("group", { name: "Route in hand" })` reads "2 breaks" and holds `getByRole("checkbox", { name: "Free draw" })`. The field's chip reads "Drawing a route for Y". Escape hides the capsule and the saved route count is unchanged.
 - **Undo.** Fill the Letter well with "K" and press Enter. `[data-scene-player="y"]` is named "K offense player". One ControlOrMeta+Z puts "Y" back in the well and in the saved Play.
 - **Proof.** The spec keeps the baselines `shell-editor-board-03.png`, `-04`, `-06`, `-24`, `-27`, `-50` and `-51`, and saves `route-cancelled.png`, `letter-undone.png` and `speed-and-depth.png`.
 
 ## Gotchas
 
-- The panels show on a desktop and an iPad. On an iPhone the new shell still draws today's panels. [The iPad editor](./next-ipad.md) covers the panel sliding over the field under 1024 px.
+- The panels show on a desktop and an iPad. [The iPad editor](./ipad.md) covers the panel sliding over the field under 1024 px, and [the iPhone editor](./iphone.md) covers the sheet that holds a man's rows on a phone.
 - A defender's Shade reads "Off the ball" when no man on offense stands within a yard and a half of him, as on a new defensive Play with the offense hidden.
 - The checkbox input is hidden behind its label. Click the label text "Free draw", not the input.
 - A toast after a defensive call covers the field's foot for a few seconds. Wait for `.toast` to hide before a picture.

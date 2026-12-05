@@ -5,8 +5,7 @@ import { Atom } from "effect/reactivity";
 
 import { keepInViewport } from "../components/keep-in-viewport";
 import { useDismissOnPressOutside } from "../components/page-press";
-import type { SidebarRowSpec } from "../components/play-sidebar";
-import type { RailParts, SidebarParts } from "./chrome";
+import type { RailParts, SidebarParts, SidebarRowSpec } from "./chrome";
 import { SegmentedControl } from "./kit/controls";
 import { ChromeIcon } from "./chrome-icons";
 import { PhoneOpenPlays } from "./phone/phone-bar";

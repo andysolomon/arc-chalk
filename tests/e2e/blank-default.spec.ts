@@ -1,18 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { inShellUnderTest, openBlankEditor, savedOnDevice } from "./fixtures";
+import { openBlankEditor, savedOnDevice } from "./fixtures";
 import { openLibraryControls } from "./next-chrome";
 import { expectPlayName, renamePlay } from "./next-inspector";
 
 /**
  * This spec takes Playwright's own `test`, because the shared fixture seeds
- * the starter Playbook and these tests need a device that has none. It
- * still opens the shell under test: every `page.goto` adds `?shell=next`
- * under CHALK_E2E_SHELL=next, as the fixture's does.
+ * the starter Playbook and these tests need a device that has none.
  */
-test.beforeEach(({ page }) => {
-  const goto = page.goto.bind(page);
-  page.goto = (url, options) => goto(inShellUnderTest(url), options);
-});
 
 const storedCounts = (page: import("@playwright/test").Page) =>
   page.evaluate(

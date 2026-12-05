@@ -1,6 +1,5 @@
 import {
   UNCLASSIFIED_PLAY_TYPE_NAME,
-  formatClassification,
   playTypesForUnit,
   reclassifyPlay,
   unitName,
@@ -12,94 +11,12 @@ import {
   type PlayUnit,
   type Playbook,
 } from "@chalk/domain";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { keepInViewport } from "./keep-in-viewport";
-import { useDismissOnPressOutside } from "./page-press";
 
 export type AddPlayTypeOutcome =
   | { readonly ok: true; readonly playType: PlayTypeDefinition }
   | { readonly ok: false; readonly reason: string };
-
-/**
- * The header pill that says what the open Play is — Unit, and the Type
- * inside it — bound to the document rather than to a default. The original
- * drew a flat `<select>` seeded with Pass that never wrote back; this reads
- * the Play, writes through a domain command, and so takes part in undo,
- * local save, search, and every print that names a category.
- *
- * The Unit is read, never changed here: a Play is started as offense or as
- * defense and stays what it is (ADR 0053). The panel offers the Types of
- * that Unit, and the diagram never changes either way.
- */
-export function PlayClassificationControl({
-  concepts,
-  formations,
-  onAddPlayType,
-  onApply,
-  onDismiss,
-  onToggle,
-  open,
-  phone = false,
-  play,
-  playbook,
-}: {
-  concepts: readonly Concept[];
-  formations: readonly Formation[];
-  onAddPlayType: (name: string, unit: PlayUnit) => Promise<AddPlayTypeOutcome>;
-  /** Takes an edit built from the Play its turn in the save queue finds. */
-  onApply: (build: (document: PlayDocument) => PlayCommand | undefined) => void;
-  onDismiss: () => void;
-  onToggle: () => void;
-  open: boolean;
-  /** The phone header, which may show the Unit's word alone (ADR 0057). */
-  phone?: boolean;
-  play: PlayDocument;
-  playbook: Playbook;
-}) {
-  const root = useRef<HTMLDivElement>(null);
-  useDismissOnPressOutside(open, [root], onDismiss);
-  const label = formatClassification(play);
-  const unit = unitName(play.unit);
-  return (
-    <div className="menu classify-menu" ref={root}>
-      <button
-        aria-expanded={open}
-        aria-label="Play type"
-        className={`play-type${open ? " open" : ""}`}
-        data-unit={play.unit}
-        onClick={onToggle}
-        title={`${unit} play — the type it is filed under`}
-        type="button"
-      >
-        <i />
-        {/* On a phone the one label comes in two parts, so the header held
-            upright can show the Unit's word alone and leave the room to the
-            play's name (ADR 0057). Wider screens keep a single run. */}
-        {phone ? (
-          <span>
-            {unit}
-            {label.length > unit.length ? (
-              <span className="play-type-name">{label.slice(unit.length)}</span>
-            ) : null}
-          </span>
-        ) : (
-          <span>{label}</span>
-        )}
-      </button>
-      {open ? (
-        <ClassificationPanel
-          concepts={concepts}
-          formations={formations}
-          onAddPlayType={onAddPlayType}
-          onApply={onApply}
-          onDismiss={onDismiss}
-          play={play}
-          playbook={playbook}
-        />
-      ) : null}
-    </div>
-  );
-}
 
 /**
  * The pill's panel. Today's header pill is its home (ADR 0074); the new

@@ -46,7 +46,7 @@ async function openEditor(page: Page): Promise<void> {
     indexedDB.deleteDatabase("chalk-production-beta");
     window.localStorage.setItem("chalk.theme", "dark");
   });
-  await page.goto("/?shell=next&seed=starter");
+  await page.goto("/?seed=starter");
   await expect(
     page.getByRole("img", { name: `${PLAY} football play` }),
   ).toBeVisible({ timeout: 30_000 });

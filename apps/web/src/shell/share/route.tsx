@@ -6,7 +6,7 @@ import type NextSharePageModule from "./next-share-page";
 // downloads the new shell's controls.
 const LazyNextSharePage = lazy(() => import("./next-share-page"));
 
-/** The page a Share Link opens, redrawn (#280, W-000012), behind `?shell=next`. */
+/** The page a Share Link opens, redrawn (#280, W-000012). */
 export function NextSharePage(
   props: ComponentProps<typeof NextSharePageModule>,
 ) {

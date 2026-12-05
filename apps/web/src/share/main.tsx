@@ -2,9 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { NextSharePage } from "../shell/share/route";
-import { deviceStorage, shellFromLocation } from "../shell/shell-flag";
 import { createShareCloud } from "./convex-share";
-import { ShareApp } from "./share-app";
 import type { LoadAttachment, OpenShare } from "./share-session";
 import { createTestShareCloud } from "./test-share-cloud";
 import "../styles/app.css";
@@ -39,10 +37,6 @@ const props = { loadAttachment: cloud?.loadAttachment, openShare };
 
 createRoot(root).render(
   <StrictMode>
-    {shellFromLocation(window.location, deviceStorage()) === "next" ? (
-      <NextSharePage {...props} />
-    ) : (
-      <ShareApp {...props} />
-    )}
+    <NextSharePage {...props} />
   </StrictMode>,
 );

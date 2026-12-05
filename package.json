@@ -30,7 +30,6 @@
     "release:dry-run": "semantic-release --dry-run --no-ci"
   },
   "dependencies": {
-    "@tanstack/react-query": "latest",
     "@tanstack/react-router": "latest",
     "@tanstack/react-virtual": "^3.14.10",
     "convex": "latest",

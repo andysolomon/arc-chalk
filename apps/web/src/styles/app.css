@@ -16,8 +16,7 @@
    values when the shell around them is dark. */
 :root,
 .field-diagram,
-.minimap,
-.print-sheet {
+.minimap {
   color-scheme: light;
   /* Neutrals, paper to ink. Text, grounds and strokes all take their gray
      from this one ramp, so a dark theme only has to reverse it. */
@@ -208,13 +207,7 @@
     fill: var(--field-ground);
     stroke: var(--rule);
   }
-  & .red-note {
-    fill: var(--field-ground);
-  }
   /* A yellow sticky stays yellow, so its words stay dark. */
-  & .field-annotations .yellow-text {
-    fill: #171717;
-  }
   & [fill="#fff" i],
   & [fill="#ffffff" i] {
     fill: var(--field-ground);
@@ -396,37 +389,6 @@ select:disabled {
   font-weight: 600;
   letter-spacing: -0.28px;
 }
-.view-tabs {
-  display: flex;
-  flex: none;
-  gap: 2px;
-  padding: 2px;
-  margin-left: 6px;
-  border-radius: 6px;
-  background: var(--wash);
-}
-.view-tabs button {
-  height: 26px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.view-tabs button.active {
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow:
-    0 0 0 1px rgb(var(--shade) / 0.08),
-    0 1px 2px rgba(0, 0, 0, 0.04);
-}
-.slash {
-  color: var(--rule);
-  font-size: 13px;
-}
 .play-name {
   width: clamp(140px, 30vw, 410px);
   min-width: 90px;
@@ -489,9 +451,6 @@ button.play-type > span {
 button.play-type:hover,
 button.play-type.open {
   background: var(--wash);
-}
-.classify-menu {
-  flex: none;
 }
 .classify-panel {
   left: 0;
@@ -559,28 +518,6 @@ button.play-type.open {
   color: var(--muted);
   cursor: not-allowed;
 }
-.classify-confirm {
-  padding: 2px 4px 4px;
-}
-.classify-confirm-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.classify-confirm-row .quiet {
-  height: 26px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.classify-confirm-row .quiet:hover {
-  background: var(--wash);
-  color: var(--ink);
-}
 .classify-notice {
   color: var(--red, var(--red-text));
 }
@@ -645,130 +582,13 @@ button.play-type.open {
 .backup-panel[hidden] {
   display: none;
 }
-.more-panel {
-  width: 210px;
-}
-.export-panel {
-  width: 248px;
-  max-height: 74vh;
-  overflow: auto;
-}
-.versions-panel {
-  width: 214px;
-}
-/* Clear… is a page of the More menu (issue #65); the panel widens to give the
-   six scopes a cell each without wrapping Coverage. */
-.more-panel:has(.clear-panel) {
-  width: 246px;
-}
-.clear-panel {
-  padding: 2px 4px 6px;
-}
-.clear-panel .menu-subhead {
-  padding: 2px 0 8px;
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-}
-.help-panel {
-  width: 224px;
-}
-/* A header menu never runs off the glass: below its button it takes the
-   height that is left and scrolls inside itself. A phone held sideways has
-   about 330 px under the header, less than Help or a phone's More needs
-   (ADR 0074). */
-.help-panel,
-.topbar.phone-topbar .more-panel {
-  max-height: calc(100vh - 64px);
-  max-height: calc(100dvh - 64px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
 /* So inside a phone's More, Share & assets unfolds in place: a panel
    beside the menu would be clipped by its scrolling, and on a phone held
    upright it ran off the glass's left edge anyway. */
-.topbar.phone-topbar .more-panel .backup-panel {
-  position: static;
-  width: auto;
-  max-height: none;
-  margin-top: 4px;
-  padding: 6px 8px;
-  box-shadow: none;
-}
-.topbar > .new-play,
-.topbar > .menu-new > button {
+.topbar > .new-play {
   padding: 0 10px;
 }
-/* Undo, Redo, Reset positions and Present, and the Help and Settings icons
-   of the Playbooks and Tips pages: a glyph in a 32 px square, named for
-   a screen reader and titled for a pointer (ADR 0074). */
-.topbar > .icon-button,
-.topbar .menu > .icon-button,
-.header-icons > .icon-button {
-  width: 32px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-}
-.header-icons {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-}
-.header-icons > .icon-button {
-  height: 32px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink-soft);
-  cursor: pointer;
-}
-.header-icons > .icon-button:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-.new-play-panel {
-  width: 200px;
-}
-.menu-heading {
-  margin-bottom: 10px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-}
-.clear-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.clear-grid .menu-item {
-  min-width: 0;
-  height: 30px;
-  justify-content: center;
-  padding: 0;
-  box-shadow: 0 0 0 1px rgb(var(--shade) / 0.08);
-  color: var(--ink-soft);
-  font-size: 12px;
-  text-align: center;
-}
 /* Clearing is destructive, so the hover is the warning colour. */
-.clear-grid .menu-item:not(:disabled):hover {
-  background: var(--error-tint);
-  color: var(--red);
-}
-.clear-grid .menu-item:disabled {
-  color: var(--disabled);
-  cursor: not-allowed;
-}
-.menu-note {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 15px;
-}
 .menu-group {
   display: flex;
   flex-direction: column;
@@ -790,9 +610,6 @@ button.play-type.open {
   text-align: left;
   cursor: pointer;
 }
-.versions-panel .menu-item {
-  height: 34px;
-}
 .menu-item:not(:disabled):hover {
   background: var(--wash);
 }
@@ -806,8 +623,7 @@ button.play-type.open {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.menu-item kbd,
-.palette-item kbd {
+.menu-item kbd {
   flex: none;
   color: var(--muted);
   font-family: "Geist Mono", monospace;
@@ -824,156 +640,13 @@ button.play-type.open {
   letter-spacing: 0.8px;
   padding: 8px 9px 3px;
 }
-.menu-subhead {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 4px 3px;
-}
-.menu-subhead .menu-head {
-  padding: 0;
-}
-.menu-back {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1;
-  cursor: pointer;
-}
-.menu-back:hover {
-  background: var(--wash);
-  color: var(--ink);
-}
-.menu-count {
-  margin-left: auto;
-  color: var(--muted);
-  font-family: "Geist Mono", monospace;
-  font-size: 10px;
-}
 /* Eight of eight reads as done, in the original's saved green. */
-.menu-count.full {
-  color: var(--green-text);
-}
-.wristband-row:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
 .menu-hint {
   margin: 0;
   padding: 6px 9px 4px;
   color: var(--muted);
   font-size: 11px;
   line-height: 15px;
-}
-.menu-primary {
-  width: 100%;
-  height: 30px;
-  flex: none;
-  margin-top: 4px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--on-ink);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.menu-primary:hover:not(:disabled) {
-  background: var(--ink-hover);
-}
-.menu-primary:disabled {
-  background: var(--disabled);
-  cursor: not-allowed;
-}
-.menu-quiet {
-  height: 30px;
-  flex: none;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  cursor: pointer;
-}
-.menu-quiet:hover {
-  background: var(--wash);
-  color: var(--ink);
-}
-.wristband-rows {
-  max-height: 230px;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  overflow: auto;
-}
-.wristband-row {
-  display: flex;
-  width: 100%;
-  height: 28px;
-  align-items: center;
-  gap: 8px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-}
-.wristband-row:hover {
-  background: var(--wash);
-}
-.wristband-box {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  border-radius: 4px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px rgb(var(--shade) / 0.16);
-  color: var(--paper);
-  font-size: 10px;
-  line-height: 14px;
-  text-align: center;
-}
-.wristband-box.on {
-  background: var(--ink);
-  box-shadow: none;
-}
-.snapshot-form {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 4px;
-}
-.snapshot-form input {
-  width: 100%;
-  height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  outline: 0;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--blue);
-  font-size: 12px;
-}
-.snapshot-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.snapshot-actions .menu-primary {
-  flex: 1;
-  margin-top: 0;
-}
-.snapshot-form .menu-hint {
-  padding: 0;
 }
 
 .overlay {
@@ -983,10 +656,6 @@ button.play-type.open {
   display: flex;
   justify-content: center;
   background: rgba(23, 23, 23, 0.16);
-}
-.palette-overlay {
-  align-items: flex-start;
-  padding-top: 11vh;
 }
 .shortcuts-overlay {
   align-items: center;
@@ -1010,43 +679,6 @@ button.play-type.open {
   outline: 0;
   color: var(--ink);
   font-size: 14px;
-}
-.palette-list {
-  max-height: 328px;
-  padding: 6px;
-  overflow-y: auto;
-}
-.palette-item {
-  display: flex;
-  width: 100%;
-  height: 34px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-.palette-item.first {
-  background: var(--wash);
-}
-.palette-item:not(:disabled):hover {
-  background: var(--wash);
-}
-.palette-item:disabled {
-  color: var(--disabled);
-  cursor: not-allowed;
-}
-.palette-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .shortcuts {
@@ -1137,112 +769,8 @@ button.play-type.open {
   background: var(--raised);
   color: var(--ink);
 }
-/* The Player panel's Draw row (ADR 0052): a line by hand starts here, from
-   his stance, with the key that does the same beside each name. */
-.draw-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.draw-row .section-heading {
-  width: 100%;
-  margin: 0;
-}
-.draw-row button {
-  display: inline-flex;
-  min-width: 0;
-  height: 30px;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink-soft);
-  font-size: 12px;
-  cursor: pointer;
-}
-.draw-row button:hover {
-  background: var(--raised);
-  color: var(--ink);
-}
-/* The Free draw switch: lit blue while lines are traced rather than clicked. */
-.draw-row .draw-mode {
-  flex: 1 0 100%;
-  color: var(--muted);
-}
-.draw-row .draw-mode[aria-checked="true"] {
-  background: var(--selected-tint);
-  box-shadow: 0 0 0 1px var(--blue);
-  color: var(--blue-text);
-}
-.draw-row kbd {
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: var(--wash);
-  color: var(--muted);
-  font-family: "Geist Mono", monospace;
-  font-size: 10px;
-}
 /* The Covers row (ADR 0060): whom a defender in man follows — the best
    match, or a receiver the Coach picked from the list or on the field. */
-.cover-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.cover-row .section-heading {
-  width: 100%;
-  margin: 0;
-}
-.cover-row select {
-  min-width: 0;
-  height: 30px;
-  flex: 1;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-  font-size: 12px;
-  cursor: pointer;
-}
-.cover-row button {
-  height: 30px;
-  flex: none;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink-soft);
-  font-size: 12px;
-  cursor: pointer;
-}
-.cover-row button:hover {
-  background: var(--raised);
-  color: var(--ink);
-}
-.cover-row button[aria-pressed="true"] {
-  background: var(--selected-tint);
-  box-shadow: 0 0 0 1px var(--blue);
-  color: var(--blue-text);
-}
-.cover-row select:disabled,
-.cover-row button:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-.cover-row p {
-  width: 100%;
-  margin: 0;
-}
 .inspector-stub {
   width: 28px;
   flex: none;
@@ -1282,51 +810,6 @@ button.play-type.open {
 }
 /* Settings — a tabbed modal (ADR 0058); its rules sit with the sidebar's
    at the end of the sheet. */
-.snapshot-list {
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.snapshot-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 4px 4px 10px;
-  border-top: 1px solid var(--line);
-  color: var(--ink);
-  font-size: 12.5px;
-}
-.snapshot-list button {
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--ink-soft);
-  font: inherit;
-  cursor: pointer;
-}
-.snapshot-list button:hover {
-  background: var(--wash);
-  color: var(--ink);
-}
-.menu-entry {
-  display: flex;
-  width: 100%;
-  height: 30px;
-  align-items: center;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--ink);
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
-}
-.menu-entry:hover {
-  background: var(--wash);
-}
 .backup-section {
   position: relative;
   border-top: 1px solid var(--line);
@@ -1379,11 +862,6 @@ button.play-type.open {
 }
 .backup-status.error {
   color: var(--red);
-}
-
-.version-empty {
-  margin: 10px 0 0;
-  color: var(--muted);
 }
 
 .device-notices {
@@ -1505,13 +983,6 @@ button.play-type.open {
   width: 20px;
   height: 20px;
 }
-.tool-rail .snap-toggle[aria-pressed="true"] {
-  background: var(--hover);
-  color: var(--ink);
-}
-.tool-rail .snap-toggle[aria-pressed="false"] {
-  color: var(--faint);
-}
 /* The two sides of the ball, as their letters (ADR 0077). The side the play
    is drawn for is the solid letter on a tile of its unit's tint; the shadow
    is the other letter in outline, in its unit's colour while its men are on
@@ -1603,9 +1074,6 @@ button.play-type.open {
 }
 /* What pushes the header's last actions to its end where there is no
    Play name to take the room. */
-.topbar-fill {
-  flex: 1;
-}
 .tool-rail .rail-collapse {
   height: 22px;
   padding: 0;
@@ -1622,65 +1090,6 @@ button.play-type.open {
   flex-direction: column;
   min-height: 0;
   background: var(--canvas);
-}
-/* The page's own bar: which half of the Playbook, and New play beside it. */
-.destination-bar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px 4px;
-}
-/* Plays and Game plans are two halves of one thing, so they read as one
-   segmented control rather than two more tabs under the header's three. */
-.destination-tabs {
-  display: inline-flex;
-  flex: none;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--wash);
-}
-.destination-tabs > button {
-  height: 28px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.destination-tabs > button:hover {
-  color: var(--ink);
-}
-.destination-tabs > button.active {
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow:
-    0 0 0 1px rgb(var(--shade) / 0.04),
-    0 1px 2px rgba(0, 0, 0, 0.08);
-}
-.destination-bar > .menu-new {
-  margin-left: auto;
-}
-.destination-bar .destination-new {
-  height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.destination-bar .destination-new:hover:not(:disabled) {
-  background: var(--ink-hover);
-}
-.destination-bar .menu-panel {
-  top: calc(100% + 6px);
 }
 /* On its page the browser is the page: no second card inside it. */
 .browser-overlay.embedded {
@@ -1709,492 +1118,11 @@ button.play-type.open {
   padding: 12px 16px 0;
   background: var(--canvas);
 }
-.output-steps {
-  width: 300px;
-  flex: none;
-  overflow: auto;
-  padding-bottom: 12px;
-}
-.output-step {
-  margin-bottom: 14px;
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-}
-.output-step h2 {
-  margin: 0 0 8px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.output-choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-.output-choices button {
-  min-height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink-soft);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.output-choices button.active {
-  background: var(--ink);
-  box-shadow: 0 0 0 1px var(--ink);
-  color: var(--on-ink);
-}
-.output-format-group {
-  margin-top: 6px;
-}
-.output-format {
-  display: flex;
-  width: 100%;
-  min-height: 34px;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  padding: 5px 9px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-}
-.output-format small {
-  color: var(--muted);
-  font-size: 10px;
-}
-.output-format:hover {
-  background: var(--hover);
-}
-.output-format.active {
-  background: var(--selected-tint);
-  box-shadow:
-    inset 3px 0 0 var(--selected),
-    inset 0 0 0 1px var(--selected-line);
-}
-.output-format.unfit {
-  color: var(--muted);
-}
-.output-format.unfit span::after {
-  content: " — needs another source";
-  font-size: 10px;
-}
-.output-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-  font-size: 12px;
-}
-.output-note {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 15px;
-}
-.output-picker input[type="search"],
-.output-plan select {
-  width: 100%;
-  height: 30px;
-  margin-top: 8px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-}
-.output-plan label {
-  display: block;
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.output-copy {
-  margin-top: 8px;
-}
-.output-pick-list {
-  max-height: 180px;
-  margin: 8px 0 0;
-  padding: 0;
-  overflow: auto;
-  list-style: none;
-}
-.output-pick-list label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  font-size: 12px;
-}
-.output-order {
-  margin: 8px 0 0;
-  padding: 0 0 0 18px;
-  font-size: 12px;
-}
-.output-order li {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 26px;
-}
-.output-order span {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.output-order button {
-  width: 24px;
-  height: 22px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--wash);
-  color: var(--ink);
-  cursor: pointer;
-}
-.output-order button:disabled {
-  color: var(--disabled);
-  cursor: not-allowed;
-}
-.output-main {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  gap: 8px;
-  padding-bottom: 12px;
-}
-.output-summary {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 14px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.output-summary strong {
-  color: var(--ink);
-  font-size: 14px;
-}
-.output-blocked {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--warn-tint);
-  color: var(--warn);
-  font-size: 12px;
-}
-.output-preview {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  border-radius: 8px;
-  background: var(--desk);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.output-frame {
-  width: 100%;
-  min-height: 100%;
-  flex: 1;
-  border: 0;
-  background: var(--desk);
-}
-.print-inline {
-  position: static;
-  flex: 1;
-  background: transparent;
-}
-.output-file-preview {
-  padding: 24px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.output-actions {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.output-actions .menu-primary {
-  width: auto;
-  padding: 0 16px;
-}
-.output-secondary {
-  height: 30px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.output-secondary:disabled {
-  color: var(--disabled);
-  cursor: not-allowed;
-}
-.output-honest {
-  flex-basis: 100%;
-  color: var(--muted);
-  font-size: 11px;
-}
-.output-outcome {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--ready-tint);
-  color: var(--ready);
-  font-size: 12px;
-}
-.output-outcome.failed {
-  background: var(--error-tint);
-  color: var(--red);
-}
-/* The coordinator sheet's layout (issue #70). */
-.call-sheet-options .segments {
-  margin-bottom: 6px;
-}
-.call-sheet-sections {
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.call-sheet-sections li {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 30px;
-}
-.call-sheet-sections input {
-  min-width: 0;
-  height: 26px;
-  flex: 1;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  font: inherit;
-  font-size: 12px;
-}
-.call-sheet-sections select {
-  height: 26px;
-  max-width: 88px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  font: inherit;
-  font-size: 11px;
-}
-.call-sheet-sections button,
-.call-sheet-left button {
-  height: 24px;
-  min-width: 24px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--wash);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.call-sheet-sections button:disabled {
-  color: var(--disabled);
-  cursor: not-allowed;
-}
-.call-sheet-left {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 6px;
-}
-.call-sheet-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px 8px;
-}
-.call-sheet-columns label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 24px;
-  font-size: 12px;
-}
-.call-sheet-columns small {
-  color: var(--muted);
-}
-.call-sheet-warnings {
-  margin: 8px 0 0;
-  padding: 8px 10px 8px 24px;
-  border-radius: 6px;
-  background: var(--warn-tint);
-  color: var(--warn);
-  font-size: 11px;
-  line-height: 15px;
-}
-/* Wristband inserts (issue #71). */
-.wristband-options select {
-  width: 100%;
-  height: 28px;
-  margin-top: 4px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  font: inherit;
-  font-size: 12px;
-}
-.wristband-dims {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 6px;
-}
-.wristband-dims label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.wristband-dims input {
-  height: 26px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-}
-.wristband-calls {
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.wristband-calls li {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 30px;
-  border-radius: 5px;
-}
-.wristband-calls li.dragging {
-  opacity: 0.5;
-}
-.wristband-grip {
-  color: var(--disabled);
-  cursor: grab;
-  font-size: 11px;
-  letter-spacing: -2px;
-}
-.wristband-calls code {
-  min-width: 2.2em;
-  font-family: "Geist Mono", monospace;
-  font-size: 12px;
-  font-weight: 600;
-}
-.wristband-calls input {
-  min-width: 0;
-  height: 26px;
-  flex: 1;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  font: inherit;
-  font-size: 12px;
-}
-.wristband-calls button,
-.wristband-off button {
-  height: 24px;
-  min-width: 24px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--wash);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.wristband-calls button:disabled {
-  color: var(--disabled);
-  cursor: not-allowed;
-}
-.wristband-off {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 6px;
-}
 /* Binder and handout layouts (issue #72). */
-.book-options .segments {
-  margin-bottom: 6px;
-}
-.book-gutter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 6px 0;
-  color: var(--muted);
-  font-size: 11px;
-}
-.book-gutter input {
-  width: 72px;
-  height: 26px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-}
 @media (max-width: 900px) {
   .output {
     flex-direction: column;
     overflow: auto;
-  }
-  .output-steps {
-    width: auto;
-    overflow: visible;
-  }
-  .output-main {
-    min-height: 70vh;
   }
 }
 
@@ -2382,24 +1310,6 @@ button.play-type.open {
 .yard-numbers text {
   text-anchor: middle;
 }
-.red-note {
-  fill: #fff;
-  stroke: #ff3838;
-  stroke-width: 1.5;
-}
-.field-annotations .red-text {
-  fill: var(--red-text);
-  font-size: 12px;
-  font-weight: 500;
-}
-.yellow-note {
-  fill: #ffe500;
-}
-.field-annotations .yellow-text {
-  fill: var(--ink);
-  font-size: 10px;
-  font-weight: 600;
-}
 
 .timeline {
   height: 34px;
@@ -2511,57 +1421,8 @@ button.play-type.open {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.status-controls,
-.status-zoom {
-  display: flex;
-  align-items: center;
-  flex: none;
-}
-.status-controls {
-  gap: 12px;
-  /* Never wider than the bar: a row that outgrows it scrolls within it
-     rather than being pushed off the left edge (issue #98). */
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.status-zoom {
-  gap: 2px;
-}
-.status-controls > button:not(.save-state),
-.status-zoom button {
-  height: 20px;
-  padding: 0 5px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--muted);
-  font-family: "Geist Mono", monospace;
-  font-size: 11px;
-  cursor: pointer;
-}
-.status-zoom button:first-child,
-.status-zoom button:last-child {
-  width: 20px;
-  padding: 0;
-  font-family: inherit;
-  font-size: 13px;
-  line-height: 1;
-}
-.status-zoom .zoom-percentage {
-  min-width: 42px;
-  padding: 0 4px;
-}
-.status-controls > button:not(.save-state):hover,
-.status-zoom button:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
 /* The count on the line turns to the error colour while the formation is
    illegal (ADR 0073); a legal one reads like the other readouts. */
-.status-controls > .status-line.illegal {
-  color: var(--error);
-}
 
 .inspector {
   width: 300px;
@@ -2903,14 +1764,6 @@ button.play-type.open {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 /* The five motion types, on one line (ADR 0080). */
-.button-grid.fives {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-}
-.button-grid.fives button {
-  padding: 0 2px;
-  font-size: 11.5px;
-}
 .button-grid button {
   min-width: 0;
   height: 29px;
@@ -3110,21 +1963,6 @@ button.library-dot.target.small {
 }
 .drawing-bar button.primary:hover {
   background: #0062d3;
-}
-.drawing-bar-mode {
-  display: inline-flex;
-  overflow: hidden;
-  border-radius: 5px;
-  box-shadow: 0 0 0 1px var(--line);
-}
-.drawing-bar-mode button {
-  border-radius: 0;
-  box-shadow: none;
-  color: var(--muted);
-}
-.drawing-bar-mode button[aria-pressed="true"] {
-  background: var(--selected-tint);
-  color: var(--blue-text);
 }
 /* While a broadcast walks the siblings the store is not on this play. */
 .field-wrap[data-busy="true"] .field-diagram {
@@ -4144,52 +2982,6 @@ button.library-dot.target.small {
   box-shadow: 0 0 0 1px rgb(var(--shade) / 0.06);
 }
 /* The open book's own bar: back to the shelf, its name, its two pages. */
-.book-head {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  padding: 6px 16px 2px;
-}
-.book-back {
-  display: inline-flex;
-  height: 32px;
-  align-items: center;
-  gap: 4px;
-  padding: 0 8px 0 4px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--blue-text);
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 500;
-}
-.book-back:hover {
-  background: var(--hover);
-}
-.book-title {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  align-items: baseline;
-  gap: 8px;
-}
-.book-title strong {
-  overflow: hidden;
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.book-title span {
-  flex: none;
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
 .book-rename-open {
   flex: none;
   height: 26px;
@@ -4266,13 +3058,6 @@ button.library-dot.target.small {
   color: var(--red-text);
   font-size: 12px;
 }
-.book-rename {
-  flex: 1;
-}
-.shelf-new {
-  max-width: 560px;
-  margin-bottom: 14px;
-}
 /* The shelf: one card per book on this device. */
 .shelf {
   flex: 1;
@@ -4280,146 +3065,7 @@ button.library-dot.target.small {
   overflow: auto;
   padding: 10px 16px 24px;
 }
-.shelf-grid {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-}
-.shelf-card {
-  position: relative;
-  display: flex;
-  min-height: 116px;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px 14px 22px;
-  border-radius: 10px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px rgb(var(--shade) / 0.08);
-}
-.shelf-spine {
-  position: absolute;
-  top: 10px;
-  bottom: 10px;
-  left: 8px;
-  width: 4px;
-  border-radius: 2px;
-  background: var(--rule);
-}
-.shelf-card.open .shelf-spine {
-  background: var(--blue);
-}
-.shelf-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-}
-.shelf-text strong {
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 600;
-}
-.shelf-line {
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.shelf-open {
-  align-self: flex-start;
-  height: 30px;
-  margin-top: 8px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 7px;
-  background: var(--ink);
-  color: var(--paper);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 500;
-}
-.shelf-open:hover {
-  background: var(--ink-hover);
-}
 /* Issue #166: the shelf is sorted, and each book carries its own actions. */
-.shelf-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 8px 16px;
-  margin-bottom: 14px;
-}
-.shelf-head .shelf-new {
-  flex: 1 1 320px;
-  margin-bottom: 0;
-}
-.shelf-sort {
-  flex: none;
-  min-height: 32px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.shelf-buttons {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-}
-.shelf-buttons .shelf-open {
-  margin-top: 0;
-}
-.shelf-more {
-  display: flex;
-  width: 30px;
-  height: 30px;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-.shelf-more svg {
-  width: 16px;
-  height: 16px;
-  fill: currentColor;
-}
-.shelf-more:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-.shelf-card.archived {
-  background: var(--wash);
-}
-.shelf-card.archived .shelf-text strong {
-  color: var(--muted);
-}
-.shelf-archived {
-  margin-top: 22px;
-}
-.shelf-archived-toggle {
-  display: inline-flex;
-  height: 30px;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-}
-.shelf-archived-toggle:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-.play-sheet .shelf-rename input,
 .play-sheet .play-rename input,
 .play-card .play-rename input {
   height: 40px;
@@ -4527,39 +3173,6 @@ button.library-dot.target.small {
 [data-layout="list"] .drop-after::after {
   bottom: -2px;
 }
-/* What the last thing done on the Playbooks pages did, said once. */
-.destination-notice {
-  position: fixed;
-  bottom: max(20px, env(safe-area-inset-bottom));
-  left: 50%;
-  z-index: 30;
-  display: flex;
-  max-width: calc(100vw - 32px);
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 8px 8px 8px 14px;
-  border-radius: 10px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 13px;
-  transform: translateX(-50%);
-  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.4);
-}
-.destination-notice button {
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  font-size: 16px;
-}
-.destination-notice button:hover {
-  background: rgb(255 255 255 / 0.14);
-}
 /* The Formations page is the book of sets as a page: the same cards as the
    dialog over the editor, with the filters above them. */
 .browser.formations-page {
@@ -4573,62 +3186,6 @@ button.library-dot.target.small {
 }
 .formations-page .playbook-tools {
   padding-top: 10px;
-}
-.formations-scroll {
-  padding: 6px 16px 24px;
-}
-.browser-grid.formations-grid {
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-}
-.formation-card .browser-chip {
-  flex-wrap: wrap;
-}
-.formation-card {
-  cursor: default;
-}
-.formation-open {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-}
-.formation-open:hover .browser-shape {
-  box-shadow: 0 0 0 1px var(--selected-line);
-}
-.formation-plays {
-  margin-left: auto;
-  color: var(--ink);
-  font-style: normal;
-}
-.formation-call-name {
-  cursor: default;
-  font-weight: 500;
-}
-.browser-add {
-  display: flex;
-  width: 20px;
-  height: 20px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-.browser-add:hover {
-  background: var(--wash);
-  color: var(--ink);
-}
-.browser-add svg {
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: currentColor;
 }
 @media (max-width: 667px) {
   /* The picker is a sheet from the bottom, with a handle and room to read. */
@@ -4673,49 +3230,9 @@ button.library-dot.target.small {
   .chip-pinned {
     height: 32px;
   }
-  /* The destination's three pages fill the row, as the header's do. */
-  .destination-bar {
-    flex-wrap: wrap;
-  }
-  .destination-bar > .destination-tabs {
-    flex: 1;
-  }
-  .destination-bar > .destination-tabs > button {
-    flex: 1;
-    padding: 0 6px;
-  }
-  .book-head {
-    padding-top: 2px;
-  }
-  .book-tabs {
-    width: 100%;
-  }
-  .book-tabs > button {
-    flex: 1;
-  }
-  .shelf-grid {
-    grid-template-columns: 1fr;
-  }
   /* A finger's reach: the shelf's buttons and an empty book's two starts. */
-  .shelf-open,
-  .shelf-more,
   .playbook-start > button {
     height: 44px;
-  }
-  .shelf-more {
-    width: 44px;
-  }
-  .shelf-sort select {
-    height: 44px;
-    font-size: 16px;
-  }
-  .shelf-head .shelf-new input,
-  .shelf-head .shelf-new .playbook-name-save {
-    height: 44px;
-    font-size: 16px;
-  }
-  .browser-grid.formations-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .playbook-advanced {
     padding-top: 0;
@@ -4727,26 +3244,6 @@ button.library-dot.target.small {
   font-size: 11px;
   letter-spacing: 0.6px;
   text-transform: none;
-}
-
-.history-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-.history-heading button {
-  min-height: 22px;
-  padding: 6px 4px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0;
-  text-transform: none;
-  cursor: pointer;
-}
-.history-heading button:hover {
-  color: var(--ink);
 }
 .history-list {
   display: flex;
@@ -4805,112 +3302,6 @@ button.library-dot.target.small {
   color: var(--muted);
   font-size: 12px;
   line-height: 17px;
-}
-
-.page-kinds {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 6px;
-  background: var(--wash);
-}
-.page-kinds button {
-  min-width: 0;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
-  cursor: pointer;
-}
-.page-kinds button.active {
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 0 0 0 1px var(--line);
-}
-.sub-heading {
-  margin: 14px 0 6px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.layer-toggles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-.layer-toggles button {
-  height: 28px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  box-shadow: 0 0 0 1px rgb(var(--shade) / 0.04);
-  color: var(--muted);
-  font-size: 11px;
-  cursor: pointer;
-}
-.layer-toggles button:hover {
-  background: var(--hover);
-}
-.layer-toggles button.active {
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-}
-.layer-toggles button.active:hover {
-  background: var(--paper);
-}
-.layer-dot {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--rule);
-}
-.layer-toggles button.active .layer-dot {
-  background: var(--blue);
-}
-
-.mode-placeholder {
-  position: relative;
-  flex: 1;
-  display: grid;
-  place-items: center;
-  padding: 72px;
-  overflow: hidden;
-  background: var(--paper);
-}
-.mode-placeholder .field-diagram {
-  filter: grayscale(1);
-}
-.mode-label {
-  position: absolute;
-  top: 24px;
-  right: 24px;
-  padding: 7px 10px;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--on-ink);
-  font-size: 12px;
-}
-
-.demo-title {
-  flex: none;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink);
-}
-.demo-play-name {
-  margin-left: auto;
-  color: var(--muted);
-  font-family: "Geist Mono", monospace;
-  font-size: 12px;
 }
 .view-demo {
   min-height: 0;
@@ -5198,261 +3589,6 @@ button.library-dot.target.small {
   margin-top: 16px;
 }
 
-.present-mode {
-  position: absolute;
-  inset: 0;
-  z-index: 28;
-  display: flex;
-  flex-direction: column;
-  background: #171717;
-}
-.present-stage {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 26px 26px 0;
-}
-.present-stage .field-diagram {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  aspect-ratio: auto;
-}
-.present-bar {
-  height: 54px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 0 26px;
-}
-.present-name {
-  flex: none;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: -0.2px;
-}
-.present-pos {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  color: #8f8f8f;
-  font-family: "Geist Mono", monospace;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.present-hint {
-  flex: none;
-  color: #8f8f8f;
-  font-family: "Geist Mono", monospace;
-  font-size: 11px;
-}
-.present-bar .present-step {
-  min-width: 44px;
-  font-size: 18px;
-}
-.present-bar kbd {
-  margin-left: 6px;
-  font-family: "Geist Mono", monospace;
-  font-size: 10px;
-  opacity: 0.7;
-}
-.present-bar button {
-  flex: none;
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
-  color: #8f8f8f;
-  font-family: "Geist Mono", monospace;
-  font-size: 11px;
-  cursor: pointer;
-}
-.present-bar button:hover {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3);
-  color: #fff;
-}
-
-.share-shell {
-  min-height: 100%;
-  background: #171717;
-  color: #fff;
-}
-.share-shell[role="alert"],
-.share-shell[aria-busy="true"] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 24px;
-  font-size: 15px;
-}
-.share-warning {
-  flex: none;
-  color: #8f8f8f;
-  font-family: "Geist Mono", monospace;
-  font-size: 11px;
-}
-.share-film {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.share-film a {
-  color: #fff;
-  font-size: 12px;
-}
-.share-attachment {
-  margin: 0;
-  color: #8f8f8f;
-  font-size: 11px;
-}
-.share-attachment img {
-  display: block;
-  max-height: 48px;
-  max-width: 80px;
-  object-fit: cover;
-  border-radius: 4px;
-}
-.share-assets-panel {
-  width: 280px;
-  max-height: 74vh;
-  overflow: auto;
-}
-.share-assets-block {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-.share-assets-block:first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-.share-assets-block h3 {
-  margin: 0 0 4px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.share-asset-list {
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.share-asset-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 4px;
-  font-size: 11px;
-}
-.share-link-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.print-mode {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 22px;
-  overflow: hidden;
-  background: var(--canvas);
-}
-.print-sheet {
-  position: relative;
-  width: auto;
-  max-width: min(100%, 1000px);
-  height: 100%;
-  max-height: 100%;
-  aspect-ratio: 11 / 8.5;
-  overflow: hidden;
-  background: #fff;
-  border-radius: 3px;
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.08),
-    0 2px 2px rgba(0, 0, 0, 0.04),
-    0 14px 30px -10px rgba(0, 0, 0, 0.1);
-}
-.print-margins {
-  position: absolute;
-  top: 5.88%;
-  right: 4.55%;
-  bottom: 5.88%;
-  left: 4.55%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
-}
-.print-hd {
-  flex: none;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.print-title {
-  color: #171717;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.3px;
-}
-.print-cat {
-  color: #8f8f8f;
-  font-family: "Geist Mono", monospace;
-  font-size: 12px;
-}
-.print-diagram {
-  width: 100%;
-  flex: none;
-  aspect-ratio: 1000 / 620;
-}
-.print-diagram .field-diagram {
-  width: 100%;
-  max-width: none;
-  aspect-ratio: 1000 / 620;
-}
-.print-actions {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.print-actions button {
-  height: 30px;
-  padding: 0 13px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--on-ink);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.print-actions button:hover {
-  background: var(--ink-press);
-}
-.print-actions span {
-  color: var(--muted);
-  font-family: "Geist Mono", monospace;
-  font-size: 11px;
-}
-
 @media (max-width: 1180px) {
   .play-name {
     width: 160px;
@@ -5461,17 +3597,8 @@ button.library-dot.target.small {
     gap: 6px;
     padding: 0 10px;
   }
-  .view-tabs button {
-    padding: 0 9px;
-  }
   .inspector {
     width: 278px;
-  }
-  .statusbar:has(.status-controls) > span:first-child {
-    display: none;
-  }
-  .status-controls {
-    margin-left: auto;
   }
 }
 
@@ -5490,10 +3617,7 @@ button.library-dot.target.small {
     gap: 8px;
   }
   .topbar > button,
-  .menu > button,
-  .header-icons > .icon-button,
-  .view-tabs button,
-  .destination-tabs > button {
+  .menu > button {
     height: 44px;
     min-width: 44px;
   }
@@ -5501,34 +3625,6 @@ button.library-dot.target.small {
      one is painted as the fine pointer's segment — paper, hairline, a 2 px
      shadow — inset within its box, so the track still reads as one
      segmented control rather than a white block laid across a gray one. */
-  .view-tabs {
-    padding: 0;
-    gap: 0;
-    border-radius: 8px;
-  }
-  .view-tabs button {
-    position: relative;
-    isolation: isolate;
-    border-radius: 8px;
-  }
-  .view-tabs button.active {
-    background: transparent;
-    box-shadow: none;
-  }
-  .view-tabs button.active::before {
-    position: absolute;
-    z-index: -1;
-    inset: 3px;
-    border-radius: 6px;
-    background: var(--paper);
-    box-shadow:
-      0 0 0 1px rgb(var(--shade) / 0.08),
-      0 1px 2px rgba(0, 0, 0, 0.04);
-    content: "";
-  }
-  .view-tabs button:not(.active):active {
-    color: var(--ink);
-  }
   .tool-rail {
     width: 60px;
     gap: 6px;
@@ -5550,26 +3646,13 @@ button.library-dot.target.small {
     width: 44px;
   }
   .menu-item,
-  .clear-grid .menu-item,
-  .palette-item,
   .help-row button,
   .browser-close,
-  .browser-link,
-  .menu-primary {
+  .browser-link {
     min-height: 44px;
   }
-  .menu-panel,
-  .clear-grid {
+  .menu-panel {
     gap: 4px;
-  }
-  .present-bar {
-    height: 64px;
-    gap: 12px;
-  }
-  .present-bar button {
-    height: 44px;
-    min-width: 44px;
-    padding: 0 14px;
   }
   .inspector-bar {
     height: 44px;
@@ -5577,21 +3660,16 @@ button.library-dot.target.small {
   .inspector-bar-button,
   .inspector-collapse,
   .segments button,
-  .page-kinds button,
   .disclosure-toggle,
   .scope-bar button,
   .timeline button,
-  .status-controls > button:not(.save-state),
-  .status-zoom button,
   .chip,
   .sidebar-popover-action,
   .back-button {
     min-height: 32px;
   }
   .segments,
-  .page-kinds,
-  .chip-row,
-  .status-zoom {
+  .chip-row {
     gap: 6px;
   }
   .scope-bar {
@@ -5616,12 +3694,6 @@ button.library-dot.target.small {
  */
 /* Keep the header on one row. Commands have one visible home: on the
    row when it fits, and in More at compact widths. */
-.view-tabs select,
-.view-picker-chevron,
-.header-overflow-actions,
-.phone-overflow-actions {
-  display: none;
-}
 @media (max-width: 1240px) {
   .topbar {
     height: 56px;
@@ -5630,13 +3702,9 @@ button.library-dot.target.small {
   }
   .topbar > .brand,
   .topbar > .chalk-mark,
-  .topbar > .slash,
   .topbar > .top-spacer,
   .topbar > .divider,
-  .topbar > .menu-new,
-  .topbar > .reset-positions,
-  .topbar > .present,
-  .topbar > .menu-export {
+  .topbar > .present {
     display: none;
   }
   .topbar > .play-name {
@@ -5646,20 +3714,6 @@ button.library-dot.target.small {
     flex: 1 1 0;
     text-overflow: ellipsis;
   }
-  .topbar .view-tabs {
-    margin-left: 0;
-  }
-  .topbar > .classify-menu {
-    max-width: 104px;
-  }
-  .topbar .classify-menu > .play-type {
-    max-width: 100%;
-  }
-  .header-overflow-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
   .topbar .menu > .menu-panel {
     top: calc(100% + 2px);
   }
@@ -5667,14 +3721,8 @@ button.library-dot.target.small {
 /* Larger tablets have room for the complete action strip once the name
    can shrink and the decorative chrome is gone. */
 @media (min-width: 1024px) and (max-width: 1240px) {
-  .topbar:not(.phone-topbar) > .menu-new,
-  .topbar:not(.phone-topbar) > .reset-positions,
-  .topbar:not(.phone-topbar) > .present,
-  .topbar:not(.phone-topbar) > .menu-export {
+  .topbar:not(.phone-topbar) > .present {
     display: block;
-  }
-  .topbar:not(.phone-topbar) .header-overflow-actions {
-    display: none;
   }
 }
 @media (max-width: 1023px) {
@@ -5683,9 +3731,6 @@ button.library-dot.target.small {
   }
   .topbar {
     gap: 6px;
-  }
-  .view-tabs button {
-    padding: 0 8px;
   }
   .inspector {
     position: absolute;
@@ -5715,20 +3760,9 @@ button.library-dot.target.small {
 }
 @media (max-width: 667px) {
   .topbar > .new-play,
-  .topbar > .menu-new,
-  .topbar > .reset-positions,
   .topbar > .present,
   .topbar > .divider,
   .topbar .play-type {
-    display: none;
-  }
-  /* A phone's status bar keeps what changes the view and what reports the
-     save; the readouts a wider bar carries go (issue #98). */
-  .status-controls > .status-selection,
-  .status-controls > [data-formation-status],
-  .status-controls > .status-snap,
-  .status-controls > .status-line,
-  .status-controls > .status-count {
     display: none;
   }
 }
@@ -5794,11 +3828,6 @@ button.library-dot.target.small {
   margin-top: 6px;
 }
 /* The Coaching fields, at the original's own metrics. */
-.coaching-row {
-  display: flex;
-  gap: 6px;
-}
-.label-inspector .coaching-row input,
 .label-inspector > input {
   min-width: 0;
   height: 32px;
@@ -5811,50 +3840,8 @@ button.library-dot.target.small {
   color: var(--ink);
   outline: none;
 }
-.label-inspector .coaching-row > input {
-  flex: 1;
-}
 .label-inspector input:focus {
   box-shadow: 0 0 0 1px var(--blue-strong);
-}
-.read-field {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  width: 92px;
-  height: 32px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px rgb(var(--shade) / 0.08);
-}
-.read-field > span {
-  flex: none;
-  color: var(--muted);
-  font-size: 11px;
-}
-.label-inspector .read-field input {
-  /* A text input's intrinsic width would otherwise set the row's minimum
-     and push three timing fields past the panel's edge. */
-  width: 0;
-  min-width: 0;
-  flex: 1;
-  height: auto;
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-  font-family: "Geist Mono", monospace;
-  text-align: right;
-}
-.timing-row {
-  display: flex;
-  gap: 6px;
-}
-.timing-row .read-field {
-  width: auto;
-  min-width: 0;
-  flex: 1;
 }
 .label-inspector p {
   font-size: 11px;
@@ -5896,28 +3883,6 @@ button.library-dot.target.small {
   color: var(--blue-text);
 }
 /* The Player panel: the six shapes a man is drawn with, then his lines. */
-.symbol-row {
-  display: flex;
-  gap: 6px;
-}
-.symbol-row button {
-  min-width: 0;
-  flex: 1;
-  height: 34px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-  font-size: 15px;
-  cursor: pointer;
-}
-.symbol-row button:hover {
-  background: var(--wash);
-}
-.symbol-row button.active {
-  background: var(--hover);
-}
 .line-list {
   display: flex;
   flex-direction: column;
@@ -6654,319 +4619,8 @@ button.library-dot.target.small {
   color: var(--ink);
   font-size: 12px;
 }
-
-/*
- * Editing on a screen below the floor (issue #92). A phone gets the editor
- * laid out for a phone rather than the desktop editor squeezed into one: a
- * single-row header, the tools in a tray along the bottom, the inspector as a
- * sheet over the field. Everything the header sheds is in the More menu.
- * The header is the phone's on every destination, not just the editor.
- *
- * On a narrow phone the view picker leaves the name, More and Save on
- * the same row. Undo, Redo and the type picker move to More.
- */
-.topbar.phone-topbar {
-  flex-wrap: nowrap;
-  height: auto;
-  min-height: 52px;
-  gap: 4px;
-  padding: max(4px, env(safe-area-inset-top))
-    max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
-}
-.topbar.phone-topbar .header-overflow-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.topbar.phone-topbar > .chalk-mark,
-.topbar.phone-topbar > .brand,
-.topbar.phone-topbar > .slash,
-.topbar.phone-topbar > .divider,
-.topbar.phone-topbar > .new-play,
-.topbar.phone-topbar > .menu-new,
-.topbar.phone-topbar > .reset-positions,
-.topbar.phone-topbar > .present,
-.topbar.phone-topbar > .menu-help,
-.topbar.phone-topbar > .menu-export {
-  display: none;
-}
-/* New play keeps the row as a plus; its two choices drop from it. */
-.topbar.phone-topbar > .menu-new {
-  order: 4;
-  display: block;
-}
-.topbar.phone-topbar .menu-new > .new-play {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-}
-/* A finger has no hover: a tapped control must not stay lit, and a press
-   shows while the finger is down instead. */
-.topbar.phone-topbar button {
-  -webkit-tap-highlight-color: transparent;
-}
-.topbar.phone-topbar > button:not(:disabled):hover,
-.topbar.phone-topbar .menu > button:hover {
-  background: transparent;
-}
-.topbar.phone-topbar > button:not(:disabled):active,
-.topbar.phone-topbar .menu > button:not(.play-type):active,
-.topbar.phone-topbar .menu > button.open:not(.play-type) {
-  background: var(--hover);
-  color: var(--ink);
-}
-
-/* Destinations share the row with the work in hand. */
-.topbar.phone-topbar .view-tabs {
-  min-width: 0;
-  flex: none;
-  margin-left: 0;
-}
-/* The tabs already take the row; a spacer beside them only squeezes them. */
-.topbar.phone-topbar > .topbar-fill {
-  display: none;
-}
-.topbar.phone-topbar .view-tabs button {
-  min-width: 0;
-  flex: 1 1 0;
-  padding: 0 6px;
-  font-size: 13px;
-}
-.topbar.phone-topbar > .menu-more,
-.topbar.phone-topbar > .header-icons {
-  order: 4;
-}
-.topbar.phone-topbar .header-icons > .icon-button,
-.topbar.phone-topbar .header-icons .menu > .icon-button {
-  width: 44px;
-  height: 44px;
-}
-.topbar.phone-topbar .menu > .more {
-  width: 44px;
-  padding: 0;
-  font-size: 20px;
-}
-/* The play's name lives in the drawer, so from the pill on the commands
-   stand at the row's end. */
-.topbar.phone-topbar > .classify-menu {
-  order: 3;
-  margin-left: auto;
-  position: static;
-  min-width: 44px;
-  max-width: 112px;
-  flex: 0 1 auto;
-}
-.topbar.phone-topbar .play-type-name {
-  display: none;
-}
-/* Offense or defense, named where the pill has no room. */
-.topbar.phone-topbar > .play-unit {
-  display: none;
-}
-@media (max-width: 667px) {
-  /* The one item that gives: a browser that draws the row wider cuts the
-     word short rather than pushing Save off the glass. */
-  .topbar.phone-topbar > .play-unit {
-    order: 3;
-    display: flex;
-    min-width: 0;
-    flex: 0 1 auto;
-    align-items: center;
-    gap: 5px;
-    padding: 0 2px;
-    color: var(--unit-accent);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-  .topbar.phone-topbar > .play-unit i {
-    width: 6px;
-    height: 6px;
-    flex: none;
-    border-radius: 50%;
-    background: var(--unit-accent);
-  }
-  .topbar.phone-topbar > .play-unit > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-@media (max-width: 374px) {
-  .topbar.phone-topbar > .classify-menu {
-    max-width: 88px;
-  }
-}
-/* The pill is the wider header's own — 32 px, 6 px corners, a hairline and
-   the Unit's dot (ADR 0051) — painted inside a 44 px box. */
-.topbar.phone-topbar .classify-menu > .play-type {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  width: 100%;
-  max-width: none;
-  gap: 6px;
-  padding: 0 10px;
-  border-radius: 6px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--ink-soft);
-  font-size: 12px;
-}
-.topbar.phone-topbar .classify-menu > .play-type i {
-  flex: none;
-}
-.topbar.phone-topbar .classify-menu > .play-type::before {
-  position: absolute;
-  z-index: -1;
-  inset: 6px 0;
-  border-radius: 6px;
-  box-shadow: 0 0 0 1px var(--line);
-  content: "";
-}
-.topbar.phone-topbar .classify-menu > .play-type:active::before,
-.topbar.phone-topbar .classify-menu > .play-type.open::before {
-  background: var(--hover);
-}
-/* The pill sits mid-row, so its panel hangs from the header's trailing
-   edge rather than from the pill, where it could run off the glass. */
-.topbar.phone-topbar .classify-panel {
-  top: calc(100% + 2px);
-  right: max(8px, env(safe-area-inset-right));
-  left: auto;
-  width: min(236px, calc(100vw - 16px));
-}
-.topbar.phone-topbar > .undo,
-.topbar.phone-topbar > .redo {
-  order: 3;
-  width: 44px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-}
-/* The arrows are a pair: their boxes meet, and the glyphs keep 26 px. */
-.topbar.phone-topbar > .redo {
-  margin-left: -4px;
-}
-.topbar.phone-topbar > .menu-versions {
-  order: 5;
-}
-.topbar.phone-topbar .menu-versions > .versions {
-  padding: 0 10px;
-  font-size: 13px;
-}
-/* A 44 px button's panel opens beneath it, not over its lower edge. */
-.topbar.phone-topbar .menu > .menu-panel {
-  top: calc(100% + 2px);
-}
-
-@media (max-width: 667px) {
-  .topbar .view-tabs > button,
-  .topbar.phone-topbar .classify-menu > .play-type {
-    display: none;
-  }
-  /* Undo and Redo stay on the row as a narrower pair, still 44 px tall. */
-  .topbar.phone-topbar > .undo,
-  .topbar.phone-topbar > .redo {
-    width: 36px;
-    min-width: 36px;
-  }
-  /* The picker reads as the row's label, not a filled field: no fill,
-     only the press shows, and it is as wide as the view it names. */
-  .topbar .view-tabs select {
-    display: block;
-    width: auto;
-    field-sizing: content;
-    height: 44px;
-    padding: 0 22px 0 6px;
-    border: 0;
-    appearance: none;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--ink);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  .topbar .view-tabs select:active {
-    background: var(--hover);
-  }
-  /* The browser's own arrow comes with its own gray box, so the picker
-     draws a plain chevron instead. */
-  .topbar .view-tabs {
-    position: relative;
-    padding: 0;
-    background: transparent;
-  }
-  .topbar .view-picker-chevron {
-    position: absolute;
-    top: 50%;
-    right: 4px;
-    display: grid;
-    color: var(--ink-soft);
-    pointer-events: none;
-    transform: translateY(-50%);
-  }
-  .topbar .view-picker-chevron > svg {
-    width: 16px;
-    height: 16px;
-  }
-  @supports not (field-sizing: content) {
-    .topbar .view-tabs select {
-      width: 80px;
-    }
-  }
-  /* Its panel still hangs from it, but it gives the row neither width nor
-     a gap. */
-  .topbar.phone-topbar > .classify-menu {
-    min-width: 0;
-    width: 0;
-    max-width: 0;
-    flex: none;
-    margin-right: -4px;
-  }
-  .phone-overflow-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-}
-/* The narrowest phones close the row's gaps up a little; the boxes keep
-   their 44 px. */
-@media (max-width: 374px) {
-  .topbar.phone-topbar {
-    gap: 2px;
-  }
-  .topbar.phone-topbar > .classify-menu {
-    margin-right: -2px;
-  }
-  .topbar.phone-topbar > .play-unit {
-    padding: 0;
-  }
-}
 /* Below 436 px the row — sidebar, view, unit, plus, More and Save — has no
    room for the pair, so it moves to More; one home either way. */
-@media (max-width: 435px) {
-  .topbar.phone-topbar > .undo,
-  .topbar.phone-topbar > .redo {
-    display: none;
-  }
-}
-@media (min-width: 436px) {
-  .phone-overflow-actions > .overflow-undo,
-  .phone-overflow-actions > .overflow-redo {
-    display: none;
-  }
-}
-@media (min-width: 668px) {
-  .topbar.phone-topbar .view-tabs button {
-    flex: none;
-    padding: 0 8px;
-  }
-}
 .phone-workspace .workspace {
   flex-direction: column;
 }
@@ -7016,73 +4670,9 @@ button.library-dot.target.small {
   height: 20px;
   margin: 0 4px;
 }
-.phone-workspace .tool-rail .rail-finish {
-  width: 44px;
-  padding: 0;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--on-ink);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-}
 /* The quick tray (a row above the tools): what the picked man or line can be
    given, as pills a thumb can hit, scrolling sideways when the tree is longer
    than the glass is wide. Not there when nothing is picked. */
-.phone-workspace .quick-tray {
-  position: relative;
-  z-index: 2;
-  order: 1;
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  height: 56px;
-  padding: 0 max(8px, env(safe-area-inset-right)) 0
-    max(8px, env(safe-area-inset-left));
-  overflow-x: auto;
-  scrollbar-width: none;
-  background: var(--canvas);
-  box-shadow: 0 -1px 0 rgb(var(--shade) / 0.06);
-}
-.phone-workspace .quick-tray::-webkit-scrollbar {
-  display: none;
-}
-.phone-workspace .quick-tray-heading {
-  flex: none;
-  padding: 0 6px 0 2px;
-  color: var(--muted);
-  font-family: "Geist Mono", monospace;
-  font-size: 10px;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.phone-workspace .quick-tray > button {
-  flex: none;
-  min-width: 44px;
-  height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink-soft);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.phone-workspace .quick-tray > button:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-.phone-workspace .quick-tray > button[aria-pressed="true"] {
-  background: var(--ink);
-  box-shadow: none;
-  color: var(--on-ink);
-}
 .phone-workspace .rail-stub {
   order: 1;
   width: auto;
@@ -7108,31 +4698,6 @@ button.library-dot.target.small {
    away. The layer switches it displaces fold into the sheet below. */
 .phone-workspace .inspector-bar {
   padding: 0;
-}
-.inspector-sheet-handle {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  align-self: stretch;
-  padding: 0 14px 0 16px;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.inspector-sheet-handle:active {
-  background: var(--wash);
-}
-.inspector-sheet-caret {
-  display: inline-block;
-  color: var(--muted);
-  font-size: 16px;
-  line-height: 1;
-  transform: rotate(90deg);
 }
 /* The way to the inspector floats in the field's bottom corner: a fitted
    field leaves that canvas empty on a phone in either orientation. */
@@ -7194,36 +4759,8 @@ button.library-dot.target.small {
    timeline across the rest of it. The hint, the readouts, the ball, the
    sync word and the lifecycle word go; the save state and the sync state
    stay only while they report trouble — a failed write, a conflict. */
-.phone-workspace .statusbar > span:first-child,
-.phone-workspace .status-controls > .status-selection,
-.phone-workspace .status-controls > .status-ball,
-.phone-workspace .status-controls > [data-formation-status],
-.phone-workspace .status-controls > .status-snap,
-.phone-workspace .status-controls > .status-line,
-.phone-workspace .status-controls > .status-count,
-.phone-workspace .status-controls > .save-state:not(.error),
-.phone-workspace .status-controls > .shell-quiet,
-.phone-workspace .status-controls > .sync-state:not(.conflict) {
+.phone-workspace .statusbar > span:first-child {
   display: none;
-}
-.phone-workspace .status-controls {
-  flex: 1 1 auto;
-  min-width: 0;
-  gap: 8px;
-  margin-left: 0;
-  overflow: visible;
-}
-.phone-workspace .status-zoom {
-  gap: 2px;
-}
-.phone-workspace .status-zoom .zoom-percentage {
-  min-width: 36px;
-  padding: 0 2px;
-}
-.phone-workspace .status-controls > .timeline-dock {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
 }
 .phone-workspace .timeline {
   flex: 1 1 auto;
@@ -7257,102 +4794,14 @@ button.library-dot.target.small {
 .phone-workspace .scrubber i {
   top: 10px;
 }
-
-.sync-state {
-  min-width: 64px;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  text-transform: lowercase;
-  cursor: pointer;
-}
-.sync-state.conflict {
-  color: var(--orange-text);
-}
-.sync-state.synced {
-  color: var(--ready);
-}
 /* Routine shell status, once acknowledged, is a stable word in the status
    bar rather than a band over the field. */
-.shell-quiet {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex: none;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  white-space: nowrap;
-}
-.shell-quiet i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ready);
-}
-button.shell-quiet {
-  cursor: pointer;
-}
-button.shell-quiet:hover {
-  color: var(--ink);
-}
 
 .conflict-inbox {
   width: min(920px, 94vw);
   max-height: 86vh;
   overflow: auto;
   padding: 16px;
-}
-.conflict-head,
-.conflict-actions,
-.conflict-compare {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-}
-.conflict-compare {
-  align-items: stretch;
-  margin: 12px 0;
-}
-.conflict-branch {
-  flex: 1;
-  min-width: 0;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--canvas);
-}
-.conflict-branch.selected {
-  box-shadow: 0 0 0 2px var(--blue);
-}
-.conflict-mini {
-  width: 100%;
-  height: 120px;
-  background: var(--raised);
-}
-.conflict-list {
-  display: flex;
-  gap: 8px;
-  padding: 0;
-  margin: 8px 0;
-  list-style: none;
-}
-.conflict-combine {
-  display: grid;
-  gap: 8px;
-}
-.conflict-combine fieldset {
-  border: 1px solid var(--line);
-}
-.sign-out-confirm {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
 }
 
 /* ---------------------------------------------------------------------------
@@ -7362,21 +4811,7 @@ button.shell-quiet:hover {
 .game-plans {
   width: 1040px;
 }
-.game-plans-count {
-  flex: 1;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.game-plans-new,
-.browser-link,
-.game-plan-outputs button,
-.game-plan-inline button,
-.game-plan-pick-tools button,
-.game-plan-saved button {
+.browser-link {
   height: 26px;
   flex: none;
   padding: 0 10px;
@@ -7389,537 +4824,13 @@ button.shell-quiet:hover {
   font-size: 11px;
   white-space: nowrap;
 }
-.game-plans-new:hover,
-.browser-link:hover,
-.game-plan-outputs button:hover:not(:disabled),
-.game-plan-inline button:hover:not(:disabled),
-.game-plan-pick-tools button:hover:not(:disabled),
-.game-plan-saved button:hover:not(:disabled) {
+.browser-link:hover {
   background: var(--hover);
-}
-.game-plan-outputs button:disabled,
-.game-plan-inline button:disabled,
-.game-plan-pick-tools button:disabled,
-.game-plan-saved button:disabled {
-  color: var(--muted);
-  cursor: not-allowed;
-}
-.game-plan-form {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  padding: 0 16px 12px;
-}
-.game-plan-form input,
-.game-plan-details input,
-.game-plan-inline input,
-.game-plan-add > input,
-.game-plan-section-head input,
-.game-plan-row-main input {
-  min-width: 0;
-  height: 28px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  outline: 0;
-}
-.game-plan-form input:focus,
-.game-plan-details input:focus,
-.game-plan-inline input:focus,
-.game-plan-add > input:focus,
-.game-plan-section-head input:focus,
-.game-plan-row-main input:focus,
-.game-plan-code input:focus,
-.game-plan-note:focus {
-  box-shadow: 0 0 0 1px var(--blue);
-}
-.game-plan-form .segments {
-  flex: none;
-}
-.game-plan-form .menu-primary {
-  grid-column: 1 / -1;
-  margin-top: 0;
-}
-.game-plan-list {
-  gap: 2px;
-}
-.game-plan-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 8px;
-  border-radius: 6px;
-}
-.game-plan-row:hover {
-  background: var(--raised);
-}
-.game-plan-row-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-}
-.game-plan-row-main input {
-  flex: 1;
-}
-.game-plan-open {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 5px 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
-}
-.game-plan-open strong {
-  font-size: 12px;
-  font-weight: 600;
-}
-.game-plan-open span {
-  color: var(--muted);
-  font-size: 11px;
-}
-.game-plan-row-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-}
-.game-plan-row-actions button:not(.library-remove) {
-  height: 24px;
-  padding: 0 7px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 11px;
-}
-.game-plan-row-actions button:not(.library-remove):hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-.game-plan-row-actions .library-remove,
-.game-plan-call-actions .library-remove,
-.game-plan-section-actions .library-remove {
-  width: 22px;
-  height: 22px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  line-height: 1;
-}
-.game-plan-inline {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-}
-.game-plan-inline input {
-  width: 180px;
-}
-.game-plan-title {
-  flex: 1;
-  min-width: 0;
-  height: 30px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  outline: 0;
-}
-.game-plan-title:hover {
-  background: var(--wash);
-}
-.game-plan-title:focus {
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-}
-.game-plan-details {
-  display: grid;
-  grid-template-columns: 180px 180px 1fr auto;
-  align-items: center;
-  gap: 8px;
-  padding: 0 16px 10px;
-}
-.game-plan-prepare {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.game-plan-prepare .menu-primary {
-  width: auto;
-  flex: none;
-  margin-top: 0;
-  padding: 0 12px;
-}
-.game-plan-status {
-  margin: 0;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.35;
-}
-.game-plan-status.stale {
-  color: var(--ink);
-}
-.game-plan-outputs {
-  display: flex;
-  gap: 4px;
-}
-.game-plan-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 18px;
-  align-content: start;
-}
-.game-plan-sections {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
 }
 .game-plan-section {
   min-width: 0;
   border-radius: 8px;
   padding: 2px 0 4px;
-}
-.game-plan-section.droppable {
-  box-shadow: 0 0 0 1px var(--line);
-}
-.game-plan-section-head {
-  margin-bottom: 4px;
-  gap: 8px;
-}
-.game-plan-section-name {
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  cursor: text;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-}
-.game-plan-section-name:hover {
-  color: var(--ink);
-}
-.game-plan-section-head input {
-  height: 24px;
-  font-size: 11px;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.game-plan-section-count {
-  font-family: "Geist Mono", monospace;
-  font-size: 10px;
-  letter-spacing: 0;
-}
-.game-plan-section-actions {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.game-plan-section-actions button:not(.library-remove),
-.game-plan-call-actions button:not(.library-remove) {
-  height: 22px;
-  min-width: 22px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 11px;
-}
-.game-plan-section-actions button:not(.library-remove):hover:not(:disabled),
-.game-plan-call-actions button:not(.library-remove):hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--ink);
-}
-.game-plan-section-actions button:disabled,
-.game-plan-call-actions button:disabled {
-  color: var(--disabled);
-  cursor: not-allowed;
-}
-.game-plan-call {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 3px 6px 3px 2px;
-  border-radius: 6px;
-  color: var(--ink);
-  font-size: 12px;
-}
-.game-plan-call:hover {
-  background: var(--raised);
-}
-.game-plan-call.dragging {
-  opacity: 0.45;
-}
-.game-plan-grip {
-  flex: none;
-  width: 12px;
-  color: var(--disabled);
-  cursor: grab;
-  font-size: 10px;
-  letter-spacing: -2px;
-  user-select: none;
-}
-.game-plan-code {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-}
-.game-plan-code input {
-  width: 48px;
-  height: 26px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-  font-family: "Geist Mono", monospace;
-  font-size: 12px;
-  text-align: center;
-  outline: 0;
-}
-.game-plan-code button {
-  width: 20px;
-  height: 20px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  font-family: "Geist Mono", monospace;
-  font-size: 11px;
-}
-.game-plan-code button:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-.game-plan-call-name {
-  flex: 1;
-  min-width: 120px;
-  padding: 3px 4px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.game-plan-call-name:hover {
-  color: var(--blue-text);
-}
-.game-plan-note {
-  width: 150px;
-  height: 24px;
-  padding: 0 7px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 11px;
-  outline: 0;
-}
-.game-plan-note::placeholder {
-  color: var(--disabled);
-}
-.game-plan-note:hover,
-.game-plan-note:focus {
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-}
-.game-plan-call-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-}
-.game-plan-call-actions select,
-.game-plan-pick-tools select,
-.game-plan-pick-target select {
-  height: 24px;
-  max-width: 120px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 11px;
-}
-.game-plan-call-actions select:hover,
-.game-plan-pick-tools select:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-.game-plan-notice,
-.game-plan-preview,
-.game-plan-report,
-.game-plan-empty {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.4;
-}
-.game-plan-notice {
-  flex-basis: 100%;
-  color: var(--red-text);
-}
-.game-plan-add-section {
-  margin-top: 4px;
-}
-.game-plan-add-section input {
-  flex: 1;
-}
-.game-plan-add {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 10px 12px 12px;
-  border-radius: 8px;
-  background: var(--canvas);
-}
-.game-plan-add .section-heading {
-  margin-bottom: 0;
-}
-.game-plan-chips .chip {
-  height: 22px;
-  padding: 0 8px;
-}
-/* Where Add plays looks: this book, or every book on the shelf (ADR 0067). */
-.game-plan-scope {
-  flex: none;
-}
-/* The book a pick is from, when it is not the plan's own. */
-.game-plan-pick-book {
-  flex: none;
-  max-width: 40%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--wash);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 14px;
-}
-.game-plan-pick-tools {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.game-plan-pick-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  max-height: 260px;
-  overflow-y: auto;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  padding: 4px;
-}
-.game-plan-pick {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  padding: 0 4px;
-  border-radius: 4px;
-  font-size: 12px;
-  cursor: pointer;
-}
-.game-plan-pick:hover {
-  background: var(--wash);
-}
-.game-plan-pick input {
-  margin: 0;
-  accent-color: var(--blue-text);
-}
-.game-plan-pick-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.game-plan-pick-meta {
-  flex: none;
-  color: var(--muted);
-  font-size: 10px;
-}
-.game-plan-pick-target {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.game-plan-pick-target select {
-  flex: 1;
-  max-width: none;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-}
-.game-plan-add .menu-primary {
-  margin-top: 0;
-}
-.game-plan-saved {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-@media (max-width: 1180px) {
-  .game-plan-body {
-    grid-template-columns: 1fr;
-  }
-  .game-plan-details {
-    grid-template-columns: 1fr 1fr;
-  }
 }
 
 /*
@@ -7928,27 +4839,6 @@ button.shell-quiet:hover {
  * itself.
  */
 @media (max-width: 667px) {
-  .game-plan-form {
-    grid-template-columns: 1fr;
-  }
-  .game-plan-form .segments,
-  .game-plan-details,
-  .game-plan-outputs,
-  .game-plan-prepare {
-    flex-wrap: wrap;
-  }
-  .game-plan-details {
-    grid-template-columns: 1fr;
-  }
-  .game-plan-prepare .menu-primary {
-    flex: 1 1 auto;
-  }
-  .game-plan-status {
-    flex: 1 1 100%;
-  }
-  .game-plan-outputs button {
-    flex: 1 1 auto;
-  }
   .browser-head {
     flex-wrap: wrap;
     gap: 8px;
@@ -7967,16 +4857,6 @@ button.shell-quiet:hover {
   .browser-head > .browser-close {
     margin-left: auto;
   }
-  .browser-head > .game-plans-count {
-    order: 3;
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-  .browser-head > .game-plan-title {
-    order: 0;
-    flex: 1 1 120px;
-    width: auto;
-  }
 }
 
 /*
@@ -7986,14 +4866,12 @@ button.shell-quiet:hover {
  * them. Later in the sheet than the rules they override, on purpose.
  */
 @media (pointer: coarse) {
-  .menu-back,
   .back-button,
   .browser-close,
   .browser-star,
   .preset-star,
   .browser-remove,
-  .browser-link,
-  .game-plans-new {
+  .browser-link {
     width: auto;
     min-width: 44px;
     height: auto;
@@ -8002,361 +4880,20 @@ button.shell-quiet:hover {
   .back-button {
     margin-left: 0;
   }
-  .game-plan-outputs button,
-  .game-plan-inline button,
-  .game-plan-scope button,
-  .game-plan-pick-tools button,
-  .game-plan-saved button,
-  .game-plan-row-actions button:not(.library-remove),
-  .game-plan-row-actions .library-remove,
-  .game-plan-section-actions button:not(.library-remove),
-  .game-plan-section-actions .library-remove,
-  .game-plan-call-actions button:not(.library-remove),
-  .game-plan-call-actions .library-remove,
   .library-delete-ask button {
     height: auto;
     min-width: 44px;
     min-height: 44px;
     padding: 0 10px;
   }
-  .game-plan-row-actions,
-  .game-plan-section-actions,
-  .game-plan-call-actions,
-  .game-plan-outputs,
   .library-delete-ask {
     gap: 6px;
-  }
-  .game-plan-section-actions,
-  .game-plan-call-actions {
-    flex-wrap: wrap;
   }
 }
 
 /* =========================================================================
    ADR 0058 — assignments-only inspector, play sidebar, tabbed settings
    ------------------------------------------------------------------------- */
-
-/* The sidebar: docked at the workspace's left edge on a desktop. */
-.play-sidebar {
-  position: relative;
-  z-index: 4;
-  width: 236px;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  padding: 8px 10px 10px;
-  background: var(--paper);
-  box-shadow: 1px 0 rgb(var(--shade) / 0.06);
-}
-.sidebar-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-/* A desktop's one left column: the drawing tools at its head, the sidebar
-   under them. The column carries the sidebar's width and edge. */
-.sidebar-column {
-  position: relative;
-  z-index: 4;
-  width: 236px;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--paper);
-  box-shadow: 1px 0 rgb(var(--shade) / 0.06);
-}
-.sidebar-column > .play-sidebar {
-  width: auto;
-  min-height: 0;
-  flex: 1;
-  padding-top: 0;
-  box-shadow: none;
-}
-.sidebar-tools-group {
-  padding: 8px 10px 0;
-}
-/* The rail's buttons laid in rows — the pointer pair and what goes on the
-   field, then the note and what comes off it, with the trash at the end. */
-.sidebar-column .tool-rail.sidebar-tools {
-  z-index: auto;
-  width: auto;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 2px;
-  padding: 0 4px 4px;
-  background: transparent;
-  box-shadow: none;
-}
-.sidebar-tools > button {
-  width: 34px;
-  height: 34px;
-}
-.sidebar-tools .rail-pointer {
-  flex-direction: row;
-}
-.sidebar-tools .rail-pointer > button {
-  width: 32px;
-  height: 32px;
-}
-.sidebar-tools .rail-divider {
-  width: 1px;
-  height: 20px;
-  margin: 0 4px;
-}
-.sidebar-tools .rail-spacer {
-  flex: 1 0 0;
-}
-@media (pointer: coarse) {
-  .sidebar-tools > button,
-  .sidebar-tools .rail-pointer > button {
-    width: 44px;
-    height: 44px;
-  }
-}
-/* The sidebar folded (⌥3): one narrow rail, the tools at its head and the
-   sidebar's rows and foot as icons under them. Each icon's control opens
-   beside it, as a row's does in the open sidebar. */
-.sidebar-rail-column {
-  position: relative;
-  z-index: 4;
-  width: 56px;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--canvas);
-  box-shadow: 1px 0 0 rgb(var(--shade) / 0.06);
-}
-.sidebar-rail-column > .tool-rail {
-  z-index: auto;
-  width: auto;
-  flex: none;
-  gap: 2px;
-  padding: 10px 0 0;
-  background: transparent;
-  box-shadow: none;
-}
-.sidebar-rail-column > .tool-rail > button,
-.sidebar-rail-column > .tool-rail .rail-pointer > button {
-  width: 36px;
-  height: 36px;
-}
-/* The trash ends the tools here, rather than the rail. */
-.sidebar-rail-column > .tool-rail .rail-spacer {
-  display: none;
-}
-.sidebar-rail {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 0 0 8px;
-}
-.sidebar-rail-item {
-  position: relative;
-}
-/* Past the rail's edge, so it lies on the field beside the rail. */
-.sidebar-rail-item .sidebar-popover {
-  left: calc(100% + 20px);
-}
-.sidebar-rail-item[data-row="library"] .sidebar-popover {
-  width: 320px;
-  max-height: 70vh;
-  overflow-y: auto;
-}
-.sidebar-expand {
-  width: 32px;
-  height: 22px;
-  flex: none;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--faint);
-  font-size: 13px;
-  line-height: 1;
-  cursor: pointer;
-}
-.sidebar-expand:hover {
-  background: var(--wash);
-  color: var(--ink);
-}
-@media (pointer: coarse) {
-  .sidebar-rail-column {
-    width: 60px;
-  }
-  .sidebar-rail-column > .tool-rail > button,
-  .sidebar-rail-column > .tool-rail .rail-pointer > button,
-  .sidebar-expand {
-    width: 44px;
-    height: 44px;
-  }
-}
-.sidebar-heading {
-  padding: 12px 8px 4px;
-  color: var(--muted);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-/* A phone drawer's first line: the play's name, a field like the header's. */
-.sidebar-name > .play-name {
-  width: 100%;
-  min-width: 0;
-  height: 44px;
-  padding: 0 8px;
-  font-size: 16px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-}
-.sidebar-name > .play-name:hover {
-  background: transparent;
-}
-.sidebar-name > .play-name:focus {
-  background: var(--paper);
-}
-.sidebar-row-wrap {
-  position: relative;
-}
-.sidebar-row {
-  width: 100%;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-.sidebar-row:hover {
-  background: var(--raised);
-}
-.sidebar-row.active {
-  background: var(--wash);
-}
-.sidebar-icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  display: inline-flex;
-  color: var(--muted);
-}
-.sidebar-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sidebar-value {
-  max-width: 88px;
-  flex: none;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sidebar-chevron {
-  display: none;
-  color: var(--disabled);
-}
-.sidebar-spacer {
-  flex: 1;
-}
-.sidebar-collapse {
-  width: 24px;
-  height: 24px;
-  margin-left: auto;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-}
-.sidebar-collapse:hover {
-  background: var(--wash);
-  color: var(--ink);
-}
-/* View & library: a heading that opens and closes the rows under it. */
-.sidebar-fold-toggle {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.sidebar-fold-toggle:hover {
-  color: var(--ink);
-}
-.sidebar-fold-chevron {
-  width: 8px;
-  font-size: 13px;
-  letter-spacing: 0;
-  line-height: 1;
-  transition: transform 120ms ease;
-}
-.sidebar-fold-toggle[aria-expanded="true"] .sidebar-fold-chevron {
-  transform: rotate(90deg);
-}
-/* The foot: icons in a row, as T3 Code and an editor's activity bar draw
-   them, with the fold control at its end (ADR 0074). */
-.sidebar-foot {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding-top: 6px;
-}
-.sidebar-foot-icon {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-.sidebar-foot-icon:hover,
-.sidebar-foot-icon.active {
-  background: var(--wash);
-  color: var(--ink);
-}
-/* Its popover rises from the foot rather than hanging from it, and scrolls
-   rather than rising past the top of a short window. */
-.sidebar-popover.sidebar-foot-popover {
-  top: auto;
-  bottom: 0;
-  width: 236px;
-  gap: 0;
-  padding: 5px;
-  max-height: calc(100vh - 72px);
-  max-height: calc(100dvh - 72px);
-  overflow-y: auto;
-}
-.sidebar-help {
-  gap: 1px;
-}
 /* The Reset row sits under the Formation row once a set is chosen. */
 .sidebar-below {
   padding: 0 8px;
@@ -8387,11 +4924,6 @@ button.shell-quiet:hover {
   box-shadow:
     0 0 0 1px rgb(var(--shade) / 0.08),
     0 12px 28px -8px rgba(0, 0, 0, 0.22);
-}
-.sidebar-row-wrap[data-row="library"] .sidebar-popover {
-  width: 320px;
-  max-height: 70vh;
-  overflow-y: auto;
 }
 .sidebar-popover-head {
   min-height: 24px;
@@ -8463,65 +4995,12 @@ button.shell-quiet:hover {
 .sidebar-popover .wide-picker {
   font-size: 13px;
 }
-.sidebar-popover .layer-toggles button {
-  height: 30px;
-  font-size: 12px;
-}
 .sidebar-popover p,
-.sidebar-popover .hint-body,
-.sidebar-page p,
-.sidebar-page .hint-body {
+.sidebar-popover .hint-body {
   margin: 0;
   color: var(--muted-strong);
   font-size: 12px;
   line-height: 17px;
-}
-/* The handle that brings the sidebar back, like the tools' stub. */
-.sidebar-stub {
-  width: 28px;
-  flex: none;
-  border: 0;
-  background: var(--canvas);
-  box-shadow: 1px 0 rgb(var(--shade) / 0.06);
-  color: var(--muted);
-  font-family: "Geist Mono", monospace;
-  font-size: 10px;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
-  writing-mode: vertical-rl;
-  cursor: pointer;
-}
-.sidebar-stub:hover {
-  background: var(--wash);
-}
-/* The sidebar icon at a phone header's left. */
-.sidebar-open {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-}
-.sidebar-open > svg {
-  width: 20px;
-  height: 20px;
-}
-.sidebar-open:hover {
-  background: var(--wash);
-}
-/* The sidebar icon leads the row, before the destinations (ADR 0058): a 44 px
-   box like every other control in the phone header. */
-.topbar.phone-topbar > .sidebar-open {
-  order: 0;
-  width: 44px;
-  height: 44px;
-  flex: none;
 }
 
 /* Below the docked inspector's floor the sidebar is a drawer over the field's
@@ -8533,188 +5012,6 @@ button.shell-quiet:hover {
   border: 0;
   background: rgba(23, 23, 23, 0.35);
   cursor: pointer;
-}
-/* The drawer is the whole height of the glass, over the header too, as the
-   handoff draws it; the browsers it opens (z 20) still come over it. */
-.play-sidebar.sidebar-drawer {
-  position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  z-index: 15;
-  padding-top: env(safe-area-inset-top);
-  width: 304px;
-  max-width: 88vw;
-  padding: 0 8px max(10px, env(safe-area-inset-bottom));
-  overflow-y: auto;
-  box-shadow:
-    1px 0 rgb(var(--shade) / 0.08),
-    12px 0 28px -12px rgba(0, 0, 0, 0.22);
-}
-.sidebar-drawer-head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  min-height: 56px;
-  padding: 0 4px 0 8px;
-  font-size: 20px;
-  font-weight: 600;
-}
-.sidebar-close {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  margin-left: auto;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-}
-.sidebar-back {
-  height: 44px;
-  padding: 0 6px;
-  border: 0;
-  background: transparent;
-  color: var(--blue-text);
-  font: inherit;
-  font-size: 15px;
-  cursor: pointer;
-}
-.sidebar-page-title {
-  font-size: 15px;
-  font-weight: 600;
-}
-/* A page's aside sits in the drawer's head, before the close; what its ?
-   says opens on a line of its own under the head and pushes the page down,
-   rather than covering the control it explains. */
-.sidebar-drawer-head {
-  flex-wrap: wrap;
-  align-content: flex-start;
-  padding-top: 6px;
-  padding-bottom: 6px;
-}
-.sidebar-drawer-aside {
-  display: contents;
-  font-size: 15px;
-  font-weight: 400;
-}
-.sidebar-drawer-aside .sidebar-popover-actions,
-.sidebar-drawer-aside .hint-toggle {
-  margin-left: auto;
-}
-.sidebar-drawer-aside + .sidebar-close {
-  margin-left: 0;
-}
-.sidebar-drawer-aside .sidebar-popover-count {
-  display: none;
-}
-.sidebar-drawer-aside .sidebar-popover-action {
-  height: 44px;
-  margin-right: 0;
-  padding: 0 8px;
-  font-size: 15px;
-}
-.sidebar-drawer-aside .hint-toggle {
-  width: 28px;
-  height: 28px;
-  font-size: 13px;
-}
-.sidebar-drawer-aside .hint-body {
-  order: 10;
-  margin: 0 0 8px;
-  padding: 0 4px 0 0;
-  color: var(--muted-strong);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 20px;
-}
-.sidebar-page {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 8px;
-}
-.sidebar-page .menu-panel {
-  position: static;
-  width: auto;
-  padding: 0;
-  box-shadow: none;
-}
-.sidebar-page .segments button,
-.sidebar-page .layer-toggles button,
-.sidebar-page .help-row button,
-.sidebar-page .wide-picker {
-  min-height: 44px;
-}
-.sidebar-drawer .sidebar-row {
-  height: 44px;
-  border-radius: 8px;
-  font-size: 15px;
-}
-.sidebar-drawer .sidebar-chevron {
-  display: inline;
-}
-.sidebar-drawer .sidebar-value {
-  max-width: 140px;
-  font-size: 14px;
-}
-.sidebar-drawer .sidebar-heading {
-  font-size: 11px;
-}
-.sidebar-drawer .sidebar-fold-toggle {
-  min-height: 44px;
-}
-.sidebar-drawer .sidebar-foot-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-}
-.sidebar-page .menu-item {
-  min-height: 44px;
-}
-.sidebar-status {
-  padding: 12px 8px 4px;
-}
-.sidebar-status .sidebar-save {
-  color: var(--ready);
-  font-size: 13px;
-}
-.sidebar-status .sidebar-save::before {
-  content: "●";
-  margin-right: 8px;
-  font-size: 9px;
-  vertical-align: 1px;
-}
-.sidebar-status .sidebar-save.error {
-  color: var(--red);
-}
-/* Below 1024 px the sidebar stub keeps its own column, as on a desktop, so
-   the tool rail stands beside it rather than under it; only the tools' own
-   stub floats, and it moves over to clear the sidebar's. */
-@media (max-width: 1023px) {
-  .sidebar-stub ~ .rail-stub {
-    left: 28px;
-  }
-}
-@media (pointer: coarse) {
-  .sidebar-row,
-  .sidebar-fold-toggle {
-    min-height: 44px;
-  }
-  .sidebar-foot-icon,
-  .sidebar-collapse {
-    width: 44px;
-    height: 44px;
-  }
-  .sidebar-stub {
-    width: 44px;
-  }
-  .sidebar-stub ~ .rail-stub {
-    left: 44px;
-  }
 }
 
 /* The inspector is assignments only. */
@@ -8847,73 +5144,6 @@ button.shell-quiet:hover {
   letter-spacing: 0;
   text-transform: none;
 }
-.player-role {
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.unit-tag {
-  margin-left: auto;
-  color: var(--unit-offense);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.unit-tag[data-unit="defense"] {
-  color: var(--unit-defense);
-}
-.label-heading .scope-tag + .unit-tag {
-  margin-left: 0;
-}
-.player-name-row {
-  display: flex;
-  gap: 6px;
-}
-.player-name-row input {
-  min-width: 0;
-  height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 7px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px rgb(var(--shade) / 0.08);
-  color: var(--ink);
-  font-size: 13px;
-  outline: none;
-}
-.player-name-row input:focus {
-  box-shadow: 0 0 0 1px var(--blue-strong);
-}
-.player-name-row .player-letter {
-  width: 56px;
-  flex: none;
-  font-weight: 600;
-  text-align: center;
-}
-.player-name-row input + input {
-  flex: 1;
-}
-.alternate-row .alternate {
-  background: transparent;
-  box-shadow: none;
-  outline: 1px dashed rgb(var(--shade) / 0.22);
-  outline-offset: -1px;
-}
-/* What a man does, in the order he does it: each heading stands nearer the
-   rows under it than the ones above it (ADR 0080). */
-.player-inspector > .section-heading:not(.label-heading),
-.player-inspector > .draw-row {
-  margin-top: 10px;
-}
-.player-inspector > .section-heading:not(.label-heading) {
-  margin-bottom: 2px;
-}
-.player-inspector > .section-heading + p {
-  margin-top: 0;
-}
 /* A line's own actions are as wide as their words — + Choice at the end
    beside Flip used to be squeezed onto two lines — and go to a second line
    when there are too many for one (ADR 0080). */
@@ -8967,119 +5197,8 @@ button.shell-quiet:hover {
     0 -1px 0 var(--line),
     0 -12px 28px -12px rgba(0, 0, 0, 0.25);
 }
-.phone-workspace .quick-tray ~ .inspector.sheet {
-  bottom: 112px;
-}
 /* Full, the sheet takes the whole workspace, tools and tray included; a line
    by hand drops it back to its peek so the field and Done are there. */
-.phone-workspace .inspector.sheet-full,
-.phone-workspace .quick-tray ~ .inspector.sheet-full {
-  top: 0;
-  bottom: 0;
-}
-.sheet-grab {
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  width: 36px;
-  height: 4px;
-  margin-left: -18px;
-  border-radius: 2px;
-  background: var(--rule);
-}
-.sheet-handle {
-  position: relative;
-  width: 100%;
-  min-height: 44px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px 6px;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 15px;
-  text-align: left;
-  cursor: pointer;
-}
-.sheet-handle strong,
-.sheet-head strong {
-  font-size: 16px;
-  font-weight: 600;
-}
-.sheet-calls {
-  max-width: 45%;
-  overflow: hidden;
-  color: var(--blue-text);
-  font-size: 14px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sheet-caret {
-  color: var(--muted);
-  font-size: 14px;
-}
-.sheet-head {
-  position: relative;
-  min-height: 48px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 12px 4px;
-  box-shadow: 0 1px 0 var(--line);
-  cursor: pointer;
-}
-.sheet-back,
-.sheet-field {
-  min-height: 44px;
-  flex: none;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: var(--blue-text);
-  font: inherit;
-  font-size: 15px;
-  cursor: pointer;
-}
-.sheet-field {
-  margin-left: auto;
-  font-weight: 600;
-}
-.sheet-title {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.sheet-title .player-chip {
-  width: 26px;
-  height: 26px;
-  font-size: 12px;
-}
-.sheet-title .player-role {
-  overflow: hidden;
-  font-size: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sheet-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-.sheet-body .label-inspector {
-  gap: 8px;
-  padding: 12px 16px 16px;
-}
-.sheet-body .play-call {
-  padding: 12px 16px 0;
-}
 .sheet .roster-row {
   height: 44px;
   font-size: 15px;
@@ -9088,106 +5207,6 @@ button.shell-quiet:hover {
   width: 26px;
   height: 26px;
   font-size: 12px;
-}
-.sheet-body .player-name-row input,
-.sheet-body .wide-picker {
-  height: 44px;
-  border-radius: 10px;
-  font-size: 14px;
-}
-.sheet-body .button-grid button,
-.sheet-body .draw-row button,
-.sheet-body .cover-row button,
-.sheet-body .cover-row select,
-.sheet-body .help-row button {
-  min-height: 44px;
-  border-radius: 10px;
-  font-size: 14px;
-}
-.sheet-body .line-row {
-  height: 48px;
-  border-radius: 10px;
-}
-.sheet-body .line-row .line-open {
-  font-size: 14px;
-}
-.sheet-body .line-row button.remove {
-  min-width: 44px;
-  align-self: stretch;
-}
-.sheet-body .disclosure-toggle,
-.sheet-body .segments button {
-  min-height: 44px;
-}
-.sheet-pager {
-  min-height: 60px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  box-shadow: 0 -1px 0 var(--line);
-}
-.sheet-pager button {
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--muted);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-.sheet-pager button strong {
-  color: var(--ink);
-}
-.sheet-pager button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.sheet-pager-count {
-  flex: 1;
-  color: var(--muted);
-  font-size: 13px;
-  text-align: center;
-}
-/* Held sideways there is no depth for a bar across the glass: the peek is a
-   pill in the field's bottom corner, where the canvas around a fitted field
-   is empty, and the full sheet's rows stand shorter. */
-@media (max-height: 439px) {
-  .phone-workspace .inspector.sheet-peek {
-    left: auto;
-    right: 10px;
-    bottom: 66px;
-    width: auto;
-    border-radius: 999px;
-    box-shadow: 0 0 0 1px var(--line);
-  }
-  .phone-workspace .quick-tray ~ .inspector.sheet-peek {
-    bottom: 122px;
-  }
-  .phone-workspace .sheet-peek .sheet-handle {
-    min-height: 40px;
-    padding: 0 14px;
-    font-size: 13px;
-  }
-  .phone-workspace .sheet-peek .sheet-handle strong {
-    font-size: 13px;
-  }
-  .phone-workspace .sheet-peek .sheet-grab,
-  .phone-workspace .sheet-peek .sheet-calls {
-    display: none;
-  }
-  .phone-workspace .sheet-head {
-    min-height: 44px;
-    padding: 8px 12px 2px;
-  }
-  .phone-workspace .sheet-pager {
-    min-height: 48px;
-    padding: 4px 12px;
-  }
 }
 
 /*
@@ -9198,178 +5217,10 @@ button.shell-quiet:hover {
   align-items: flex-start;
   justify-content: center;
 }
-.settings-panel {
-  width: 820px;
-  max-width: 94vw;
-  height: 600px;
-  max-height: 88vh;
-  margin-top: 6vh;
-  display: flex;
-  overflow: hidden;
-  border-radius: 16px;
-  background: var(--canvas);
-  box-shadow:
-    0 0 0 1px rgb(var(--shade) / 0.1),
-    0 24px 72px -12px rgba(0, 0, 0, 0.35);
-}
-.settings-side {
-  width: 216px;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px 10px;
-  background: var(--paper);
-  box-shadow: 1px 0 var(--line);
-}
-.settings-title {
-  padding: 0 10px;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.settings-tabs {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.settings-tab-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.settings-group-label {
-  padding: 0 10px 4px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 500;
-}
-.settings-tab {
-  min-height: 34px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink-soft);
-  font: inherit;
-  font-size: 13px;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background 120ms ease,
-    color 120ms ease;
-}
-.settings-tab:hover {
-  background: var(--wash);
-  color: var(--ink);
-}
-.settings-tab.active {
-  background: var(--wash);
-  color: var(--ink);
-  font-weight: 600;
-}
-.settings-tab:focus-visible,
-.settings-close:focus-visible,
 .settings-tile:focus-visible,
 .settings-option:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
-}
-.settings-tab-icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-}
-.settings-tab.active .settings-tab-icon {
-  color: var(--ink);
-}
-.settings-tab-name {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.settings-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.settings-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 18px 20px 16px 24px;
-}
-.settings-head-icon {
-  width: 36px;
-  height: 36px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink);
-}
-.settings-head-icon svg {
-  width: 18px;
-  height: 18px;
-}
-.settings-head-text {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.settings-heading {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 22px;
-}
-.settings-summary {
-  margin: 0;
-  color: var(--muted-strong);
-  font-size: 12.5px;
-  line-height: 17px;
-}
-.settings-close {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  align-self: flex-start;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--muted-strong);
-  cursor: pointer;
-}
-.settings-close:hover {
-  background: var(--wash);
-  color: var(--ink);
-}
-.settings-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 2px 24px 24px;
-  overflow-y: auto;
 }
 
 /* A card: a title, a line on what it does, then the controls. */
@@ -9774,8 +5625,7 @@ button.shell-quiet:hover {
   box-shadow: none;
   font-size: 12.5px;
 }
-.settings-card .backup-panel > p,
-.settings-card .version-empty {
+.settings-card .backup-panel > p {
   margin: 0;
 }
 .settings-card .backup-field {
@@ -9825,11 +5675,6 @@ button.shell-quiet:hover {
 .settings-card .backup-status {
   margin: 0;
 }
-.settings-card .sign-out-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 
 /* About: the mark, the name and version, the one line on what Chalk is. */
 .settings-about {
@@ -9858,80 +5703,6 @@ button.shell-quiet:hover {
 .phone-workspace .settings-overlay {
   align-items: stretch;
 }
-.phone-workspace .settings-panel {
-  width: 100%;
-  max-width: none;
-  height: 100%;
-  max-height: none;
-  margin: 0;
-  flex-direction: column;
-  border-radius: 0;
-  box-shadow: none;
-}
-.phone-workspace .settings-main {
-  display: contents;
-}
-.phone-workspace .settings-head {
-  order: 0;
-  padding: 12px 8px 12px 16px;
-  background: var(--paper);
-}
-.phone-workspace .settings-head-icon {
-  display: none;
-}
-.phone-workspace .settings-side {
-  order: 1;
-  width: auto;
-  padding: 0 0 10px;
-  background: var(--paper);
-  box-shadow: 0 1px 0 var(--line);
-}
-.phone-workspace .settings-title,
-.phone-workspace .settings-group-label {
-  display: none;
-}
-.phone-workspace .settings-tabs {
-  flex-direction: row;
-  gap: 8px;
-  padding: 0 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.phone-workspace .settings-tab-group {
-  flex-direction: row;
-  gap: 8px;
-}
-.phone-workspace .settings-tab {
-  min-height: 36px;
-  flex: none;
-  gap: 7px;
-  padding: 0 14px 0 12px;
-  border-radius: 18px;
-  background: var(--canvas);
-  box-shadow: 0 0 0 1px var(--line);
-  font-size: 14px;
-}
-.phone-workspace .settings-tab.active {
-  background: var(--ink);
-  box-shadow: none;
-  color: var(--on-ink);
-}
-.phone-workspace .settings-tab.active .settings-tab-icon {
-  color: var(--on-ink);
-}
-.phone-workspace .settings-body {
-  order: 2;
-  padding: 16px;
-}
-.phone-workspace .settings-close {
-  width: 44px;
-  height: 44px;
-  align-self: center;
-}
-.phone-workspace .settings-close svg {
-  width: 20px;
-  height: 20px;
-}
 .phone-workspace .settings-row {
   grid-template-columns: 1fr;
   gap: 6px;
@@ -9943,46 +5714,6 @@ button.shell-quiet:hover {
 }
 .phone-workspace .settings-page-kinds {
   grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-}
-
-/*
- * On a phone the Playbooks pages scroll the document itself rather than a
- * box inside a pinned shell. A phone browser folds its address bar away
- * only when the document scrolls, so a list read in a box kept the bar up
- * and gave the plays a third of the glass. The header stays pinned to the
- * top; everything under it scrolls with the page, and the Plays list is
- * still virtualized, against the window. The editor keeps its pinned
- * shell: the field takes the drag.
- */
-html:has(.chalk-shell.phone-page),
-html:has(.chalk-shell.phone-page) body,
-html:has(.chalk-shell.phone-page) #root {
-  height: auto;
-  min-height: 100%;
-  overflow: visible;
-}
-.chalk-shell.phone-page {
-  height: auto;
-  min-height: 100dvh;
-}
-.chalk-shell.phone-page > .topbar {
-  position: sticky;
-  top: 0;
-}
-.phone-page .destination,
-.phone-page .browser-overlay.embedded,
-.phone-page .shelf,
-.phone-page .browser-body {
-  flex: none;
-  min-height: auto;
-  overflow: visible;
-}
-.phone-page .browser-overlay.embedded .browser,
-.phone-page .browser.formations-page {
-  height: auto;
-  max-height: none;
-  flex: none;
-  overflow: visible;
 }
 
 /* Football actions follow the men selected, within reach above the field. */

@@ -1,11 +1,5 @@
 import { type Page, type TestInfo } from "@playwright/test";
-import {
-  expect,
-  openBlankEditor,
-  shellUnderTest,
-  startNewPlay,
-  test,
-} from "./fixtures";
+import { expect, openBlankEditor, startNewPlay, test } from "./fixtures";
 import { linePanel, renamePlay } from "./next-inspector";
 import {
   installPreview,
@@ -266,23 +260,14 @@ test("a man call reads Man in the inspector and names its man in the roster", as
   const inspector = page.getByRole("complementary", {
     name: "Play inspector",
   });
-  if (shellUnderTest === "old") {
-    await expect(inspector.locator(".route-heading .line-title")).toHaveText(
-      "Man",
-    );
-    await expect(
-      inspector.getByRole("group", { name: "Kind of line" }),
-    ).toBeVisible();
-  } else {
-    // The new shell heads the line's panel "W · Man" and folds the kind
-    // under its Kind of line row.
-    await expect(linePanel(page).getByRole("heading", { level: 2 })).toHaveText(
-      "W · Man",
-    );
-    await expect(
-      inspector.getByRole("button", { name: "Kind of line" }),
-    ).toBeVisible();
-  }
+  // The line's panel is headed "W · Man" and folds the kind under its Kind
+  // of line row.
+  await expect(linePanel(page).getByRole("heading", { level: 2 })).toHaveText(
+    "W · Man",
+  );
+  await expect(
+    inspector.getByRole("button", { name: "Kind of line" }),
+  ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("1-nickel-cover-1-man-line.png"),
   });

@@ -1,6 +1,6 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 
-import { inShellUnderTest, savedOnDevice, startNewPlay } from "./fixtures";
+import { savedOnDevice, startNewPlay } from "./fixtures";
 import { expectPlayName, renamePlay } from "./next-inspector";
 
 /**
@@ -18,11 +18,10 @@ const DATABASE = "chalk-production-beta";
 
 /**
  * A fresh context is an unseeded device; nothing here wipes it on reload.
- * The spec keeps Playwright's own `test`, which opens no starter seed, so
- * it asks for the shell under test itself.
+ * The spec keeps Playwright's own `test`, which opens no starter seed.
  */
 async function openUntitledPlay(page: Page): Promise<void> {
-  await page.goto(inShellUnderTest("/"));
+  await page.goto("/");
   await expect(
     page.getByRole("img", { name: "Untitled play football play" }),
   ).toBeVisible({ timeout: 30_000 });

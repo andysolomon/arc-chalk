@@ -1,11 +1,5 @@
 import { type Locator, type Page, type TestInfo } from "@playwright/test";
-import {
-  expect,
-  savedOnDevice,
-  shellUnderTest,
-  startNewPlay,
-  test,
-} from "./fixtures";
+import { expect, savedOnDevice, startNewPlay, test } from "./fixtures";
 import {
   expectPlayName,
   renamePlay,
@@ -84,24 +78,6 @@ async function saveSheet(
   await sheet.close();
 }
 
-/**
- * Checks the words Undo or Redo carries, such as "Undo Ball on the right
- * hash", and runs it. Today's shell keeps them as the banner buttons'
- * titles. The new shell keeps them in the app menu.
- */
-async function history(page: Page, title: string): Promise<void> {
-  if (shellUnderTest === "next") {
-    await runHistory(page, title);
-    return;
-  }
-  // The banner's history controls, not the toast's own Undo.
-  const button = page
-    .getByRole("banner")
-    .getByRole("button", { name: title.startsWith("Undo") ? "Undo" : "Redo" });
-  await expect(button).toHaveAttribute("title", title);
-  await button.click();
-}
-
 /** A hash is eight and a bit yards off the middle: well over a hundred frame units. */
 const A_HASH_AWAY = 150;
 
@@ -159,10 +135,10 @@ test("spots the ball on a hash and takes the defense with it, call and all", asy
   );
 
   // Undo puts it back in the middle; redo spots it again.
-  await history(page, "Undo Ball on the right hash");
+  await runHistory(page, "Undo Ball on the right hash");
   await expect(ballOnRow(page)).toHaveAccessibleName("Ball on, Middle");
   await expect.poll(() => xOf(mike)).toBeCloseTo(inTheMiddle, 1);
-  await history(page, "Redo Ball on the right hash");
+  await runHistory(page, "Redo Ball on the right hash");
   await expect(ballOnRow(page)).toHaveAccessibleName("Ball on, R hash");
   await expect.poll(() => xOf(mike)).toBeCloseTo(onTheRight, 1);
   await expect(savedOnDevice(page)).toBeVisible();
@@ -187,15 +163,7 @@ test("spots the ball on a hash and takes the defense with it, call and all", asy
     "right hash",
   ]);
   await saveSheet(page, preview, testInfo, "install-right-hash");
-  if (shellUnderTest === "next") {
-    await leavePrintExport(page);
-  } else {
-    // Print & export is a workspace view; the banner leads back to the editor.
-    await page
-      .getByRole("navigation", { name: "Workspace views" })
-      .getByRole("button", { name: "Editor" })
-      .click();
-  }
+  await leavePrintExport(page);
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
 
   // Across to the left hash: the men over the ball go with it.

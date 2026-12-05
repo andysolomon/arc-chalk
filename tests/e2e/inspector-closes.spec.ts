@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 
-import { expect, shellUnderTest, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 
 /**
  * An option picked in the inspector is the answer (product request
@@ -40,19 +40,16 @@ test.describe("tablet", () => {
     const inspector = page.getByRole("complementary", {
       name: "Play inspector",
     });
-    const stub = page.getByRole("button", { name: "Inspector" });
     await expect(inspector).toHaveCount(0);
 
     const routes = await page.locator("[data-scene-path]").count();
     const q = await onGlass(page, "q");
     /**
-     * Opens the panel on Q. Today's tablet opens its drawer from a stub at
-     * the field's edge. The new shell slides his panel over the field when
-     * he is tapped, as board 10 draws it.
+     * Opens the panel on Q: a tap on him slides his panel over the field,
+     * as board 10 draws it.
      */
     const openOnQ = async () => {
-      if (shellUnderTest === "old") await stub.tap();
-      else await page.touchscreen.tap(q.x, q.y);
+      await page.touchscreen.tap(q.x, q.y);
     };
     await page.touchscreen.tap(q.x, q.y);
     await expect(page.locator("[data-scene-player].selected")).toHaveAttribute(

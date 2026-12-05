@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, shellUnderTest, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { openLibraryControls, tabBar } from "./next-chrome";
 
 /**
@@ -18,25 +18,15 @@ const box = async (locator: Locator) => {
 /** Opens the editor and the sidebar drawer, where formations and the library are (ADR 0058). */
 const enterEditorOnPhone = async (page: Page) => {
   await page.goto("/");
-  if (shellUnderTest === "old") {
-    await expect(page.locator("header.topbar.phone-topbar")).toBeVisible();
-  } else {
-    // The new shell's phone bar names the Play where the tabs would be.
-    await expect(
-      tabBar(page).getByRole("heading", { name: "Stick — Thunder" }),
-    ).toBeVisible();
-  }
+  // The phone bar names the Play where the tabs would be.
+  await expect(
+    tabBar(page).getByRole("heading", { name: "Stick — Thunder" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "Drawing tools" }),
   ).toBeVisible();
-  if (shellUnderTest === "old") {
-    await page.getByRole("button", { name: "Open the sidebar" }).click();
-  } else {
-    // The new shell's phone bar opens the sidebar from its Menu.
-    await tabBar(page)
-      .getByRole("button", { name: "Menu", exact: true })
-      .click();
-  }
+  // The phone bar opens the sidebar from its Menu.
+  await tabBar(page).getByRole("button", { name: "Menu", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Sidebar" })).toBeVisible();
 };
 

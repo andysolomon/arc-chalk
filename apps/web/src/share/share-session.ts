@@ -34,9 +34,8 @@ import { readPlaybackNow } from "../components/playback-now";
 import { openShareFromLocation, type ShareOpenResult } from "./share-location";
 
 /**
- * What the page a Share Link opens knows, and how its Play plays. Today's
- * page (`share-app.tsx`) and the redesign's (`shell/share/`) both draw from
- * here, so the two differ only in how they look.
+ * What the page a Share Link opens knows, and how its Play plays. The page
+ * in `shell/share/` draws from here.
  */
 
 /** Why the page shows a sentence instead of the publication. */

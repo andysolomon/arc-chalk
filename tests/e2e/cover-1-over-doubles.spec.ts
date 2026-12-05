@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
 import { expect, openSeededEditor, test } from "./fixtures";
-import { manPanel, openNextFold, quickCallButton } from "./next-inspector";
+import { manPanel, openFold, quickCallButton } from "./next-inspector";
 
 /**
  * Cover 1 over a two-by-two set (#196, ADR 0060): 4-3 Cover 3's men put in
@@ -65,9 +65,9 @@ test("matches each man in Cover 1 to the receiver on his side of the ball over G
   ]) {
     await giveMan(page, man);
   }
-  // The Covers row names the scheme. The new shell says it under his
-  // folded "Picking his man" row.
-  await openNextFold(manPanel(page), "Picking his man");
+  // The Covers row names the scheme, under his folded "Picking his man"
+  // row.
+  await openFold(manPanel(page), "Picking his man");
   await expect(page.locator("[data-coverage-scheme]")).toHaveAttribute(
     "data-coverage-scheme",
     "Cover 1",

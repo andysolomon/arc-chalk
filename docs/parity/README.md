@@ -44,7 +44,7 @@ The ordinary `bun run check` path verifies the goldens and never updates them.
 
 `tests/parity/production-shell.spec.ts` captured the production shell and compared it against the **original's own golden**, so the recorded number was the live parity gap. Each threshold in it recorded the gap when that screen was last worked on, and could only be lowered.
 
-It was retired on 2026-11-30 by W-000009 (#283). The Paper chrome boards are now the design (#280), so each redrawn screen gets a baseline at its board's size instead. `tests/parity/next-shell.spec.ts` holds the first, `screenshots/next-shell-editor-desktop-1440x960.png`: the new shell's editor at 1440 × 960, captured on Linux. The table below is the retired spec's record.
+It was retired on 2026-11-30 by W-000009 (#283). The Paper chrome boards are now the design (#280), so each redrawn screen gets a baseline at its board's size instead. `tests/parity/next-shell.spec.ts` holds the first, `screenshots/next-shell-editor-desktop-1440x960.png`: the editor at 1440 × 960, captured on Linux. The table below is the retired spec's record.
 
 | State                          | Gap measured                                                                                                                        | Date                                                |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |

@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 
-import { expect, shellUnderTest, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { openFold } from "./next-inspector";
 import {
   expectSheetHeight,
@@ -16,8 +16,8 @@ import {
  * his inspector sheet, and a tap on the receiver. The sheet has to get out
  * of the way for the field to be tapped, and a finger has to reach the man
  * it lands near. The field with the pick made is the run's artifact. The
- * new shell's sheet (#280, W-000018) raises to his rows, where Pick on field
- * sits under his "Picking his man" row, and drops to its peek for the tap.
+ * sheet (W-000018) raises to his rows, where Pick on field sits under his
+ * "Picking his man" row, and drops to its peek for the tap.
  */
 
 /** Where a man stands on the glass: his own origin through the field's transform. */
@@ -68,38 +68,26 @@ test("picks a defender's man with a tap on the field", async ({
 
   // The safety, and his sheet.
   const sheet = page.getByRole("complementary", { name: "Play inspector" });
-  if (shellUnderTest === "next") {
-    await toastGone(page);
-    const id = await page
-      .locator("[data-scene-player][aria-label='$ defense player']")
-      .getAttribute("data-scene-player");
-    await tapManOnPhone(page, id!);
-    await sheetToRows(page);
-    await openFold(phoneSheet(page), "Picking his man");
-  } else {
-    const safety = await onGlass(page, "$ defense player");
-    await page.touchscreen.tap(safety.x, safety.y);
-    await page.getByRole("button", { name: "Show all assignments" }).tap();
-    await expect(sheet).toHaveAttribute("data-sheet", "full");
-  }
+  await toastGone(page);
+  const id = await page
+    .locator("[data-scene-player][aria-label='$ defense player']")
+    .getAttribute("data-scene-player");
+  await tapManOnPhone(page, id!);
+  await sheetToRows(page);
+  await openFold(phoneSheet(page), "Picking his man");
   const pick = sheet.getByRole("button", { name: "Pick on field" });
   const pickBox = await pick.boundingBox();
   expect(pickBox?.height).toBeGreaterThanOrEqual(44);
   await pick.tap();
 
-  // The sheet drops to its peek so the field is there to tap. The new
-  // shell's panel names its row the same, so the bar is the one over the
-  // field.
-  if (shellUnderTest === "next") {
-    await expectSheetHeight(page, "peek");
-    // The field takes back the room the rows gave up, so Z moves.
-    await sheetSettled(page);
-  } else {
-    await expect(sheet).toHaveAttribute("data-sheet", "peek");
-  }
-  const bar = (
-    shellUnderTest === "next" ? page.getByRole("main") : page
-  ).getByRole("group", { name: "Picking his man" });
+  // The sheet drops to its peek so the field is there to tap. The panel
+  // names its row the same, so the bar is the one over the field.
+  await expectSheetHeight(page, "peek");
+  // The field takes back the room the rows gave up, so Z moves.
+  await sheetSettled(page);
+  const bar = page
+    .getByRole("main")
+    .getByRole("group", { name: "Picking his man" });
   await expect(bar).toContainText("Cover who?");
   const z = await onGlass(page, "Z offense player");
   // A finger lands a little off the man and still means him.

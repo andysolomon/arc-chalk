@@ -1,6 +1,6 @@
-# Playbooks pages in the new shell
+# Playbooks pages
 
-With the new shell on (`?shell=next`), the Playbooks library list holds "All Plays", "Concepts" and "Formations", then the books. The Concepts and Formations pages, the list, picking several Plays and the first load are drawn from the Paper kit's boards 57 to 62. Picked Plays move to another Playbook in one step, and one undo puts them all back.
+The Playbooks library list holds "All Plays", "Concepts" and "Formations", then the books. The Concepts and Formations pages, the list, picking several Plays and the first load are drawn from the Paper kit's boards 57 to 62. Picked Plays move to another Playbook in one step, and one undo puts them all back.
 
 ## Sub-features
 
@@ -13,7 +13,7 @@ With the new shell on (`?shell=next`), the Playbooks library list holds "All Pla
 
 ## How to get to it (user POV)
 
-- Open Playbooks as `next-playbooks.md` says, then press "Concepts" or "Formations" in the library list. Under 1024 px the library button before the title (iPad) or before search (iPhone) opens the list.
+- Open Playbooks as [Playbooks](./playbooks.md) says, then press "Concepts" or "Formations" in the library list. Under 1024 px the library button before the title (iPad) or before search (iPhone) opens the list.
 - The list: the "List" segment beside the filters. A phone has no list.
 - Picking: hover a card and press its ring, or open its "…" menu and choose "Select".
 
@@ -22,7 +22,7 @@ With the new shell on (`?shell=next`), the Playbooks library list holds "All Pla
 Preconditions:
 
 - `$V doctor` reads `ok` on every line.
-- The starter Playbook is open with `/?shell=next&seed=starter&page=playbooks`.
+- The starter Playbook is open with `/?seed=starter&page=playbooks`.
 - A move needs a second book. The specs write "Red Zone" into the device's `playbooks` store and reload; see `addRedZone` in `tests/e2e/playbooks-pages.spec.ts`.
 
 `tests/e2e/playbooks-pages.spec.ts` drives every sub-feature on Chromium at 1440×960, and board 62 at 390×844. `tests/e2e/phone-playbooks.spec.ts` drives picking, moving and Undo by touch.
@@ -39,5 +39,5 @@ Preconditions:
 
 - The first load lasts a moment on a real device. The spec holds it by queueing the answer to the `searchProjections` read until it calls `releaseShelf()`.
 - Concepts are read from every shelved book when the page opens, and again when the Plays change.
-- A move copies each Play into the other book and puts the original in the Trash, as one Play's move does today. Undo puts the copies in the Trash and takes the originals out.
+- A move copies each Play into the other book and puts the original in the Trash, as moving one Play does. Undo puts the copies in the Trash and takes the originals out.
 - WebKit may lack system libraries on this machine. The baselines are taken on Chromium only.

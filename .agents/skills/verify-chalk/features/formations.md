@@ -12,8 +12,8 @@ A Coach picks a Formation from a browser and Chalk stands its eleven men on the 
 ## How to get to it (user POV)
 
 - Press `Ctrl+Shift+F` in the editor.
-- Choose the `Formation` row under This play in the sidebar.
-- Choose `New play` in the header, then `New offensive play`. The new play opens on the Formations browser.
+- Choose the `Formation` row under "On the field" on the sidebar's Play page.
+- Press "New play" in the tab bar, then "Offensive Play". The new play opens on the Formations browser.
 
 ## Driving it with chalk-verify
 
@@ -26,7 +26,7 @@ The spec `tests/e2e/goal-line-formation.spec.ts` drives `formations-open` by key
 
 - **Keyboard entry.** Press the shortcut. Run `page.keyboard.press("Control+Shift+f")`. A dialog named `Formations` appears.
 - **Sidebar entry.** Choose the row. Run `page.getByRole("navigation", { name: "Sidebar" }).getByRole("button", { name: /^Formation,/ }).click()`. The same dialog appears.
-- **New play entry.** Run `page.getByRole("banner").getByRole("button", { name: "New play", exact: true }).click()`, then `page.getByRole("group", { name: "New play" }).getByRole("button", { name: /^New offensive play/ }).click()`. The same dialog appears.
+- **New play entry.** Run `page.getByRole("banner", { name: "Tab bar" }).getByRole("button", { name: "New play", exact: true }).click()`, then `page.getByRole("menu", { name: "New play" }).getByRole("menuitem", { name: "Offensive Play" }).click()`. The same dialog appears. `startNewPlay(page, "offensive")` in the fixtures does both and closes the browser.
 - **Filter by set.** Choose the Goal line chip. Run `browser.getByRole("button", { name: "Goal line", exact: true }).click()`. One group heading remains, and it contains `Goal line · heavy`.
 - **Apply.** Choose a set. Run `browser.getByText("Goal Line Right", { exact: true }).click()`. The dialog closes and `page.locator("[data-scene-player]")` counts 11.
 - **Status.** Press `Escape` to clear the selection. `page.locator("[data-formation-status]")` reads `GOAL LINE RIGHT · 22`.
@@ -38,4 +38,4 @@ The spec `tests/e2e/goal-line-formation.spec.ts` drives `formations-open` by key
 - The browser closes itself when a set is chosen. Close it unpicked with `browser.getByTitle("Close — esc").click()`.
 - Choosing a set leaves the men selected. Press `Escape` before you read the status bar or take the screenshot.
 - The sidebar row's accessible name includes the current alignment, such as `Formation, Custom alignment`. Match it with `/^Formation,/`.
-- On a phone the sidebar is a drawer. Open it with `page.getByRole("button", { name: "Open the sidebar" }).click()` before you look for the row.
+- On a phone the sidebar is a drawer. Open it with the bar's "Menu" button before you look for the row.

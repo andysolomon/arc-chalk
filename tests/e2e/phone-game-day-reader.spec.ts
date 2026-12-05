@@ -33,7 +33,7 @@ test.describe("phone Game Day reader in the new shell", () => {
   }, testInfo) => {
     await openNextEditor(page);
     await seedGamePlans(page);
-    await page.goto("/?shell=next&seed=starter&page=game-plans");
+    await page.goto("/?seed=starter&page=game-plans");
     const main = await gamePlansShown(page);
 
     // The packet folds into the page above the Calls, one row per output.

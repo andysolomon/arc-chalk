@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openBlankEditor, shellUnderTest, test } from "./fixtures";
+import { expect, openBlankEditor, test } from "./fixtures";
 import {
   newPlayFromDrawer,
   sheetSettled,
@@ -13,11 +13,11 @@ import {
  * carries Select and Hand, the Formation button, the shadow, the concept
  * (ADR 0078), Text, Clear every line, Clear every player and the trash, each
  * a finger's 44 px tall, at least 32 px wide, and all of them on the glass
- * at 390 px. A new play from More opens on the Formations browser; the rail
- * adds a shadow defense, takes every man off, and puts a set back on. The
- * field with the last set on it is the run's artifact. The new shell (#280)
- * starts a Play from its drawer's "+", draws from the Draw buttons in the
- * man's rows, and finishes a line from the capsule over the field.
+ * at 390 px. A new play from the drawer's "+" opens on the Formations
+ * browser; the rail adds a shadow defense, takes every man off, and puts a
+ * set back on. A line is drawn from the Draw buttons in the man's rows and
+ * finished from the capsule over the field. The field with the last set on
+ * it is the run's artifact.
  */
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -56,16 +56,8 @@ test("the phone's tool row puts men on and takes them off", async ({
     expect(box.x + box.width, name).toBeLessThanOrEqual(390);
   }
 
-  // A new play from the header's plus opens on the set to start from.
-  if (shellUnderTest === "next") {
-    await newPlayFromDrawer(page);
-  } else {
-    await page.getByRole("button", { name: "New play", exact: true }).tap();
-    await page
-      .getByRole("group", { name: "New play" })
-      .getByRole("button", { name: /^New offensive play/ })
-      .tap();
-  }
+  // A new play from the drawer's plus opens on the set to start from.
+  await newPlayFromDrawer(page);
   await pick(page, "Formations", "Gun Doubles Right");
   await expect(men).toHaveCount(11);
 
@@ -80,11 +72,9 @@ test("the phone's tool row puts men on and takes them off", async ({
   // Every man off, both sides; then a set back on from the rail.
   await tools.getByRole("button", { name: "Clear every player" }).tap();
   await expect(men).toHaveCount(0);
-  await expect(
-    shellUnderTest === "old"
-      ? page.getByRole("status")
-      : page.locator(".toast"),
-  ).toContainText("Clear every player — 22 men off");
+  await expect(page.locator(".toast")).toContainText(
+    "Clear every player — 22 men off",
+  );
   await tools
     .getByRole("button", { name: "Add or change the formation — ⇧⌘F" })
     .tap();
@@ -107,38 +97,27 @@ test("the phone's tool row puts men on and takes them off", async ({
   const symbol = men.first().locator("circle, rect, path").first();
   const at = (await symbol.boundingBox())!;
   let start = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
-  if (shellUnderTest === "next") {
-    // A set put on picks every man in it; Escape puts the pick down.
-    await page.keyboard.press("Escape");
-    await toastGone(page);
-  }
+  // A set put on picks every man in it; Escape puts the pick down.
+  await page.keyboard.press("Escape");
+  await toastGone(page);
   await page.touchscreen.tap(start.x, start.y);
-  if (shellUnderTest === "next") {
-    await sheetToRows(page);
-    await page
-      .getByRole("complementary", { name: "Play inspector" })
-      .getByRole("region", { name: "Draw", exact: true })
-      .getByRole("button")
-      .first()
-      .tap();
-    // The sheet keeps one row while a line is drawn, so the field grows and
-    // the man is measured again.
-    await sheetSettled(page);
-    const moved = (await symbol.boundingBox())!;
-    start = { x: moved.x + moved.width / 2, y: moved.y + moved.height / 2 };
-  } else {
-    await page.getByRole("button", { name: "Show all assignments" }).tap();
-    await page
-      .getByRole("group", { name: "Draw by hand" })
-      .getByRole("button")
-      .first()
-      .tap();
-  }
+  await sheetToRows(page);
+  await page
+    .getByRole("complementary", { name: "Play inspector" })
+    .getByRole("region", { name: "Draw", exact: true })
+    .getByRole("button")
+    .first()
+    .tap();
+  // The sheet keeps one row while a line is drawn, so the field grows and
+  // the man is measured again.
+  await sheetSettled(page);
+  const moved = (await symbol.boundingBox())!;
+  start = { x: moved.x + moved.width / 2, y: moved.y + moved.height / 2 };
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(1);
   await page.touchscreen.tap(start.x, start.y - 40);
   await page.touchscreen.tap(start.x + 40, start.y - 40);
-  // The new shell keeps Finish in the capsule over the field.
-  const finish = (shellUnderTest === "old" ? tools : page).getByRole("button", {
+  // Finish sits in the capsule over the field.
+  const finish = page.getByRole("button", {
     name: "Finish the route — ⏎",
   });
   const box = (await finish.boundingBox())!;

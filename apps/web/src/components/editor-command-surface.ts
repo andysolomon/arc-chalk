@@ -1,7 +1,6 @@
 import {
   baseDefensiveCall,
   baseFormation,
-  demoTours,
   stockDefensiveCalls,
   stockFormations,
   type DemoTourId,
@@ -132,97 +131,6 @@ export interface MenuEntry {
   readonly title?: string;
 }
 
-/**
- * The two ways a Play begins. There is no plain "new play": a Coach draws an
- * offensive play or a defensive one, and the field, the inspector and the
- * pill are that unit's from the first man (ADR 0053).
- */
-export const newPlayEntries: readonly MenuEntry[] = [
-  {
-    id: "newOffensivePlay",
-    label: "New offensive play",
-    title: "A blank field for an offensive play — the defense is its shadow",
-  },
-  {
-    id: "newDefensivePlay",
-    label: "New defensive play",
-    title: "A blank field for a defensive play — the offense is its shadow",
-  },
-];
-
-/**
- * The Clear menu on the tool rail. The palette reaches the same seven
- * erasures by their long names; these are the short ones a Coach reads with
- * the field still in front of him.
- */
-export const clearEntries: readonly MenuEntry[] = [
-  {
-    id: "clearRoutesDefense",
-    label: "Coverage",
-    title:
-      "Wipe the coverage drops, blitz paths and stunts — the defenders stay where they are",
-  },
-  {
-    id: "clearRoutesOffense",
-    label: "Routes",
-    title:
-      "Wipe the offensive routes, motions and blocks — the players stay where they are",
-  },
-  {
-    id: "clearOffense",
-    label: "Offense",
-    title: "Remove the offensive players and their routes",
-  },
-  {
-    id: "clearDefense",
-    label: "Defense",
-    title: "Remove the defenders, their zone drops and blitz paths",
-  },
-  {
-    id: "clearText",
-    label: "Text",
-    title: "Remove every text label and coaching note",
-  },
-  {
-    id: "clearField",
-    label: "All",
-    title: "Empty the field — players, routes and text",
-  },
-];
-
-/** What the menu tells a Coach the six of them add up to. */
-export const clearMenuHint =
-  "Clears one layer and leaves the rest standing — Routes takes the concept " +
-  "off, Coverage takes the call off, both keep their players, so you can " +
-  "redraw the concept from the same formation. Undo brings any of it back.";
-
-/**
- * The Help menu (issue #65): the guided tours the original keeps behind its
- * Demo tab, and the two references the inspector already carried. A Coach on
- * his first day finds the tools walked for him here rather than in a tab
- * beside the play he is trying to draw.
- */
-export const helpEntries: readonly MenuEntry[] = [
-  {
-    id: "demo",
-    label: "Demo — guided tour",
-    title: "Watch the drawing tools used on a real play",
-  },
-  ...demoTours.map((tour): MenuEntry => ({
-    id: `demo:${tour.id}`,
-    label: tour.tab,
-    title: `Tutorial — ${tour.playName}`,
-  })),
-  { id: "shortcuts", label: "Keyboard shortcuts", shortcut: "?" },
-  { id: "palette", label: "Command palette", shortcut: "⌘K" },
-];
-
-/** Where the tutorials start and end inside {@link helpEntries}. */
-export const helpTutorialRange = Object.freeze({
-  start: 1,
-  end: 1 + demoTours.length,
-});
-
 export const conceptNames = [
   "Mesh",
   "Stick",
@@ -325,24 +233,6 @@ export const positionGroups: readonly MenuEntry[] = [
   { id: "positionLine", label: "Line" },
   { id: "positionQb", label: "QB" },
   { id: "positionDefense", label: "Defense" },
-];
-
-/**
- * The header's Versions menu (ADR 0084). Every edit is already saved, so it
- * offers only what makes a new thing: a variant in the library or a named
- * state in History.
- */
-export const versionItems: readonly MenuEntry[] = [
-  {
-    id: "saveAsVariant",
-    label: "Save as variant",
-    title: "Keep this as another version of the concept",
-  },
-  {
-    id: "snapshot",
-    label: "Snapshot",
-    title: "Name this state and keep it in History only",
-  },
 ];
 
 export interface PaletteCatalog {
@@ -502,6 +392,12 @@ export function paletteCommands(
           label: `Export: ${item.label}`,
         })),
     ),
+    // Position view prints one group at full weight and fades the rest, so
+    // each group is its own command.
+    ...positionGroups.map((group): MenuEntry => ({
+      id: group.id,
+      label: `Export: Position view — ${group.label}`,
+    })),
     ...formations.map((formation): MenuEntry => ({
       id: `formation:${formation.id}`,
       label: `Formation: ${formation.name}`,

@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openBlankEditor, shellUnderTest, test } from "./fixtures";
+import { expect, openBlankEditor, test } from "./fixtures";
 import { sidebarPopover, sidebarRow } from "./next-chrome";
 import { expectPlayName, newPlayInBrowser, toast } from "./next-inspector";
 
@@ -23,24 +23,10 @@ const lines = (page: Page) => page.locator("[data-scene-path-group]");
 const shadowRow = (page: Page) => sidebarRow(page, "shadow");
 const shadowPopover = (page: Page) => sidebarPopover(page, "shadow");
 
+/** A new Play from the "+" menu, which gets its own tab. */
 async function newPlay(page: Page, unit: "offensive" | "defensive") {
-  if (shellUnderTest === "next") {
-    // The new shell's "+" opens a menu, and the new Play gets a tab.
-    await newPlayInBrowser(page, unit);
-    await expectPlayName(page, "Untitled play");
-    return;
-  }
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: "New play", exact: true })
-    .click();
-  await page
-    .getByRole("group", { name: "New play" })
-    .getByRole("button", { name: new RegExp(`^New ${unit} play`) })
-    .click();
-  await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-    "Untitled play",
-  );
+  await newPlayInBrowser(page, unit);
+  await expectPlayName(page, "Untitled play");
 }
 
 /** Picks a card from a browser that is already open, and waits for it to go. */

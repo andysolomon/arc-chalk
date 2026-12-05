@@ -1,88 +1,42 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, openGamePlans, shellUnderTest } from "./fixtures";
+import { expect, openGamePlans } from "./fixtures";
 
 /**
- * Shell-aware ways into the library, for the specs that run in both shells
- * (W-000029). Today's shell reaches Playbooks and Game plans through its
- * header's Workspace views; the new shell (#280) through its tab bar. Each
- * helper returns the page it opened.
+ * Ways into the library through the tab bar. Each helper returns the page
+ * it opened.
  */
 
 const tabBar = (page: Page) => page.getByRole("banner", { name: "Tab bar" });
 
-/** Playbooks: today's destination, or the new shell's page. */
+/** Opens Playbooks from the tab bar. */
 export async function toPlaybooks(page: Page): Promise<Locator> {
-  if (shellUnderTest === "next") {
-    await tabBar(page)
-      .getByRole("button", { name: "Playbooks", exact: true })
-      .click();
-    const main = page.getByRole("main", { name: "Playbooks" });
-    await expect(main).toBeVisible({ timeout: 30_000 });
-    return main;
-  }
-  await page
-    .getByRole("navigation", { name: "Workspace views" })
+  await tabBar(page)
     .getByRole("button", { name: "Playbooks", exact: true })
     .click();
   const main = page.getByRole("main", { name: "Playbooks" });
-  await expect(main).toBeVisible();
+  await expect(main).toBeVisible({ timeout: 30_000 });
   return main;
 }
 
-/**
- * Game plans: today's book page (`openGamePlans` in fixtures.ts), or the new
- * shell's Game Plans page from its tab bar.
- */
+/** Opens Game Plans from the tab bar (`openGamePlans` in fixtures.ts). */
 export async function toGamePlans(page: Page): Promise<Locator> {
   return openGamePlans(page);
 }
 
 /**
- * Back to the editor: today's Workspace views, or the open Play's tab in the
- * new shell's tab bar.
- */
-export async function toEditor(page: Page): Promise<void> {
-  if (shellUnderTest === "next") {
-    await tabBar(page)
-      .getByRole("navigation", { name: "Open Plays" })
-      .locator("[aria-current=page] .next-tab-open")
-      .click();
-  } else {
-    await page
-      .getByRole("navigation", { name: "Workspace views" })
-      .getByRole("button", { name: "Editor", exact: true })
-      .click();
-  }
-  await expect(page.getByRole("img", { name: /football play$/ })).toBeVisible();
-}
-
-/**
- * Opens a Play of the open book by name: today's sidebar Library, or a card
- * on the new shell's Playbooks page, found by a search.
+ * Opens a Play of the open book by name: a card on the Playbooks page,
+ * found by a search.
  */
 export async function openPlayByName(page: Page, name: string): Promise<void> {
-  if (shellUnderTest === "next") {
-    const main = await toPlaybooks(page);
-    await main.getByRole("searchbox", { name: "Search plays" }).fill(name);
-    await main
-      .locator(".pb-card")
-      .filter({ has: page.getByText(name, { exact: true }) })
-      .getByRole("button", { name: new RegExp(`^${escape(name)}`) })
-      .first()
-      .click();
-  } else {
-    const sidebar = page.getByRole("navigation", { name: "Sidebar" });
-    const fold = sidebar.getByRole("button", { name: "View & library" });
-    if ((await fold.getAttribute("aria-expanded")) !== "true") {
-      await fold.click();
-    }
-    await page.getByRole("button", { name: /^Library/ }).click();
-    await page.getByRole("button", { name: "Browse Playbook" }).click();
-    const book = page.getByRole("dialog", { name: "Playbook" });
-    await book.getByLabel("Search plays").fill(name);
-    await book.getByText(name, { exact: true }).click();
-  }
+  const main = await toPlaybooks(page);
+  await main.getByRole("searchbox", { name: "Search plays" }).fill(name);
+  await main
+    .locator(".pb-card")
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .getByRole("button", { name: new RegExp(`^${escape(name)}`) })
+    .first()
+    .click();
   await expect(
     page.getByRole("img", { name: `${name} football play` }),
   ).toBeVisible();
@@ -90,32 +44,23 @@ export async function openPlayByName(page: Page, name: string): Promise<void> {
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/**
- * Names the open Play: today's header field, or a double-click on its tab
- * in the new shell's tab bar.
- */
+/** Names the open Play with a double click on its tab. */
 export async function renameOpenPlay(page: Page, name: string): Promise<void> {
-  if (shellUnderTest === "next") {
-    const tabs = tabBar(page).getByRole("navigation", { name: "Open Plays" });
-    await tabs.locator("[aria-current=page] .next-tab-open").dblclick();
-    const field = tabs.getByRole("textbox", { name: "Play name" });
-    await field.fill(name);
-    await field.press("Enter");
-  } else {
-    const field = page.getByRole("textbox", { name: "Play name" });
-    await field.fill(name);
-    await field.press("Enter");
-  }
+  const tabs = tabBar(page).getByRole("navigation", { name: "Open Plays" });
+  await tabs.locator("[aria-current=page] .next-tab-open").dblclick();
+  const field = tabs.getByRole("textbox", { name: "Play name" });
+  await field.fill(name);
+  await field.press("Enter");
   await expect(
     page.getByRole("img", { name: `${name} football play` }),
   ).toBeVisible();
 }
 
-/** The new shell's Playbooks page. */
+/** The Playbooks page. */
 const nextMain = (page: Page) => page.getByRole("main", { name: "Playbooks" });
 
 /**
- * Opens a place in the new shell's library list: its sidebar on a desk, its
+ * Opens a place in the library list: its sidebar on a desk, its
  * drawer on an iPad or a phone. `name` is a row's name, or "Playbooks on
  * this device" for the shelf.
  */
@@ -133,7 +78,7 @@ export async function chooseInLibrary(page: Page, name: string | RegExp) {
   await expect(drawer).toBeHidden();
 }
 
-/** The new shell's shelf, from the library list's "Playbooks". */
+/** The shelf, from the library list's "Playbooks". */
 export async function toNextShelf(page: Page): Promise<Locator> {
   if (!(await nextMain(page).isVisible())) await toPlaybooks(page);
   await chooseInLibrary(page, "Playbooks on this device");
@@ -142,17 +87,17 @@ export async function toNextShelf(page: Page): Promise<Locator> {
   return shelf;
 }
 
-/** A book's card on the new shell's shelf. */
+/** A book's card on the shelf. */
 export const nextShelfCard = (shelf: Locator, name: string): Locator =>
   shelf.locator(".pb-book").filter({
     has: shelf.page().getByText(name, { exact: true }),
   });
 
-/** The names on the new shell's shelf, archived books aside. */
+/** The names on the shelf, archived books aside. */
 export const nextShelfNames = (shelf: Locator): Locator =>
   shelf.locator(".pb-books").first().locator(".pb-book .pb-card-name");
 
-/** Picks one of a book's actions from its menu on the new shell's shelf. */
+/** Picks one of a book's actions from its menu on the shelf. */
 export async function nextShelfAction(
   shelf: Locator,
   book: string,
@@ -168,17 +113,17 @@ export async function nextShelfAction(
     .click();
 }
 
-/** The new shell's Playbooks heading and the line under it. */
+/** The Playbooks heading and the line under it. */
 export const nextTitle = (page: Page): Locator =>
   nextMain(page).getByRole("heading", { level: 1 });
 export const nextSubtitle = (page: Page): Locator =>
   nextMain(page).locator(".pb-title-sub");
 
-/** The names of the Plays the new shell's Playbooks page shows, in order. */
+/** The names of the Plays the Playbooks page shows, in order. */
 export const nextPlayNames = (page: Page): Locator =>
   nextMain(page).locator(".pb-scroll [data-play-id] .pb-card-name");
 
-/** Picks one of a Play's actions from its card's menu in the new shell. */
+/** Picks one of a Play's actions from its card's menu. */
 export async function nextPlayAction(
   page: Page,
   play: string,
@@ -194,7 +139,7 @@ export async function nextPlayAction(
     .click();
 }
 
-/** Picks a choice from one of the new shell's filter chips. */
+/** Picks a choice from one of the Playbooks page's filter chips. */
 export async function nextPick(
   group: Locator,
   chip: string,

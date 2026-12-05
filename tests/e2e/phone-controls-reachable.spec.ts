@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
 
-import { chooseWorkspaceView, expect, shellUnderTest, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import {
   newPlayFromDrawer,
   openPhoneDrawer,
@@ -44,49 +44,12 @@ interface Screen {
   readonly open: (page: Page) => Promise<Locator | null>;
   /** Nothing open and the field at Fit, so no control may float over it. */
   readonly atRest?: boolean;
-  /** Why the screen is fixme in the new shell at a size, if it is. */
-  readonly nextBug?: (viewport: Viewport) => string | undefined;
 }
-
-type Viewport = (typeof VIEWPORTS)[number];
 
 const tool = (page: Page, name: string | RegExp) =>
   page.getByRole("navigation", { name: "Drawing tools" }).getByRole("button", {
     name,
   });
-
-const drawer = (page: Page) =>
-  page.getByRole("navigation", { name: "Sidebar" });
-
-const openDrawer = async (page: Page) => {
-  await page.getByRole("button", { name: "Open the sidebar" }).tap();
-  await expect(drawer(page)).toBeVisible();
-  return drawer(page);
-};
-
-/** A drawer page: the drawer opened on one of its rows. */
-const drawerPage = (row: string): Screen["open"] => {
-  return async (page) => {
-    const sidebar = await openDrawer(page);
-    const fold = sidebar.getByRole("button", { name: "View & library" });
-    if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.tap();
-    await sidebar.locator(`[data-row="${row}"] > button.sidebar-row`).tap();
-    await expect(sidebar.locator(".sidebar-page-title")).toBeVisible();
-    return sidebar;
-  };
-};
-
-const headerMenu = (button: string, panel: string): Screen["open"] => {
-  return async (page) => {
-    await page
-      .getByRole("banner")
-      .getByRole("button", { name: button, exact: true })
-      .tap();
-    const menu = page.locator(panel);
-    await expect(menu).toBeVisible();
-    return menu;
-  };
-};
 
 const dialog = (
   opener: (page: Page) => Locator,
@@ -100,170 +63,8 @@ const dialog = (
   };
 };
 
-const sheet = (page: Page) =>
-  page.getByRole("complementary", { name: "Play inspector" });
-
-/** Where a man stands on the glass: his own origin through the field's transform. */
-const tapMan = async (page: Page, id: string) => {
-  const centre = await page.evaluate((id) => {
-    const man = document.querySelector<SVGGElement>(
-      `[data-scene-player='${id}']`,
-    );
-    const matrix = man?.getScreenCTM();
-    if (!matrix) throw new Error(`${id} is not on the field.`);
-    const point = new DOMPoint(0, 0).matrixTransform(matrix);
-    return { x: point.x, y: point.y };
-  }, id);
-  await page.touchscreen.tap(centre.x, centre.y);
-};
-
-const SCREENS: readonly Screen[] = [
-  {
-    name: "the editor at rest",
-    open: () => Promise.resolve(null),
-    atRest: true,
-  },
-  { name: "the sidebar drawer", open: openDrawer },
-  { name: "the drawer's Library page", open: drawerPage("library") },
-  { name: "the drawer's Ball on page", open: drawerPage("ball") },
-  {
-    name: "the New play menu",
-    open: headerMenu("New play", ".new-play-panel"),
-  },
-  { name: "the More menu", open: headerMenu("More actions", ".more-panel") },
-  {
-    name: "the Versions menu",
-    open: headerMenu("Versions", ".versions-panel"),
-  },
-  {
-    name: "the full assignments sheet",
-    open: async (page) => {
-      await page.getByRole("button", { name: "Show all assignments" }).tap();
-      await expect(sheet(page)).toHaveAttribute("data-sheet", "full");
-      return sheet(page);
-    },
-  },
-  {
-    name: "a man's quick calls",
-    open: async (page) => {
-      await tapMan(page, "z");
-      const tray = page.getByRole("navigation", { name: "Quick calls" });
-      await expect(tray).toBeVisible();
-      return null;
-    },
-  },
-  {
-    name: "the Formations browser",
-    open: dialog(
-      (page) => tool(page, /^Add or change the formation/),
-      "Formations",
-    ),
-  },
-  {
-    name: "the Defenses browser",
-    open: dialog((page) => tool(page, /^Add a shadow defense/), "Defenses"),
-  },
-  {
-    name: "the Concepts browser",
-    open: dialog(
-      (page) => tool(page, "Add or change the concept"),
-      "Concepts and line calls",
-    ),
-  },
-  {
-    name: "the More menu's Share & assets",
-    open: async (page) => {
-      const more = await headerMenu("More actions", ".more-panel")(page);
-      await more!.getByRole("button", { name: "Share & assets" }).tap();
-      await expect(page.locator(".share-assets-panel")).toBeVisible();
-      return more;
-    },
-  },
-  {
-    name: "the More menu's Clear page",
-    open: async (page) => {
-      const more = await headerMenu("More actions", ".more-panel")(page);
-      await more!.getByRole("button", { name: /^Clear a layer/ }).tap();
-      await expect(more!.locator(".clear-panel")).toBeVisible();
-      return more;
-    },
-  },
-  {
-    name: "the Arrange menu",
-    open: async (page) => {
-      // All eleven of a fresh formation, as phone-arrange-menu picks them.
-      await page.getByRole("button", { name: "New play", exact: true }).tap();
-      await page
-        .getByRole("group", { name: "New play" })
-        .getByRole("button", { name: /^New offensive play/ })
-        .tap();
-      const browser = page.getByRole("dialog", { name: "Formations" });
-      await browser.getByText("Gun Doubles Right", { exact: true }).tap();
-      await expect(browser).toBeHidden();
-      await page.keyboard.press("ControlOrMeta+a");
-      const toolbar = page.getByRole("toolbar", {
-        name: "Selected player actions",
-      });
-      await toolbar.getByRole("button", { name: "Arrange", exact: true }).tap();
-      // Where the stage is short the menu may cover its own toggle.
-      const menu = toolbar.getByRole("group", { name: "Arrange" });
-      await expect(menu).toBeVisible();
-      return menu;
-    },
-  },
-  {
-    name: "the Text panel",
-    open: async (page) => {
-      await tool(page, "Text — T").tap();
-      const field = (await page.locator("svg.field-diagram").boundingBox())!;
-      await page.touchscreen.tap(
-        field.x + field.width / 2,
-        field.y + field.height * 0.12,
-      );
-      await expect(sheet(page)).toHaveAttribute("data-sheet", "full");
-      await expect(
-        sheet(page).getByRole("textbox", { name: "Label text" }),
-      ).toBeVisible();
-      return sheet(page);
-    },
-  },
-  {
-    name: "the field zoomed in",
-    open: async (page) => {
-      await page.getByRole("button", { name: "Zoom in" }).tap();
-      await page.getByRole("button", { name: "Zoom in" }).tap();
-      await expect(
-        page.getByRole("button", { name: /^Fit the field — 1[2-9]\d% zoom/ }),
-      ).toBeVisible();
-      return null;
-    },
-  },
-  {
-    name: "the Playbooks page",
-    open: async (page) => {
-      await chooseWorkspaceView(page, "Playbooks");
-      await expect(
-        page.getByRole("navigation", { name: "Book pages" }),
-      ).toBeVisible();
-      return null;
-    },
-  },
-  {
-    name: "Settings",
-    open: async (page) => {
-      const sidebar = await openDrawer(page);
-      await sidebar
-        .getByRole("button", { name: "Settings", exact: true })
-        .tap();
-      const settings = page.getByRole("dialog", { name: "Settings" });
-      await expect(settings).toBeVisible();
-      return settings;
-    },
-  },
-];
-
 /**
- * The new shell's "All 11" list scrolls inside a box taller than the part
+ * The sheet's "All 11" list scrolls inside a box taller than the part
  * of the sheet on the glass, so reachable.ts takes its lower rows for out
  * of view. A drag scrolls the list as far as its last row, and this does
  * the same: each row is scrolled up to the sheet's foot if it needs it,
@@ -300,14 +101,12 @@ async function expectRowsReachable(page: Page): Promise<void> {
 }
 
 /**
- * The new shell's screens on a phone (#280, W-000018): its bar, drawer,
- * More, Share sheet, one sheet at "All 11" and at a man's rows, the tool
- * row's browsers, the Arrange menu, the Text panel, the field zoomed in with
- * its shortcut, the Playbooks page and Settings. Today's header menus and its
- * Versions menu have no phone home in the new shell; More and the drawer
- * hold what they did.
+ * The screens on a phone (W-000018): the bar, the drawer, More, the Share
+ * sheet, one sheet at "All 11" and at a man's rows, the tool row's
+ * browsers, the Arrange menu, the Text panel, the field zoomed in with its
+ * shortcut, the Playbooks page and Settings.
  */
-const NEXT_SCREENS: readonly Screen[] = [
+const SCREENS: readonly Screen[] = [
   {
     name: "the editor at rest",
     open: () => Promise.resolve(null),
@@ -358,7 +157,7 @@ const NEXT_SCREENS: readonly Screen[] = [
   },
   {
     name: "a man's quick calls",
-    // The new shell draws no tray: his calls are a block of his rows.
+    // There is no tray: his calls are a block of his rows.
     open: async (page) => {
       await tapManOnPhone(page, "z");
       await expect(
@@ -453,13 +252,10 @@ for (const viewport of VIEWPORTS) {
   test.describe(`at ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    for (const screen of shellUnderTest === "next" ? NEXT_SCREENS : SCREENS) {
+    for (const screen of SCREENS) {
       test(`every control on ${screen.name} can be reached`, async ({
         page,
       }, testInfo) => {
-        const bug =
-          shellUnderTest === "next" ? screen.nextBug?.(viewport) : undefined;
-        test.fixme(bug !== undefined, bug);
         await page.goto("/?seed=starter");
         await expect(page.locator(".chalk-shell.phone-workspace")).toBeVisible({
           timeout: 30_000,
