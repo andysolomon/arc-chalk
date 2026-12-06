@@ -1,0 +1,19 @@
+{
+  "title": "Cloud Service Schedule",
+  "kicker": "chalk · cloud service schedule",
+  "repo": { "owner": "andysolomon", "name": "arc-chalk" },
+  "spec": 340,
+  "draft": "5peuuk1oxv2s",
+  "phases": {
+    "1": "Prove it",
+    "2": "One service",
+    "3": "No React providers"
+  },
+  "stories": [
+    { "issue": 341, "phase": 1, "short": "Clerk without React" },
+    { "issue": 342, "phase": 2, "short": "One cloud service" },
+    { "issue": 343, "phase": 2, "short": "Convex client" },
+    { "issue": 344, "phase": 3, "short": "Clerk through clerk-js" },
+    { "issue": 345, "phase": 3, "short": "Cloud on demand" }
+  ]
+}
