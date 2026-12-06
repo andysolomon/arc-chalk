@@ -425,10 +425,10 @@ const EDITOR_FRAME = Object.freeze({
  */
 const TALL_STAGE_ASPECT = EDITOR_FRAME.height / EDITOR_FRAME.width + 0.002;
 /**
- * The tallest proportion the camera takes. The card's first measure can land
- * before the phone's layout does, 40 px wide and 842 tall, and a camera that
- * tall asks the field for more yard lines than it will draw. No phone card
- * comes near four times taller than wide.
+ * The tallest card the field fills. The card's first measure can land before
+ * the phone's layout does, 40 px wide and 842 tall, and a camera that tall
+ * asks the field for more yard lines than it will draw. No phone card comes
+ * near four times taller than wide, so a taller card keeps the letterbox.
  */
 const TALLEST_STAGE_ASPECT = 4;
 /** How long the original leaves what just happened on screen. */
@@ -2146,11 +2146,10 @@ export function ChalkApp({
    */
   const cameraFrame = useMemo<CameraFrame>(
     () =>
-      phoneWorkspace && fieldCardAspect > TALL_STAGE_ASPECT
-        ? {
-            ...EDITOR_FRAME,
-            viewAspect: Math.min(fieldCardAspect, TALLEST_STAGE_ASPECT),
-          }
+      phoneWorkspace &&
+      fieldCardAspect > TALL_STAGE_ASPECT &&
+      fieldCardAspect <= TALLEST_STAGE_ASPECT
+        ? { ...EDITOR_FRAME, viewAspect: fieldCardAspect }
         : EDITOR_FRAME,
     [fieldCardAspect, phoneWorkspace],
   );

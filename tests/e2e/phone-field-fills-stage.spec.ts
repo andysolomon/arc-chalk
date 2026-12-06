@@ -1,7 +1,12 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { openPhoneMore, tapManOnPhone, zoomField } from "./next-phone";
+import {
+  openPhoneMore,
+  sheetSettled,
+  tapManOnPhone,
+  zoomField,
+} from "./next-phone";
 
 /**
  * Issue #172, ADR 0089: on a phone held upright the field fills the stage.
@@ -190,8 +195,12 @@ test.describe("held sideways at 844×390", () => {
 
   test("keeps the letterbox: the stage is wider than the frame", async ({
     page,
-  }) => {
+  }, testInfo) => {
     await openStarter(page);
+    // The camera starts at the frame's Fit, so read it once the layout has
+    // settled, when a late switch to the fill would have landed.
+    await sheetSettled(page);
+    await expect(page.locator(".field-wrap")).not.toHaveAttribute("data-fills");
     const at = await glass(page);
     expect(at.camera).toEqual({ x: 0, y: 0, ...FRAME });
     expect(at.field.height / at.field.width).toBeCloseTo(
@@ -199,5 +208,8 @@ test.describe("held sideways at 844×390", () => {
       2,
     );
     expect(at.linesAbove + at.linesBelow).toBe(0);
+    await page.screenshot({
+      path: testInfo.outputPath("phone-field-letterbox-sideways.png"),
+    });
   });
 });
