@@ -103,6 +103,7 @@ import {
   type PlayUnit,
   type PlayErasure,
   type TextLabel,
+  defaultEditorFieldWindow,
 } from "@chalk/domain";
 import {
   addAlternateRouteCommand,
@@ -117,11 +118,13 @@ import {
   cameraZoom,
   type FrameBounds,
   centreCamera,
+  clampCamera,
   fitCamera,
   isAtFit,
   panCamera,
   zoomCamera,
   type Camera,
+  type CameraFrame,
   addRouteChoiceCommand,
   applyConceptCommand,
   applyDefensiveCallCommand,
@@ -222,6 +225,7 @@ import {
   createSvgProjection,
   projectTranslation,
   editorSvgViewport,
+  pageKindSpec,
   projectCoordinate,
   unprojectPoint,
   type RenderScene,
@@ -414,6 +418,12 @@ const EDITOR_FRAME = Object.freeze({
   width: editorSvgViewport.width,
   height: editorSvgViewport.height,
 });
+/**
+ * A field box taller than this, for each unit of its width, is a phone stage
+ * that the field fills (issue #172). Just over the frame's own 620 / 1000, so
+ * a box drawn at the frame's proportion never counts.
+ */
+const TALL_STAGE_ASPECT = EDITOR_FRAME.height / EDITOR_FRAME.width + 0.002;
 /** How long the original leaves what just happened on screen. */
 const TOAST_MS = 4200;
 /** How long what the shelf just did stays said (issue #166). */
@@ -2051,6 +2061,10 @@ export function ChalkApp({
   };
   /** How wide the field is really drawn, watched so a resize is felt. */
   const [fieldWidthPx, setFieldWidthPx] = useState(EDITOR_FRAME.width);
+  /** The field box's height over its width, so a tall phone stage is felt. */
+  const [fieldBoxAspect, setFieldBoxAspect] = useState(
+    EDITOR_FRAME.height / EDITOR_FRAME.width,
+  );
   /** The set or call under the Coach's pointer in a browser, drawn on the field. */
   const [previewFormationId, setPreviewFormationId] = useState<string>();
   /**
@@ -2097,6 +2111,37 @@ export function ChalkApp({
    * switching apps picks up where he left off.
    */
   const [phoneWorkspace, setPhoneWorkspace] = useState(false);
+  /**
+   * What the camera looks at, with the proportion of the box that shows it.
+   * A phone held upright has a stage taller than the frame; the field fills
+   * it and the camera takes its proportion, so the bands above and below the
+   * frame are drawn as field (issue #172, ADR 0089). Everywhere else the box
+   * keeps the frame's proportion and so does the camera.
+   */
+  const cameraFrame = useMemo<CameraFrame>(
+    () =>
+      phoneWorkspace && fieldBoxAspect > TALL_STAGE_ASPECT
+        ? { ...EDITOR_FRAME, viewAspect: fieldBoxAspect }
+        : EDITOR_FRAME,
+    [fieldBoxAspect, phoneWorkspace],
+  );
+  /** The same, for handlers that outlive the render that made them. */
+  const cameraFrameRef = useRef(cameraFrame);
+  // When the stage changes shape, as when the phone is turned over, the
+  // camera keeps its middle and its zoom and takes the new proportion, so
+  // the men stay where they were on the glass.
+  useLayoutEffect(() => {
+    cameraFrameRef.current = cameraFrame;
+    setCamera((current) => {
+      const fit = fitCamera(cameraFrame);
+      const height = current.width * (fit.height / fit.width);
+      if (Math.abs(height - current.height) < 0.01) return current;
+      return clampCamera(
+        { ...current, height, y: current.y + (current.height - height) / 2 },
+        cameraFrame,
+      );
+    });
+  }, [cameraFrame]);
   /**
    * Below the docked inspector's floor the inspector is a drawer over the
    * field (issue #68). Watched, because a tablet turns over.
@@ -2363,6 +2408,34 @@ export function ChalkApp({
   const sceneTimeMs = playback.playing
     ? (sceneAnchorMs ?? visibleClock.timeMs)
     : visibleClock.timeMs;
+  /**
+   * On a phone stage the field fills, the markings reach the top and bottom
+   * of the glass at fit instead of stopping at the full field's −10 to +30
+   * yards. A half field or a scout card keeps its own window.
+   */
+  const fieldPaper = useMemo(
+    () =>
+      cameraFrame.viewAspect === undefined ? undefined : fitCamera(cameraFrame),
+    [cameraFrame],
+  );
+  const fieldWindow = useMemo(() => {
+    if (!fieldPaper) return undefined;
+    const page = pageKindSpec(presentation.pageKind).window;
+    if (page !== defaultEditorFieldWindow) return undefined;
+    const depthAt = (y: number) =>
+      (editorSvgViewport.lineOfScrimmageY - y) /
+      editorSvgViewport.depthPixelsPerYard;
+    return {
+      minDepthYards: Math.min(
+        page.minDepthYards,
+        Math.floor(depthAt(fieldPaper.y + fieldPaper.height)),
+      ),
+      maxDepthYards: Math.max(
+        page.maxDepthYards,
+        Math.ceil(depthAt(fieldPaper.y)),
+      ),
+    };
+  }, [fieldPaper, presentation.pageKind]);
   const scene = useMemo(() => {
     const forView: Presentation =
       activeView === "Present"
@@ -2371,6 +2444,9 @@ export function ChalkApp({
     return buildSvgRenderScene(
       buildRenderScene(editor.document, {
         presentation: forView,
+        ...(fieldWindow === undefined || activeView === "Present"
+          ? {}
+          : { fieldWindow }),
         ...(showAnimation
           ? { atMs: sceneTimeMs, playing: playback.playing }
           : {}),
@@ -2379,6 +2455,7 @@ export function ChalkApp({
   }, [
     activeView,
     editor.document,
+    fieldWindow,
     playback.playing,
     presentation,
     sceneTimeMs,
@@ -3391,12 +3468,12 @@ export function ChalkApp({
         zoomCamera(
           cameraRef.current,
           pinch.distance / now.distance,
-          EDITOR_FRAME,
+          cameraFrameRef.current,
           anchor,
         ),
         -(now.midX - pinch.midX) * perPixel,
         -(now.midY - pinch.midY) * perPixel,
-        EDITOR_FRAME,
+        cameraFrameRef.current,
       );
       pinchRef.current = now;
       scheduleLivePaint(event.timeStamp);
@@ -3411,7 +3488,7 @@ export function ChalkApp({
         cameraRef.current,
         -(event.clientX - from.x) * perPixel,
         -(event.clientY - from.y) * perPixel,
-        EDITOR_FRAME,
+        cameraFrameRef.current,
       );
       scheduleLivePaint(event.timeStamp);
       return;
@@ -3740,7 +3817,12 @@ export function ChalkApp({
         event.shiftKey && event.deltaX === 0 ? event.deltaY : event.deltaX;
       const down = event.shiftKey && event.deltaX === 0 ? 0 : event.deltaY;
       setCamera((current) =>
-        panCamera(current, across * perPixel, down * perPixel, EDITOR_FRAME),
+        panCamera(
+          current,
+          across * perPixel,
+          down * perPixel,
+          cameraFrameRef.current,
+        ),
       );
       return;
     }
@@ -3749,7 +3831,7 @@ export function ChalkApp({
       zoomCamera(
         current,
         event.deltaY > 0 ? 1.12 : 1 / 1.12,
-        EDITOR_FRAME,
+        cameraFrameRef.current,
         anchor,
       ),
     );
@@ -3768,7 +3850,9 @@ export function ChalkApp({
       createSvgProjection(document.fieldProfile),
     );
     setCamera(
-      bounds ? cameraForBounds(bounds, EDITOR_FRAME) : fitCamera(EDITOR_FRAME),
+      bounds
+        ? cameraForBounds(bounds, cameraFrameRef.current)
+        : fitCamera(cameraFrameRef.current),
     );
   };
   const showTheBall = (): void => {
@@ -3777,7 +3861,7 @@ export function ChalkApp({
       ballPosition(document),
       createSvgProjection(document.fieldProfile),
     );
-    setCamera((current) => centreCamera(current, at, EDITOR_FRAME));
+    setCamera((current) => centreCamera(current, at, cameraFrameRef.current));
   };
 
   /**
@@ -3880,7 +3964,7 @@ export function ChalkApp({
     () => currentFormation(editor.document, allFormations),
     [allFormations, editor.document],
   );
-  const zoomPercentage = Math.round(cameraZoom(camera, EDITOR_FRAME) * 100);
+  const zoomPercentage = Math.round(cameraZoom(camera, cameraFrame) * 100);
   const formationStatus =
     selection.length > 0 || interaction.drawing
       ? ""
@@ -4698,7 +4782,7 @@ export function ChalkApp({
     ungroup: ungroupAction,
     reverseRoute: reverseAction,
     addDepthLabel: depthLabelAction,
-    fitField: () => setCamera(fitCamera(EDITOR_FRAME)),
+    fitField: () => setCamera(fitCamera(cameraFrameRef.current)),
     fitToSelection: showSelection,
     zoomToSelection: showSelection,
     centerBall: showTheBall,
@@ -4753,7 +4837,10 @@ export function ChalkApp({
     if (!element || typeof ResizeObserver !== "function") return;
     const observer = new ResizeObserver(([entry]) => {
       const width = entry?.contentRect.width;
+      const height = entry?.contentRect.height;
       if (width && width > 0) setFieldWidthPx(width);
+      if (width && height && width > 0 && height > 0)
+        setFieldBoxAspect(Math.round((height / width) * 1000) / 1000);
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -4788,7 +4875,7 @@ export function ChalkApp({
       // screen, a phone shows the Play whole to begin with. He can still go
       // in for a closer look; he should not have to come back out first.
       if (tooSmall) {
-        setCamera(fitCamera(EDITOR_FRAME));
+        setCamera(fitCamera(cameraFrameRef.current));
         setSidebarOpen(false);
       }
     };
@@ -4852,7 +4939,9 @@ export function ChalkApp({
       createSvgProjection(document.fieldProfile),
     );
     setCamera(
-      bounds ? cameraForBounds(bounds, EDITOR_FRAME) : fitCamera(EDITOR_FRAME),
+      bounds
+        ? cameraForBounds(bounds, cameraFrameRef.current)
+        : fitCamera(cameraFrameRef.current),
     );
   }, [editorStore]);
 
@@ -4984,14 +5073,18 @@ export function ChalkApp({
       }
       if (meta && (key === "0" || key === "2")) {
         event.preventDefault();
-        if (key === "0") setCamera(fitCamera(EDITOR_FRAME));
+        if (key === "0") setCamera(fitCamera(cameraFrameRef.current));
         else showSelectionOnKey();
         return;
       }
       if (meta && (key === "=" || key === "+" || key === "-")) {
         event.preventDefault();
         setCamera((current) =>
-          zoomCamera(current, key === "-" ? 1.25 : 1 / 1.25, EDITOR_FRAME),
+          zoomCamera(
+            current,
+            key === "-" ? 1.25 : 1 / 1.25,
+            cameraFrameRef.current,
+          ),
         );
         return;
       }
@@ -5793,10 +5886,14 @@ export function ChalkApp({
     zoom: {
       percent: zoomPercentage,
       zoomIn: () =>
-        setCamera((current) => zoomCamera(current, 1 / 1.25, EDITOR_FRAME)),
+        setCamera((current) =>
+          zoomCamera(current, 1 / 1.25, cameraFrameRef.current),
+        ),
       zoomOut: () =>
-        setCamera((current) => zoomCamera(current, 1.25, EDITOR_FRAME)),
-      fit: () => setCamera(fitCamera(EDITOR_FRAME)),
+        setCamera((current) =>
+          zoomCamera(current, 1.25, cameraFrameRef.current),
+        ),
+      fit: () => setCamera(fitCamera(cameraFrameRef.current)),
       fitSelection: showSelection,
       centerBall: showTheBall,
       snapping: snapEnabled,
@@ -6269,9 +6366,9 @@ export function ChalkApp({
     labelDensity * (fieldWidthPx / camera.width) < SMALL_LABEL_PX;
   const cameraNote = fieldCameraNote({
     tool: activeTool,
-    zoom: !isAtFit(camera, EDITOR_FRAME)
+    zoom: !isAtFit(camera, cameraFrame)
       ? "in"
-      : camera.width > EDITOR_FRAME.width * 1.005
+      : camera.width > cameraFrame.width * 1.005
         ? "out"
         : "fit",
     labelsTooSmall,
@@ -6290,7 +6387,7 @@ export function ChalkApp({
               ? "demo"
               : "editor",
         tool: activeTool,
-        atFit: isAtFit(camera, EDITOR_FRAME),
+        atFit: isAtFit(camera, cameraFrame),
         selectionCount: selection.length,
         playerSelected:
           selection.length === 1 && selection[0]!.kind === "player",
@@ -7664,6 +7761,7 @@ export function ChalkApp({
               ) : null}
               <FieldDiagram
                 camera={camera}
+                {...(fieldPaper ? { paper: fieldPaper } : {})}
                 livePreviewRef={livePreviewRef}
                 onWheel={onFieldWheel}
                 onContextMenu={onFieldContextMenu}
@@ -7739,7 +7837,7 @@ export function ChalkApp({
               </p>
               <FieldMinimap
                 camera={camera}
-                frame={EDITOR_FRAME}
+                frame={cameraFrame}
                 onCamera={setCamera}
                 players={editor.document.players}
               />

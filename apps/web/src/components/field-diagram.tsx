@@ -130,6 +130,7 @@ function SceneText({ text }: { text: SvgTextPrimitive }) {
 
 export function FieldDiagram({
   camera,
+  paper,
   reveal,
   scene = stickThunderScene,
   selection,
@@ -146,6 +147,11 @@ export function FieldDiagram({
 }: {
   /** The part of the drawn frame on screen; absent shows all of it. */
   camera?: Camera;
+  /**
+   * The rectangle the field's paper covers; absent, the frame. A phone stage
+   * the field fills reaches past the frame above and below (issue #172).
+   */
+  paper?: Camera;
   /**
    * How far each entity has appeared, 0–1. Demo uses this to draw the
    * original's step reveal; absent means everything is on the field.
@@ -349,8 +355,9 @@ export function FieldDiagram({
       </defs>
       <rect
         className="field-paper"
-        height={scene.viewport.height}
-        width={scene.viewport.width}
+        height={paper?.height ?? scene.viewport.height}
+        width={paper?.width ?? scene.viewport.width}
+        {...(paper ? { x: paper.x, y: paper.y } : {})}
       />
       {scene.field.yardLines.map((line) => (
         <line

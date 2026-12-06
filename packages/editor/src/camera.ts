@@ -16,6 +16,18 @@ export interface Camera {
 export interface CameraFrame {
   readonly width: number;
   readonly height: number;
+  /**
+   * The height over the width of the element that shows the camera. Absent,
+   * it is the frame's own proportion. A phone held upright has a stage taller
+   * than the frame, and a camera at the stage's proportion fills it with
+   * field instead of leaving bands above and below (issue #172).
+   */
+  readonly viewAspect?: number;
+}
+
+/** How tall a camera is for each unit of its width. */
+function aspectOf(frame: CameraFrame): number {
+  return frame.viewAspect ?? frame.height / frame.width;
 }
 
 /**
@@ -43,8 +55,18 @@ export const MAX_CAMERA_WIDTH_RATIO = 2.5;
  */
 const OVERSCROLL = Object.freeze({ x: 30 / 1000, y: 20 / 620 });
 
+/**
+ * The whole frame across. On a stage taller than the frame the camera is
+ * taller too, and the extra height splits evenly above and below the frame.
+ */
 export function fitCamera(frame: CameraFrame): Camera {
-  return { x: 0, y: 0, width: frame.width, height: frame.height };
+  const height = frame.width * aspectOf(frame);
+  return {
+    x: 0,
+    y: (frame.height - height) / 2,
+    width: frame.width,
+    height,
+  };
 }
 
 /**
@@ -59,16 +81,15 @@ export function isAtFit(camera: Camera, frame: CameraFrame): boolean {
  * Holds a camera to what there is to look at: never narrower and never wider
  * than the limits, and never further off than the overscroll allows — which
  * for a camera wider than the frame is measured from the frame sitting in the
- * middle of it. The height follows the width, because the frame the camera
- * looks at is drawn at one proportion and the element showing it keeps that
- * proportion.
+ * middle of it. The height follows the width, because the element showing
+ * the camera keeps one proportion: the frame's, or the stage's on a phone.
  */
 export function clampCamera(camera: Camera, frame: CameraFrame): Camera {
   const width = Math.max(
     frame.width * MIN_CAMERA_WIDTH_RATIO,
     Math.min(frame.width * MAX_CAMERA_WIDTH_RATIO, camera.width),
   );
-  const height = (width / frame.width) * frame.height;
+  const height = width * aspectOf(frame);
   const marginX =
     Math.max(0, (width - frame.width) / 2) + frame.width * OVERSCROLL.x;
   const marginY =
@@ -98,7 +119,7 @@ export function zoomCamera(
     frame.width * MIN_CAMERA_WIDTH_RATIO,
     Math.min(frame.width * MAX_CAMERA_WIDTH_RATIO, camera.width * factor),
   );
-  const height = (width / frame.width) * frame.height;
+  const height = width * aspectOf(frame);
   const at = anchor ?? {
     x: camera.x + camera.width / 2,
     y: camera.y + camera.height / 2,
@@ -164,7 +185,7 @@ export function cameraForBounds(
   frame: CameraFrame,
 ): Camera {
   const padding = frame.width * PADDING;
-  const aspect = frame.width / frame.height;
+  const aspect = 1 / aspectOf(frame);
   const width = Math.max(
     frame.width * MIN_CAMERA_WIDTH_RATIO,
     Math.min(
@@ -175,7 +196,7 @@ export function cameraForBounds(
       ),
     ),
   );
-  const height = (width / frame.width) * frame.height;
+  const height = width * aspectOf(frame);
   return clampCamera(
     {
       width,
