@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { openPhoneMore, zoomField } from "./next-phone";
+import { openPhoneMore, tapManOnPhone, zoomField } from "./next-phone";
 
 /**
  * Issue #172, ADR 0089: on a phone held upright the field fills the stage.
@@ -29,7 +29,7 @@ interface Glass {
   readonly linesBelow: number;
 }
 
-async function openStarter(page: Page): Promise<void> {
+async function clearDevice(page: Page): Promise<void> {
   await page.addInitScript(() => {
     if (window !== window.top) return;
     if (sessionStorage.getItem("fieldFillsStage.cleared")) return;
@@ -38,6 +38,10 @@ async function openStarter(page: Page): Promise<void> {
     indexedDB.deleteDatabase("chalk-production-beta");
     window.localStorage.setItem("chalk.theme", "dark");
   });
+}
+
+async function openStarter(page: Page): Promise<void> {
+  await clearDevice(page);
   await page.goto("/?seed=starter");
   await expect(
     page.getByRole("img", { name: `${PLAY} football play` }),
@@ -140,6 +144,46 @@ for (const size of [
     });
   });
 }
+
+test.describe("upright, coming in from Playbooks", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the field measures the card it opens into, and a tap picks the man under the finger", async ({
+    page,
+  }, testInfo) => {
+    // The editor's card mounts only when the Play opens. A field measured
+    // once at start would keep the letterbox's proportion while the card
+    // filled, and a tap would land on the wrong man (PR #347 review).
+    await clearDevice(page);
+    await page.goto("/?seed=starter&page=playbooks");
+    const main = page.getByRole("main", { name: "Playbooks" });
+    await expect(main).toBeVisible({ timeout: 30_000 });
+    await main
+      .locator(".pb-card")
+      .filter({ has: page.getByText(PLAY, { exact: true }) })
+      .locator(".pb-card-open")
+      .tap();
+    await expect(
+      page.getByRole("img", { name: `${PLAY} football play` }),
+    ).toBeVisible({ timeout: 30_000 });
+
+    await expect
+      .poll(async () => (await glass(page)).camera.height)
+      .toBeGreaterThan(FRAME.height);
+    const at = await glass(page);
+    expect(Math.abs(at.field.top - at.card.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(at.field.bottom - at.card.bottom)).toBeLessThanOrEqual(1);
+    expect(at.camera.height / at.camera.width).toBeCloseTo(
+      at.field.height / at.field.width,
+      2,
+    );
+
+    await tapManOnPhone(page, "ol0");
+    await page.screenshot({
+      path: testInfo.outputPath("phone-field-fills-from-playbooks.png"),
+    });
+  });
+});
 
 test.describe("held sideways at 844×390", () => {
   test.use({ viewport: { width: 844, height: 390 } });

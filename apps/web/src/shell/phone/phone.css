@@ -148,24 +148,26 @@
 /* Upright, the card is taller than the frame. The field fills it and the
    camera takes the card's proportion, so the bands above and below the
    frame are drawn as field rather than left empty (issue #172, ADR 0089).
-   Held sideways the card is wider than the frame and keeps the letterbox. */
-@container (max-aspect-ratio: 1000 / 620) {
-  .next-phone .field-wrap > .field-diagram {
-    /* Pinned to the card, so a notice laid out in the card's grid cannot
-       stretch the row the field sits in. */
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    aspect-ratio: auto;
-  }
-  /* There is no grass under the field to tuck the map into, so it waits in
-     the deep field's upper right, under the chips and the selection bar,
-     where a Play rarely draws. */
-  .next-phone .field-wrap > .minimap {
-    top: 76px;
-    bottom: auto;
-  }
+   The editor sets data-fills only once the camera has the card's
+   proportion, so the box and the camera always agree. Held sideways the
+   card is wider than the frame and keeps the letterbox. */
+.next-phone .field-wrap[data-fills] > .field-diagram {
+  /* Pinned to the card, so a notice laid out in the card's grid cannot
+     stretch the row the field sits in. */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+/* There is no grass under the field to tuck the map into, so it waits in
+   the deep field's upper right, under the chips and the selection bar,
+   where a Play rarely draws. The second selector outweighs the line
+   count's own placement of the map. */
+.next-phone .field-wrap[data-fills] > .minimap,
+.next-phone .field-wrap[data-fills]:has(> .line-count) > .minimap {
+  top: 76px;
+  bottom: auto;
 }
 
 /* The tools, in a row above the home indicator, over the sheet's foot. */

@@ -424,6 +424,13 @@ const EDITOR_FRAME = Object.freeze({
  * a box drawn at the frame's proportion never counts.
  */
 const TALL_STAGE_ASPECT = EDITOR_FRAME.height / EDITOR_FRAME.width + 0.002;
+/**
+ * The tallest proportion the camera takes. The card's first measure can land
+ * before the phone's layout does, 40 px wide and 842 tall, and a camera that
+ * tall asks the field for more yard lines than it will draw. No phone card
+ * comes near four times taller than wide.
+ */
+const TALLEST_STAGE_ASPECT = 4;
 /** How long the original leaves what just happened on screen. */
 const TOAST_MS = 4200;
 /** How long what the shelf just did stays said (issue #166). */
@@ -2061,10 +2068,29 @@ export function ChalkApp({
   };
   /** How wide the field is really drawn, watched so a resize is felt. */
   const [fieldWidthPx, setFieldWidthPx] = useState(EDITOR_FRAME.width);
-  /** The field box's height over its width, so a tall phone stage is felt. */
-  const [fieldBoxAspect, setFieldBoxAspect] = useState(
+  /** The field card's height over its width, so a tall phone stage is felt. */
+  const [fieldCardAspect, setFieldCardAspect] = useState(
     EDITOR_FRAME.height / EDITOR_FRAME.width,
   );
+  /**
+   * Watches the card the field sits in whenever it mounts. The editor's card
+   * comes and goes with Playbooks, Present and the rest, so a watch taken
+   * once at start would keep a card that is gone and miss the one that
+   * replaced it (PR #347 review).
+   */
+  const observeFieldCard = useCallback((card: HTMLDivElement | null) => {
+    if (!card) return;
+    const read = () => {
+      const { clientWidth: width, clientHeight: height } = card;
+      if (width > 0 && height > 0)
+        setFieldCardAspect(Math.round((height / width) * 1000) / 1000);
+    };
+    read();
+    if (typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(read);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, []);
   /** The set or call under the Coach's pointer in a browser, drawn on the field. */
   const [previewFormationId, setPreviewFormationId] = useState<string>();
   /**
@@ -2120,10 +2146,13 @@ export function ChalkApp({
    */
   const cameraFrame = useMemo<CameraFrame>(
     () =>
-      phoneWorkspace && fieldBoxAspect > TALL_STAGE_ASPECT
-        ? { ...EDITOR_FRAME, viewAspect: fieldBoxAspect }
+      phoneWorkspace && fieldCardAspect > TALL_STAGE_ASPECT
+        ? {
+            ...EDITOR_FRAME,
+            viewAspect: Math.min(fieldCardAspect, TALLEST_STAGE_ASPECT),
+          }
         : EDITOR_FRAME,
-    [fieldBoxAspect, phoneWorkspace],
+    [fieldCardAspect, phoneWorkspace],
   );
   /** The same, for handlers that outlive the render that made them. */
   const cameraFrameRef = useRef(cameraFrame);
@@ -2413,11 +2442,18 @@ export function ChalkApp({
    * of the glass at fit instead of stopping at the full field's −10 to +30
    * yards. A half field or a scout card keeps its own window.
    */
-  const fieldPaper = useMemo(
-    () =>
-      cameraFrame.viewAspect === undefined ? undefined : fitCamera(cameraFrame),
-    [cameraFrame],
-  );
+  const fieldPaper = useMemo(() => {
+    if (cameraFrame.viewAspect === undefined) return undefined;
+    // Past the Fit camera by the clamp's overscroll (30 across, 20 deep), so
+    // a pan at Fit never uncovers the card past the paper.
+    const fit = fitCamera(cameraFrame);
+    return {
+      x: fit.x - 30,
+      y: fit.y - 20,
+      width: fit.width + 60,
+      height: fit.height + 40,
+    };
+  }, [cameraFrame]);
   const fieldWindow = useMemo(() => {
     if (!fieldPaper) return undefined;
     const page = pageKindSpec(presentation.pageKind).window;
@@ -4837,10 +4873,7 @@ export function ChalkApp({
     if (!element || typeof ResizeObserver !== "function") return;
     const observer = new ResizeObserver(([entry]) => {
       const width = entry?.contentRect.width;
-      const height = entry?.contentRect.height;
       if (width && width > 0) setFieldWidthPx(width);
-      if (width && height && width > 0 && height > 0)
-        setFieldBoxAspect(Math.round((height / width) * 1000) / 1000);
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -7640,6 +7673,12 @@ export function ChalkApp({
             <div
               className="field-wrap"
               data-busy={playbook.busy ? "true" : undefined}
+              // The field fills the card only when the camera has taken the
+              // card's proportion, so the two can never disagree (ADR 0089).
+              data-fills={
+                cameraFrame.viewAspect === undefined ? undefined : "true"
+              }
+              ref={observeFieldCard}
               data-drawing={interaction.drawing ? "true" : undefined}
               data-tool={activeTool}
               onPointerDown={
