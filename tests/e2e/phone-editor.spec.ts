@@ -36,14 +36,31 @@ interface Rect {
   readonly bottom: number;
 }
 
-/** Where the drawing actually is on the glass, not where its element box is. */
+/**
+ * Where the drawing actually is on the glass, not where its element box is:
+ * the frame and the Play drawn on it. An upright phone draws the field's
+ * paper and markings past the frame to the card's edges (issue #172); the
+ * card clips them, and they are field, not the drawing being fitted.
+ */
 const renderedFieldRect = (page: Page) =>
   page.evaluate((): Rect => {
     const svg = document.querySelector("svg.field-diagram");
-    if (!svg) throw new Error("No field on screen.");
+    if (!(svg instanceof SVGSVGElement)) throw new Error("No field on screen.");
     let union: Rect | undefined;
+    const toScreen = svg.getScreenCTM();
+    if (toScreen) {
+      const a = new DOMPoint(0, 0).matrixTransform(toScreen);
+      const b = new DOMPoint(1000, 620).matrixTransform(toScreen);
+      union = { left: a.x, top: a.y, right: b.x, bottom: b.y };
+    }
     for (const node of svg.querySelectorAll("*")) {
       if (node.closest("defs")) continue;
+      if (
+        node.closest(
+          ".field-paper, .yard-numbers, [data-field-yard-line], [data-field-sideline], [data-field-minor-mark]",
+        )
+      )
+        continue;
       const rect = node.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) continue;
       union = union

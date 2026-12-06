@@ -286,16 +286,40 @@ function collectFaults(
     return box.width > 2 && box.height > 2;
   };
 
-  /** Where the play is drawn on the glass, not where its element box is. */
+  /**
+   * Where the play is drawn on the glass, not where its element box is: the
+   * frame and everything drawn on it. On an upright phone the field's paper
+   * and markings fill the card past the frame (issue #172); that is field,
+   * not play, so a control may sit over it.
+   */
   const drawn = (() => {
     const svg = document.querySelector("svg.field-diagram");
-    if (!withField || !svg) return null;
+    if (!withField || !(svg instanceof SVGSVGElement)) return null;
     let left = Infinity;
     let top = Infinity;
     let right = -Infinity;
     let bottom = -Infinity;
+    const toScreen = svg.getScreenCTM();
+    if (toScreen) {
+      for (const [x, y] of [
+        [0, 0],
+        [1000, 620],
+      ] as const) {
+        const at = new DOMPoint(x, y).matrixTransform(toScreen);
+        left = Math.min(left, at.x);
+        top = Math.min(top, at.y);
+        right = Math.max(right, at.x);
+        bottom = Math.max(bottom, at.y);
+      }
+    }
     for (const node of svg.querySelectorAll("*")) {
       if (node.closest("defs")) continue;
+      if (
+        node.closest(
+          ".field-paper, .yard-numbers, [data-field-yard-line], [data-field-sideline], [data-field-minor-mark]",
+        )
+      )
+        continue;
       const box = node.getBoundingClientRect();
       if (box.width === 0 && box.height === 0) continue;
       left = Math.min(left, box.left);
