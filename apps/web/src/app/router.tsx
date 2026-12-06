@@ -9,13 +9,17 @@ import NextShell from "../shell/next-shell";
 import { kitSpikeRoute } from "../spikes/kit/route";
 import { spikeFromLocation } from "../spikes/spike-flag";
 import { AtomSpike } from "../spikes/spike-route";
+import { cloudAtoms } from "../state/cloud-atoms";
 import { createBrowserLifecycle } from "./browser-lifecycle";
-import { CloudGate } from "./cloud-gate";
+import { ClerkIdentityBridge } from "./clerk-session";
+import { pickCloud } from "./cloud-connection";
 import { createBrowserRuntime } from "./editor-runtime";
 
 // Registered before the data opens so a stale cached shell is caught first.
 const lifecycle = createBrowserLifecycle();
 const runtime = await createBrowserRuntime();
+const cloud = pickCloud(window.location);
+const cloudState = cloudAtoms(runtime, cloud);
 
 const spike = spikeFromLocation(window.location);
 
@@ -30,16 +34,16 @@ const editorRoute = createRoute({
     spike === "atom" ? (
       <AtomSpike editorStore={runtime.editorStore} />
     ) : (
-      <CloudGate runtime={runtime}>
-        {(session) => (
-          <NextShell
-            identity={session.identity}
-            lifecycle={lifecycle}
-            runtime={runtime}
-            sync={session.sync}
+      <>
+        {cloud.clerk ? (
+          <ClerkIdentityBridge
+            head={cloud.clerk.head}
+            identity={cloud.clerk.identity}
+            repository={runtime.repository}
           />
-        )}
-      </CloudGate>
+        ) : null}
+        <NextShell cloud={cloudState} lifecycle={lifecycle} runtime={runtime} />
+      </>
     ),
 });
 

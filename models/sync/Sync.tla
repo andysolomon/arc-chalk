@@ -260,7 +260,8 @@ CoachEdits(p) ==
                    pushHead, dHead, lastError, resVars, crashes, drops>>
 
 \* The other device pushes an edit on top of the server's head. The head
-\* watcher in clerk-session.tsx queues a drain here.
+\* query in clerk-session.tsx feeds the head channel in cloud-service.ts,
+\* and the orchestrator's head watcher queues a drain here.
 OtherDevicePushes(p) ==
     LET nB == Cardinality({x \in EditsB : editPlay[x] # NoPlay})
         b  == OrderB[nB + 1]
