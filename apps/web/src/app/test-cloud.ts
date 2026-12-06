@@ -8,7 +8,7 @@ import { BridgedIdentity, signedIn } from "./identity-bridge";
  * POST, where a spec answers it with `page.route`. `?cloud=signed-out`
  * starts signed out and sends the emailed code's two calls there too, as
  * `sendEmailCode` and `verifyEmailCode`. A production build never reaches
- * it; see `CloudGate`.
+ * it; see `pickCloud` in `cloud-connection.ts`.
  */
 export function testCloudAsked(location: Pick<Location, "search">): boolean {
   const cloud = new URLSearchParams(location.search).get("cloud");

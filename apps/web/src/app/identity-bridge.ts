@@ -37,6 +37,21 @@ export class BridgedIdentity implements IdentityPort {
     this.#emit();
   }
 
+  /** Hands in the calls a sign-in SDK makes, such as Clerk's. */
+  setImpls(impls: {
+    readonly sendEmailCode?: SendCode;
+    readonly verifyEmailCode?: VerifyCode;
+    readonly signInWithPasskey?: VoidAction;
+    readonly enrollPasskey?: VoidAction;
+    readonly signOut?: VoidAction;
+  }): void {
+    this.sendEmailCodeImpl = impls.sendEmailCode;
+    this.verifyEmailCodeImpl = impls.verifyEmailCode;
+    this.signInWithPasskeyImpl = impls.signInWithPasskey;
+    this.enrollPasskeyImpl = impls.enrollPasskey;
+    this.signOutImpl = impls.signOut;
+  }
+
   setPasskey(enrolled: boolean): void {
     this.#hasPasskey = enrolled;
   }
