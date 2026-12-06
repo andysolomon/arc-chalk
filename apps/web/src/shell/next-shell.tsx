@@ -3,7 +3,11 @@ import { useMemo, useState, type ComponentProps } from "react";
 
 import type { ChalkRuntime } from "../app/editor-runtime";
 import { ChalkApp } from "../components/chalk-app";
-import { connectivityAtom, syncAtom } from "../state/cloud-atoms";
+import {
+  connectivityAtom,
+  syncAtom,
+  type CloudAtoms,
+} from "../state/cloud-atoms";
 import { editorAtoms, type EditorAtoms } from "../state/editor-atoms";
 import { ConflictInbox } from "./conflict-inbox";
 import { CommandPalette } from "./menus/command-palette";
@@ -30,6 +34,8 @@ import "./inspector/inspector.css";
 
 type NextShellProps = Omit<
   ComponentProps<typeof ChalkApp>,
+  | "identity"
+  | "sync"
   | "present"
   | "printExport"
   | "settingsDialog"
@@ -38,7 +44,10 @@ type NextShellProps = Omit<
   | "nextPlaybooks"
   | "initialView"
   | "nextGamePlans"
->;
+> & {
+  /** Who is signed in and the sync orchestrator, from the cloud service. */
+  readonly cloud: CloudAtoms;
+};
 
 /**
  * `?page=playbooks` opens Chalk on Playbooks (W-000019), and
@@ -91,14 +100,18 @@ function openingKey(spec: object | undefined): number {
 function NextShellBody(props: NextShellProps) {
   const atoms = editorAtoms(props.runtime.editorStore);
   const runtime = useEditsThroughAtoms(props.runtime, atoms);
-  const { sync } = props;
+  const { cloud, ...appProps } = props;
+  const identity = useAtomValue(cloud.identity);
+  const sync = useAtomValue(cloud.sync);
   const [inboxOpen, setInboxOpen] = useState(false);
   const allClosed = useAtomValue(allTabsClosedAtom);
   const [opensOn] = useState(initialView);
   return (
     <>
       <ChalkApp
-        {...props}
+        {...appProps}
+        identity={identity}
+        {...(sync ? { sync } : {})}
         initialView={opensOn}
         nextPlaybooks={PlaybooksPage}
         nextGamePlans={GamePlansPage}

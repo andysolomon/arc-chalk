@@ -1,7 +1,67 @@
-import type { SyncOrchestrator, SyncSnapshot } from "@chalk/sync";
-import { Atom } from "effect/reactivity";
+import type { IdentityPort, SyncOrchestrator, SyncSnapshot } from "@chalk/sync";
+import { Effect } from "effect";
+import { AsyncResult, Atom } from "effect/reactivity";
 
 import type { AppLifecycle, Connectivity } from "../app/app-lifecycle";
+import type { ChalkRuntime } from "../app/editor-runtime";
+import { CloudService, type CloudConnection } from "../services/cloud-service";
+
+function makeCloudAtoms(runtime: ChalkRuntime, cloud: CloudConnection) {
+  const services = Atom.runtime(CloudService.layer(runtime, cloud));
+
+  const service = services.atom(
+    Effect.gen(function* () {
+      return yield* CloudService;
+    }),
+  );
+
+  /** Who is signed in, through the port the service hands sync. */
+  const identity = Atom.make((get): IdentityPort => {
+    const result = get(service);
+    return AsyncResult.isSuccess(result)
+      ? result.value.identity
+      : cloud.identity;
+  });
+
+  const orchestrator = services.subscriptionRef(
+    Effect.gen(function* () {
+      return (yield* CloudService).sync;
+    }),
+  );
+
+  /** The sync orchestrator, once the service has opened it. */
+  const sync = Atom.make((get): SyncOrchestrator | undefined => {
+    const result = get(orchestrator);
+    return AsyncResult.isSuccess(result) ? result.value : undefined;
+  });
+
+  return { identity, sync };
+}
+
+export type CloudAtoms = ReturnType<typeof makeCloudAtoms>;
+
+const byCloud = new WeakMap<
+  ChalkRuntime,
+  WeakMap<CloudConnection, CloudAtoms>
+>();
+
+/** The atoms over one cloud, built once for that runtime and cloud. */
+export function cloudAtoms(
+  runtime: ChalkRuntime,
+  cloud: CloudConnection,
+): CloudAtoms {
+  let clouds = byCloud.get(runtime);
+  if (!clouds) {
+    clouds = new WeakMap();
+    byCloud.set(runtime, clouds);
+  }
+  let atoms = clouds.get(cloud);
+  if (!atoms) {
+    atoms = makeCloudAtoms(runtime, cloud);
+    clouds.set(cloud, atoms);
+  }
+  return atoms;
+}
 
 /** A snapshot from sync, and when the shell heard it. */
 export interface HeardSync {
