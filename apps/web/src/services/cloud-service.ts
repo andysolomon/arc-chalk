@@ -90,8 +90,9 @@ export function createHeadChannel(): HeadChannel {
     advance: (cursor) => onAdvance(cursor),
     subscribe(listener) {
       onAdvance = listener;
+      // An orchestrator that stops late leaves a newer one's listener alone.
       return () => {
-        onAdvance = () => undefined;
+        if (onAdvance === listener) onAdvance = () => undefined;
       };
     },
   };

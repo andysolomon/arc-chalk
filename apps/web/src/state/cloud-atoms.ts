@@ -40,17 +40,27 @@ function makeCloudAtoms(runtime: ChalkRuntime, cloud: CloudConnection) {
 
 export type CloudAtoms = ReturnType<typeof makeCloudAtoms>;
 
-let built: { runtime: ChalkRuntime; atoms: CloudAtoms } | undefined;
+const byCloud = new WeakMap<
+  ChalkRuntime,
+  WeakMap<CloudConnection, CloudAtoms>
+>();
 
-/** The atoms over the app's one cloud, built once for its runtime. */
+/** The atoms over one cloud, built once for that runtime and cloud. */
 export function cloudAtoms(
   runtime: ChalkRuntime,
   cloud: CloudConnection,
 ): CloudAtoms {
-  if (built?.runtime !== runtime) {
-    built = { runtime, atoms: makeCloudAtoms(runtime, cloud) };
+  let clouds = byCloud.get(runtime);
+  if (!clouds) {
+    clouds = new WeakMap();
+    byCloud.set(runtime, clouds);
   }
-  return built.atoms;
+  let atoms = clouds.get(cloud);
+  if (!atoms) {
+    atoms = makeCloudAtoms(runtime, cloud);
+    clouds.set(cloud, atoms);
+  }
+  return atoms;
 }
 
 /** A snapshot from sync, and when the shell heard it. */
