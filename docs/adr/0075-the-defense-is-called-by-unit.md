@@ -130,13 +130,14 @@ like a 3-4's outside backers, is a linebacker, and the front call gives him noth
   first and the end loops inside him. A nose is no side's tackle. A man left over (the
   nose, an end with no tackle beside him, a third man on one side) rushes, so a 3-4
   front under Twist rushes all three.
-- The first front call replaces every front man's lines. A man the coverage has dropped
+- The first front call replaces every front man's lines (since ADR 0092, only the lines a
+  call drew: a man's own call stays). A man the coverage has dropped
   into a zone keeps it, as he would his own call. The Front row is disabled while nobody
   is on the front. A defensive call from the Defenses browser sets no front call, and its
   front stays as drawn.
 
 **A man's own call.** Putting a unit call on gives every man in the group his job,
-replacing what he had. After that, a call the Coach gives one man is his **own call**.
+replacing what he had. (Since ADR 0092, only the first coverage replaces a man's own call.) After that, a call the Coach gives one man is his **own call**.
 Changing a unit call, and refilling a zone, go around it. Pressing a man's own call
 again hands him back to his unit's call; with no unit call on, it takes the call off as
 it always has. Pressing a call his unit gave him still takes it off, leaving his zone

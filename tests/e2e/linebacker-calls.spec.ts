@@ -344,6 +344,27 @@ test("rotates a corner into the middle third the Mike leaves when the linebacker
   await saveField(page, testInfo, "tampa-2-mike-sent");
 });
 
+test("keeps the Will's own blitz through the first linebackers' call", async ({
+  page,
+}, testInfo) => {
+  await openCover3(page);
+  await ownCall(page, "W", 0, "B gap");
+  expect(await jobs(page)).toEqual({ ...COVER_3, W: "B gap" });
+
+  // The Mike is sent and his hook refilled. The Will keeps the gap the Coach
+  // gave him, and the zone he left is still open.
+  await callUnit(page, "linebackers", "Mike");
+  await expect(unitRow(page, "linebackers")).toContainText("Mike");
+  expect(await jobs(page)).toEqual({
+    ...COVER_3,
+    W: "B gap",
+    M: "A gap",
+    T1: "Hook",
+  });
+  expect(await openZones(page)).toEqual(["Open: Curl / flat left"]);
+  await saveField(page, testInfo, "will-keeps-his-own-blitz");
+});
+
 test("moves nobody else when a man is adjusted after a zone blitz", async ({
   page,
 }, testInfo) => {

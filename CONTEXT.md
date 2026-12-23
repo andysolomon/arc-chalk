@@ -129,7 +129,7 @@ The Unit call that is in charge of the defense, such as Cover 3 or Cover 4. It n
 _Avoid_: Coverage template, shell preset
 
 **Own call**:
-A job the Coach gives one man after his group has a Unit call. Unit calls and refills work around it and never change it. It changes no other man's job. The zone he leaves is an Open zone.
+A job the Coach gives one man himself. Unit calls and refills work around it and never change it, except that the first Coverage on a defense gives every man who drops his job. It changes no other man's job. The zone he leaves is an Open zone.
 _Avoid_: Override, hot route
 
 **Zone shell**:
