@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { expect, openSeededEditor, test } from "./fixtures";
-import { drawLine, manPanel } from "./next-inspector";
+import { manPanel, startLine } from "./next-inspector";
 
 /**
  * Pre-snap motion goes round the men in its way. Against the seeded Stick —
@@ -99,7 +99,7 @@ test("motion goes round the men in its way, on both sides of the ball", async ({
   await page.keyboard.press("Escape");
   await clickField(page, { x: 886, y: 460 });
   await expect(manPanel(page)).toBeVisible();
-  await drawLine(page, "motion").click();
+  await startLine(page, "motion");
   await clickField(page, { x: 380, y: 452 });
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");

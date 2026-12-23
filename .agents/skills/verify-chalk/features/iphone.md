@@ -29,11 +29,11 @@ Preconditions:
 - `$V doctor` reads `ok` on every line.
 - The starter Playbook is open with `/?seed=starter` in the dark theme, at 390×844.
 
-`tests/e2e/phone-shell-editor.spec.ts` drives every sub-feature on `phone-chromium` and `phone-webkit`. Run it with `$V drive tests/e2e/phone-shell-editor.spec.ts --project all`.
+`tests/e2e/phone-man-jobs.spec.ts` drives the rows of a receiver, a lineman and the quarterback. `tests/e2e/phone-shell-editor.spec.ts` drives every sub-feature on `phone-chromium` and `phone-webkit`. Run it with `$V drive tests/e2e/phone-shell-editor.spec.ts --project all`.
 
 - **The bar.** `getByRole("banner", { name: "Tab bar" })` holds the heading `Stick — Thunder` and the buttons "Menu", "Undo", "Redo" and "More", and no navigation.
 - **The drawer.** Tap "Menu". `getByRole("navigation", { name: "Sidebar" })` holds the navigation "Open Plays", whose `[aria-current="page"]` row reads `Stick — Thunder`.
-- **The sheet.** `getByRole("complementary", { name: "Play inspector" })` carries `data-height`: `drawing`, `peek`, `all` or `man`. Tap the chip named `Y, Over` for `man`, then "Draw route" for `drawing`. Drag `.next-sheet-grabber` up 280 px from the peek for `all`. Hold still before lifting, or the drag reads as a fling.
+- **The sheet.** `getByRole("complementary", { name: "Play inspector" })` carries `data-height`: `drawing`, `peek`, `all` or `man`. Tap the chip named `Y, Over` for `man`, then open "Route" and press "Draw route" for `drawing`. Drag `.next-sheet-grabber` up 280 px from the peek for `all`. Hold still before lifting, or the drag reads as a fling.
 - **The scroll.** At `all`, drag up inside `getByRole("list", { name: "All 11" })`: its `scrollTop` grows and the grabber stays put. Drag down 400 px from the list's top: `data-height` reads `peek`.
 - **More and Share.** Tap "More". `getByRole("menu", { name: "More" })` lists the six rows. Tap "Share…": `getByRole("dialog", { name: "Share" })` is 390 px wide and holds the heading "Share Link".
 - **Playback.** `getByRole("group", { name: "Playback" })` has a status reading "Pre-snap". Tap its "Play": the status reads `Phase 1` or later, and `[data-scene-player="x"]` moves.

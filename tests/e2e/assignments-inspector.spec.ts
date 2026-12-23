@@ -62,12 +62,13 @@ for (const [label, viewport] of VIEWPORTS) {
       // A man's row opens his panel, which is his alone.
       await inspector.getByRole("button", { name: /^Y: / }).click();
       await expect(
-        inspector.getByRole("textbox", { name: "Tag under" }),
+        inspector.getByRole("region", { name: "Assignment", exact: true }),
       ).toBeVisible();
-      await expect(inspector.getByText("Quick routes")).toBeVisible();
-      await expect(
-        inspector.getByRole("button", { name: /^Quick blocks/ }),
-      ).toBeVisible();
+      for (const name of ["Route", "Motion", "Block"]) {
+        await expect(
+          inspector.getByRole("button", { name, exact: true }),
+        ).toBeVisible();
+      }
       await expect(inspector.getByTitle("Browse formations — ⇧⌘F")).toHaveCount(
         0,
       );

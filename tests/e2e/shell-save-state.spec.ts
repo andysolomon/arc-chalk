@@ -2,6 +2,7 @@ import type { Locator, Page, Route } from "@playwright/test";
 
 import { addDefense, selectPlayers } from "./defense-helpers";
 import { expect, test } from "./fixtures";
+import { startLine } from "./next-inspector";
 
 /**
  * W-000011 (#285): the new tab bar says where the open Play stands. Saved
@@ -278,10 +279,7 @@ test("the offline notice, playback, a toast and the drawing capsule never overla
   // The drawing capsule takes the playback bar's place (board 24).
   await addDefense(page);
   await selectPlayers(page, ["z"]);
-  await page
-    .getByRole("complementary", { name: "Play inspector" })
-    .getByRole("button", { name: "Draw route" })
-    .click();
+  await startLine(page, "route");
   await expect(page.locator(".timeline-dock")).toBeHidden();
 
   const parts = [

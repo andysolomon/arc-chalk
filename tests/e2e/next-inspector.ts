@@ -37,16 +37,33 @@ export function linePanel(page: Page): Locator {
 }
 
 /**
- * Draws a line off the picked man: "Draw route", "Draw motion" or "Draw
- * block" in his panel's Draw section.
+ * The button that draws a line off the picked man: "Draw route", "Draw
+ * motion" or "Draw block". Each is at the foot of its own "+" row.
  */
 export function drawLine(
   page: Page,
   kind: "route" | "motion" | "block",
 ): Locator {
-  return inspector(page)
-    .getByRole("region", { name: "Draw", exact: true })
-    .getByRole("button", { name: `Draw ${kind}`, exact: true });
+  return inspector(page).getByRole("button", {
+    name: `Draw ${kind}`,
+    exact: true,
+  });
+}
+
+/**
+ * Starts a line off the picked man, opening the "+" row its button is in: a
+ * man with an assignment on him has them folded. The quarterback's route is
+ * in his Call row.
+ */
+export async function startLine(
+  page: Page,
+  kind: "route" | "motion" | "block",
+): Promise<void> {
+  await openFold(
+    inspector(page),
+    { route: /^(Route|Call)$/, motion: "Motion", block: "Block" }[kind],
+  );
+  await drawLine(page, kind).click();
 }
 
 /**
@@ -71,22 +88,21 @@ export function addChoiceButton(page: Page): Locator {
   });
 }
 
-/** Gives the picked man an alternate route from his Alternate route row. */
+/** Gives the picked man an alternate route from his Route row. */
 export async function addAlternateRoute(page: Page): Promise<void> {
-  await openFold(inspector(page), "Alternate route");
+  await openFold(inspector(page), "Route");
   await inspector(page)
     .getByRole("button", { name: "Add alternate route" })
     .click();
 }
 
 /**
- * The names of the picked receiver's routes in his Alternate route row,
- * each a button that opens the line.
+ * The names of the picked receiver's lines under Assignment, each a button
+ * that opens the line.
  */
-export async function hisRouteNames(page: Page): Promise<Locator> {
-  await openFold(inspector(page), "Alternate route");
+export function hisRouteNames(page: Page): Locator {
   return inspector(page)
-    .getByRole("group", { name: "Alternate route" })
+    .getByRole("region", { name: "Assignment", exact: true })
     .getByRole("button", { name: /^Edit / });
 }
 
@@ -113,10 +129,13 @@ export function quickCallButton(
 }
 
 /**
- * Opens one of a panel's "+" rows, such as "Alternate route", if
+ * Opens one of a panel's "+" rows, such as "Route", if
  * it is closed. A row remembers how the Coach left it on the device.
  */
-export async function openFold(scope: Locator, title: string): Promise<void> {
+export async function openFold(
+  scope: Locator,
+  title: string | RegExp,
+): Promise<void> {
   const row = scope.getByRole("button", { name: title, exact: true });
   if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
   await expect(row).toHaveAttribute("aria-expanded", "true");

@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { closeNewPlayBrowser, expect, test } from "./fixtures";
 import { coarsePointer, POINTER, TOUCH } from "./shell-controls";
+import { openFold } from "./next-inspector";
 
 /**
  * W-000014 (#288): the desktop editor in the new shell, with nothing
@@ -397,11 +398,10 @@ async function boardShot(page: Page, name: string): Promise<void> {
   });
 }
 
-/** Y's route, opened from his panel's "Alternate route" row. */
+/** Y's route, opened from the row that names it in his panel. */
 async function openYRoute(page: Page): Promise<void> {
   await pickMen(page, ["y"]);
   const panel = inspector(page);
-  await panel.getByRole("button", { name: "Alternate route" }).click();
   await panel.getByRole("button", { name: "Edit Route", exact: true }).click();
   await expect(
     panel.getByRole("heading", { name: "Y · Route", exact: true }),
@@ -419,10 +419,16 @@ test("draws a man's panel as board 03", async ({ page }, testInfo) => {
   await expect(
     panel.getByRole("heading", { name: "Tight end", exact: true }),
   ).toBeVisible();
-  await expect(panel.getByRole("textbox", { name: "Letter" })).toHaveValue("Y");
+  // He has a route, so his panel opens on it and what else he can be given
+  // is folded.
   await expect(
-    panel.getByRole("group", { name: "Quick routes" }).getByRole("button"),
-  ).toHaveCount(11);
+    panel.getByRole("button", { name: "Edit Route", exact: true }),
+  ).toBeVisible();
+  for (const name of ["Route", "Motion", "Block"]) {
+    await expect(
+      panel.getByRole("button", { name, exact: true }),
+    ).toHaveAttribute("aria-expanded", "false");
+  }
   await pinFonts(page);
   await boardShot(page, "shell-editor-board-03.png");
 });
@@ -588,6 +594,7 @@ test("changes a man's letter in his panel, and one Ctrl+Z puts it back", async (
 }, testInfo) => {
   await openEditor(page);
   await pickMen(page, ["y"]);
+  await openFold(inspector(page), "Appearance");
   const letter = inspector(page).getByRole("textbox", { name: "Letter" });
   await expect(letter).toHaveValue("Y");
   await letter.fill("K");

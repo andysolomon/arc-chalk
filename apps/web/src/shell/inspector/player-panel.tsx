@@ -1,8 +1,12 @@
 /**
- * A man's panel in the new shell (W-000015), drawn from boards 03, 24 and
- * 27: who he is and his tags, a strip of what can be done to him, what he
- * can be drawn or assigned, his quick calls, and the rest folded under "+"
- * rows. Every edit goes through the panel's `edit`, so each is one undo.
+ * A man's panel in the new shell (W-000015). A man on offense opens on what he
+ * is asked to do now, then a "+" row for each thing he can be given: a route,
+ * a motion or a block for a receiver or back, a block for a lineman, one call
+ * for the quarterback. A row holds its quick calls and the way to draw one.
+ * Once he has a job those rows are folded each time he is picked. A defender's
+ * assignments are drawn from board 27. How he looks, and flipping, moving or
+ * clearing him, fold at the foot. Every edit goes through the panel's `edit`,
+ * so each is one undo.
  */
 import {
   ballPosition,
@@ -12,7 +16,7 @@ import {
   type Player,
 } from "@chalk/domain";
 import { buildDeleteCommand } from "@chalk/editor";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "react-aria-components";
 
 import {
@@ -40,7 +44,6 @@ import {
 import {
   ActionRow,
   CallGrid,
-  IconStrip,
   NextPanel,
   OpenRow,
   PanelHead,
@@ -51,6 +54,13 @@ import {
   Swatches,
   TextWell,
 } from "./panel-parts";
+
+/** What a man on offense can be given, each under a "+" row of its own. */
+type Job = "route" | "motion" | "block";
+
+/** Calls in one line, for what a folded row holds. */
+const namesOf = (calls: readonly { readonly name: string }[]): string =>
+  calls.map(({ name }) => name).join(" · ");
 
 export function PlayerPanel(props: PlayerPanelProps) {
   const {
@@ -94,10 +104,41 @@ export function PlayerPanel(props: PlayerPanelProps) {
   // The quarterback is given one call: a route drawn by hand would be a
   // second one beside it (ADR 0086).
   const hasCall = quarterback && routes.length > 0;
+  // The job rows are folded when he is picked with an assignment on him, and
+  // the first of them is open when he has none. That is settled as he is
+  // picked, so his first quick route does not fold the grid under the Coach's
+  // pointer. Taking his last assignment off him opens the row again.
+  const working = assigned.length > 0;
+  const firstJob: Job = lineman ? "block" : "route";
+  const jobsOnPick = (): ReadonlySet<Job> => new Set(working ? [] : [firstJob]);
+  const [jobs, setJobs] = useState({
+    playerId: player.id,
+    working,
+    open: jobsOnPick(),
+  });
+  if (jobs.playerId !== player.id) {
+    setJobs({ playerId: player.id, working, open: jobsOnPick() });
+  } else if (jobs.working !== working) {
+    setJobs({
+      ...jobs,
+      working,
+      open: working ? jobs.open : new Set([...jobs.open, firstJob]),
+    });
+  }
+  const jobRow = (job: Job) => ({
+    isExpanded: jobs.open.has(job),
+    onExpandedChange: (isExpanded: boolean) => {
+      const open = new Set(jobs.open);
+      if (isExpanded) open.add(job);
+      else open.delete(job);
+      setJobs({ ...jobs, open });
+    },
+  });
   const choices = drawChoicesFor(player);
+  const blockCalls = lineman ? quickBlockCalls : quickBackBlockCalls;
   const ids = [player.id];
-  // A "+" row folds the way the Coach left it on this device. The boards
-  // draw some open, so those remember being closed instead.
+  // A "+" row folds the way the Coach left it on this device. Board 27 draws
+  // one open, so that one remembers being closed instead.
   const fold = (id: string, openFirst = false) => {
     const key = openFirst ? `${id}-closed` : id;
     return {
@@ -110,20 +151,28 @@ export function PlayerPanel(props: PlayerPanelProps) {
   const otherRunning = otherAssignmentCalls.filter(({ key }) =>
     activePresets.has(key),
   );
-  const otherSummary = (
-    otherRunning.length > 0 ? otherRunning : otherAssignmentCalls.slice(0, 4)
-  )
-    .map(({ name }) => name)
-    .join(" · ");
+  const otherSummary = namesOf(
+    otherRunning.length > 0 ? otherRunning : otherAssignmentCalls.slice(0, 4),
+  );
   const flipLabel =
     defense || quarterback
       ? "Flip his assignments"
       : lineman
         ? "Flip his block"
         : "Flip his routes";
+  const drawRow = (kind: Job) => (
+    <ActionRow
+      isDisabled={hasCall && kind === "route"}
+      isSelected={next.drawing === kind}
+      keys={choices.find((choice) => choice.kind === kind)?.shortcut ?? ""}
+      onPress={() => onDraw(kind)}
+    >
+      {`Draw ${kind}`}
+    </ActionRow>
+  );
 
   return (
-    <NextPanel color={player.color} label={`${letter || "Player"} panel`}>
+    <NextPanel label={`${letter || "Player"} panel`}>
       <Section label="Player">
         <PanelHead
           backLabel={backLabel}
@@ -132,86 +181,49 @@ export function PlayerPanel(props: PlayerPanelProps) {
           onBack={onDeselect}
           unit={player.unit}
         />
-        <div className="next-well-row">
-          <TextWell
-            label="Letter"
-            narrow
-            onChange={(value) => onText("label", value)}
-            onCommit={() => onTextCommitted("label")}
-            placeholder="X"
-            prefix="ID"
-            value={text.label}
-          />
-          <TextWell
-            label="Tag under"
-            onChange={(value) => onText("sublabel", value)}
-            onCommit={() => onTextCommitted("sublabel")}
-            placeholder="FLAT, STICK…"
-            prefix="Tag"
-            value={text.sublabel}
-          />
-        </div>
-        <IconStrip
-          items={[
-            {
-              icon: "flipH",
-              label: flipLabel,
-              onPress: onFlip,
-              isDisabled: lines.length === 0,
-            },
-            {
-              icon: "mirror",
-              label: "Mirror him across the ball",
-              onPress: () =>
-                next.edit((document) => mirrorMenCommand(document, ids)),
-            },
-            {
-              icon: "reset",
-              label: "Put him back on his spot",
-              onPress: () =>
-                next.edit((document) => resetManCommand(document, player.id)),
-            },
-            {
-              icon: "trash",
-              label: "Clear his lines",
-              onPress: () =>
-                next.edit((document) =>
-                  buildDeleteCommand(document, [
-                    { kind: "player", id: player.id },
-                  ]),
-                ),
-              isDisabled: lines.length === 0,
-            },
-          ]}
-          label="Player actions"
-        />
       </Section>
-      <Section title={defense ? "Assign" : "Draw"}>
-        {choices.map((choice, index) => (
-          <ActionRow
-            isDisabled={hasCall && choice.kind === "route"}
-            isSelected={
-              next.drawing === undefined
-                ? index === 0
-                : next.drawing === choice.kind
-            }
-            key={choice.kind}
-            keys={choice.shortcut}
-            onPress={() => onDraw(choice.kind)}
-          >
-            {defense ? choice.label : `Draw ${choice.label.toLowerCase()}`}
-          </ActionRow>
-        ))}
-        {defense ? (
+      {defense ? (
+        <Section title="Assign">
+          {choices.map((choice, index) => (
+            <ActionRow
+              isSelected={
+                next.drawing === undefined
+                  ? index === 0
+                  : next.drawing === choice.kind
+              }
+              key={choice.kind}
+              keys={choice.shortcut}
+              onPress={() => onDraw(choice.kind)}
+            >
+              {choice.label}
+            </ActionRow>
+          ))}
           <ActionRow isSelected={pickingCover} onPress={onPickCover}>
             Man coverage
           </ActionRow>
-        ) : null}
-      </Section>
+        </Section>
+      ) : (
+        <Section title="Assignment">
+          {lines.length > 0 ? (
+            <LineList
+              lines={[...motions, ...assigned]}
+              onHoverLine={onHoverLine}
+              onRemoveLine={onRemoveLine}
+              onSelectLine={onSelectLine}
+            />
+          ) : (
+            <p className="next-note next-lines-empty">
+              No {lineman ? "block" : quarterback ? "call" : "route"} yet. Pick
+              one below, or draw one.
+            </p>
+          )}
+        </Section>
+      )}
       {runner ? (
-        <Section
-          aside={routes.length > 0 ? "Base stem" : undefined}
-          title="Quick routes"
+        <AddRow
+          {...jobRow("route")}
+          summary={namesOf(routePresetNames.slice(0, 4))}
+          title="Route"
         >
           <CallGrid
             calls={routePresetNames}
@@ -219,56 +231,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
             onApply={(key) => onQuickCall(key, "route")}
             running={activePresets}
           />
-        </Section>
-      ) : null}
-      {quarterback ? (
-        <>
-          <Section title="Quick pass calls">
-            <CallGrid
-              calls={quarterbackPassCalls}
-              label="Quick pass calls"
-              onApply={(key) => onQuickCall(key, "route")}
-              running={activePresets}
-            />
-          </Section>
-          <Section title="Quick run calls">
-            <CallGrid
-              calls={quarterbackRunCalls}
-              label="Quick run calls"
-              onApply={(key) => onQuickCall(key, "route")}
-              running={activePresets}
-            />
-          </Section>
-        </>
-      ) : null}
-      {lineman ? (
-        <Section title="Quick blocks">
-          <CallGrid
-            calls={quickBlockCalls}
-            label="Quick blocks"
-            onApply={(key) => onQuickCall(key, "line")}
-            running={activePresets}
-          />
-        </Section>
-      ) : null}
-      {defense ? (
-        <Section title="Quick assignments">
-          <CallGrid
-            calls={assignmentCalls}
-            label="Quick assignments"
-            onApply={(key) => onQuickCall(key, "line")}
-            running={activePresets}
-          />
-        </Section>
-      ) : null}
-      {runner ? (
-        <AddRow {...fold("next-player-alternates")} title="Alternate route">
-          <LineList
-            lines={routes}
-            onHoverLine={onHoverLine}
-            onRemoveLine={onRemoveLine}
-            onSelectLine={onSelectLine}
-          />
+          {drawRow("route")}
           {routes.length > 0 ? (
             <>
               <PlainButton onPress={onAddAlternate}>
@@ -281,51 +244,87 @@ export function PlayerPanel(props: PlayerPanelProps) {
                 reads and forks. Open a line to add one.
               </p>
             </>
-          ) : (
-            <p className="next-note">
-              No route yet. Pick one above, or draw one.
-            </p>
-          )}
-        </AddRow>
-      ) : assigned.length > 0 ? (
-        <AddRow
-          {...fold("next-player-lines")}
-          title={lineman ? "Block" : "Assignment"}
-        >
-          <LineList
-            lines={assigned}
-            onHoverLine={onHoverLine}
-            onRemoveLine={onRemoveLine}
-            onSelectLine={onSelectLine}
-          />
+          ) : null}
         </AddRow>
       ) : null}
-      {runner || motions.length > 0 ? (
-        <AddRow {...fold("next-player-motion")} title="Motion at snap">
-          {motions.length > 0 ? (
-            <LineList
-              lines={motions}
-              onHoverLine={onHoverLine}
-              onRemoveLine={onRemoveLine}
-              onSelectLine={onSelectLine}
-            />
-          ) : (
+      {quarterback && !defense ? (
+        <AddRow
+          {...jobRow("route")}
+          summary={namesOf(quarterbackPassCalls.slice(0, 3))}
+          title="Call"
+        >
+          <span aria-hidden="true" className="next-field-label">
+            Pass
+          </span>
+          <CallGrid
+            calls={quarterbackPassCalls}
+            label="Quick pass calls"
+            onApply={(key) => onQuickCall(key, "route")}
+            running={activePresets}
+          />
+          <span aria-hidden="true" className="next-field-label">
+            Run
+          </span>
+          <CallGrid
+            calls={quarterbackRunCalls}
+            label="Quick run calls"
+            onApply={(key) => onQuickCall(key, "route")}
+            running={activePresets}
+          />
+          {drawRow("route")}
+        </AddRow>
+      ) : null}
+      {defense || lineman ? null : (
+        <AddRow
+          {...jobRow("motion")}
+          summary={runner ? namesOf(motionCalls.slice(0, 4)) : undefined}
+          title="Motion"
+        >
+          {runner ? (
             <CallGrid
               calls={motionCalls}
               label="Add a pre-snap motion"
               onApply={onAddMotion}
-              running={new Set()}
+              running={activePresets}
+            />
+          ) : null}
+          {drawRow("motion")}
+        </AddRow>
+      )}
+      {defense ? null : (
+        <AddRow
+          {...jobRow("block")}
+          summary={quarterback ? undefined : namesOf(blockCalls.slice(0, 4))}
+          title="Block"
+        >
+          {quarterback ? null : (
+            <CallGrid
+              calls={blockCalls}
+              label="Quick blocks"
+              onApply={(key) => onQuickCall(key, "line")}
+              running={activePresets}
             />
           )}
+          {drawRow("block")}
         </AddRow>
-      ) : null}
-      {runner ? (
-        <AddRow {...fold("next-player-quick-blocks")} title="Quick blocks">
+      )}
+      {defense ? (
+        <Section title="Quick assignments">
           <CallGrid
-            calls={quickBackBlockCalls}
-            label="Quick blocks"
+            calls={assignmentCalls}
+            label="Quick assignments"
             onApply={(key) => onQuickCall(key, "line")}
             running={activePresets}
+          />
+        </Section>
+      ) : null}
+      {defense && lines.length > 0 ? (
+        <AddRow {...fold("next-player-lines")} title="Assignment">
+          <LineList
+            lines={lines}
+            onHoverLine={onHoverLine}
+            onRemoveLine={onRemoveLine}
+            onSelectLine={onSelectLine}
           />
         </AddRow>
       ) : null}
@@ -406,8 +405,56 @@ export function PlayerPanel(props: PlayerPanelProps) {
           </div>
         </AddRow>
       ) : null}
-      <AddRow {...fold("next-player-appearance", !defense)} title="Appearance">
+      <AddRow {...fold("next-player-look")} title="Appearance">
+        <div className="next-well-row">
+          <TextWell
+            label="Letter"
+            narrow
+            onChange={(value) => onText("label", value)}
+            onCommit={() => onTextCommitted("label")}
+            placeholder="X"
+            prefix="ID"
+            value={text.label}
+          />
+          <TextWell
+            label="Tag under"
+            onChange={(value) => onText("sublabel", value)}
+            onCommit={() => onTextCommitted("sublabel")}
+            placeholder="FLAT, STICK…"
+            prefix="Tag"
+            value={text.sublabel}
+          />
+        </div>
         <Appearance onAppearance={onAppearance} player={player} />
+      </AddRow>
+      <AddRow {...fold("next-player-actions")} title="Flip, move or clear">
+        <ActionRow isDisabled={lines.length === 0} onPress={onFlip}>
+          {flipLabel}
+        </ActionRow>
+        <ActionRow
+          onPress={() =>
+            next.edit((document) => mirrorMenCommand(document, ids))
+          }
+        >
+          Mirror him across the ball
+        </ActionRow>
+        <ActionRow
+          onPress={() =>
+            next.edit((document) => resetManCommand(document, player.id))
+          }
+        >
+          Put him back on his spot
+        </ActionRow>
+        <ActionRow
+          isDisabled={lines.length === 0}
+          onPress={() =>
+            next.edit((document) =>
+              buildDeleteCommand(document, [{ kind: "player", id: player.id }]),
+            )
+          }
+        >
+          Clear his lines
+        </ActionRow>
       </AddRow>
       {next.adjustDefense ? (
         <OpenRow onPress={next.adjustDefense} title="Defensive adjustments" />
@@ -479,6 +526,9 @@ function LineItem({
         {call && call !== line.name ? (
           <span className="next-line-call">{call}</span>
         ) : null}
+        <span aria-hidden="true" className="next-line-go">
+          <Icon name="back" />
+        </span>
       </Button>
       <Button
         aria-label={`Delete ${line.name}`}

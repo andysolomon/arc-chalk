@@ -55,10 +55,10 @@ test("a new alternate route offers the quick routes in its own panel", async ({
   await expect(zRoutes(page)).toHaveCount(1);
   const slant = await shapeOf(zRoutes(page).first());
 
-  // The panel folds the alternates and a line's quick routes under "+"
-  // rows.
+  // His Route row adds the alternate, and a line's panel folds its quick
+  // routes under a "+" row.
   const alternate = linePanel(page);
-  await openFold(panel, "Alternate route");
+  await openFold(panel, "Route");
   await panel.getByRole("button", { name: "Add alternate route" }).click();
   await expect(zRoutes(page)).toHaveCount(2);
   await expect(alternate).toBeVisible();
@@ -83,15 +83,15 @@ test("a new alternate route offers the quick routes in its own panel", async ({
 
   // His own panel lists both: the slant and the curl he could run instead.
   await pickZ(page);
-  // It lists his lines under Alternate route, and marks both calls he
-  // runs in Quick routes.
-  await openFold(panel, "Alternate route");
+  // It lists his lines under Assignment, and marks both calls he runs in his
+  // Route row.
   await expect(
     panel.getByRole("button", { name: "Edit Route", exact: true }),
   ).toBeVisible();
   await expect(
     panel.getByRole("button", { name: "Edit Alternate 1", exact: true }),
   ).toBeVisible();
+  await openFold(panel, "Route");
   const quick = panel.getByRole("group", { name: "Quick routes" });
   for (const call of ["Slant", "Curl"]) {
     await expect(

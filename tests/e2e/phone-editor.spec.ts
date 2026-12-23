@@ -13,7 +13,7 @@ import {
   sheetToRows,
   tapManOnPhone,
 } from "./next-phone";
-import { renamePlay } from "./next-inspector";
+import { openFold, renamePlay } from "./next-inspector";
 
 /**
  * The editor on a phone (issues #98 and #99): the status bar's controls stay
@@ -356,6 +356,7 @@ for (const viewport of WORKSPACES) {
       // raised again, mark it as his.
       await expectSheetHeight(page, "peek");
       await sheetToRows(page);
+      await openFold(sheet, "Call");
       await expect(drop).toHaveAttribute("aria-pressed", "true");
       await expect(tray).toHaveCount(0);
     });
@@ -584,7 +585,7 @@ async function formationFromDrawer(page: Page): Promise<void> {
 }
 
 /**
- * A line by taps: the first man, the first Draw button in
+ * A line by taps: the first man, the Draw button in
  * his rows, a break or two, and Finish in the capsule over the field.
  */
 async function lineByTaps(page: Page, breaks: number): Promise<void> {
@@ -597,11 +598,10 @@ async function lineByTaps(page: Page, breaks: number): Promise<void> {
   const at = (await symbol.boundingBox())!;
   await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
   await sheetToRows(page);
-  // The first man in the set is a lineman, whose Draw row offers his
-  // block; whatever the row's first line is, it is drawn the same way.
+  // The first man in the set is a lineman, whose Block row is open while he
+  // has no block.
   await phoneSheet(page)
-    .getByRole("region", { name: "Draw", exact: true })
-    .getByRole("button")
+    .getByRole("button", { name: /^Draw / })
     .first()
     .tap();
   // The sheet keeps one row while the line is drawn, and the field takes

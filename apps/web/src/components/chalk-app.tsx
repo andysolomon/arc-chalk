@@ -7330,8 +7330,7 @@ export function ChalkApp({
                 createId("path"),
               ),
             // He stays picked, the way a quick route leaves him:
-            // the row that names his motion takes the buttons'
-            // place, and his route is still his to give.
+            // his route is still his to give.
             {},
           );
         }}

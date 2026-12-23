@@ -123,23 +123,9 @@ async function mirror(page: Page): Promise<void> {
   await expect(palette).toHaveCount(0);
 }
 
-/**
- * Opens his line's own panel. A quarterback's line is listed under his
- * Assignment row and a receiver's under his Alternate route
- * row, so the row he has is opened first.
- */
+/** Opens his line's own panel from the row that names it. */
 async function openHisLine(panel: Locator): Promise<void> {
-  const line = panel.getByRole("button", { name: /^Edit Route/ });
-  if (!(await line.isVisible())) {
-    const assignment = panel.getByRole("button", {
-      name: "Assignment",
-      exact: true,
-    });
-    const row =
-      (await assignment.count()) > 0 ? "Assignment" : "Alternate route";
-    await openFold(panel, row);
-  }
-  await line.click();
+  await panel.getByRole("button", { name: /^Edit Route/ }).click();
 }
 
 async function formation(page: Page, name: string): Promise<void> {
@@ -161,7 +147,7 @@ test("a quarterback under center is offered drops, fakes and runs, not routes", 
 
   // His own calls, and none of the receivers' tree or a back's blocks.
   await expect(
-    panel.getByRole("region", { name: "Quick pass calls", exact: true }),
+    panel.getByRole("group", { name: "Quick pass calls", exact: true }),
   ).toBeVisible();
   for (const name of QUARTERBACK_CALLS) {
     await expect(callButton(panel, name)).toBeVisible();
@@ -170,7 +156,11 @@ test("a quarterback under center is offered drops, fakes and runs, not routes", 
     await expect(callButton(panel, name)).toHaveCount(0);
   }
   await expect(
-    panel.getByRole("button", { name: /^Quick blocks/ }),
+    panel.getByRole("group", {
+      name: "Quick blocks",
+      exact: true,
+      includeHidden: true,
+    }),
   ).toHaveCount(0);
 
   // A five-step drop from under center goes straight back three and a half
@@ -196,7 +186,9 @@ test("a quarterback under center is offered drops, fakes and runs, not routes", 
   await pick(page, SPOT.qUnder);
 
   // A boot right fakes left first, then gets outside the tight end, still
-  // behind the line, so he can throw on the move.
+  // behind the line, so he can throw on the move. His calls are folded now
+  // that he has one.
+  await openFold(panel, "Call");
   await callButton(panel, "Boot right").click();
   const boot = await lineFrom(page, SPOT.qUnder);
   expect(boot[1]!.x).toBeLessThan(SPOT.qUnder.x);
@@ -208,6 +200,7 @@ test("a quarterback under center is offered drops, fakes and runs, not routes", 
 
   // Turned over, it is a boot left, named and lit as one; turned back, a
   // boot right again.
+  await openFold(panel, "Flip, move or clear");
   const flip = panel.getByRole("button", { name: "Flip his assignments" });
   await flip.click();
   const flipped = await lineFrom(page, SPOT.qUnder);
@@ -268,6 +261,9 @@ test("a call's own name turns over with it, and the Coach's words stay his", asy
     await assignment.blur();
     await expect(named(words)).toHaveCount(1);
     await pick(page, SPOT.qUnder);
+    // Picked again with a call on him, his rows are folded.
+    await openFold(panel, "Call");
+    await openFold(panel, "Flip, move or clear");
   };
 
   // His boot, named for its call the way a concept names its routes.
@@ -363,10 +359,10 @@ test("a quarterback has one call: no alternates, no second line by hand, no fork
   await formation(page, "I-Form Right");
   await pick(page, SPOT.qUnder);
   const panel = inspector(page);
-  // A receiver's alternates sit under his Alternate route row, which a
+  // A receiver's alternates are added from his Route row, which a
   // quarterback is not given at all.
   const alternate = panel.getByRole("button", {
-    name: /^(Add a|A)lternate route$/,
+    name: /^(Add alternate route|Route)$/,
   });
   const choice = addChoiceButton(page);
   const drawRoute = drawLine(page, "route");
@@ -392,6 +388,7 @@ test("a quarterback has one call: no alternates, no second line by hand, no fork
   await page.keyboard.press("r");
   await expect(preview).toHaveCount(0);
   // Motion is still his to draw.
+  await openFold(panel, "Motion");
   await expect(drawLine(page, "motion")).toBeEnabled();
 
   // … and his line is his whole call, so it has no stem to fork.
@@ -409,7 +406,7 @@ test("a quarterback has one call: no alternates, no second line by hand, no fork
   // A receiver still has both.
   await pick(page, SPOT.xIForm);
   await callButton(panel, "Slant").click();
-  await openFold(panel, "Alternate route");
+  await openFold(panel, "Route");
   await expect(
     panel.getByRole("button", { name: "Add alternate route" }),
   ).toBeVisible();

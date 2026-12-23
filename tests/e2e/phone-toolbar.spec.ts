@@ -104,8 +104,7 @@ test("the phone's tool row puts men on and takes them off", async ({
   await sheetToRows(page);
   await page
     .getByRole("complementary", { name: "Play inspector" })
-    .getByRole("region", { name: "Draw", exact: true })
-    .getByRole("button")
+    .getByRole("button", { name: /^Draw / })
     .first()
     .tap();
   // The sheet keeps one row while a line is drawn, so the field grows and

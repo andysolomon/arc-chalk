@@ -185,10 +185,11 @@ async function coach(
 ): Promise<void> {
   const panel = inspector(page);
   await panel.getByRole("button", { name: man }).click();
+  // Folded for a man who already has a route.
+  await openFold(panel, "Route");
   await panel.getByRole("button", { name: quickRoute, exact: true }).click();
-  // His route's row folds under "Alternate route", and the route's words
-  // under its "Read progression" and "Coaching note" rows.
-  await openFold(panel, "Alternate route");
+  // His route is listed under Assignment, and its words fold under its own
+  // panel's "Read progression" and "Coaching note" rows.
   await panel.getByRole("button", { name: /^Edit Route/ }).click();
   await openFold(panel, "Coaching note");
   const assignment = panel.getByRole("textbox", { name: "Assignment" });
