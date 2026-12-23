@@ -9,6 +9,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect as baseExpect, openSeededEditor, test } from "./fixtures";
 import { inspector, openFold, startLine } from "./next-inspector";
+import { openScrubber } from "./playback-dock";
 import { answerShare, shareLink } from "./share-link";
 
 /**
@@ -206,7 +207,7 @@ test("throws the football along the Ball line a Coach draws", async ({
     field.locator('[data-scene-path-group][aria-label^="Q ball"]'),
   ).toHaveCount(1);
 
-  await page.getByRole("slider", { name: "Scrub the play" }).focus();
+  await (await openScrubber(page)).focus();
   await page.keyboard.press("End");
   await expect.poll(() => whoHasIt(field)).toBe("z");
   await field.screenshot({ path: testInfo.outputPath("thrown-to-z.png") });

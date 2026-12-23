@@ -16,7 +16,7 @@ The sheet's peek and the field's margins took more. At 402 × 714 the field had 
 
 **The peek is one row.** The chips, the count and the call share a row 59 px high, where the title and the chips took two rows and 125 px. The chips lose their boxes, and only the picked man has a fill. The count and the call sit in the button that brings "All 11". A line in hand already kept one row, so the field no longer refits when a Coach picks up or puts down a line.
 
-**The bar and the pill are a finger tall.** The bar is 45 px and the playback pill 46 px. Both were 52 px. The pill keeps a strip of its own only under 541 px of height, where it would stand over the men. Amended 2026-12-22: the pill is folded into one 44 px play button in the field's bottom right corner and opens while the Play runs.
+**The bar and the pill are a finger tall.** The bar is 45 px and the playback pill 46 px. Both were 52 px. The pill keeps a strip of its own only under 541 px of height, where it would stand over the men. Amended 2026-12-22: the pill is folded into one 44 px play button in the field's bottom right corner and opens while the Play runs. Amended 2026-12-23: the desktop and iPad editor folds its playback bar the same way, into a 36 px button for a mouse and a 44 px button for a finger. Its bar holds a scrubber, so the mouse over the button or the keyboard on it opens the bar too. This amends the centred bar on boards 02, 10, 14 and 15.
 
 This amends boards 11, 16, 17, 44, 45, 82 and 83 of the Paper kit for the phone. ADR 0089 stands: the field still fills an upright stage and a Fit still shows the whole frame across.
 

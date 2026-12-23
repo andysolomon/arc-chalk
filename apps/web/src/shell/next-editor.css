@@ -21,6 +21,20 @@
   --ink-soft: var(--color-ink-soft);
   --muted: var(--color-muted);
   --line: var(--color-border);
+  /* A phone's sheet rises and the playback pill opens on the spring. The
+     pill folds on the other. */
+  --next-sheet-spring: linear(
+    0,
+    0.13 3.2%,
+    0.43 8.6%,
+    0.72 15.4%,
+    0.89 22.8%,
+    0.96 30.6%,
+    0.99 40%,
+    1.003 52%,
+    1
+  );
+  --next-playback-fold: 240ms cubic-bezier(0.2, 0, 0, 1);
   font-family: var(--font-sans);
 }
 
@@ -494,8 +508,8 @@
   color: var(--color-faint);
 }
 
-/* The field stage: the field on a card over the desk, with the playback
-   pill floating at the card's bottom edge. */
+/* The field stage: the field on a card over the desk, with playback
+   floating in the card's bottom right corner. */
 .next-desktop .editor-stage {
   position: relative;
   padding: 18px;
@@ -516,18 +530,133 @@
   :is(.field-diagram, .minimap) {
   --paper: var(--color-field);
 }
+/*
+ * Playback on the field. At rest it is one round button, 36 px to a mouse
+ * and 44 px to a finger. The dock is as wide as the open pill and takes no
+ * press itself. The pill's right edge is pinned and its width grows, so it
+ * opens leftward and the button does not move.
+ */
+.next-desktop .editor-stage {
+  --next-playback-size: max(36px, var(--dim-ctl));
+}
 .next-desktop .timeline-dock {
   position: absolute;
+  right: 32px;
   bottom: 32px;
-  left: 50%;
   z-index: 3;
-  width: min(520px, calc(100% - 96px));
+  width: min(520px, calc(100% - 64px));
+  height: var(--next-playback-size);
+  display: flex;
+  justify-content: flex-end;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.next-desktop .timeline-pill {
+  position: relative;
+  width: var(--next-playback-size);
+  height: 100%;
   overflow: hidden;
+  overflow: clip;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-popover);
   box-shadow: var(--shadow-popover);
-  transform: translateX(-50%);
+  box-sizing: border-box;
+  pointer-events: auto;
+  transition: width var(--next-playback-fold);
+}
+.next-desktop .timeline-dock[data-open="true"] .timeline-pill {
+  width: 100%;
+  transition: width 420ms var(--next-sheet-spring);
+}
+/* The bar keeps its open width beside the button, and the pill uncovers it.
+   The button comes first in the page, so Tab goes from it to the scrubber. */
+.next-desktop .timeline-pill > .timeline {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(100cqw - 2px);
+  height: 100%;
+  padding: 0 0 0 16px;
+  border: 0;
+  background: transparent;
+  box-sizing: border-box;
+}
+/* Folded away, the bar is hidden, so neither a key nor a screen reader finds
+   it. */
+.next-desktop .timeline > :not(.timeline-play) {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(10px);
+  transition:
+    visibility 0s linear 240ms,
+    opacity 120ms ease-out,
+    transform var(--next-playback-fold);
+}
+.next-desktop
+  .timeline-dock[data-open="true"]
+  .timeline
+  > :not(.timeline-play) {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    visibility 0s,
+    opacity 200ms ease-out 80ms,
+    transform 420ms var(--next-sheet-spring);
+}
+.next-desktop .timeline > .timeline-play {
+  order: 1;
+  width: calc(var(--next-playback-size) - 2px);
+  height: 100%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+}
+.next-desktop .timeline > .timeline-play:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: -2px;
+}
+.next-desktop .timeline-play:active .play-pause-icon {
+  transform: scale(0.85);
+}
+/* The mark on the play button, here and on a phone. */
+.play-pause-icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 160ms ease-out;
+}
+.play-pause-icon path {
+  opacity: 0;
+  transform: scale(0.6);
+  transform-origin: 8px 8px;
+  transition:
+    opacity 140ms ease-out,
+    transform 180ms ease-out;
+}
+.play-pause-icon path[data-shown="true"] {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .next-desktop .timeline-pill,
+  .next-desktop .timeline > *,
+  .play-pause-icon,
+  .play-pause-icon path {
+    transition: none !important;
+  }
+}
+/* The map comes up in the same corner, so it stands above the button. */
+.next-desktop .editor-stage:has(.timeline-dock) .minimap {
+  bottom: calc(22px + var(--next-playback-size));
 }
 
 /* The line chip in the field's corner, and the toast lifted clear of the
@@ -598,7 +727,7 @@
 .next-desktop .editor-stage:has(.timeline-dock) .toast {
   bottom: 64px;
 }
-/* The line call sits in the same lower band as the playback pill, which
+/* The line call sits in the same lower band as the open playback pill, which
    is 36 px tall 32 px off the bottom. It stands on top of the pill so the
    pill never covers its Fix formation button. */
 .next-desktop .editor-stage:has(.timeline-dock) .line-count {
@@ -618,10 +747,9 @@
   .next-desktop .inspector {
     box-shadow: var(--shadow-popover);
   }
-  /* The playback pill moves to the middle of the field the panel leaves
-     uncovered. */
+  /* Playback moves to the corner of the field the panel leaves uncovered. */
   .next-desktop .workspace:has(> .inspector) .timeline-dock {
-    left: calc((100% - var(--dim-inspector)) / 2);
+    right: calc(var(--dim-inspector) + 24px);
     width: min(520px, calc(100% - var(--dim-inspector) - 48px));
   }
 }
