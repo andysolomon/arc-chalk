@@ -9,7 +9,8 @@ import { expect, test } from "./fixtures";
  * kit's boards 11, 12, 16, 17, 44, 45 and 69. Under 668 px the tabs fold
  * into the drawer; the bar holds the menu, the Play's name, Undo, Redo and
  * More; one sheet moves between four heights; playback sits on the field;
- * nothing sits in the top 47 px or the bottom 34 px.
+ * the field takes the rest of the glass, and nothing sits in the insets the
+ * phone reports (ADR 0090).
  *
  * Runs on `phone-chromium` and `phone-webkit` at 390×844, the boards' size.
  * Ends on the baselines phone-shell-board-11.png, -12, -16, -17, -44, -45
@@ -27,7 +28,7 @@ const CI_RASTERIZATION_DELTA = 0.02;
 /** WebKit takes a while to draw a high-density screen twice over. */
 const SCREENSHOT_TIMEOUT = 20_000;
 
-/** The iPhone's status bar and home indicator, from the Paper kit's tokens.ts. */
+/** An iPhone's status bar and home indicator, as a phone that draws the page under them reports them. */
 const SAFE_TOP = 47;
 const SAFE_BOTTOM = 34;
 
@@ -351,10 +352,63 @@ test("plays the Play from the control on the field", async ({
   await page.screenshot({ path: testInfo.outputPath("phone-playing.png") });
 });
 
-test("keeps every control clear of the top 47 px and the bottom 34 px", async ({
+for (const size of [
+  // Safari on an iPhone 17 Pro, on an iPhone 14, and the boards' size.
+  { width: 402, height: 714 },
+  { width: 390, height: 664 },
+  { width: 390, height: 844 },
+] as const) {
+  test(`gives the field the whole glass between the bar and the sheet at ${size.width}×${size.height}`, async ({
+    page,
+  }, testInfo) => {
+    // Safari lays the page out clear of the status bar and reports no
+    // insets, as this browser does. A blank band above the bar or under the
+    // tools is glass the field lost.
+    await page.setViewportSize(size);
+    await openEditor(page);
+    await settled(page);
+    const head = await box(bar(page));
+    const tools = await box(
+      page.getByRole("navigation", { name: "Drawing tools" }),
+    );
+    const field = await box(page.locator("svg.field-diagram").first());
+    const top = (await box(sheet(page))).y;
+    expect(head.y).toBe(0);
+    expect(tools.y + tools.height).toBeCloseTo(size.height, 0);
+    // Edge to edge, from the bar down to the sheet with no gap at either.
+    expect(field.x).toBeCloseTo(0, 0);
+    expect(field.width).toBeCloseTo(size.width, 0);
+    expect(field.y).toBeCloseTo(head.y + head.height, 0);
+    expect(field.y + field.height).toBeGreaterThanOrEqual(top);
+    expect((top - field.y) / size.height).toBeGreaterThan(0.75);
+    // The pill stands under the men, not over them.
+    const pill = await box(page.getByRole("group", { name: "Playback" }));
+    for (const man of await page.locator("[data-scene-player]").all()) {
+      const stance = await box(man);
+      expect(stance.y + stance.height).toBeLessThanOrEqual(pill.y);
+    }
+    await page.screenshot({
+      path: testInfo.outputPath(
+        `phone-whole-glass-${size.width}x${size.height}.png`,
+      ),
+    });
+  });
+}
+
+test("keeps every control clear of the insets the phone reports", async ({
+  browserName,
   page,
 }, testInfo) => {
+  test.skip(
+    browserName !== "chromium",
+    "Only Chromium's protocol can report safe-area insets.",
+  );
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setSafeAreaInsetsOverride", {
+    insets: { top: SAFE_TOP, bottom: SAFE_BOTTOM },
+  });
   await openEditor(page);
+  expect((await box(bar(page))).y).toBe(SAFE_TOP);
   const check = async (moment: string) => {
     const boxes = await page.evaluate(() =>
       [
