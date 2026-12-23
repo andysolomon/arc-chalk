@@ -40,7 +40,7 @@ async function putOnFormation(page: Page, name: string): Promise<void> {
   await putDownSet(page);
 }
 
-/** Picks a concept or a line call from the inspector's catalogue. */
+/** Picks a concept or a line call from the inspector's play call. */
 async function call(
   page: Page,
   group: "Concept" | "Line call",
@@ -49,11 +49,8 @@ async function call(
   await inspector(page)
     .getByRole("button", { name: new RegExp(`${group} ›`) })
     .click();
-  const picker = page.getByRole("dialog", { name: "Concepts and line calls" });
-  await picker
-    .getByRole("button", { name: new RegExp(`^${name} ${group}`) })
-    .first()
-    .click();
+  const picker = page.getByRole("dialog", { name: `${group}s` });
+  await picker.getByRole("button", { name, exact: true }).click();
   await expect(picker).toBeHidden();
 }
 

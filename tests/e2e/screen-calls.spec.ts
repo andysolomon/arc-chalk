@@ -95,9 +95,8 @@ async function lineFrom(page: Page, spot: Point): Promise<Point[]> {
 async function lineCall(page: Page, name: RegExp): Promise<void> {
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /Line call ›/ }).click();
-  const picker = page.getByRole("dialog", { name: "Concepts and line calls" });
-  // A call just given is listed under Recent as well; either row will do.
-  await picker.getByRole("button", { name }).first().click();
+  const picker = page.getByRole("dialog", { name: "Line calls" });
+  await picker.getByRole("button", { name }).click();
   await expect(picker).toBeHidden();
 }
 

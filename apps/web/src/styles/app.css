@@ -1539,86 +1539,92 @@ button.play-type.open {
 .wide-picker.preset-summary {
   margin-top: 6px;
 }
-.preset-picker {
-  width: 520px;
-  max-height: 72vh;
+/* The calls of one kind, each a picture with its name under it and nothing
+   else. The one on the field is ringed and says how to take it off. The
+   columns fill the rows evenly: ten concepts, eight coverages, six calls. */
+.call-cards {
+  --call-columns: 5;
 }
-.preset-body {
-  padding: 4px 8px 10px;
+.call-cards[data-group="line"],
+.call-cards[data-group="coverage"] {
+  --call-columns: 4;
 }
-.preset-group + .preset-group {
-  margin-top: 6px;
+.call-cards[data-group="front"],
+.call-cards[data-group="linebackers"] {
+  --call-columns: 3;
 }
-.preset-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.preset-row.first .preset-choice {
-  box-shadow: 0 0 0 1px var(--blue) inset;
-}
-.preset-choice {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  /* Centred, not baseline: baseline pinned the words to the top of the
-     row, above the star beside them (issue #167). */
-  align-items: center;
+.call-cards .browser-head {
   justify-content: space-between;
-  gap: 10px;
-  height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
 }
-.preset-choice:hover:not(:disabled),
-.preset-choice.active {
-  background: var(--wash);
+.call-cards .browser-close {
+  margin-right: -6px;
 }
-.preset-choice:disabled {
-  color: var(--disabled);
-  cursor: not-allowed;
+/* A finger's 44 px box, with its × still over the cards' right edge. */
+@media (pointer: coarse) {
+  .call-cards .browser-close {
+    margin-right: -17px;
+  }
 }
-.preset-kind {
-  flex: none;
-  color: var(--muted);
-  font-family: "Geist Mono", monospace;
-  font-size: 10px;
+/* A phone's head has 10 px less padding on this side. */
+.phone-workspace .call-cards .browser-close {
+  margin-right: 4px;
 }
-/* The star is drawn, not a font glyph, so it sits on the row's centre line
-   like the formation cards' star rather than below the name (issue #167). */
-.preset-star {
+@media (pointer: coarse) {
+  .phone-workspace .call-cards .browser-close {
+    margin-right: -7px;
+  }
+}
+.call-cards .browser-grid {
+  gap: 14px 12px;
+  grid-template-columns: repeat(var(--call-columns), minmax(0, 1fr));
+}
+.call-card {
   display: flex;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--hover);
+  color: var(--ink);
   cursor: pointer;
-  line-height: 1;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
 }
-.preset-star svg {
-  width: 13px;
-  height: 13px;
-  fill: currentColor;
+.call-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgb(var(--shade) / 0.08);
 }
-.preset-star:hover {
-  background: var(--wash);
-  color: var(--disabled);
+.call-card:hover:not(:disabled) img {
+  box-shadow: 0 0 0 1px var(--muted);
 }
-.preset-star.on {
-  color: var(--amber);
+.call-card[aria-pressed="true"] img {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.call-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+.call-card-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+.call-card-name {
+  font-weight: 500;
+}
+.call-card-off {
+  flex: none;
+  color: var(--blue-text);
+  font-size: 12px;
 }
 /* A destructive control shows itself when the row is under the pointer or
    holds focus, not all the time (issue #64). */
@@ -3958,7 +3964,6 @@ button.library-dot.target.small {
   .back-button,
   .browser-close,
   .browser-star,
-  .preset-star,
   .browser-remove,
   .browser-link {
     width: auto;
@@ -3981,11 +3986,10 @@ button.library-dot.target.small {
 }
 
 /*
- * The books under a finger: Formations, Defenses, and Concepts and line
- * calls. The cards are what a Coach came for, so each filter keeps to one
- * line that scrolls, and a card's star stands beside its name and its details
- * rather than on a 44 px line of its own. Later in the sheet than the touch
- * targets above, on purpose.
+ * The books under a finger: Formations and Defenses. The cards are what a
+ * Coach came for, so each filter keeps to one line that scrolls, and a card's
+ * star stands beside its name and its details rather than on a 44 px line of
+ * its own. Later in the sheet than the touch targets above, on purpose.
  */
 @media (pointer: coarse), (max-width: 667px) {
   .browser-filter {

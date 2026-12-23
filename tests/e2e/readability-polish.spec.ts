@@ -1,5 +1,3 @@
-import type { Locator } from "@playwright/test";
-
 import { expect, test } from "./fixtures";
 import { zoomMenu } from "./next-chrome";
 
@@ -13,63 +11,6 @@ test.skip(
   ({ browserName }) => browserName !== "chromium",
   "Desktop chrome; the phone and iPad layouts have their own specs.",
 );
-
-const centreY = async (locator: Locator): Promise<number> => {
-  const box = (await locator.boundingBox())!;
-  return box.y + box.height / 2;
-};
-
-test("the concept picker's Show filter is chips and its stars sit on the row", async ({
-  page,
-}, testInfo) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: /Concept ›/ }).click();
-  const picker = page.getByRole("dialog", { name: "Concepts and line calls" });
-  const show = picker.locator(".browser-filter");
-  const chips = show.getByRole("button");
-  await expect(chips).toHaveText(["All", "Concepts", "Line calls"]);
-
-  // Chips, as every other filter in the app draws them: a rounded, bordered
-  // pill with the pick filled in — not three words of body text.
-  for (const chip of await chips.all()) {
-    await expect(chip).toHaveClass(/\bchip\b/);
-    const style = await chip.evaluate((node) => {
-      const css = getComputedStyle(node);
-      return {
-        radius: parseFloat(css.borderTopLeftRadius),
-        size: parseFloat(css.fontSize),
-      };
-    });
-    expect(style.radius).toBeGreaterThan(0);
-    expect(style.size).toBeLessThanOrEqual(12);
-  }
-  // Opened from the Concept row, the picker starts on Concepts.
-  await expect(show.getByRole("button", { name: "Concepts" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(show.locator(".chip.active")).toHaveText("Concepts");
-  await show.getByRole("button", { name: "Line calls" }).click();
-  await expect(
-    show.getByRole("button", { name: "Line calls" }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(picker.locator(".menu-head")).toHaveText(["LINE CALLS"]);
-  await show.getByRole("button", { name: "All", exact: true }).click();
-
-  // Each star is centred on its own row, not dropped below the name.
-  const rows = picker.locator(".preset-row");
-  for (const index of [0, 3]) {
-    const row = rows.nth(index);
-    const drift =
-      (await centreY(row.locator(".preset-star"))) -
-      (await centreY(row.locator(".preset-name")));
-    expect(Math.abs(drift)).toBeLessThanOrEqual(1);
-  }
-  await rows.first().locator(".preset-star").click();
-  await expect(picker.locator(".menu-head").first()).toHaveText("FAVORITES");
-
-  await picker.screenshot({ path: testInfo.outputPath("concept-picker.png") });
-});
 
 test("a formation card draws the set in the middle of a card cut to its shape", async ({
   page,

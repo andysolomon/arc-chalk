@@ -13,6 +13,7 @@ On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17,
 - `next-iphone-playback` plays the Play from the round button in the field's bottom right corner. The button opens leftward into a pill with the phase, the speed and the clock. The pill folds 2.5 seconds after the Play ends. Paused part way, it stays open until a tap elsewhere.
 - `next-iphone-whole-glass` starts the bar at the top of the page and ends the tools at its foot when the phone reports no insets, as in Safari.
 - `next-iphone-safe-areas` keeps every control clear of the insets the phone does report.
+- `phone-concept-cards` opens "Concepts" from the tool row, two pictures to a row. "All 11" starts with a "Line call" row on offense, which opens "Line calls".
 
 ## How to get to it (user POV)
 
@@ -38,6 +39,7 @@ Preconditions:
 - **More and Share.** Tap "More". `getByRole("menu", { name: "More" })` lists the six rows. Tap "Share…": `getByRole("dialog", { name: "Share" })` is 390 px wide and holds the heading "Share Link".
 - **Playback.** `getByRole("group", { name: "Playback" })` has `data-open="false"` and is 44 px wide. Tap its "Play": `data-open` reads `true`, the pill is 214 px wide, the status reads `Phase 1` or later, and `[data-scene-player="x"]` moves.
 - **Proof.** The spec keeps the baselines `phone-shell-board-11.png`, `-12`, `-16`, `-17`, `-44`, `-45` and `-69` for each project, and saves `phone-drawer.png`, `phone-man-rows.png`, `phone-list-scrolled.png`, `phone-sheet-lowered.png`, `phone-share-sheet.png`, `phone-play-rest.png`, `phone-playing.png`, `phone-whole-glass-<size>.png` and `phone-insets.png`, with every control's box in `insets.json`.
+- **Calls.** `tests/e2e/phone-concept-cards.spec.ts` drives `phone-concept-cards` and saves `phone-concepts.png` and `phone-line-call-row.png`.
 
 ## Gotchas
 

@@ -31,7 +31,7 @@ test("renames a concept's route when a quick route from the tray replaces it", a
     .getByRole("button", { name: "Add or change the concept" })
     .tap();
   await page
-    .getByRole("dialog", { name: "Concepts and line calls" })
+    .getByRole("dialog", { name: "Concepts" })
     .getByRole("button", { name: /^Mesh/ })
     .first()
     .tap();

@@ -325,11 +325,8 @@ import {
   FormationBrowser,
   ShortcutReference,
 } from "./editor-overlays";
-import {
-  type FieldLayerToggle,
-  Hint,
-  PresetPicker,
-} from "./inspector-sections";
+import { type FieldLayerToggle, Hint } from "./inspector-sections";
+import { CallCards } from "./call-cards";
 import type { PresetChoice } from "./preset-choices";
 import {
   editorStatusHint,
@@ -4165,10 +4162,12 @@ export function ChalkApp({
     );
   };
 
-  /** What each of the defense's unit calls does when one is picked (ADR 0075). */
-  const unitCallRunners: Partial<
+  /** What a call of each kind does when one is picked. */
+  const callRunners: Readonly<
     Record<PresetChoice["group"], (key: string) => void>
   > = {
+    concept: runConcept,
+    line: runLineCall,
     coverage: runCoverageCall,
     front: (key) => {
       runPanelEdit(
@@ -5421,9 +5420,9 @@ export function ChalkApp({
   };
 
   /**
-   * Concepts and line calls as one searchable catalogue (issue #64). The
+   * Concepts and line calls, each kind opened by its own button. The
    * buttons the original spread across the idle panel are the same calls;
-   * they now sit one intentional action away, starred and recent ones first.
+   * they now sit one intentional action away (issue #64).
    */
   const offensePresetChoices: readonly PresetChoice[] = [
     ...conceptCommands.map(({ concept, on, command }) => ({
@@ -5529,22 +5528,8 @@ export function ChalkApp({
   const pickPreset = (choice: PresetChoice) => {
     const key = choice.key.slice(choice.group.length + 1);
     putInspectorAway();
-    if (choice.group === "concept") runConcept(key);
-    else if (choice.group === "line") runLineCall(key);
-    else unitCallRunners[choice.group]?.(key);
-    rememberChrome({
-      recentPresets: [
-        choice.key,
-        ...chromeRef.current.recentPresets.filter((id) => id !== choice.key),
-      ].slice(0, 6),
-    });
+    callRunners[choice.group](key);
   };
-  const togglePresetFavorite = (key: string) =>
-    rememberChrome({
-      favoritePresets: chromeRef.current.favoritePresets.includes(key)
-        ? chromeRef.current.favoritePresets.filter((id) => id !== key)
-        : [...chromeRef.current.favoritePresets, key],
-    });
   const shadowOnField = shadowShown(presentation);
   // The offense's line at rest, for the status bar (ADR 0073). A defensive
   // play whose shadow is hidden has no offense on the field to count.
@@ -7554,7 +7539,21 @@ export function ChalkApp({
             onOpen: () => openPresets(row.group),
           })),
         }
-      : {}),
+      : editor.document.unit !== "defense" && linemen.length > 0
+        ? {
+            // The rail's button calls the concept; the line's call is here.
+            unitCalls: [
+              {
+                id: "line",
+                label: "Line call",
+                value: currentLineCall ?? "No line call yet",
+                title: `Line calls — give all ${linemen.length} linemen the same call`,
+                disabled: false,
+                onOpen: () => openPresets("line"),
+              },
+            ],
+          }
+        : {}),
     ...(selectedThing
       ? {
           picked:
@@ -7988,16 +7987,13 @@ export function ChalkApp({
           onToggleFavorite={toggleFavoriteFormation}
         />
       ) : null}
-      {overlay === "presets" ? (
-        <PresetPicker
+      {overlay === "presets" && presetGroup ? (
+        <CallCards
           choices={presetChoices}
-          favorites={chrome.favoritePresets}
-          initialGroup={presetGroup}
+          document={editor.document}
+          group={presetGroup}
           onClose={() => setOverlay(null)}
           onPick={pickPreset}
-          onToggleFavorite={togglePresetFavorite}
-          recents={chrome.recentPresets}
-          unit={editor.document.unit}
         />
       ) : null}
       {overlay === "playbook" ? (

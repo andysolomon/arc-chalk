@@ -26,7 +26,7 @@ test("persists a new play with Gun Doubles Right and Mesh after reload", async (
     .click();
   await rail.getByRole("button", { name: "Add or change the concept" }).click();
   await page
-    .getByRole("dialog", { name: "Concepts and line calls" })
+    .getByRole("dialog", { name: "Concepts" })
     .getByRole("button", { name: /^Mesh/ })
     .first()
     .click();

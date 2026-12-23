@@ -32,14 +32,6 @@ const focusedField = (page: Page) =>
 test("opening a panel leaves its search alone", async ({ page }, testInfo) => {
   await openSeededEditor(page);
 
-  // The Concept picker, from the inspector's play call (#87).
-  await page.locator(".play-call .preset-summary").first().click();
-  const picker = page.locator(".preset-picker");
-  await expect(picker.getByRole("textbox").first()).toBeVisible();
-  expect(await focusedField(page)).toBeNull();
-  await page.keyboard.press("Escape");
-  await expect(picker).toHaveCount(0);
-
   // The Formations browser (#59).
   await page.keyboard.press("Control+Shift+f");
   const formations = page.getByRole("dialog", { name: "Formations" });

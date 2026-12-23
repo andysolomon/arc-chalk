@@ -67,14 +67,15 @@ const frontRow = (page: Page) =>
 /** Opens the Front row's catalogue and presses one call in it. */
 async function callFront(page: Page, name: string): Promise<void> {
   await frontRow(page).click();
-  const picker = page.getByRole("dialog", { name: "Unit calls" });
+  const picker = page.getByRole("dialog", { name: "Front calls" });
   await expect(picker).toBeVisible();
   await picker
-    .locator(".preset-choice")
+    .locator(".call-card")
     .filter({
-      has: page.locator(".preset-name", { hasText: new RegExp(`^${name}$`) }),
+      has: page.locator(".call-card-name", {
+        hasText: new RegExp(`^${name}$`),
+      }),
     })
-    .first()
     .click();
   await expect(picker).toBeHidden();
 }
@@ -228,8 +229,8 @@ test("gives the whole front Rush or Contain, each man past the line of scrimmage
 
   // The catalogue offers the front's six calls and nothing else.
   await frontRow(page).click();
-  const picker = page.getByRole("dialog", { name: "Unit calls" });
-  await expect(picker.locator(".preset-name")).toHaveText([
+  const picker = page.getByRole("dialog", { name: "Front calls" });
+  await expect(picker.locator(".call-card-name")).toHaveText([
     "Rush",
     "Contain",
     "Pinch",

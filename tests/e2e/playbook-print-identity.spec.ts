@@ -34,9 +34,9 @@ test.use({ viewport: { width: 1440, height: 960 } });
 
 /** The three plays, made in this order so it differs from their name order. */
 const PLAYS = [
-  { name: "O304 28 Stretch", call: /^Reach Line calls/, word: "Reach" },
-  { name: "O301 Quick Game", call: /^Pass set Line calls/, word: "Pass set" },
-  { name: "O303 24 Lead", call: /^Drive Line calls/, word: "Drive" },
+  { name: "O304 28 Stretch", call: /^Reach/, word: "Reach" },
+  { name: "O301 Quick Game", call: /^Pass set/, word: "Pass set" },
+  { name: "O303 24 Lead", call: /^Drive/, word: "Drive" },
 ] as const;
 
 const BY_NAME = ["O301 Quick Game", "O303 24 Lead", "O304 28 Stretch"];
@@ -101,7 +101,7 @@ test("prints the book under its name, in its page's order, with every line call 
     await renamePlay(page, play.name);
     await page.getByRole("button", { name: /Line call ›/ }).click();
     const picker = page.getByRole("dialog", {
-      name: "Concepts and line calls",
+      name: "Line calls",
     });
     await picker.getByRole("button", { name: play.call }).first().click();
     await expect(picker).toBeHidden();
@@ -239,7 +239,7 @@ test("prints the book under its name, in its page's order, with every line call 
   await expect(nextTitle(page)).toHaveText("Comets JV");
   await expect(nextPlayNames(page)).toHaveCount(0);
   await newPlay();
-  await make({ name: "O101 Base Pass", call: /^Pass set Line calls/ }, true);
+  await make({ name: "O101 Base Pass", call: /^Pass set/ }, true);
   const second = await fullPlaybook();
   await expect(second.status).toContainText("Comets JV");
   await expect(second.preview.locator(".cov h1")).toHaveText("Comets JV");

@@ -1719,10 +1719,10 @@ test("draws a whole concept by position, and takes it off with the same button",
   const routes = await page.locator("[data-scene-path]").count();
 
   // A concept is a distribution: the men who play a position in it each get
-  // their job, and nobody else is touched. The ten concepts live in the
-  // searchable catalogue behind the summary row (issue #64).
+  // their job, and nobody else is touched. The ten concepts live behind the
+  // summary row (issue #64).
   const summary = page.getByRole("button", { name: /Concept ›/ });
-  const picker = page.getByRole("dialog", { name: "Concepts and line calls" });
+  const picker = page.getByRole("dialog", { name: "Concepts" });
   await expect(summary).toContainText("No concept yet");
   await summary.click();
   await picker
@@ -1843,14 +1843,13 @@ test("gives the whole line a call at once, and takes it off again", async ({
   await openEditor(page);
   const routes = await page.locator("[data-scene-path]").count();
 
-  // The six calls live in the searchable catalogue now (issue #64): the
-  // summary row says which one the line has, and opens the picker.
+  // The line's calls live behind the summary row (issue #64), which says
+  // which one the line has and opens them.
   const summary = page.getByRole("button", { name: /Line call ›/ });
-  const picker = page.getByRole("dialog", { name: "Concepts and line calls" });
+  const picker = page.getByRole("dialog", { name: "Line calls" });
   const give = async (name: RegExp) => {
     await summary.click();
-    // A call just given is listed under Recent as well; either row will do.
-    await picker.getByRole("button", { name }).first().click();
+    await picker.getByRole("button", { name }).click();
     await expect(picker).toBeHidden();
   };
   await expect(summary).toContainText("No line call yet");
