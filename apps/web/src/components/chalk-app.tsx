@@ -342,6 +342,7 @@ import {
 import { FieldMinimap } from "./field-minimap";
 import { BackButton, MotionInspector } from "./motion-inspector";
 import { LineCountChip, SnapGuideMark } from "./alignment-guides";
+import { defenseStatusWords } from "./defense-status";
 import { lineFaultWords, lineStatusWords } from "./line-count";
 import { applyLiveFieldPaint, type LiveFieldPaint } from "./live-field-paint";
 import { FieldDiagram } from "./field-diagram";
@@ -5538,6 +5539,15 @@ export function ChalkApp({
       ? scrimmageLine(editor.document.players)
       : undefined;
   const lineStatus = lineStatusWords(lineCount);
+  /** The defense's own chip, under the offense's, on the same terms. */
+  const defenseStatus = useMemo(
+    () => defenseStatusWords(editor.document, defensiveCalls),
+    [defensiveCalls, editor.document],
+  );
+  const showDefenseStatus =
+    selection.length === 0 &&
+    !interaction.drawing &&
+    (editor.document.unit === "defense" || shadowOnField);
   // The fewest moves that make an illegal set legal, offered in the call
   // itself (ADR 0084); undefined when the set is legal or has no clean fix.
   const lineFix = ((): { summary: string; apply: () => void } | undefined => {
@@ -7706,37 +7716,53 @@ export function ChalkApp({
                       "him"}
                   </span>
                 </div>
-              ) : formationStatus ? (
-                // The line chip (board 02): the set on the
-                // field and the count on the line, in the field's corner,
-                // while nothing is picked (board 11 draws none over a pick).
-                <div
-                  className="next-line-chip"
-                  data-illegal={lineCount?.legal === false ? "true" : undefined}
-                  data-unit={editor.document.unit}
-                >
-                  <span aria-hidden="true" className="next-line-chip-dot" />
-                  <span data-formation-status>{formationStatus}</span>
-                  {lineStatus ? (
-                    <span>
-                      ·{" "}
-                      <span
-                        data-line-status={
-                          lineCount?.legal ? "legal" : "illegal"
-                        }
-                        title={[
-                          "Men on the line of scrimmage and in the backfield — no more than four backs, and only the end man on the line can catch a pass",
-                          ...(lineCount
-                            ? lineFaultWords(lineCount, editor.document.players)
-                            : []),
-                        ].join("\n")}
-                      >
-                        {lineStatus}
-                      </span>
-                    </span>
+              ) : (
+                <>
+                  {formationStatus &&
+                  (editor.document.unit !== "defense" || shadowOnField) ? (
+                    // The line chip (board 02): the set on the field and
+                    // the count on the line, in the field's corner, while
+                    // nothing is picked (board 11 draws none over a pick).
+                    <div
+                      className="next-line-chip"
+                      data-illegal={
+                        lineCount?.legal === false ? "true" : undefined
+                      }
+                      data-unit="offense"
+                    >
+                      <span aria-hidden="true" className="next-line-chip-dot" />
+                      <span data-formation-status>{formationStatus}</span>
+                      {lineStatus ? (
+                        <span>
+                          ·{" "}
+                          <span
+                            data-line-status={
+                              lineCount?.legal ? "legal" : "illegal"
+                            }
+                            title={[
+                              "Men on the line of scrimmage and in the backfield — no more than four backs, and only the end man on the line can catch a pass",
+                              ...(lineCount
+                                ? lineFaultWords(
+                                    lineCount,
+                                    editor.document.players,
+                                  )
+                                : []),
+                            ].join("\n")}
+                          >
+                            {lineStatus}
+                          </span>
+                        </span>
+                      ) : null}
+                    </div>
                   ) : null}
-                </div>
-              ) : null}
+                  {showDefenseStatus && defenseStatus ? (
+                    <div className="next-line-chip" data-unit="defense">
+                      <span aria-hidden="true" className="next-line-chip-dot" />
+                      <span data-defense-status>{defenseStatus}</span>
+                    </div>
+                  ) : null}
+                </>
+              )}
               {!phoneWorkspace && cameraNote ? (
                 // There is no status bar; the camera's notes sit under the
                 // line chip.
