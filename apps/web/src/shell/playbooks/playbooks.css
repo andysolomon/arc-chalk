@@ -485,6 +485,18 @@
   min-width: 0;
   object-fit: contain;
 }
+/* A Play's picture is field to its edges: the SVG draws its turf and yard
+   lines past its own frame, and `fill` hands it the whole box to draw them in.
+   Its viewBox keeps the art's proportions. `--pb-turf` is TURF in
+   library/play-thumbnail.ts, for the moment before the picture is drawn. */
+.pb-play-thumb {
+  --pb-turf: #141415;
+  padding: 0;
+  background: var(--pb-turf);
+}
+.pb-play-thumb img {
+  object-fit: fill;
+}
 .pb-card-info {
   flex: 1;
   min-height: 0;
@@ -561,6 +573,34 @@
   background: var(--color-well);
   color: var(--color-ink);
 }
+/* Under a finger a card's button keeps its 44 px target and is drawn at a
+   mouse's size in the middle of it, as the ring in the other corner is, or it
+   would cover the picture. The list's button stands beside its picture. */
+@media (pointer: coarse) {
+  .pb-scroll:not([data-grid="list"]) .pb-card-more {
+    top: 0;
+    right: 0;
+    border: 0;
+    background: transparent;
+  }
+  .pb-scroll:not([data-grid="list"]) .pb-card-more::before {
+    content: "";
+    position: absolute;
+    inset: 8px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-control);
+    background: var(--color-chrome);
+    box-sizing: border-box;
+  }
+  .pb-scroll:not([data-grid="list"]) .pb-card-more[data-pressed]::before {
+    background: var(--color-well);
+  }
+  .pb-scroll:not([data-grid="list"]) .pb-card-more .kit-icon {
+    position: relative;
+    width: 14px;
+    height: 14px;
+  }
+}
 
 /* The list: the same card as one row, its art at the left. */
 .pb-scroll[data-grid="list"] .pb-card-open {
@@ -573,6 +613,9 @@
   padding: 6px;
   border-right: 1px solid var(--color-border);
   border-bottom: 0;
+}
+.pb-scroll[data-grid="list"] .pb-play-thumb {
+  padding: 0;
 }
 .pb-scroll[data-grid="list"] .pb-card-info {
   padding-right: calc(var(--dim-ctl) + 24px);

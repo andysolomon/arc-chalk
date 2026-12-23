@@ -244,7 +244,8 @@ function SetArt({ formation }: { readonly formation: Formation }) {
             cy={dot.y}
             data-filled={dot.filled ? "true" : undefined}
             key={index}
-            r={3.4}
+            r={shape.man.radius}
+            strokeWidth={shape.man.ring}
           />
         ))}
       </svg>
@@ -255,12 +256,18 @@ function SetArt({ formation }: { readonly formation: Formation }) {
 /** A defensive call's front and secondary, as today's Formations page draws it. */
 function CallArt({ call }: { readonly call: DefensiveCall }) {
   const shape = defenseThumbnail(call, false);
+  // The card is wide and short, so the picture is cut to the men in it and
+  // stands on the card's foot, with the line of scrimmage level across a row.
+  const rows = [...shape.line, ...shape.defenders].map(({ y }) => y);
+  const reach = shape.man.radius + shape.man.ring;
+  const top = Math.min(...rows) - reach;
+  const height = Math.max(...rows) + reach - top;
   return (
     <span className="pb-card-thumb pb-set-thumb">
       <svg
         aria-hidden="true"
-        preserveAspectRatio="xMidYMid meet"
-        viewBox="0 0 180 96"
+        preserveAspectRatio="xMidYMax meet"
+        viewBox={`0 ${top} 180 ${height}`}
       >
         <line
           className="pb-set-line"
@@ -275,7 +282,8 @@ function CallArt({ call }: { readonly call: DefensiveCall }) {
             cx={dot.x}
             cy={dot.y}
             key={`line-${index}`}
-            r={3}
+            r={shape.man.radius}
+            strokeWidth={shape.man.ring}
           />
         ))}
         {shape.defenders.map((dot, index) => (
@@ -285,7 +293,8 @@ function CallArt({ call }: { readonly call: DefensiveCall }) {
             cy={dot.y}
             data-filled="true"
             key={index}
-            r={4.6}
+            r={shape.man.radius}
+            strokeWidth={shape.man.ring}
           />
         ))}
       </svg>
@@ -533,7 +542,9 @@ export function FormationsSection({
                       : `${personnel(card.personnel)} · ${card.package ?? ""}`}
                   </span>
                   {card.unit === "offense" ? (
-                    <span>{playCount(card.plays)}</span>
+                    <span className="pb-card-count">
+                      {playCount(card.plays)}
+                    </span>
                   ) : null}
                 </span>
               </span>

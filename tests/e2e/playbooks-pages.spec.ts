@@ -304,10 +304,10 @@ test("draws the play art as a field with its zones", async ({
     src!,
   );
   // Turf, yard lines, and one tinted ellipse per zone drop.
-  expect(svg).toContain('fill="#0c1117"');
+  expect(svg).toContain('fill="#141415"');
   expect((svg.match(/<line /g) ?? []).length).toBeGreaterThan(4);
   expect((svg.match(/<ellipse /g) ?? []).length).toBeGreaterThanOrEqual(3);
-  expect(svg).toContain("#1D3FD8");
+  expect(svg).toContain("#6f8cff");
   await page.screenshot({
     path: testInfo.outputPath("play-art.png"),
     fullPage: true,

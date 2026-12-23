@@ -10,6 +10,8 @@ Playbooks is a grid of Play cards drawn from the Paper kit's boards 07, 19 and 1
 - `next-playbooks-filters` narrows the cards by Unit, Type and Formation, and sorts them by Recent or Name.
 - `next-playbooks-virtual` keeps fewer than 100 cards in the page for a book of 500 Plays.
 - `next-playbooks-delete` asks before a card's menu deletes its Play.
+- `next-playbooks-art` draws each Play on a dark field that fills the card, with no two men touching.
+- `next-playbooks-preview` opens a Play's Preview from its card's menu, on the dark field under a dark shell and on paper under a light one.
 - `next-playbooks-open` opens a Play in the editor from its card, and the Play's tab in the tab bar goes back to it.
 
 ## How to get to it (user POV)
@@ -25,12 +27,13 @@ Preconditions:
 - `$V doctor` reads `ok` on every line.
 - The starter Playbook is open with `/?seed=starter&page=playbooks`.
 
-`tests/e2e/playbook-library.spec.ts` drives the desktop and iPad sub-features. `tests/e2e/phone-playbooks.spec.ts` drives the phone.
+`tests/e2e/playbook-library.spec.ts` drives the desktop and iPad sub-features. `tests/e2e/phone-playbooks.spec.ts` drives the phone. `tests/e2e/card-art.spec.ts` and `tests/e2e/phone-card-art.spec.ts` drive the pictures and the Preview.
 
 - **Page.** `page.getByRole("banner", { name: "Tab bar" }).getByRole("button", { name: "Playbooks", exact: true })` opens it. `page.getByRole("main", { name: "Playbooks" })` holds 8 `.pb-card` elements, and the tab bar shows no Zoom or Share.
 - **Search.** Fill `getByRole("searchbox", { name: "Search plays" })`. A string no Play matches shows `getByRole("status")` with "No Plays match".
 - **Filters.** `getByRole("button", { name: /Unit/ })` opens the choices. The option "Defense" leaves "Cover 3 — Fire Zone".
 - **Delete.** `getByRole("button", { name: "Actions for Four Verticals" })`, then `getByRole("menuitem", { name: "Delete…" })`. The `alertdialog` named `Delete "Four Verticals"?` offers "Cancel" and "Delete play".
+- **Preview.** `getByRole("button", { name: "Actions for Four Verticals" })`, then `getByRole("menuitem", { name: "Preview" })`. The `dialog` named `Four Verticals` holds the field. Its `.field-paper` fills with `rgb(20, 20, 21)` under a dark shell.
 - **Proof.** The specs keep the baselines `next-playbooks-desktop-1440x960.png`, `next-playbooks-ipad-834x1194.png` and `next-phone-playbooks-390x844.png`, and save `next-playbooks-500-plays-end.png`, `next-playbooks-no-match.png` and `next-playbooks-delete-asks.png`.
 
 ## Gotchas

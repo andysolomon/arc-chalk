@@ -97,7 +97,7 @@ export function Thumbnail({
     return () => abort.abort();
   }, [documentHash, fieldProfileRevision, playId, urlFor]);
   return (
-    <span className="pb-card-thumb">
+    <span className="pb-card-thumb pb-play-thumb">
       {src ? <img alt="" src={src} /> : null}
     </span>
   );

@@ -207,7 +207,6 @@
     fill: var(--field-ground);
     stroke: var(--rule);
   }
-  /* A yellow sticky stays yellow, so its words stay dark. */
   & [fill="#fff" i],
   & [fill="#ffffff" i] {
     fill: var(--field-ground);
@@ -218,6 +217,10 @@
   }
   & [fill="#171717" i] {
     fill: var(--field-ink);
+  }
+  /* A yellow sticky stays yellow, so its words stay dark. */
+  & [fill="#f5d90a" i] + text[fill="#171717" i] {
+    fill: #171717;
   }
   & [stroke="#171717" i] {
     stroke: var(--field-ink);
@@ -1213,7 +1216,8 @@ button.play-type.open {
 .field-wrap[data-tool="select"] .field-diagram .players g {
   cursor: move;
 }
-.field-wrap:not([data-tool="select"]) .field-diagram {
+/* A field without a tool is there to read, and keeps the plain pointer. */
+.field-wrap:where([data-tool]):not([data-tool="select"]) .field-diagram {
   cursor: crosshair;
 }
 /* The Hand takes hold of the field from anywhere, a man and a handle
@@ -2241,18 +2245,19 @@ button.library-dot.target.small {
   height: 78px;
   overflow: hidden;
   border-radius: 6px;
-  background: #0c1117;
+  /* TURF in library/play-thumbnail.ts, whose field runs to the box's edges. */
+  background: #141415;
 }
 .playbook-thumb img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: fill;
 }
 .playbook-thumb-wait {
   display: block;
   height: 100%;
-  background: linear-gradient(180deg, #121821, #0c1117);
+  background: linear-gradient(180deg, #1b1b1d, #141415);
 }
 /* A card is a frame; the button inside it opens the Play and fills it, and
    the row is a fixed height, so the picture takes what the words leave. */

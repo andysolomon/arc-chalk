@@ -590,6 +590,13 @@ export interface SvgRenderScene {
   };
 }
 
+/**
+ * How far a man's circle reaches from where he stands, in field pixels. The
+ * library's small pictures size their men from it, so men who stand clear of
+ * each other on the field stand clear on a card (`play-thumbnail.ts`).
+ */
+export const PLAYER_RADIUS = 13;
+
 function buildSvgPlayer(
   player: RenderScene["players"][number],
   viewport: SvgProjection,
@@ -605,7 +612,7 @@ function buildSvgPlayer(
         kind: "circle",
         cx: 0,
         cy: 0,
-        r: 13,
+        r: PLAYER_RADIUS,
         fill: base,
         stroke: color,
         strokeWidth: 1.6,
