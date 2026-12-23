@@ -3201,6 +3201,14 @@ button.library-dot.target.small {
   letter-spacing: 0.6px;
   text-transform: uppercase;
 }
+.browser-chips {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+}
+.browser-chips > .chip {
+  flex: none;
+}
 .chip-row {
   display: flex;
   flex-wrap: wrap;
@@ -3969,6 +3977,174 @@ button.library-dot.target.small {
   }
   .library-delete-ask {
     gap: 6px;
+  }
+}
+
+/*
+ * The books under a finger: Formations, Defenses, and Concepts and line
+ * calls. The cards are what a Coach came for, so each filter keeps to one
+ * line that scrolls, and a card's star stands beside its name and its details
+ * rather than on a 44 px line of its own. Later in the sheet than the touch
+ * targets above, on purpose.
+ */
+@media (pointer: coarse), (max-width: 667px) {
+  .browser-filter {
+    padding: 0 0 6px 16px;
+  }
+  .browser-filter > span {
+    width: 60px;
+    font-size: 12px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .browser-chips {
+    flex: 1;
+    align-items: center;
+    gap: 0;
+  }
+  .browser-chips > .chip-row {
+    position: relative;
+    min-width: 0;
+    flex: 1;
+    flex-wrap: nowrap;
+    /* Room for the chips' outlines, and for each end to clear its fade. */
+    padding: 2px 24px 2px 8px;
+    overflow-x: auto;
+    scroll-padding: 0 24px 0 8px;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 1px,
+      #000 7px,
+      #000 calc(100% - 24px),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 1px,
+      #000 7px,
+      #000 calc(100% - 24px),
+      transparent
+    );
+  }
+  .browser-chips > .chip-row::-webkit-scrollbar {
+    display: none;
+  }
+  .browser-chips .chip {
+    flex: none;
+    border-radius: 16px;
+    font-size: 12px;
+  }
+  .browser-card:not(.playbook-card) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0;
+    padding: 8px 0 4px 10px;
+  }
+  .browser-card:not(.playbook-card) > .browser-shape {
+    grid-column: 1 / -1;
+    margin: 0 10px 2px 0;
+  }
+  .browser-card:not(.playbook-card) > .browser-name-row {
+    display: contents;
+  }
+  .browser-card:not(.playbook-card) .browser-name {
+    grid-area: 2 / 1;
+    align-self: end;
+  }
+  .browser-card:not(.playbook-card) .browser-star,
+  .browser-card:not(.playbook-card) .browser-remove {
+    grid-area: 2 / 2 / span 2;
+    align-self: center;
+  }
+  .browser-card:not(.playbook-card) .browser-remove {
+    grid-column: 3;
+  }
+  .browser-card:not(.playbook-card) > .browser-chip {
+    grid-area: 3 / 1;
+    align-self: start;
+    padding-top: 3px;
+  }
+  /* A set of his own has a cross as well, so its details go under both. */
+  .browser-card:has(.browser-remove) .browser-name-row > .browser-name {
+    align-self: center;
+  }
+  .browser-card:has(.browser-remove) .browser-name-row > button {
+    grid-row: 2;
+  }
+  .browser-card:has(.browser-remove) > .browser-chip {
+    grid-column: 1 / -1;
+    padding: 0 10px 6px 0;
+  }
+}
+
+/*
+ * On a phone the books take the glass. The tabs share the title's line, and
+ * upright, the words beside "With assignments" give their room to the cards,
+ * since the pictures already show what it adds. Saving a set of his own is under
+ * Mine, where it is kept.
+ */
+.phone-workspace .browser-overlay {
+  padding: max(8px, env(safe-area-inset-top))
+    max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+}
+.phone-workspace .browser-overlay > .browser {
+  max-width: 100%;
+}
+.phone-workspace .browser-overlay .browser-head {
+  gap: 6px 8px;
+  padding: 6px 6px 8px 16px;
+}
+.phone-workspace .browser-overlay .browser-head > input {
+  height: 36px;
+  margin-right: 10px;
+}
+.phone-workspace .browser-overlay .browser-head > .browser-tabs {
+  margin-left: auto;
+}
+.phone-workspace .browser-overlay .browser-body {
+  gap: 12px;
+  padding: 4px 16px 12px;
+}
+.phone-workspace .browser[data-tab]:not([data-tab="custom"]) > .save-foot {
+  display: none;
+}
+.phone-workspace .browser-foot {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 6px 16px;
+}
+.phone-workspace .browser-foot > .browser-toggle,
+.phone-workspace .browser-foot > .browser-save,
+.phone-workspace .browser-foot > input {
+  height: 40px;
+}
+.phone-workspace .save-foot > span {
+  flex: 1 1 100%;
+}
+@media (max-width: 667px) {
+  .browser-head > .browser-tabs {
+    order: 0;
+  }
+  .browser-head:has(> .browser-tabs) > .browser-close {
+    margin-left: 0;
+  }
+  .phone-workspace .browser-foot:not(.save-foot) > span {
+    display: none;
+  }
+  .phone-workspace .browser-foot > .browser-toggle {
+    flex: 1;
+  }
+}
+/* A phone on its side has the width for both filters, and no height to spare. */
+@media (min-width: 668px) {
+  .phone-workspace .browser-filters {
+    display: flex;
+  }
+  .phone-workspace .browser-filters > .browser-filter {
+    min-width: 0;
+    flex: 1;
   }
 }
 

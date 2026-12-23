@@ -41,3 +41,4 @@ The spec `tests/e2e/coverage-defaults.spec.ts` drives all four sub-features from
 - The sidebar row's name includes the current call. On a play with no defense it is `Shadow defense, No defense yet`.
 - The sidebar row opens a popover, not the browser. The browser is one more click.
 - A play with a defense has 22 men. Count `[data-scene-player]` to confirm both sides are on the field.
+- On a phone or an iPad each filter is one line that scrolls sideways. `getByRole("group", { name: "Coverage" })` is the row, and its "All" chip does not scroll. On a phone the save row shows only on the "Mine" tab. `tests/e2e/phone-book-filters.spec.ts` drives both.

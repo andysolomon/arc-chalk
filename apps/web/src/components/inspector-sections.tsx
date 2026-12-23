@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 
+import { BrowserFilter } from "./editor-overlays";
 import { PRESET_GROUP_NAMES, type PresetChoice } from "./preset-choices";
 
 /**
@@ -222,22 +223,12 @@ export function PresetPicker({
             ×
           </button>
         </div>
-        <div className="browser-filter">
-          <span>Show</span>
-          <div className="chip-row">
-            {chips.map(([id, name]) => (
-              <button
-                aria-pressed={group === id}
-                className={`chip${group === id ? " active" : ""}`}
-                key={id}
-                onClick={() => setGroup(id)}
-                type="button"
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        </div>
+        <BrowserFilter
+          choices={chips.map(([value, name]) => ({ value, name }))}
+          label="Show"
+          onPick={(value) => setGroup(value as typeof group)}
+          value={group}
+        />
         <div className="browser-body preset-body">
           {sections.length === 0 ? (
             <p className="playbook-empty">Nothing matches that search.</p>

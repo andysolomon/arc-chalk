@@ -6,7 +6,7 @@ import {
   type DefensiveCall,
   type Formation,
 } from "@chalk/domain";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import {
   shortcutRows,
@@ -162,33 +162,65 @@ export function ContextMenu({
   );
 }
 
-function Chips({
+/**
+ * One way of narrowing a book: its name, then a chip for each choice. On a
+ * phone or an iPad the chips keep to one line that scrolls sideways, and the
+ * first chip, "All", stands outside it so a filter is always one tap to clear.
+ */
+export function BrowserFilter({
   choices,
+  label,
   onPick,
   value,
 }: {
   choices: readonly {
     readonly value: string;
     readonly name: string;
-    readonly title: string;
+    readonly title?: string;
   }[];
+  label: string;
   onPick: (value: string) => void;
   value: string;
 }) {
+  const row = useRef<HTMLDivElement>(null);
+  // The pick may be off the end of a row that scrolls. The row moves itself,
+  // since scrollIntoView would move the boxes around it too.
+  useLayoutEffect(() => {
+    const scroller = row.current;
+    if (!scroller) return;
+    const active = scroller.querySelector<HTMLElement>("[aria-pressed='true']");
+    scroller.scrollTo({
+      left: active
+        ? active.offsetLeft - (scroller.clientWidth - active.offsetWidth) / 2
+        : 0,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+  }, [value]);
+
+  const [all, ...rest] = choices.map((choice) => (
+    <button
+      aria-pressed={choice.value === value}
+      className={`chip${choice.value === value ? " active" : ""}`}
+      key={choice.value}
+      onClick={() => onPick(choice.value)}
+      title={choice.title}
+      type="button"
+    >
+      {choice.name}
+    </button>
+  ));
+
   return (
-    <div className="chip-row">
-      {choices.map((choice) => (
-        <button
-          aria-pressed={choice.value === value}
-          className={`chip${choice.value === value ? " active" : ""}`}
-          key={choice.value}
-          onClick={() => onPick(choice.value)}
-          title={choice.title}
-          type="button"
-        >
-          {choice.name}
-        </button>
-      ))}
+    <div className="browser-filter">
+      <span>{label}</span>
+      <div aria-label={label} className="browser-chips" role="group">
+        {all}
+        <div className="chip-row" ref={row}>
+          {rest}
+        </div>
+      </div>
     </div>
   );
 }
@@ -366,6 +398,7 @@ export function FormationBrowser({
       <div
         aria-label="Formations"
         className="browser"
+        data-tab={tab}
         onClick={(event) => event.stopPropagation()}
         role="dialog"
       >
@@ -396,9 +429,9 @@ export function FormationBrowser({
             ×
           </button>
         </div>
-        <div className="browser-filter">
-          <span>Personnel</span>
-          <Chips
+        <div className="browser-filters">
+          <BrowserFilter
+            label="Personnel"
             choices={[
               {
                 value: "all",
@@ -417,10 +450,8 @@ export function FormationBrowser({
             onPick={setPersonnel}
             value={personnel}
           />
-        </div>
-        <div className="browser-filter">
-          <span>Set</span>
-          <Chips
+          <BrowserFilter
+            label="Set"
             choices={[
               {
                 value: "all",
@@ -671,6 +702,7 @@ export function DefenseBrowser({
       <div
         aria-label="Defenses"
         className="browser"
+        data-tab={tab}
         onClick={(event) => event.stopPropagation()}
         role="dialog"
       >
@@ -701,9 +733,9 @@ export function DefenseBrowser({
             ×
           </button>
         </div>
-        <div className="browser-filter">
-          <span>Front</span>
-          <Chips
+        <div className="browser-filters">
+          <BrowserFilter
+            label="Front"
             choices={[
               {
                 value: "all",
@@ -726,10 +758,8 @@ export function DefenseBrowser({
             onPick={setFront}
             value={front}
           />
-        </div>
-        <div className="browser-filter">
-          <span>Coverage</span>
-          <Chips
+          <BrowserFilter
+            label="Coverage"
             choices={[
               { value: "all", name: "All", title: "Every call" },
               ...coverages.map((key) => {
