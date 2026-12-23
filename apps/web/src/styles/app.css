@@ -954,10 +954,10 @@ button.play-type.open {
   width: 20px;
   height: 20px;
 }
-/* The two sides of the ball, as their letters (ADR 0077). The side the play
-   is drawn for is the solid letter on a tile of its unit's tint; the shadow
-   is the other letter in outline, in its unit's colour while its men are on
-   the field and grey while they are not. */
+/* The two sides of the ball, as their letters (ADR 0077), in the same line as
+   the rest of the row. The side the play is drawn for is its letter on a tile
+   of its unit's tint; the shadow is the other letter, in its unit's colour
+   while its men are on the field and grey while they are not. */
 .unit-letter {
   flex: none;
   color: var(--unit-offense);

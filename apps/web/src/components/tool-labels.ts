@@ -20,14 +20,14 @@ export const pointerTools: ReadonlyArray<{
   readonly label: string;
   readonly name: string;
   readonly title: string;
-  readonly glyph: "pointer" | "hand";
+  readonly glyph: "select" | "hand";
 }> = [
   {
     id: "select",
     label: "Select",
     name: "Select — V",
     title: "Select — V · drag the grass to box in a group",
-    glyph: "pointer",
+    glyph: "select",
   },
   {
     id: "pan",

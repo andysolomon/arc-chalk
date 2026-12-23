@@ -459,14 +459,16 @@
   background: transparent;
   box-shadow: none;
 }
+/* A 24-unit glyph at 16 px draws its 2-unit stroke 1.33 px wide, close to
+   the kit's icons beside it. */
 .next-rail svg,
 .next-rail .chalk-toolbar-icon {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 .next-rail .unit-letter {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 .next-rail .rail-pointer {
   gap: 4px;

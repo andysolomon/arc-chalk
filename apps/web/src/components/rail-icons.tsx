@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
 /**
+ * The Demo tour's rail, as the original was filmed: the editor's own tool
+ * row draws from `chalk-toolbar-icons.tsx`.
+ *
  * The original's `toolIcon` — one 18-unit drawing per rail button, stamped
  * with width/height attributes and stroke on each mark rather than a wrapping
  * group. A group with `stroke` on it outlines the Text "T"; the original's T
@@ -16,16 +19,7 @@ const stroke = {
 } as const;
 
 export type RailGlyph =
-  | "select"
-  | "player"
-  | "route"
-  | "motion"
-  | "block"
-  | "zone"
-  | "text"
-  | "snap"
-  | "pointer"
-  | "hand";
+  "select" | "player" | "route" | "motion" | "block" | "zone" | "text" | "snap";
 
 const icons: Record<RailGlyph, ReactNode> = {
   select: (
@@ -79,30 +73,6 @@ const icons: Record<RailGlyph, ReactNode> = {
         d="M4 8.5 A6 6 0 0 1 10 14.5"
         {...stroke}
         strokeDasharray="2.5 2.5"
-      />
-    </>
-  ),
-  pointer: (
-    // Select (ADR 0079): the original's arrow, drawn in outline so it reads
-    // as a pair with the Hand beside it.
-    <path
-      d="M4.5 2.5 L4.5 14.5 L8 11.6 L10 16 L12 15.1 L10 10.8 L14.5 10.5 Z"
-      {...stroke}
-    />
-  ),
-  hand: (
-    // Hand (ADR 0079): an open hand, four fingers and the thumb, that takes
-    // hold of the field rather than of what is on it.
-    <>
-      <path
-        d="M5.2 11.2 L5.2 4.6 A1.2 1.2 0 0 1 7.6 4.6 L7.6 8.6"
-        {...stroke}
-      />
-      <path d="M7.6 8.6 L7.6 3.2 A1.2 1.2 0 0 1 10 3.2 L10 8.6" {...stroke} />
-      <path d="M10 8.6 L10 3.9 A1.2 1.2 0 0 1 12.4 3.9 L12.4 8.6" {...stroke} />
-      <path
-        d="M12.4 8.6 L12.4 5.6 A1.2 1.2 0 0 1 14.8 5.6 L14.8 10.8 C14.8 14 12.5 16.5 9.4 16.5 L8.6 16.5 C7.1 16.5 6 16 5 14.9 L2.6 12 A1.2 1.2 0 0 1 4.3 10.3 L5.2 11.2"
-        {...stroke}
       />
     </>
   ),
