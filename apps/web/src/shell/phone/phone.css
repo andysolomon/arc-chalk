@@ -14,6 +14,17 @@
   --next-phone-top: env(safe-area-inset-top, 0px);
   --next-phone-bottom: env(safe-area-inset-bottom, 0px);
   --next-phone-tray: 52px;
+  --next-sheet-spring: linear(
+    0,
+    0.13 3.2%,
+    0.43 8.6%,
+    0.72 15.4%,
+    0.89 22.8%,
+    0.96 30.6%,
+    0.99 40%,
+    1.003 52%,
+    1
+  );
   box-sizing: border-box;
   padding-top: var(--next-phone-top);
   padding-bottom: var(--next-phone-bottom);
@@ -200,17 +211,22 @@
   box-shadow: none;
 }
 
-/* Playback on the field (board 11). */
+/*
+ * Playback on the field (board 11). At rest it is one round button in the
+ * field's bottom right corner. Its right edge is pinned and its width
+ * grows, so it opens leftward and the button does not move. Everything in
+ * the pill has a set width, so the text never changes the pill's size.
+ */
 .next-phone-playback {
+  --next-playback-fold: 240ms cubic-bezier(0.2, 0, 0, 1);
   position: absolute;
-  bottom: calc(10px + var(--next-sheet-rest, 59px));
-  left: 50%;
+  right: 12px;
+  bottom: calc(12px + var(--next-sheet-rest, 59px));
   z-index: 3;
-  height: 46px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 14px 0 0;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-popover);
@@ -218,39 +234,108 @@
   color: var(--color-ink-soft);
   font-size: var(--dim-small);
   white-space: nowrap;
-  transform: translateX(-50%);
   box-sizing: border-box;
+  contain: layout;
+  transition: width var(--next-playback-fold);
+}
+.next-phone-playback[data-open="true"] {
+  width: 214px;
+  transition: width 420ms var(--next-sheet-spring);
+}
+/* The row keeps its place beside the button, and the pill uncovers it. Once
+   folded away it is hidden, so neither a key nor a screen reader finds it. */
+.next-phone-details {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+  overflow: clip;
+}
+.next-phone-details-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(10px);
+  transition:
+    visibility 0s linear 240ms,
+    opacity 120ms ease-out,
+    transform var(--next-playback-fold);
+}
+.next-phone-playback[data-open="true"] .next-phone-details-row {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    visibility 0s,
+    opacity 200ms ease-out 80ms,
+    transform 420ms var(--next-sheet-spring);
 }
 .next-phone-toggle,
 .next-phone-rate {
-  height: var(--dim-ctl);
+  height: 42px;
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: inherit;
   font: inherit;
 }
 .next-phone-toggle {
-  width: var(--dim-ctl);
-  border-radius: var(--radius-pill);
-  background: var(--color-well);
+  position: relative;
+  width: 42px;
+  flex: none;
   color: var(--color-ink);
 }
+/* The border counts as the button, which makes it 44 px to a finger. */
+.next-phone-toggle::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+}
 .next-phone-toggle svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   fill: currentColor;
   stroke: currentColor;
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
+  transition: transform 160ms ease-out;
+}
+.next-phone-toggle[data-pressed] svg {
+  transform: scale(0.85);
+}
+.next-phone-icon {
+  opacity: 0;
+  transform: scale(0.6);
+  transform-origin: 8px 8px;
+  transition:
+    opacity 140ms ease-out,
+    transform 180ms ease-out;
+}
+.next-phone-icon[data-shown="true"] {
+  opacity: 1;
+  transform: none;
+}
+.next-phone-rate {
+  width: 44px;
+}
+.next-phone-phase {
+  width: 72px;
+  text-align: center;
 }
 .next-phone-clock {
+  width: 44px;
   color: var(--color-ink);
   font-family: var(--font-mono);
   font-size: var(--dim-small);
+  text-align: right;
 }
 .next-phone-rule {
   width: 1px;
@@ -260,7 +345,15 @@
 .next-phone-toggle[data-focus-visible],
 .next-phone-rate[data-focus-visible] {
   outline: 2px solid var(--color-accent-text);
-  outline-offset: 2px;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .next-phone-playback,
+  .next-phone-details-row,
+  .next-phone-toggle svg,
+  .next-phone-icon {
+    transition: none !important;
+  }
 }
 /* The toast is laid out in the field's box, which already ends at the
    sheet, so it only has the pill to clear. */
@@ -414,17 +507,6 @@
   pointer-events: none;
 }
 .next-sheet {
-  --next-sheet-spring: linear(
-    0,
-    0.13 3.2%,
-    0.43 8.6%,
-    0.72 15.4%,
-    0.89 22.8%,
-    0.96 30.6%,
-    0.99 40%,
-    1.003 52%,
-    1
-  );
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -913,10 +995,7 @@
   .next-phone-playback {
     right: 56px;
     bottom: calc((var(--next-phone-tray) - 44px) / 2 - var(--next-phone-tray));
-    left: auto;
     z-index: 10;
-    height: 44px;
-    transform: none;
   }
   .next-phone .editor-stage .toast {
     bottom: 14px;
