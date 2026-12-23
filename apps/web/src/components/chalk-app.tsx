@@ -6389,7 +6389,7 @@ export function ChalkApp({
           title={tool.title}
           type="button"
         >
-          <RailIcon glyph={tool.glyph} />
+          <ChalkToolbarIcon glyph={tool.glyph} />
         </button>
       ))}
     </div>
