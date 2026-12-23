@@ -11,6 +11,7 @@ import {
   doubleTeamSelectionCommand,
   tripsSelectionCommand,
   selectionAssignmentOptions,
+  selectionDesignation,
   groupSelectionCommand,
   ungroupSelectionCommand,
   arrangePlayers,
@@ -52,16 +53,7 @@ export function SelectionToolbar({
     return null;
   const men = document.players.filter(({ id }) => ids.includes(id));
   const options = selectionAssignmentOptions(document, ids);
-  const first = men[0];
-  const designation =
-    first?.groupDesignation &&
-    men.every(
-      (man) =>
-        man.group === first.group &&
-        man.groupDesignation?.name === first.groupDesignation?.name,
-    )
-      ? first.groupDesignation
-      : undefined;
+  const designation = selectionDesignation(document, ids);
   const order = [...men]
     .sort(
       (a, b) =>

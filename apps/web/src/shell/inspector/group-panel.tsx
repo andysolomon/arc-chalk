@@ -11,6 +11,7 @@ import {
   doubleTeamSelectionCommand,
   groupSelectionCommand,
   selectionAssignmentOptions,
+  selectionDesignation,
   tripsSelectionCommand,
   ungroupSelectionCommand,
 } from "@chalk/editor";
@@ -65,7 +66,7 @@ export function GroupPanel({
       Math.max(1, men.length),
   );
   const defenders = men.filter(({ unit }) => unit === "defense");
-  const designation = men[0]?.groupDesignation?.name;
+  const designation = selectionDesignation(document, ids)?.name;
   const color = men[0]?.color;
   const sameColor =
     color !== undefined && men.every((man) => man.color === color);

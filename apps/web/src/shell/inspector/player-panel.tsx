@@ -10,12 +10,15 @@
  */
 import {
   ballPosition,
+  defensiveLineKinds,
   isLineman,
+  isManLine,
   motionCalls,
   routePresetNames,
+  type PlayDocument,
   type Player,
 } from "@chalk/domain";
-import { buildDeleteCommand } from "@chalk/editor";
+import { buildDeleteCommand, type FieldDrawingKind } from "@chalk/editor";
 import { useEffect, useState } from "react";
 import { Button } from "react-aria-components";
 
@@ -57,6 +60,32 @@ import {
 
 /** What a man on offense can be given, each under a "+" row of its own. */
 type Job = "route" | "motion" | "block";
+
+/** A defender's Assign rows: what he is given by hand, or a man to cover. */
+type DefenderJob = FieldDrawingKind | "man";
+
+/**
+ * The Assign rows that say what a defender has now: he drops, he comes, by a
+ * blitz or by a game up front, or he has a man. A man with nothing lights
+ * none. Where he goes when the play breaks down is not his job in the call.
+ */
+function defenderJobs(
+  { paths }: PlayDocument,
+  playerId: string,
+): ReadonlySet<DefenderJob> {
+  return new Set(
+    paths
+      .filter(
+        (path) =>
+          path.playerId === playerId &&
+          defensiveLineKinds.has(path.kind) &&
+          path.trigger !== "scramble",
+      )
+      .map((path) =>
+        isManLine(path) ? "man" : path.kind === "zone" ? "zone" : "block",
+      ),
+  );
+}
 
 /** Calls in one line, for what a folded row holds. */
 const namesOf = (calls: readonly { readonly name: string }[]): string =>
@@ -135,6 +164,12 @@ export function PlayerPanel(props: PlayerPanelProps) {
     },
   });
   const choices = drawChoicesFor(player);
+  // What is in hand is lit until it is put down, then what he has.
+  const lit: ReadonlySet<DefenderJob> = pickingCover
+    ? new Set(["man"])
+    : next.drawing
+      ? new Set([next.drawing])
+      : defenderJobs(next.document, player.id);
   const blockCalls = lineman ? quickBlockCalls : quickBackBlockCalls;
   const ids = [player.id];
   // A "+" row folds the way the Coach left it on this device. Board 27 draws
@@ -184,13 +219,9 @@ export function PlayerPanel(props: PlayerPanelProps) {
       </Section>
       {defense ? (
         <Section title="Assign">
-          {choices.map((choice, index) => (
+          {choices.map((choice) => (
             <ActionRow
-              isSelected={
-                next.drawing === undefined
-                  ? index === 0
-                  : next.drawing === choice.kind
-              }
+              isSelected={lit.has(choice.kind)}
               key={choice.kind}
               keys={choice.shortcut}
               onPress={() => onDraw(choice.kind)}
@@ -198,7 +229,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
               {choice.label}
             </ActionRow>
           ))}
-          <ActionRow isSelected={pickingCover} onPress={onPickCover}>
+          <ActionRow isSelected={lit.has("man")} onPress={onPickCover}>
             Man coverage
           </ActionRow>
         </Section>
