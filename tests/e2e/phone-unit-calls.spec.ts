@@ -55,8 +55,9 @@ test("names the coverage in the sheet's peek and changes it from the sheet", asy
   // A set put on picks every man in it; Escape puts the pick down.
   await page.keyboard.press("Escape");
   const sheet = phoneSheet(page);
+  const peekWords = sheet.locator(".next-sheet-count-words > span");
   await expect(sheet).toHaveAttribute("data-height", "peek");
-  await expect(sheet).toContainText("11 of 11 · Cover 3");
+  await expect(peekWords).toHaveText(["11 of 11", "Cover 3"]);
 
   // "All 11" heads its list with the Coverage row, a finger's height tall.
   await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
@@ -69,7 +70,7 @@ test("names the coverage in the sheet's peek and changes it from the sheet", asy
   // A coverage picked drops the sheet to its peek, naming the new one.
   await pickFrom(page, "Unit calls", "Cover 4");
   await expect(sheet).toHaveAttribute("data-height", "peek");
-  await expect(sheet).toContainText("11 of 11 · Cover 4");
+  await expect(peekWords).toHaveText(["11 of 11", "Cover 4"]);
   await page
     .locator("svg.field-diagram")
     .first()

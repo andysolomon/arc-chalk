@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -17,23 +18,16 @@ import { Icon } from "../kit/icons";
 import "./phone.css";
 
 /**
- * The heights the Paper kit gives the sheet (`artboards.ts`): the grabber
- * is 14 px and each head row 44 px; the peek adds the chips' 66 px; "All
- * 11" is 400 px where the screen has room for it.
+ * The grabber is 14 px and a row 44 px. The peek and a line in hand both
+ * keep one row (ADR 0090), so the field does not refit when a line is
+ * picked up. "All 11" is 400 px where the screen has room for it.
  */
 const GRABBER = 14;
 const HEAD = 44;
-const DRAWING_HEIGHT = GRABBER + HEAD + 1;
-const PEEK_HEIGHT = GRABBER + HEAD + 66 + 1;
+const ROW_HEIGHT = GRABBER + HEAD + 1;
 const ALL_HEIGHT = 400;
 /** "All 11" leaves at least this much of the room to the field. */
 const ALL_SHARE = 0.6;
-/**
- * Under 700 px high, such as Safari's 390×664 or a phone held sideways, the
- * peek keeps the head and leaves the chips out, so the field keeps room to
- * work on. phone.css hides the chips at the same height.
- */
-const SHORT_GLASS = "(max-height: 699px)";
 
 /** A finger moves this far before the sheet or its list takes the drag. */
 const CLAIM_PX = 6;
@@ -48,16 +42,11 @@ const FLING_REST_MS = 50;
 
 type Shown = PhoneSheetHeight | "drawing";
 
-function peekPx(short: boolean): number {
-  return short ? DRAWING_HEIGHT : PEEK_HEIGHT;
-}
-
-function heightPx(shown: Shown, room: number, short: boolean): number {
+function heightPx(shown: Shown, room: number): number {
   switch (shown) {
     case "drawing":
-      return DRAWING_HEIGHT;
     case "peek":
-      return peekPx(short);
+      return ROW_HEIGHT;
     case "all":
       return Math.min(ALL_HEIGHT, Math.round(room * ALL_SHARE));
     case "man":
@@ -104,7 +93,6 @@ export function PhoneSheet({
   const sheet = useRef<HTMLElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
   const [room, setRoom] = useState(0);
-  const short = useShortGlass();
 
   useLayoutEffect(() => {
     const node = frame.current;
@@ -121,7 +109,7 @@ export function PhoneSheet({
     : parts.body
       ? ["peek", "all", "man"]
       : ["peek", "all"];
-  const rest = room - heightPx(shown, room, short);
+  const rest = room - heightPx(shown, room);
 
   /** Moves the sheet's top to an offset, springing there unless a finger holds it. */
   const place = useCallback((offset: number, spring: boolean) => {
@@ -139,10 +127,10 @@ export function PhoneSheet({
     const workspace = frame.current?.closest<HTMLElement>(".workspace");
     workspace?.style.setProperty(
       "--next-sheet-rest",
-      `${shown === "man" ? peekPx(short) : room - rest}px`,
+      `${shown === "man" ? ROW_HEIGHT : room - rest}px`,
     );
     sheet.current?.style.setProperty("--next-sheet-hidden", `${rest}px`);
-  }, [place, rest, room, short, shown]);
+  }, [place, rest, room, shown]);
   useEffect(() => {
     const workspace = frame.current?.closest<HTMLElement>(".workspace");
     return () => {
@@ -227,8 +215,8 @@ export function PhoneSheet({
     } else {
       held.offset += dy;
     }
-    const top = room - heightPx(heights.at(-1) ?? shown, room, short);
-    const bottom = room - heightPx(heights[0] ?? shown, room, short);
+    const top = room - heightPx(heights.at(-1) ?? shown, room);
+    const bottom = room - heightPx(heights[0] ?? shown, room);
     held.offset = Math.min(Math.max(held.offset, top - 80), bottom + 80);
     // Past the highest and the lowest heights the sheet gives a little.
     place(
@@ -269,8 +257,8 @@ export function PhoneSheet({
     const aimed = held.offset + speed * FLING_MS;
     const near = (offset: number) =>
       heights.reduce((best, next) =>
-        Math.abs(room - heightPx(next, room, short) - offset) <
-        Math.abs(room - heightPx(best, room, short) - offset)
+        Math.abs(room - heightPx(next, room) - offset) <
+        Math.abs(room - heightPx(best, room) - offset)
           ? next
           : best,
       );
@@ -291,6 +279,8 @@ export function PhoneSheet({
   };
 
   const count = `${parts.assigned} of ${parts.total}`;
+  const countId = useId();
+  const withJobs = parts.rows.filter(({ summary }) => summary !== undefined);
   const withCalls = (words: string) =>
     parts.calls ? `${words} · ${parts.calls}` : words;
 
@@ -320,27 +310,14 @@ export function PhoneSheet({
               </span>
             </div>
           ) : shown === "peek" ? (
-            <>
-              <div className="next-sheet-head">
-                <strong className="next-sheet-title">Assignments</strong>
-                <span className="next-sheet-sub">{withCalls(count)}</span>
-                <button
-                  aria-label={`Show all ${parts.total}`}
-                  className="kit-tile next-phone-tile next-sheet-toggle"
-                  onClick={() => parts.onHeight("all")}
-                  type="button"
+            <div className="next-sheet-head next-sheet-peek">
+              {withJobs.length ? (
+                <div
+                  aria-label="Men with a job"
+                  className="next-sheet-chips"
+                  role="group"
                 >
-                  <Icon name="chevronDown" />
-                </button>
-              </div>
-              <div
-                className="next-sheet-chips"
-                role="group"
-                aria-label="Men with a job"
-              >
-                {parts.rows
-                  .filter(({ summary }) => summary !== undefined)
-                  .map((row) => (
+                  {withJobs.map((row) => (
                     <button
                       aria-label={`${row.mark}, ${row.summary}`}
                       aria-pressed={row.id === parts.selectedId}
@@ -355,8 +332,24 @@ export function PhoneSheet({
                       </span>
                     </button>
                   ))}
-              </div>
-            </>
+                </div>
+              ) : (
+                <strong className="next-sheet-title">Assignments</strong>
+              )}
+              <button
+                aria-describedby={countId}
+                aria-label={`Show all ${parts.total}`}
+                className="next-sheet-more"
+                onClick={() => parts.onHeight("all")}
+                type="button"
+              >
+                <span className="next-sheet-count-words" id={countId}>
+                  <span>{count}</span>
+                  {parts.calls ? <span>{parts.calls}</span> : null}
+                </span>
+                <Icon name="chevronDown" />
+              </button>
+            </div>
           ) : shown === "all" || !parts.body ? (
             <>
               <div className="next-sheet-head">
@@ -513,20 +506,4 @@ function Pager({ parts }: { parts: PhoneSheetParts }) {
       </button>
     </div>
   );
-}
-
-/** Whether the glass is as short as a phone held sideways. */
-function useShortGlass(): boolean {
-  const [short, setShort] = useState(
-    () => globalThis.matchMedia?.(SHORT_GLASS).matches ?? false,
-  );
-  useEffect(() => {
-    const query = globalThis.matchMedia?.(SHORT_GLASS);
-    if (!query) return;
-    const read = () => setShort(query.matches);
-    read();
-    query.addEventListener("change", read);
-    return () => query.removeEventListener("change", read);
-  }, []);
-  return short;
 }
