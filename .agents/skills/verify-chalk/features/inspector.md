@@ -5,10 +5,11 @@ On a desktop window the right panel draws the Paper kit's boards 03, 04, 06, 24,
 ## Sub-features
 
 - `next-inspector-player` shows a man's panel (ADR 0091): "Assignment" lists his lines, then a "+" row for each thing he can be given. A receiver or back has "Route", "Motion" and "Block", a lineman has "Block", and the quarterback has "Call", "Motion" and "Block". Each row holds its quick calls and its Draw button. They are folded when he has an assignment. "Appearance" holds his letter and tag, and "Flip, move or clear" holds the four actions.
-- `next-inspector-defender` shows a defender's panel: Assign rows with the job he has now lit and none lit while he has none, quick assignments, "Picking his man", "Alignment and depth" with a Depth well and his shade.
+- `next-inspector-defender` shows a defender's panel: Assign rows with the job he has now lit and none lit while he has none, quick assignments, "Picking his man", "Alignment and depth" with a Depth well, his shade and "Show blitz", then "Technique" and "Reads". "Reads" holds the keys, whom he watches and his plaster.
 - `next-inspector-route` shows a line's panel: Depth and Delay in scrub wells, Speed on the kit's slider, "Add choice branch", Flip and Straighten, then the read, the note, the line style and the hold under "+" rows.
 - `next-inspector-route-tabs` gives a receiver's or back's route a Route, Motion and Block tab. Motion gives him a motion, says whether he moves at the snap and takes it off. Block draws or picks a block beside his route.
-- `next-inspector-group` shows two men or more picked: Split and Depth wells, a strip that lines them up, Group, Trips, Double team, Mirror selection, one colour for all their lines and Defensive adjustments. Trips are named for the side they stand on, and a scheme or a double team only while the men still play it.
+- `next-inspector-group` shows two men or more picked: Split and Depth wells, a strip that lines them up, Group, Trips, Double team, Mirror selection, and one colour for all their lines. Trips are named for the side they stand on, and a scheme or a double team only while the men still play it. With defenders picked it has the "Defensive adjustments" row, which changes only them.
+- `defensive-adjustments` is the "Defensive adjustments" row (ADR 0092) under "Coverage", "Front" and "Linebackers" with nobody picked. It shifts and spaces the front, shows blitz, presses or backs off, sets depths and widths, and shades the zones for the whole defense. No dialog opens.
 - `next-inspector-drawing` puts the capsule over the field while a line is in hand. ⌥F ticks "Free draw", and Escape puts the line down and leaves the Play as it was.
 - `next-inspector-undo` makes every panel edit one step back with Ctrl+Z, and a drag across a well or the slider one step for the whole drag.
 - `concept-cards` opens "Concepts" from the "Concept" row and "Line calls" from the "Line call" row. Each call is a picture drawn on the men on the field, with its name under it. The call that is on is ringed and reads "Take off".
@@ -39,6 +40,7 @@ Preconditions:
 - **Undo.** Open the "Appearance" row. Fill the Letter well with "K" and press Enter. `[data-scene-player="y"]` is named "K offense player". One ControlOrMeta+Z puts "Y" back in the well and in the saved Play.
 - **Proof.** The spec keeps the baselines `shell-editor-board-03.png`, `-04`, `-06`, `-24`, `-27`, `-50` and `-51`, and saves `route-cancelled.png`, `letter-undone.png` and `speed-and-depth.png`.
 - **Calls.** `tests/e2e/concept-cards.spec.ts` drives `concept-cards` and saves `concepts.png`, `line-calls.png` and `concepts-blank-field.png`. `tests/e2e/unit-call-cards.spec.ts` drives `unit-call-cards` and saves `coverage-calls.png`, `front-calls.png` and `linebackers-calls.png`.
+- **Adjust the defense.** On a defensive Play with nobody picked, open the "Defensive adjustments" row and press "Shift left". The four men on the front move 1.5 yards and the "Front" row keeps its call. `tests/e2e/defensive-adjustments.spec.ts` drives `defensive-adjustments` and saves `defensive-adjustments.png`, `zones-shaded-under.png` and `reads-and-plaster.png`.
 
 ## Gotchas
 

@@ -373,27 +373,6 @@ export function Swatches({
   );
 }
 
-/**
- * A row that opens something else, drawn the way a "+" row is: Defensive
- * adjustments opens its dialog.
- */
-export function OpenRow({
-  title,
-  onPress,
-}: {
-  readonly title: string;
-  readonly onPress: () => void;
-}) {
-  return (
-    <div className="kit-add-row">
-      <Button className="kit-add-row-trigger" onPress={onPress}>
-        <span>{title}</span>
-        <Icon name="plus" />
-      </Button>
-    </div>
-  );
-}
-
 /** The selection's colour at the panel's foot (board 03). */
 function SelectionColors({
   color,

@@ -1,6 +1,8 @@
 import type { PlayDocument } from "@chalk/domain";
 import type { Locator, Page } from "@playwright/test";
 import { closePlayName, expect, playNameField } from "./fixtures";
+import { openFold } from "./next-inspector";
+
 /**
  * The button for one of the picked defender's calls: among his Quick
  * assignments when his position plays it, and otherwise under Other
@@ -87,30 +89,38 @@ export async function savedPlay(page: Page): Promise<PlayDocument> {
   );
 }
 
-export async function addDefense(page: Page) {
+/** Puts a stock defense on the field, its men with their jobs or without. */
+export async function addDefense(
+  page: Page,
+  call = "4-3 Cover 3",
+  withAssignments = true,
+) {
   await expect(page.locator("[data-scene-player]").first()).toBeVisible();
   await page.keyboard.press("Control+Shift+d");
   const browser = page.getByRole("dialog", { name: "Defenses", exact: true });
   const assignments = browser.getByRole("button", { name: "With assignments" });
-  if ((await assignments.getAttribute("aria-pressed")) !== "true")
+  const pressed = String(withAssignments);
+  if ((await assignments.getAttribute("aria-pressed")) !== pressed)
     await assignments.click();
-  await browser
-    .getByRole("textbox", { name: "Search defenses" })
-    .fill("4-3 Cover 3");
-  await browser.getByText("4-3 Cover 3", { exact: true }).click();
+  await expect(assignments).toHaveAttribute("aria-pressed", pressed);
+  await browser.getByRole("textbox", { name: "Search defenses" }).fill(call);
+  await browser.getByText(call, { exact: true }).first().click();
   await expect(browser).toBeHidden();
   await expect(
     page.locator('[data-scene-player][aria-label$="defense player"]'),
   ).toHaveCount(11);
 }
-export async function openDefense(page: Page) {
-  await page
-    .getByRole("button", { name: "Defensive adjustments", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", {
+
+/**
+ * Unfolds Defensive adjustments in the panel beside the field, or in a phone's
+ * "All 11", and returns its controls. Nothing opens over the field.
+ */
+export async function openDefense(page: Page): Promise<Locator> {
+  const inspector = page.getByRole("complementary", { name: "Play inspector" });
+  await openFold(inspector, "Defensive adjustments");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  return inspector.getByRole("group", {
     name: "Defensive adjustments",
     exact: true,
   });
-  await expect(dialog).toBeVisible();
-  return dialog;
 }

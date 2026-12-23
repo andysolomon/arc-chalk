@@ -145,8 +145,8 @@ The receiver a defender in man covers. By default the defense matches its men in
 _Avoid_: Man assignment target, coverage pairing
 
 **Defensive adjustment**:
-A change to defenders' alignment, rush, coverage technique, or responsibilities within a Play. It can address the entire defense, a position group, or selected men.
-_Avoid_: New defensive call, replacement formation
+A change to where defenders stand or the technique they play, such as a front shifted left, Show blitz, Press or zones shaded under. It addresses the entire defense or the defenders picked. A Unit call or an Own call says who rushes and who drops.
+_Avoid_: New defensive call, replacement formation, blitz, stunt
 
 **Plaster**:
 A defender's instruction to stay attached to a receiver when the quarterback scrambles. It supplements the original coverage with a scramble response.

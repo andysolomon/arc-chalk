@@ -59,6 +59,14 @@ const SAME_COST = 1e-9;
 type Standing = "coverage" | "own" | "sent" | "none";
 
 /**
+ * A line that is a defender's job. What he does once the QB scrambles, such
+ * as a plaster, is not: it neither gives him a call of his own nor goes when
+ * his job is redrawn.
+ */
+const isJob = (path: MovementPath): boolean =>
+  defensiveLineKinds.has(path.kind) && path.trigger !== "scramble";
+
+/**
  * Where a defender stands with the unit calls: playing what a unit call gave
  * him, his own call, sent by the linebackers' call, or with nothing at all.
  */
@@ -67,7 +75,7 @@ function standingOf(
   playerId: string,
 ): { readonly standing: Standing; readonly ownPreset?: string } {
   const lines = play.paths.filter(
-    (path) => path.playerId === playerId && defensiveLineKinds.has(path.kind),
+    (path) => path.playerId === playerId && isJob(path),
   );
   const own = lines.find(({ unitCall }) => unitCall === undefined);
   if (own) {
@@ -405,8 +413,7 @@ export function settleRefills(
   for (const player of after.players) {
     if (player.unit !== "defense") continue;
     const lines = after.paths.filter(
-      (path) =>
-        path.playerId === player.id && defensiveLineKinds.has(path.kind),
+      (path) => path.playerId === player.id && isJob(path),
     );
     const filling = fillerOf.get(player.id);
     if (filling !== undefined) {
@@ -458,8 +465,7 @@ export function settleRefills(
   if (replacing.size === 0) return after;
 
   const paths = after.paths.filter(
-    (path) =>
-      !(replacing.has(path.playerId) && defensiveLineKinds.has(path.kind)),
+    (path) => !(replacing.has(path.playerId) && isJob(path)),
   );
   for (const line of replacing.values()) if (line) paths.push(line);
   return { ...after, paths };

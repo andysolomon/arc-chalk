@@ -19,9 +19,9 @@ const defensiveTips: readonly DefensiveTip[] = [
     category: "Coverage",
     when: "Use this when the offense keeps taking easy short completions.",
     steps: [
-      "Open Defensive adjustments and choose Entire defense.",
-      "Set coverage to Aggressive.",
-      "Shade underneath to bring the zone landmarks down.",
+      "Open Defensive adjustments with nobody picked.",
+      "Turn on Aggressive.",
+      "Set Zone shade to Under to bring the zone landmarks down.",
       "Check the corner route behind the flat defender.",
       "Give an intermediate defender a pass key and review the window he must protect.",
     ],
@@ -29,8 +29,8 @@ const defensiveTips: readonly DefensiveTip[] = [
     watch:
       "Underneath emphasis can leave space behind it. Keep a defender responsible for the corner route.",
     adjustments: [
-      { kind: "coverage", technique: "aggressive" },
-      { kind: "coverage", technique: "underneath" },
+      { kind: "aggressive", on: true },
+      { kind: "shade", shade: "underneath" },
     ],
   },
   {
@@ -39,9 +39,9 @@ const defensiveTips: readonly DefensiveTip[] = [
     category: "Coverage",
     when: "Use this when the offense is attacking the deep middle.",
     steps: [
-      "Open Defensive adjustments and choose Entire defense.",
-      "Shade overtop.",
-      "Commit inside if posts are the main threat.",
+      "Open Defensive adjustments with nobody picked.",
+      "Set Zone shade to Over.",
+      "Set Leverage to Inside if posts are the main threat.",
       "Back off when the outside receivers are threatening to run past the corners.",
       "Review the deep-middle responsibility and the space left outside.",
     ],
@@ -49,9 +49,9 @@ const defensiveTips: readonly DefensiveTip[] = [
     watch:
       "Extra depth concedes space underneath. Check the flats and comeback routes before committing to the setup.",
     adjustments: [
-      { kind: "coverage", technique: "overtop" },
-      { kind: "coverage", technique: "inside" },
-      { kind: "coverage", technique: "back-off" },
+      { kind: "shade", shade: "overtop" },
+      { kind: "leverage", leverage: "inside" },
+      { kind: "cushion", cushion: "back-off" },
     ],
   },
   {
@@ -60,17 +60,17 @@ const defensiveTips: readonly DefensiveTip[] = [
     category: "Run defense",
     when: "Use this when inside zone, dive, or power is finding clean interior lanes.",
     steps: [
-      "Open Defensive adjustments and choose Entire defense.",
-      "Pinch the D-line's alignment.",
+      "Open Defensive adjustments with nobody picked.",
+      "Tighten the front.",
       "Review the linebackers' gaps and zone responsibilities.",
       "Show blitz if you want a tighter pre-snap box.",
       "Check the play-action routes before sending additional pressure.",
     ],
     aim: "Tighten the interior alignment and show a crowded box.",
     watch:
-      "A blitz look does not send a blitzer. Check edge contain and the gaps created by the pinch.",
+      "A blitz look does not send a blitzer. Check edge contain and the gaps the tighter front leaves.",
     adjustments: [
-      { kind: "front-spacing", spread: false },
+      { kind: "front-spacing", wider: false },
       { kind: "show-blitz", on: true },
     ],
   },
@@ -82,8 +82,8 @@ const defensiveTips: readonly DefensiveTip[] = [
     steps: [
       "Put the offense and defense on the field.",
       "Select the defender the offense reads.",
-      "Set his Offense read key to Option Read, Pitch Key, RPO Read, or Pass Key.",
-      "Choose an offensive player to watch and assign a Defensive read separately.",
+      "In his Reads, set Offense reads him to Option Read, Pitch Key, RPO Read, or Pass Key.",
+      "Set He reads, then choose the offensive player he is watching.",
       "Check who is responsible for the back, quarterback, pitch, and pass threat.",
     ],
     aim: "Make both sides of the decision visible on the diagram.",
@@ -98,8 +98,8 @@ const defensiveTips: readonly DefensiveTip[] = [
     steps: [
       "Give the edge rushers Contain.",
       "Keep the base coverage assignments.",
-      "Choose a defender under Read keys & plaster.",
-      "Choose his Plaster receiver.",
+      "Select a defender and open his Reads.",
+      "Choose the receiver he plasters.",
       "Review the dotted scramble alternative alongside the original coverage.",
     ],
     aim: "Pair edge responsibility with an explicit scramble response.",
@@ -113,7 +113,7 @@ const defensiveTips: readonly DefensiveTip[] = [
     category: "Coverage",
     when: "Use this when a formation's splits or vertical threats call for a different cushion.",
     steps: [
-      "Select the corner or safety you want to adjust, or choose Entire defense.",
+      "Open Defensive adjustments with nobody picked, or select the corners or safeties you want to adjust.",
       "Set corner depth in yards off the ball.",
       "Set safety depth independently.",
       "Set width from the ball on each defender's current side.",
@@ -184,7 +184,7 @@ export function TipsPage({
       <p className="tips-intro">
         These setups use Chalk's controls. Apply setup changes the current
         defense in one undoable step; read targets and plaster receivers are
-        chosen in Defensive adjustments.
+        chosen in each defender's Reads.
       </p>
       {!canApply ? (
         <p className="tips-empty-defense">

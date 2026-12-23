@@ -6,15 +6,16 @@ import { storedPlay } from "./next-inspector";
 
 /**
  * The selection's bar over the field is for a group: two men or more. A lone
- * defender's adjustments open from his own panel in the inspector, on him;
- * two defenders get the bar, with Adjust defense and Arrange. The field with
- * the pair's bar over it is the run's artifact.
+ * defender is worked from his own panel. Two defenders get the bar with
+ * Arrange, and with the inspector folded away it also has Adjust defense,
+ * which brings the inspector back on their adjustments (ADR 0092). The field
+ * with the pair's bar over it is the run's artifact.
  */
 
 const bar = (page: Page) =>
   page.getByRole("toolbar", { name: "Selected player actions" });
 
-test("one defender adjusts from his panel; two get the bar", async ({
+test("one defender is worked from his panel; two get the bar", async ({
   page,
 }, info) => {
   await openSeededEditor(page);
@@ -25,49 +26,47 @@ test("one defender adjusts from his panel; two get the bar", async ({
   );
   expect(corners).toHaveLength(2);
 
-  // One defender: no bar, and his panel's adjustments open on him.
+  const inspector = page.getByRole("complementary", { name: "Play inspector" });
+  const adjustments = inspector.getByRole("group", {
+    name: "Defensive adjustments",
+    exact: true,
+  });
+
+  // One defender: no bar, and his own technique and reads in his panel.
   await selectPlayers(page, [corners[0]!.id]);
   await expect(
     page.locator(`[data-scene-player="${corners[0]!.id}"]`),
   ).toHaveClass(/selected/);
   await expect(bar(page)).toHaveCount(0);
-  await page
-    .getByRole("complementary", { name: "Play inspector" })
-    .getByRole("button", { name: "Defensive adjustments", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", {
-    name: "Defensive adjustments",
-    exact: true,
-  });
-  await expect(
-    dialog.getByRole("combobox", { name: "Adjustment scope", exact: true }),
-  ).toHaveValue("selection");
-  await dialog.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(dialog).toBeHidden();
+  for (const name of ["Technique", "Reads"])
+    await expect(
+      inspector.getByRole("button", { name, exact: true }),
+    ).toBeVisible();
 
-  // Nobody picked: the same row is the whole defense's.
-  await page.keyboard.press("Escape");
-  await page
-    .getByRole("complementary", { name: "Play inspector" })
-    .getByRole("button", { name: "Defensive adjustments", exact: true })
-    .click();
-  await expect(
-    dialog.getByRole("combobox", { name: "Adjustment scope", exact: true }),
-  ).toHaveValue("all");
-  await dialog.getByRole("button", { name: "Done", exact: true }).click();
-
-  // Two defenders: the bar, with Adjust defense and Arrange.
+  // Two defenders: the bar, with Arrange. Their adjustments are beside it.
   await selectPlayers(
     page,
     corners.map(({ id }) => id),
   );
   await expect(bar(page)).toContainText("2 players selected");
   await expect(
-    bar(page).getByRole("button", { name: "Adjust defense", exact: true }),
-  ).toBeVisible();
-  await expect(
     bar(page).getByRole("button", { name: /^Arrange/ }),
   ).toBeVisible();
+  const adjust = bar(page).getByRole("button", {
+    name: "Adjust defense",
+    exact: true,
+  });
+  await expect(adjust).toHaveCount(0);
+  await expect(
+    inspector.getByRole("button", { name: "Defensive adjustments" }),
+  ).toHaveAttribute("aria-expanded", "false");
+
+  // With the inspector folded away, the bar has the way to them.
+  await page.keyboard.press("Alt+Digit1");
+  await expect(inspector).toBeHidden();
+  await adjust.click();
+  await expect(adjustments).toContainText("Changes the 2 defenders picked.");
+  await expect(adjustments).toBeInViewport();
 
   await page.mouse.move(0, 0);
   await expect(page.locator(".toast")).toBeHidden({ timeout: 10_000 });

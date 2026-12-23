@@ -18,7 +18,11 @@ import {
   type PlayDocument,
   type Player,
 } from "@chalk/domain";
-import { buildDeleteCommand, type FieldDrawingKind } from "@chalk/editor";
+import {
+  buildDeleteCommand,
+  defensiveAdjustmentTargets,
+  type FieldDrawingKind,
+} from "@chalk/editor";
 import { useEffect, useState } from "react";
 import { Button } from "react-aria-components";
 
@@ -44,11 +48,12 @@ import {
   shadeWords,
   toHalfYard,
 } from "./panel-edits";
+import { Reads, ShowBlitz, Technique } from "./defense-adjustments";
+import { readWords, techniqueWords } from "./defense-words";
 import {
   ActionRow,
   CallGrid,
   NextPanel,
-  OpenRow,
   PanelHead,
   PlainButton,
   ReadWell,
@@ -172,6 +177,8 @@ export function PlayerPanel(props: PlayerPanelProps) {
       : defenderJobs(next.document, player.id);
   const blockCalls = lineman ? quickBlockCalls : quickBackBlockCalls;
   const ids = [player.id];
+  // Which of a defender's rows his position has: nobody's, for the offense.
+  const targets = defensiveAdjustmentTargets(next.document, ids);
   // A "+" row folds the way the Coach left it on this device. Board 27 draws
   // one open, so that one remembers being closed instead.
   const fold = (id: string, openFirst = false) => {
@@ -434,6 +441,33 @@ export function PlayerPanel(props: PlayerPanelProps) {
               )}
             />
           </div>
+          {targets.linebackers.length > 0 ? (
+            <ShowBlitz adjust={next.adjust} men={targets.linebackers} />
+          ) : null}
+        </AddRow>
+      ) : null}
+      {targets.coverage.length > 0 ? (
+        <AddRow
+          {...fold("next-player-technique")}
+          summary={techniqueWords(targets.coverage) || "Zone shade · leverage"}
+          title="Technique"
+        >
+          <Technique adjust={next.adjust} men={targets.coverage} />
+        </AddRow>
+      ) : null}
+      {defense ? (
+        <AddRow
+          {...fold("next-player-reads")}
+          summary={readWords(next.document, player) || "Read keys · plaster"}
+          title="Reads"
+        >
+          <Reads
+            adjust={next.adjust}
+            document={next.document}
+            key={player.id}
+            player={player}
+            receivers={next.receivers}
+          />
         </AddRow>
       ) : null}
       <AddRow {...fold("next-player-look")} title="Appearance">
@@ -487,9 +521,6 @@ export function PlayerPanel(props: PlayerPanelProps) {
           Clear his lines
         </ActionRow>
       </AddRow>
-      {next.adjustDefense ? (
-        <OpenRow onPress={next.adjustDefense} title="Defensive adjustments" />
-      ) : null}
     </NextPanel>
   );
 }

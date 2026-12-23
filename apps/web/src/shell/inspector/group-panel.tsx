@@ -2,7 +2,7 @@
  * Two men or more picked out, in the new shell (W-000015), drawn from
  * board 06: how many and who, a strip that lines them up, their split and
  * depth in scrub wells, what can be done to them together, one colour for
- * all their lines, and Defensive adjustments.
+ * all their lines, and Defensive adjustments for the defenders among them.
  */
 import { ballPosition, coverageCalls } from "@chalk/domain";
 import {
@@ -32,7 +32,6 @@ import {
   ActionRow,
   IconStrip,
   NextPanel,
-  OpenRow,
   Section,
   SettledScrub,
   Swatches,
@@ -45,7 +44,7 @@ export function GroupPanel({
   document,
   selection,
   edit,
-  adjustDefense,
+  adjustments,
 }: GroupPanelProps) {
   const ids = selection
     .filter(({ kind }) => kind === "player")
@@ -65,7 +64,6 @@ export function GroupPanel({
     men.reduce((total, man) => total + manDepth(man), 0) /
       Math.max(1, men.length),
   );
-  const defenders = men.filter(({ unit }) => unit === "defense");
   const designation = selectionDesignation(document, ids)?.name;
   const color = men[0]?.color;
   const sameColor =
@@ -237,13 +235,7 @@ export function GroupPanel({
           }
         />
       </AddRow>
-      {adjustDefense &&
-      document.players.some(({ unit }) => unit === "defense") ? (
-        <OpenRow
-          onPress={() => adjustDefense(defenders.map(({ id }) => id))}
-          title="Defensive adjustments"
-        />
-      ) : null}
+      {adjustments}
     </NextPanel>
   );
 }

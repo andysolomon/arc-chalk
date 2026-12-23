@@ -704,3 +704,68 @@
   .timeline-dock {
   display: none;
 }
+
+/* Defensive adjustments (ADR 0092): what a row changes at the left, its
+   controls two to a line at the right. */
+.next-adjust {
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--dim-body);
+}
+/* The play call and the men around it are 16 px in from the panel's edge. */
+.next-desktop .inspector > .next-adjust {
+  --dim-pad: 16px;
+  margin-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+.next-adjust-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.next-adjust-label {
+  width: 66px;
+  height: var(--dim-ctl);
+  flex: none;
+  display: flex;
+  align-items: center;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.next-adjust-controls {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+/* One control, such as Show blitz, takes the whole line. */
+.next-adjust-controls > :only-child {
+  grid-column: 1 / -1;
+}
+.next-adjust-controls > .next-panel-button {
+  padding: 0 4px;
+}
+.next-adjust-controls > .kit-control {
+  justify-content: center;
+}
+.next-adjust-tips {
+  align-self: flex-end;
+  min-height: var(--dim-ctl);
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--dim-small);
+  cursor: default;
+}
+.next-adjust-tips[data-hovered] {
+  text-decoration: underline;
+}
+@media (pointer: coarse) {
+  .next-adjust-label {
+    width: 80px;
+  }
+}
