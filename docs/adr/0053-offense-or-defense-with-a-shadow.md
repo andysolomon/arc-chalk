@@ -36,6 +36,16 @@ play shows a hidden shadow again, so the pick lands in view. A new play opens wi
 shadow shown. _Select all_ now selects what is drawn, so a hidden shadow or a hidden
 layer is not swept into a move or a delete unseen.
 
+The shadow has one control on screen at a time. With the sidebar open beside the rail,
+it is the sidebar's Shadow row. When the sidebar is folded, or is a drawer as on an
+upright iPad and a phone, it is a button with the tools: the other unit's letter, O or D.
+The button opens the browser for that unit while nobody is there, then shows and hides
+the shadow. H and the command palette work in every layout.
+
+Hiding the shadow takes its men, lines and notes out of the selection, so an edit
+cannot change what the Coach cannot see. The Play's own men stay picked. A drag or a
+line in progress on a hidden man is dropped.
+
 **Controls follow the man, not the play.** A selected line offers its owner's kinds — a
 shadow defender's drop is still a Zone, Blitz or Stunt on an offensive play.
 
