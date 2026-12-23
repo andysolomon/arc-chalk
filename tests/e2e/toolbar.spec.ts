@@ -1,8 +1,13 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
-import { sidebarPopover, sidebarRow } from "./next-chrome";
-import { expectPlayName, newPlayInBrowser, toast } from "./next-inspector";
+import { sidebar, sidebarPopover, sidebarRow } from "./next-chrome";
+import {
+  expectPlayName,
+  inspector,
+  newPlayInBrowser,
+  toast,
+} from "./next-inspector";
 
 /**
  * The tool rail puts men on and takes them off (ADR 0077). A new play opens
@@ -11,15 +16,16 @@ import { expectPlayName, newPlayInBrowser, toast } from "./next-inspector";
  * button puts a set on or changes it, Clear every line and Clear every player
  * take the routes or the men off, and the trash takes what is picked. Beside
  * the sidebar the rail has no shadow button: the sidebar's Shadow row adds
- * the other unit and then shows or hides it, its one home (ADR 0088). The
- * field after each run, and the rail beside it, are the artifacts.
+ * the other unit and then shows or hides it. With the sidebar folded the row
+ * is gone, so the rail has the button. The field after each run, and the rail
+ * beside it, are the artifacts.
  */
 
 const rail = (page: Page) =>
   page.getByRole("navigation", { name: "Drawing tools" });
 const men = (page: Page) => page.locator("[data-scene-player]");
 const lines = (page: Page) => page.locator("[data-scene-path-group]");
-/** The sidebar's Shadow row, the shadow's one home beside the rail. */
+/** The sidebar's Shadow row, the shadow's one control while it is open. */
 const shadowRow = (page: Page) => sidebarRow(page, "shadow");
 const shadowPopover = (page: Page) => sidebarPopover(page, "shadow");
 
@@ -213,4 +219,117 @@ test("a defensive play starts on its call, and the sidebar adds its shadow offen
   await settle(page);
   await page.screenshot({ path: testInfo.outputPath("defense-toolbar.png") });
   await tools.screenshot({ path: testInfo.outputPath("defense-rail.png") });
+});
+
+test("with the sidebar folded, the rail adds, hides and shows the shadow offense", async ({
+  page,
+}, testInfo) => {
+  await openBlankEditor(page);
+  const tools = rail(page);
+  const add = tools.getByRole("button", {
+    name: "Add a shadow offense — ⇧⌘F",
+  });
+  const toggle = tools.getByRole("button", { name: "Shadow offense — H" });
+
+  await newPlay(page, "defensive");
+  await pick(page, "Defenses", "4-3 Cover 3");
+  await expect(men(page)).toHaveCount(11);
+  await expect(add).toHaveCount(0);
+
+  // Folding the sidebar takes its Shadow row away, and the rail offers to
+  // put the offense on.
+  await page.keyboard.press("Shift+Period");
+  await expect(sidebar(page)).toHaveCount(0);
+  await add.click();
+  await pick(page, "Formations", "Gun Doubles Left");
+  await expect(men(page)).toHaveCount(22);
+  await expect(add).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await settle(page);
+  await page.screenshot({
+    path: testInfo.outputPath("folded-shadow-shown.png"),
+  });
+
+  // The button hides the offense and leaves the eleven defenders.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(men(page)).toHaveCount(11);
+  await expect(page.getByRole("img", { name: / defense player$/ })).toHaveCount(
+    11,
+  );
+  await settle(page);
+  await page.screenshot({
+    path: testInfo.outputPath("folded-shadow-hidden.png"),
+  });
+
+  // With the sidebar open again the row has the control, still hidden, and
+  // the rail's button is gone.
+  await page.keyboard.press("Shift+Period");
+  await expect(shadowRow(page)).toHaveAccessibleName("Shadow offense, hidden");
+  await expect(tools.getByRole("button", { name: /shadow/i })).toHaveCount(0);
+
+  // Folded once more, the button puts all eleven back.
+  await page.keyboard.press("Shift+Period");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(men(page)).toHaveCount(22);
+});
+
+test("hiding the shadow offense lets go of its men, so an edit cannot reach them", async ({
+  page,
+}, testInfo) => {
+  await openBlankEditor(page);
+  await newPlay(page, "defensive");
+  await pick(page, "Defenses", "4-3 Cover 3");
+  await expect(men(page)).toHaveCount(11);
+  await page.keyboard.press("ControlOrMeta+Shift+f");
+  await pick(page, "Formations", "Gun Doubles Left");
+  await expect(men(page)).toHaveCount(22);
+
+  /** Where one side's men stand, in the order the field draws them. */
+  const spots = (unit: "offense" | "defense") =>
+    page
+      .getByRole("img", { name: new RegExp(` ${unit} player$`) })
+      .evaluateAll((group) =>
+        group.map((man) => man.getAttribute("transform")),
+      );
+  const picked = inspector(page).getByRole("heading", {
+    name: /players selected$/,
+  });
+  /** The field as buttons, for a Coach working without a pointer. */
+  const listed = page
+    .getByRole("list", { name: "Everything on the field" })
+    .getByRole("button", { name: /player$/ });
+  const offense = await spots("offense");
+  const defense = await spots("defense");
+  expect(offense).toHaveLength(11);
+  expect(offense).not.toContain(null);
+
+  // The formation leaves the eleven it added picked. Hiding them lets them
+  // go and takes them off the list of what can be picked.
+  await expect(picked).toHaveText("11 players selected");
+  await expect(listed).toHaveCount(22);
+  await page.keyboard.press("h");
+  await expect(men(page)).toHaveCount(11);
+  await expect.soft(picked).toHaveCount(0);
+  await expect.soft(listed).toHaveCount(11);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("h");
+  await expect(men(page)).toHaveCount(22);
+  expect(await spots("offense")).toEqual(offense);
+  expect(await spots("defense")).toEqual(defense);
+
+  // With both sides picked, the defense stays picked and moves alone.
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("h");
+  await expect(men(page)).toHaveCount(11);
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => spots("defense")).not.toEqual(defense);
+  await settle(page);
+  await page.screenshot({
+    path: testInfo.outputPath("hidden-shadow-let-go.png"),
+  });
+  await page.keyboard.press("h");
+  await expect(men(page)).toHaveCount(22);
+  expect(await spots("offense")).toEqual(offense);
 });

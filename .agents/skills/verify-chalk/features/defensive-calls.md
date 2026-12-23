@@ -13,6 +13,7 @@ A Coach picks a Defensive call from the Defenses browser and Chalk stands its el
 
 - Press `Ctrl+Shift+D` in the editor.
 - Choose the `Shadow defense` row under "On the field" on the sidebar's Play page, then the call row in the popover it opens.
+- With the sidebar folded (⇧.), choose the D on the tool rail, `Add a shadow defense — ⇧⌘D`. An upright iPad and a phone have the same button.
 - Press "New play" in the tab bar, then "Defensive Play". The new play opens on the Defenses browser.
 - For the depths, choose `Settings` at the foot of the sidebar, then the `Playbook` tab.
 
@@ -33,6 +34,7 @@ The spec `tests/e2e/coverage-defaults.spec.ts` drives all four sub-features from
 - **Read a depth.** A defender is `page.locator('[aria-label="C defense player"]')`. The spec's `yardsOff` helper turns his `transform` into yards off the ball. After the depths above and a new call, each corner is 1 yard off and the free safety is 14.
 - **As drawn.** Set both comboboxes to `As the call draws it` and put the call on again. The corners return to the call's own depth.
 - **Status.** Press `Escape` to clear the selection. `page.locator("[data-defense-status]")` reads `4-3 COVER 3 · 4-3-4`, under the offense's line. `H` hides the shadow and takes it away. `tests/e2e/defense-status.spec.ts` drives it.
+- **Rail entry.** Press `Shift+Period` to fold the sidebar. On an offensive play the rail's button is `Add a shadow defense — ⇧⌘D`, then `Shadow defense — H` once the defense is on. On a defensive play the names are `Add a shadow offense — ⇧⌘F` and `Shadow offense — H`. `aria-pressed` says whether the shadow is shown. `tests/e2e/toolbar.spec.ts` drives the defensive play.
 - **Proof.** The spec writes `1-cover-3-press-and-14.png`, `2-bear-cover-0-pressed.png` and `3-cover-3-as-drawn.png`, each a screenshot of the field alone.
 
 ## Gotchas

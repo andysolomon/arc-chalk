@@ -235,6 +235,7 @@ import {
   defaultPresentation,
   fieldLayerCatalog,
   shadowShown,
+  withoutShadow,
   resolveTypeDensity,
   type FieldLayerId,
   type Presentation,
@@ -2469,6 +2470,15 @@ export function ChalkApp({
       ),
     };
   }, [fieldPaper, presentation.pageKind]);
+  /**
+   * The Play less a hidden shadow: whom the Coach can see, and so whom he can
+   * pick. What he cannot see is not his to move by accident (ADR 0053).
+   */
+  const shadowHidden = !shadowShown(presentation);
+  const playInView = useMemo(
+    () => (shadowHidden ? withoutShadow(editor.document) : editor.document),
+    [editor.document, shadowHidden],
+  );
   const scene = useMemo(() => {
     const forView: Presentation =
       activeView === "Present"
@@ -3234,7 +3244,8 @@ export function ChalkApp({
   });
   useEffect(() => () => paintLoop.cancel(), [paintLoop]);
 
-  // An undo, redo, or restore may remove what the selection points at.
+  // An undo, redo, or restore may remove what the selection points at, and
+  // hiding the shadow takes it off the field.
   useEffect(() => {
     const pending = pendingInsertsRef.current;
     for (const id of [...pending]) {
@@ -3246,14 +3257,14 @@ export function ChalkApp({
     }
     const pruned = pruneFieldSelection(
       interactionRef.current,
-      editor.document,
+      playInView,
       pending,
     );
     if (pruned !== interactionRef.current) {
       interactionRef.current = pruned;
       setInteraction(pruned);
     }
-  }, [editor.document]);
+  }, [editor.document, playInView]);
 
   /**
    * Client pixels to field yards. Measured against the field element itself
@@ -3787,17 +3798,17 @@ export function ChalkApp({
    */
   const fieldItems: readonly FieldItemRef[] = useMemo(
     () => [
-      ...editor.document.players.map(({ id }) => ({
+      ...playInView.players.map(({ id }) => ({
         kind: "player" as const,
         id,
       })),
-      ...editor.document.paths.map(({ id }) => ({ kind: "path" as const, id })),
-      ...editor.document.labels.map(({ id }) => ({
+      ...playInView.paths.map(({ id }) => ({ kind: "path" as const, id })),
+      ...playInView.labels.map(({ id }) => ({
         kind: "label" as const,
         id,
       })),
     ],
-    [editor.document],
+    [playInView],
   );
   const pickFieldItem = (item: FieldItemRef): void => {
     focusInteraction({ pick: { kind: "items", items: [item] } });
@@ -5305,7 +5316,8 @@ export function ChalkApp({
       if (key === "s") setSnapEnabled((enabled) => !enabled);
       if (key === "h") {
         // H takes the other unit's shadow off the field and puts it back;
-        // the sidebar's Shadow row does the same (ADR 0053).
+        // the sidebar's Shadow row and the rail's button do the same
+        // (ADR 0053).
         setPresentation((current) => ({
           ...current,
           hideShadow: shadowShown(current),
@@ -5576,8 +5588,8 @@ export function ChalkApp({
       },
     };
   })();
-  // The shadow is not a layer here: its one home is the sidebar's Shadow row
-  // (ADR 0088).
+  // The shadow is not a layer here: the sidebar's Shadow row shows and hides
+  // it, and so does the rail's button while that row is away (ADR 0053).
   const fieldLayers: readonly FieldLayerToggle[] = fieldLayerCatalog.map(
     (layer) => ({
       id: layer.id,
@@ -6928,10 +6940,11 @@ export function ChalkApp({
       <UnitLetter unit={playUnit} />
     </button>
   );
-  const toolsInSidebar = !sidebarFloats;
-  // Beside the sidebar the Shadow row is the shadow's one home (ADR 0088);
-  // a tablet's drawer rail and the phone's tool row keep a button for it.
-  const railShadowButton = toolsInSidebar ? null : shadowCount === 0 ? (
+  // An open sidebar beside the rail has the Shadow row, the shadow's one
+  // control there. Folded away, or a drawer as on a tablet and a phone, it
+  // leaves none in view, so the tools have a button.
+  const shadowRowDocked = sidebarOpen && !sidebarFloats;
+  const railShadowButton = shadowRowDocked ? null : shadowCount === 0 ? (
     // Nobody to show yet: the button puts the other unit on, in the
     // browser for its side, and is a toggle once it is there.
     <button
