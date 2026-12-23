@@ -736,6 +736,9 @@
   .next-panel-toggle[data-panel="bottomPanel"][aria-pressed="true"] {
     display: none;
   }
+  .next-desktop .kit-tab-bar .next-share {
+    padding: 0 8px;
+  }
 }
 /* In Split View the bar gives up its spacing before the open Play's tab
    gives up its name. Every target keeps its 44 px. */
@@ -743,7 +746,7 @@
   .next-desktop .kit-tab-bar .kit-nav {
     padding: 0 6px;
   }
-  .next-desktop .kit-tab-bar .next-zoom {
+  .next-desktop .kit-tab-bar .next-zoom:not(.next-retry) {
     padding: 0 4px;
   }
   .next-desktop .kit-tab-bar .next-zoom .kit-icon,
@@ -751,7 +754,47 @@
     display: none;
   }
   .next-desktop .next-tab[aria-current="page"] {
-    min-width: 112px;
+    min-width: 100px;
+  }
+}
+/* Where the panels' buttons leave no room for words, a save state is its
+   mark, and "Saving…" is its three dots. The words stay for a screen reader.
+   "save failed" keeps its words, because the edit is stored nowhere yet. */
+@media (max-width: 959px) and (pointer: coarse), (max-width: 743px) {
+  .next-desktop .kit-save:not([data-status="save-failed"]) .kit-save-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .next-desktop .kit-save[data-status="saving"]::before {
+    content: "…";
+  }
+}
+/* A failed save needs its words and Retry. Zoom and the panels' buttons step
+   out for them until the save lands, and so does the way into the Conflict
+   Inbox on a small iPad, where the account menu has it too. */
+@media (max-width: 1100px) and (pointer: coarse), (max-width: 819px) {
+  .next-desktop
+    .kit-tab-bar:has(.kit-save[data-status="save-failed"])
+    :is(.next-zoom:not(.next-retry), .next-panels) {
+    display: none;
+  }
+}
+@media (max-width: 819px) and (pointer: coarse) {
+  .next-desktop
+    .kit-tab-bar:has(.kit-save[data-status="save-failed"])
+    .kit-conflicts {
+    display: none;
+  }
+}
+/* The way into the Conflict Inbox takes Zoom's place on a small iPad, where
+   two fingers still zoom the field. */
+@media (max-width: 899px) and (pointer: coarse) {
+  .next-desktop .kit-tab-bar:has(.kit-conflicts) .next-zoom:not(.next-retry) {
+    display: none;
   }
 }
 .next-panel-toggle:focus-visible,

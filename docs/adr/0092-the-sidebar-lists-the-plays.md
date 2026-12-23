@@ -32,6 +32,7 @@ The iPhone does not change. Its drawer keeps the open Plays and the two pages.
 - The ball and the layers take one more press on a desktop until "Play details" is open. The Formation and the shadow do not: the rail has a button for each, and ⇧⌘F and ⇧⌘D open the browsers.
 - Boards 02 to 06, 14, 24, 27, 50, 51 and 68 of the Paper kit draw the old sidebar. The sidebar follows this decision where they differ.
 - On a touch screen from 668 to 819 px wide, the "Playback bar" button shows only while the bar is hidden. The bar has no room for all three.
+- On a touch screen under 960 px wide the save state is its mark without the word, because the buttons need the room. "save failed" keeps its words, and Zoom and the three buttons step out until the save lands.
 - A row says how long ago a Play was edited, so a screenshot that shows the sidebar needs a fixed clock.
 
 ## Evidence
