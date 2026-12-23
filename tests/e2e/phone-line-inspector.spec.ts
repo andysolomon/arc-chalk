@@ -71,7 +71,7 @@ test("offers only the options that fit the picked line", async ({
   await putDown();
 
   // A lineman's block: no kind to change, no read, no conversion, no choice.
-  // It is opened from his Block row.
+  // It is opened from the row that names it.
   await tapManOnPhone(page, "ol2");
   await sheetToRows(page);
   await sheet
@@ -81,7 +81,6 @@ test("offers only the options that fit the picked line", async ({
     .tap();
   await expectSheetHeight(page, "peek");
   await sheetToRows(page);
-  await openFold(sheet, "Block");
   await sheet.getByRole("button", { name: /^Edit / }).tap();
   await openFold(sheet, "Coaching note");
   await expect(
@@ -112,7 +111,7 @@ test("offers only the options that fit the picked line", async ({
     .getByRole("button", { name: /^Flat / })
     .tap();
   await expectSheetHeight(page, "man");
-  await openFold(sheet, "Motion at snap");
+  await openFold(sheet, "Motion");
   const add = sheet.getByRole("group", { name: "Add a pre-snap motion" });
   await expect(add.getByRole("button")).toHaveText([
     "Jet",
@@ -133,7 +132,6 @@ test("offers only the options that fit the picked line", async ({
   // The row that names it opens its panel: the three choices, and nothing
   // of a route's.
   await sheetToRows(page);
-  await openFold(sheet, "Motion at snap");
   await sheet
     .getByRole("button", { name: "Edit Across · set at the snap" })
     .tap();

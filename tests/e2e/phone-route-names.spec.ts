@@ -5,6 +5,7 @@ import {
   sheetToRows,
   tapManOnPhone,
 } from "./next-phone";
+import { openFold } from "./next-inspector";
 
 /**
  * On a phone, a quick route renames the route it reshapes (issue #160):
@@ -42,6 +43,7 @@ test("renames a concept's route when a quick route from the tray replaces it", a
 
   await tapManOnPhone(page, "z");
   await sheetToRows(page);
+  await openFold(sheet, "Route");
   await sheet
     .getByRole("group", { name: "Quick routes", exact: true })
     .getByRole("button", { name: "Curl", exact: true })

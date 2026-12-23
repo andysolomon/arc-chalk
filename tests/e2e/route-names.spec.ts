@@ -39,6 +39,7 @@ test("renames a concept's route when a quick route replaces it", async ({
   await expect(page.getByRole("img", { name: "H route: DIG" })).toHaveCount(1);
 
   await inspector(page).getByRole("button", { name: "H: DIG — Slot" }).click();
+  await openFold(inspector(page), "Route");
   await inspector(page).getByRole("button", { name: "Curl" }).click();
 
   // The field, its accessible name and the roster all say what he now runs.
@@ -72,7 +73,6 @@ test("keeps a name the Coach typed, and says so", async ({ page }) => {
   await meshFromGunTripsRight(page);
 
   await inspector(page).getByRole("button", { name: "H: DIG — Slot" }).click();
-  await openFold(inspector(page), "Alternate route");
   await inspector(page).getByRole("button", { name: "Edit Route" }).click();
   await openFold(inspector(page), "Coaching note");
   const assignment = inspector(page).getByRole("textbox", {
@@ -90,6 +90,7 @@ test("keeps a name the Coach typed, and says so", async ({ page }) => {
   await inspector(page)
     .getByRole("button", { name: "H: Sit vs zone — Slot" })
     .click();
+  await openFold(inspector(page), "Route");
   await inspector(page).getByRole("button", { name: "Curl" }).click();
 
   // The Coach's words stand, and the toast says they were kept.
@@ -110,7 +111,6 @@ test("takes a deleted route's name off the roster and the count", async ({
 
   // H's route, named by hand.
   await roster.getByRole("button", { name: /^H: / }).click();
-  await openFold(roster, "Alternate route");
   await roster.getByRole("button", { name: "Edit Route" }).click();
   await openFold(roster, "Coaching note");
   const assignment = roster.getByRole("textbox", { name: "Assignment" });
@@ -124,7 +124,6 @@ test("takes a deleted route's name off the roster and the count", async ({
   await roster.getByRole("button", { name: "Back to H" }).click();
   await backToRoster(page);
   await roster.getByRole("button", { name: "H: BUBBLE — Back" }).click();
-  await openFold(roster, "Alternate route");
   await roster.getByRole("button", { name: "Delete Route" }).click();
   await expect(roster.getByText(/^No route yet/)).toBeVisible();
   await backToRoster(page);

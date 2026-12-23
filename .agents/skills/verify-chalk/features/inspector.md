@@ -4,7 +4,7 @@ On a desktop window the right panel draws the Paper kit's boards 03, 04, 06, 24,
 
 ## Sub-features
 
-- `next-inspector-player` shows a man's panel: his letter and tag in wells, a strip that flips, mirrors, resets and clears him, his Draw rows with their keys, his quick calls and "+" rows for alternates, motion, blocks and appearance.
+- `next-inspector-player` shows a man's panel (ADR 0091): "Assignment" lists his lines, then a "+" row for each thing he can be given. A receiver or back has "Route", "Motion" and "Block", a lineman has "Block", and the quarterback has "Call", "Motion" and "Block". Each row holds its quick calls and its Draw button. They are folded when he has an assignment. "Appearance" holds his letter and tag, and "Flip, move or clear" holds the four actions.
 - `next-inspector-defender` shows a defender's panel: Assign rows, quick assignments, "Picking his man", "Alignment and depth" with a Depth well and his shade.
 - `next-inspector-route` shows a line's panel: Depth and Delay in scrub wells, Speed on the kit's slider, "Add choice branch", Flip and Straighten, then the read, the note, the line style and the hold under "+" rows.
 - `next-inspector-route-tabs` gives a receiver's or back's route a Route, Motion and Block tab. Motion gives him a motion, says whether he moves at the snap and takes it off. Block draws or picks a block beside his route.
@@ -15,9 +15,9 @@ On a desktop window the right panel draws the Paper kit's boards 03, 04, 06, 24,
 ## How to get to it (user POV)
 
 - Click a man on the field, or press Tab through "Everything on the field" and Enter on him.
-- Click one of his lines on the field, or open "Alternate route" in his panel and press the line's row.
+- Click one of his lines on the field, or press the line's row under "Assignment" in his panel.
 - Shift-click a second man, or drag a box around two or more.
-- With a man picked, press R, M, B or Z, or press a Draw row in his panel, to put a line in hand.
+- With a man picked, press R, M, B or Z, or open a "+" row in his panel and press its Draw button, to put a line in hand.
 
 ## Driving it with chalk-verify
 
@@ -28,13 +28,13 @@ Preconditions:
 
 `tests/e2e/shell-editor.spec.ts` drives every sub-feature in the tests after the W-000015 comment. `tests/e2e/shell-save-state.spec.ts` drives the drawing capsule against the offline notice and a toast.
 
-- **Pick a man.** Click the screen point of `[data-scene-player="y"]`. `getByRole("complementary", { name: "Play inspector" })` holds the heading "Tight end" and `getByRole("textbox", { name: "Letter" })` with the value "Y".
-- **Pick his route.** In the panel, press `getByRole("button", { name: "Alternate route" })`, then `getByRole("button", { name: "Edit Route", exact: true })`. The heading reads "Y · Route" and `getByRole("radio", { name: "Route" })` is checked.
+- **Pick a man.** Click the screen point of `[data-scene-player="y"]`. `getByRole("complementary", { name: "Play inspector" })` holds the heading "Tight end" and the region "Assignment" with the button "Edit Route". The rows "Route", "Motion" and "Block" have `aria-expanded="false"`.
+- **Pick his route.** In the panel, press `getByRole("button", { name: "Edit Route", exact: true })`. The heading reads "Y · Route" and `getByRole("radio", { name: "Route" })` is checked.
 - **Speed and depth.** Drag `.kit-slider-thumb` past the track's right end. The value reads "2.0×". Drag the D well's `.kit-scrub-prefix` 16 px right for two yards deeper. The saved Play in IndexedDB has the route `ry` at speed 2 and its depth two yards more.
 - **Two men.** Press Shift+Period to fold the sidebar, then click Y and Shift-click Z. The panel's heading reads "2 players selected", with `getByRole("spinbutton", { name: "Split" })` and `{ name: "Depth" }`.
 - **A defender.** Press "New play" in the tab bar, then "Defensive Play", then "4-3 Cover 3" in the Defenses dialog. Click `[data-scene-player][aria-label="M defense player"]`. The heading reads "Mike".
 - **Drawing.** With Y picked press R and click two points on the field. `getByRole("group", { name: "Route in hand" })` reads "2 breaks" and holds `getByRole("checkbox", { name: "Free draw" })`. The field's chip reads "Drawing a route for Y". Escape hides the capsule and the saved route count is unchanged.
-- **Undo.** Fill the Letter well with "K" and press Enter. `[data-scene-player="y"]` is named "K offense player". One ControlOrMeta+Z puts "Y" back in the well and in the saved Play.
+- **Undo.** Open the "Appearance" row. Fill the Letter well with "K" and press Enter. `[data-scene-player="y"]` is named "K offense player". One ControlOrMeta+Z puts "Y" back in the well and in the saved Play.
 - **Proof.** The spec keeps the baselines `shell-editor-board-03.png`, `-04`, `-06`, `-24`, `-27`, `-50` and `-51`, and saves `route-cancelled.png`, `letter-undone.png` and `speed-and-depth.png`.
 
 ## Gotchas

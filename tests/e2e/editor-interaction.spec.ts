@@ -3,7 +3,6 @@ import { expect, savedOnDevice, test, undoCommand } from "./fixtures";
 import {
   addAlternateRoute,
   addChoiceButton,
-  drawLine,
   expectFreeDraw,
   hisRouteNames,
   inspector,
@@ -11,6 +10,7 @@ import {
   linePanelNamed,
   manPanel,
   openFold,
+  startLine,
 } from "./next-inspector";
 import { openPresent } from "./next-chrome";
 
@@ -267,7 +267,7 @@ test("draws a route from the selected man's inspector and commits it once", asyn
   const start = await playerCenter(page, "q");
   await page.mouse.click(start.x, start.y);
   await expect(page.locator('[data-scene-player="q"]')).toHaveClass(/selected/);
-  await drawLine(page, "route").click();
+  await startLine(page, "route");
 
   // Break downfield, then out. The preview is measured by its path data: a
   // straight vertical line has no bounding box, so visibility would say
@@ -309,7 +309,7 @@ test("leaves a half-drawn route alone when Enter is pressed in Present", async (
   await expect(page.locator("[data-scene-path]")).toHaveCount(6);
   const start = await playerCenter(page, "q");
   await page.mouse.click(start.x, start.y);
-  await drawLine(page, "route").click();
+  await startLine(page, "route");
   await page.mouse.click(start.x, start.y - 60);
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(1);
 
@@ -353,6 +353,7 @@ test("brings the folded inspector back on the man clicked, not the man dragged",
   await fieldItem.focus();
   await page.keyboard.press("Enter");
   await expect(fieldItem).toHaveAttribute("aria-pressed", "true");
+  await openFold(inspector, "Appearance");
   await expect(
     inspector.getByRole("textbox", { name: "Tag under" }),
   ).toHaveValue(/^thunder$/i);
@@ -367,7 +368,9 @@ test("brings the folded inspector back on the man clicked, not the man dragged",
   await expect(
     inspector.getByRole("textbox", { name: "Tag under" }),
   ).toHaveValue(/^flat$/i);
-  await expect(inspector.getByText("Quick routes")).toBeVisible();
+  await expect(
+    inspector.getByRole("button", { name: /^Edit Route/ }),
+  ).toBeVisible();
 
   await page.screenshot({
     path: testInfo.outputPath("inspector-back-on-pick.png"),
@@ -568,7 +571,7 @@ test("ends a route from Done over the field, without Enter or a double click (AD
   // call, and R starts nothing once he has it (ADR 0086).
   const start = await playerCenter(page, "z");
   await page.mouse.click(start.x, start.y);
-  await drawLine(page, "route").click();
+  await startLine(page, "route");
   const bar = page.getByRole("group", { name: "Route in hand" });
   await expect(bar).toBeVisible();
   await expectFreeDraw(page, false);
@@ -608,7 +611,7 @@ test("traces a route with Free draw on, finishing the moment the pointer lifts (
   await page.mouse.click(start.x, start.y);
   const bar = page.getByRole("group", { name: "Route in hand" });
   // Free draw is a check box on the line in hand.
-  await drawLine(page, "route").click();
+  await startLine(page, "route");
   // Its box is drawn over the input, so the press goes to its words.
   await bar.getByText("Free draw").click();
   await expectFreeDraw(page, true);
@@ -1020,7 +1023,7 @@ test("gives a man a second line off his stance and keeps the first", async ({
   const x = await playerCenter(page, "x");
   await page.mouse.click(x.x, x.y);
   await expect(manPanel(page)).toBeVisible();
-  const names = await hisRouteNames(page);
+  const names = hisRouteNames(page);
   await expect(names).toHaveCount(1);
   await expect(names.first()).toHaveText("Route");
 
@@ -1036,7 +1039,7 @@ test("gives a man a second line off his stance and keeps the first", async ({
   // standing on a moment ago is somewhere else now.
   const xAgain = await playerCenter(page, "x");
   await page.mouse.click(xAgain.x, xAgain.y);
-  const namesAgain = await hisRouteNames(page);
+  const namesAgain = hisRouteNames(page);
   await expect(namesAgain).toHaveCount(2);
   await expect(namesAgain.nth(1)).toHaveText("Alternate 1");
 
@@ -1281,6 +1284,7 @@ test("turns every line a man has the other way, in one step", async ({
 
   const x = await playerCenter(page, "x");
   await page.mouse.click(x.x, x.y);
+  await openFold(inspector(page), "Flip, move or clear");
   await page.getByRole("button", { name: "Flip his routes" }).click();
 
   // X breaks in to the middle of the field; flipped, the same route breaks out.
@@ -1762,8 +1766,9 @@ test("redraws one man's line as a call off the route tree", async ({
 
   const before = await page.locator('[data-scene-path="rz"]').getAttribute("d");
 
-  // His panel offers the tree as its Quick routes, as board 03 draws it,
-  // and stays open after a pick.
+  // His panel offers the tree in its Route row, folded while he has a route,
+  // and the row stays open after a pick.
+  await openFold(inspector(page), "Route");
   const corner = inspector(page)
     .getByRole("group", { name: "Quick routes" })
     .getByRole("button", { name: "Corner", exact: true });
@@ -1774,6 +1779,7 @@ test("redraws one man's line as a call off the route tree", async ({
   await expect(manPanel(page, "Z")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.mouse.click(z.x, z.y);
+  await openFold(inspector(page), "Route");
   await expect(corner).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -1813,7 +1819,7 @@ test("puts a call off the tree on the man himself, drawn or redrawn", async ({
   await page.keyboard.press("Escape");
   const z = await playerCenter(page, "z");
   await page.mouse.click(z.x, z.y);
-  await page.getByRole("button", { name: /^Quick blocks/ }).click();
+  await openFold(inspector(page), "Block");
   const drive = page.getByRole("button", { name: "Drive", exact: true });
   await drive.click();
   await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 2);
@@ -1823,6 +1829,7 @@ test("puts a call off the tree on the man himself, drawn or redrawn", async ({
 
   // A man who already has a stem is redrawn on it, and the count holds.
   const before = await page.locator('[data-scene-path="rz"]').getAttribute("d");
+  await openFold(inspector(page), "Route");
   await page.getByRole("button", { name: "Wheel", exact: true }).click();
   await expect
     .poll(async () => page.locator('[data-scene-path="rz"]').getAttribute("d"))
@@ -2031,6 +2038,7 @@ test("keeps the field under the pointer once the Coach has zoomed in", async ({
   const zoomedQ = await playerCenter(page, "q");
   await page.mouse.click(zoomedQ.x, zoomedQ.y);
   await expect(manPanel(page)).toBeVisible();
+  await openFold(inspector(page), "Appearance");
   await expect(page.getByRole("textbox", { name: "Letter" })).toHaveValue("Q");
 
   // And how near his own drawn edge a press has to be does not grow with the

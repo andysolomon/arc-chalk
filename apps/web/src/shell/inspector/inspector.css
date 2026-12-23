@@ -417,6 +417,12 @@
   padding: 0;
   list-style: none;
 }
+/* As tall as one line, so his first call does not move the grid below it. */
+.next-lines-empty {
+  min-height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+}
 .next-line {
   display: flex;
   gap: 4px;
@@ -453,6 +459,21 @@
   flex: none;
   color: var(--color-muted);
   font-size: var(--dim-small);
+}
+/* The row opens the line's own panel. */
+.next-line-go {
+  margin-left: auto;
+  flex: none;
+  display: grid;
+  color: var(--color-muted);
+}
+.next-line-call + .next-line-go {
+  margin-left: 0;
+}
+.next-line-go .kit-icon {
+  width: 13px;
+  height: 13px;
+  transform: rotate(180deg);
 }
 .next-line-open[data-hovered] {
   background: var(--color-well-hover);

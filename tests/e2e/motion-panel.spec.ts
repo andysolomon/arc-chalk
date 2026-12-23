@@ -87,8 +87,8 @@ test("a man is given a motion by type, and its panel is three choices", async ({
   await pickZ(page);
 
   // His panel says what he does in the order he does it, and offers the
-  // five types where he has no motion yet, under its Motion at snap row.
-  await openFold(panel, "Motion at snap");
+  // five types under its Motion row.
+  await openFold(panel, "Motion");
   const add = panel.getByRole("group", { name: "Add a pre-snap motion" });
   await expect(add.getByRole("button")).toHaveText([
     "Jet",
@@ -100,14 +100,17 @@ test("a man is given a motion by type, and its panel is three choices", async ({
   await add.getByRole("button", { name: "Jet" }).click();
 
   // One press draws it from his stance, toward the ball, and he stays picked
-  // with a row that names it in the buttons' place.
+  // with a row that names it under Assignment.
   await expect(motion(page)).toHaveCount(1);
   const z = await standsAt(zOf(page));
   const jet = await endsOf(motion(page));
   expect(Math.abs(jet.start.x - z.x)).toBeLessThan(1);
   expect(jet.end.x).toBeLessThan(z.x - 200);
   expect(jet.end.x).toBeGreaterThan(500);
-  await expect(add).toHaveCount(0);
+  await expect(add.getByRole("button", { name: "Jet" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   const row = panel.getByRole("button", {
     name: "Edit Jet · moving at the snap",
   });
@@ -214,7 +217,6 @@ test("his route follows the motion, and goes back when it is taken off", async (
   expect(Math.abs(fromStance.start.x - z.x)).toBeLessThan(1);
 
   // A route cannot be turned into a motion any more: he is given one.
-  await openFold(panel, "Alternate route");
   await panel.getByRole("button", { name: "Edit Route" }).click();
   await expect(linePanel(page)).toBeVisible();
   await expect(panel.getByRole("group", { name: "Kind of line" })).toHaveCount(
@@ -224,7 +226,7 @@ test("his route follows the motion, and goes back when it is taken off", async (
   // Across the formation: the slant sets out from where the motion leaves
   // him, the same shape, on the other side of the ball.
   await pickZ(page);
-  await openFold(panel, "Motion at snap");
+  await openFold(panel, "Motion");
   await panel
     .getByRole("group", { name: "Add a pre-snap motion" })
     .getByRole("button", { name: "Across" })
@@ -250,7 +252,6 @@ test("his route follows the motion, and goes back when it is taken off", async (
   });
 
   // Both are his: a motion, and a route that is no alternate to it.
-  await openFold(panel, "Alternate route");
   await expect(
     panel.getByRole("button", { name: "Edit Across · set at the snap" }),
   ).toBeVisible();
@@ -322,18 +323,16 @@ test("a line clicked on the field opens its panel, and the alternate's help has 
   await page.mouse.click(grass!.x + grass!.width / 2, grass!.y + 60);
   await expect(linePanel(page)).toHaveCount(0);
 
-  // The Alternate route row sits below Quick routes, as board 03 draws it.
-  // Opened, it says what an alternate and a choice are, and adds an
-  // alternate from inside the row.
+  // His Route row, opened, says what an alternate and a choice are, and adds
+  // an alternate from inside the row.
   await pickZ(page);
-  await openFold(panel, "Alternate route");
+  await openFold(panel, "Route");
   await expect(
     panel.getByText(/^An alternate starts over at his stance/),
   ).toBeVisible();
   await panel.getByRole("button", { name: "Add alternate route" }).click();
   await expect(linePanel(page)).toHaveAccessibleName("Z · Alternate 1 panel");
   await pickZ(page);
-  await openFold(panel, "Alternate route");
   await expect(
     panel.getByRole("button", { name: "Edit Alternate 1" }),
   ).toBeVisible();

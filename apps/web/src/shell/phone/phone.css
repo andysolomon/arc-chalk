@@ -855,6 +855,18 @@
 .next-sheet[data-height="man"] .next-sheet-body .next-head {
   display: none;
 }
+/* A man's first section holds only that head. */
+.next-sheet[data-height="man"]
+  .next-sheet-body
+  .next-section[aria-label="Player"] {
+  padding: 0;
+  border: 0;
+}
+
+/* A phone has no keyboard, so a row does not say its key. */
+.next-phone .next-action .kit-keys {
+  display: none;
+}
 
 /* A line in hand on a phone (board 17): the capsule at the foot of the
    field, its chips without the keys a phone has no keyboard for. */

@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { expect, openBlankEditor, test } from "./fixtures";
-import { drawLine, manPanel, openFold } from "./next-inspector";
+import { manPanel, openFold, startLine } from "./next-inspector";
 
 /**
  * Issue #164: the run game. On an I-Form Right power a pull goes right, the
@@ -120,12 +120,9 @@ test("pulls on a power right go right, and the fullback kicks out upfield", asyn
   expect(wrap.at(-1)!.x).toBeGreaterThan(SPOT.rg.x);
   expect(wrap.at(-1)!.y).toBeLessThan(SPOT.lg.y);
 
-  // The fullback's blocks are folded under a "+" row, which carries only
-  // its title, as board 03 draws it.
+  // The fullback's blocks are folded under his Block row.
   await pick(page, SPOT.f);
-  await inspector(page)
-    .getByRole("button", { name: /^Quick blocks/ })
-    .click();
+  await openFold(inspector(page), "Block");
   await inspector(page)
     .getByRole("button", { name: "Pull — kick", exact: true })
     .click();
@@ -156,7 +153,7 @@ test("a jet motion leads into the sweep as one path", async ({
 
   // Z comes in motion across the formation, behind the tight end.
   await pick(page, SPOT.z);
-  await drawLine(page, "motion").click();
+  await startLine(page, "motion");
   await clickField(page, { x: 700, y: 470 });
   await clickField(page, motionEnd);
   await page.keyboard.press("Enter");
@@ -178,7 +175,7 @@ test("a jet motion leads into the sweep as one path", async ({
   // Then takes the handoff and sweeps left: the route sets out from where
   // the motion left him, not from his stance.
   await pick(page, SPOT.z);
-  await drawLine(page, "route").click();
+  await startLine(page, "route");
   await clickField(page, { x: 400, y: 470 });
   await clickField(page, { x: 300, y: 380 });
   await page.keyboard.press("Enter");
@@ -192,8 +189,6 @@ test("a jet motion leads into the sweep as one path", async ({
 
   // It is his route, not an alternate to his motion.
   await pick(page, SPOT.z);
-  await openFold(inspector(page), "Motion at snap");
-  await openFold(inspector(page), "Alternate route");
   await expect(
     inspector(page).getByRole("button", {
       name: "Edit Motion · set at the snap",
@@ -234,7 +229,7 @@ test("a break in the box lands in the gap it is aimed at", async ({
   // The backside guard's pull, drawn by hand with snap on: back off the
   // line, along behind it, and up through the B gap on the right.
   await pick(page, SPOT.lg);
-  await drawLine(page, "block").click();
+  await startLine(page, "block");
   await clickField(page, { x: 470, y: 468 });
   await clickField(page, { x: 549, y: 468 });
   await clickField(page, { x: 551, y: 412 });
