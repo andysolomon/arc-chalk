@@ -187,7 +187,7 @@ test("draws Cover 3 with the $ in the curl/flat and every lineman given a rush o
   await saveField(page, testInfo, "1-4-3-cover-3");
 });
 
-test("brings a deep safety down to curl/flat depth and hands the deep field to the other", async ({
+test("brings a deep safety down to curl/flat depth and leaves the half he left open", async ({
   page,
 }, testInfo) => {
   await openSeededEditor(page);
@@ -204,11 +204,11 @@ test("brings a deep safety down to curl/flat depth and hands the deep field to t
   const [bubble] = await bubblesOf(page, '[aria-label="S curl zone"]');
   expect(yards(bubble!.y)).toBeGreaterThanOrEqual(9);
   expect(yards(bubble!.y)).toBeLessThanOrEqual(12);
-  // The half he left is refilled (ADR 0075, #190): the nearest defensive
-  // back playing underneath — the nickel — rotates up to it, beside the free
-  // safety in his own half. Nothing underneath stacks.
-  await expect(page.locator('[aria-label$="deep zone"]')).toHaveCount(2);
-  await expect(page.locator('[aria-label="N deep zone"]')).toHaveCount(1);
+  // The half he left is open, and nobody is moved to it (ADR 0092): the free
+  // safety keeps his own half and the nickel stays underneath. Nothing
+  // underneath stacks.
+  await expect(page.locator('[aria-label$="deep zone"]')).toHaveCount(1);
+  await expect(page.locator('[aria-label="N deep zone"]')).toHaveCount(0);
   expect(stacked(await bubblesOf(page))).toBe(false);
   await saveField(page, testInfo, "1-safety-rolled-to-curl-flat");
 });

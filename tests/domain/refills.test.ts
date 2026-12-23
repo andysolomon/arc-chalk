@@ -11,10 +11,10 @@ import {
 import { describe, expect, it } from "vitest";
 
 /**
- * Refilling the zone a man leaves (ADR 0075, issue #190), in isolation. What a
- * Coach sees — Fire dropping the front into the zones the backers left, the
- * strong safety's own call dropping the end into his curl/flat, a corner's
- * blitz rotating the safety, a call taken off putting everyone back — is
+ * Refilling the zone a man sent leaves (ADR 0075, issue #190), in isolation.
+ * What a Coach sees — Fire dropping the front into the zones the backers left,
+ * the Mike sent out of Tampa 2 rotating a corner, a man's own call moving
+ * nobody, a call taken off putting everyone back — is
  * `tests/e2e/linebacker-calls.spec.ts`. These are the ways refilling could go
  * wrong where that journey would not notice:
  *
@@ -65,8 +65,8 @@ const playOf = (
     labels: [],
   });
 
-/** A line of the man's own, given by a quick assignment: a blitz up the field. */
-const ownBlitz = (owner: Player): MovementPath => ({
+/** The line the linebackers' call gives a man it sends: a blitz up the field. */
+const sentBlitz = (owner: Player): MovementPath => ({
   id: `${owner.id}_blitz`,
   kind: "blitz",
   playerId: owner.id,
@@ -74,6 +74,7 @@ const ownBlitz = (owner: Player): MovementPath => ({
   branches: [],
   style: { line: "solid", ending: "arrow", color: "blue" },
   preset: "agap",
+  unitCall: "linebackers",
 });
 
 /** The line the coverage gave a man: his job, drawn as the coverage's. */
@@ -104,7 +105,7 @@ describe("refilling the zone a man leaves", () => {
   it("drops the same man into a zone two are the same distance from, whatever order they are stored in", () => {
     const men = [will, mike, sam, leftTackle, rightTackle];
     const sent = [
-      ownBlitz(mike),
+      sentBlitz(mike),
       covering(will, "curlflat"),
       covering(sam, "curlflat"),
     ];
@@ -120,7 +121,7 @@ describe("refilling the zone a man leaves", () => {
     const receiver = man("x", "X", -18, -1, "offense");
     const before = playOf(
       [will, mike, sam, leftTackle, rightTackle, receiver],
-      [ownBlitz(mike), covering(will, "curlflat"), covering(sam, "curlflat")],
+      [sentBlitz(mike), covering(will, "curlflat"), covering(sam, "curlflat")],
     );
     const settled = settleRefills(undefined, before);
     expect(settled).not.toBe(before);

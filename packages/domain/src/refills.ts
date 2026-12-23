@@ -13,15 +13,16 @@ import {
 } from "./defensive-field";
 import { defensivePositions } from "./positions";
 import { linePresetByKey } from "./route-catalogue";
+import { sameUnitCalls } from "./same-unit-calls";
 import type { Coordinate, MovementPath, PlayDocument, Player } from "./schema";
 import { frontJobOf, frontMenOf } from "./unit-calls";
 import { deepCallLandmark } from "./zone-shell";
 
 /**
- * A zone left open is refilled in the same step (ADR 0075, issue #190). The
- * coverage gives its jobs as if every man it is put on drops; a man who is
- * sent, or given his own call out of his zone, leaves that zone open, and
- * the nearest man who can take it does:
+ * A zone left open by a unit call is refilled in the same step (ADR 0075,
+ * issue #190). The coverage gives its jobs as if every man it is put on
+ * drops; a man the linebackers' call sends leaves his zone open, and the
+ * nearest man who can take it does:
  *
  * - an open deep zone goes to the nearest defensive back playing a zone the
  *   coverage gave him underneath — he rotates up, and the zone he left is
@@ -30,6 +31,9 @@ import { deepCallLandmark } from "./zone-shell";
  *   (either side, for one over the ball), who stops rushing: the zone blitz;
  * - a man with his own call is never moved, each man fills one zone at most,
  *   and a zone nobody can take stays open, for the roster to name.
+ *
+ * A man the Coach gives his own call moves nobody else (ADR 0092). The zone
+ * he leaves stays open, and the roster names it.
  *
  * "Nearest" is measured from where he stands to where the zone is. When there
  * are fewer men than zones, as many as can be are filled; among the ways of
@@ -207,17 +211,23 @@ function matched(
   return new Map(best.pairs);
 }
 
-/** Which man takes which open zone, and the open zones nobody can take. */
+/**
+ * Whether a man can take an underneath zone: one on his side of the ball, or
+ * one over it.
+ */
+const onHisSide = (field: DefensiveField) => (zone: Zone, man: Player) =>
+  zone.side === undefined ||
+  sideOfBall(field, man.position.lateralYards) === zone.side;
+
+/** Which man takes which open zone. */
 export interface RefillPlan {
   /** The man whose zone was left, by id, and the man who took it over. */
   readonly fills: ReadonlyMap<string, string>;
-  /** The zones nobody could take: whose they were, and the job they were. */
-  readonly unfilled: readonly { readonly man: Player; readonly job: string }[];
 }
 
-const NO_PLAN: RefillPlan = Object.freeze({ fills: new Map(), unfilled: [] });
+const NO_PLAN: RefillPlan = Object.freeze({ fills: new Map() });
 
-/** The refills the Play's coverage asks for, as it stands now. */
+/** The refills the Play's unit calls ask for, as it stands now. */
 export function refillPlanOf(play: RefillPlay): RefillPlan {
   const coverage = coverageCallOf(play);
   if (!coverage) return NO_PLAN;
@@ -244,20 +254,19 @@ export function refillPlanOf(play: RefillPlay): RefillPlan {
     if (ground && !heldBy.has(ground)) heldBy.set(ground, path.playerId);
   }
 
-  // The zones the coverage gave men who are no longer in them.
+  // The zones the coverage gave the men the linebackers' call sends. A man
+  // with his own call, or whose lines were cleared, is the Coach's doing:
+  // nobody is moved for him, and the roster names his ground open instead.
   const open: Zone[] = [];
   const free: Player[] = [];
   for (const man of men) {
     const job = jobs.get(man.id);
-    const { standing, ownPreset } = standingOf(play, man.id);
+    const { standing } = standingOf(play, man.id);
     if (standing === "coverage") {
       free.push(man);
       continue;
     }
-    // A man whose lines were cleared has gone nowhere: what was cleared stays
-    // cleared, and the roster names his ground open instead.
-    if (standing === "none") continue;
-    if (!job || (standing === "own" && ownPreset === job)) continue;
+    if (standing !== "sent" || !job) continue;
     const ground = groundIdOf(job, man.position, field);
     const holder = ground === undefined ? undefined : heldBy.get(ground);
     if (holder !== undefined && holder !== man.id) continue;
@@ -290,23 +299,11 @@ export function refillPlanOf(play: RefillPlay): RefillPlan {
   const front = frontMenOf(play).filter(
     ({ id }) => standingOf(play, id).standing !== "own",
   );
-  const under = matched(
-    underneath,
-    front,
-    (zone, man) =>
-      zone.side === undefined ||
-      sideOfBall(field, man.position.lateralYards) === zone.side,
-  );
+  const under = matched(underneath, front, onHisSide(field));
 
   const fills = new Map<string, string>();
   for (const [zone, man] of [...deep, ...under]) fills.set(zone.man.id, man.id);
-  const unfilled = [
-    ...open.filter(({ job }) => DEEP_JOBS.has(job)),
-    ...underneath,
-  ]
-    .filter(({ man }) => !fills.has(man.id))
-    .map(({ man, job }) => ({ man, job }));
-  return { fills, unfilled };
+  return { fills };
 }
 
 /** A line drawn as a quick assignment, from the man's stance. */
@@ -363,40 +360,17 @@ function presetLine(
 }
 
 /**
- * What decides the refills, but for where the men stand: the coverage, each
- * defender's letter and whether he plays a unit call's job, his own call (and
- * which), is sent, or has nothing. When none of that is different between
- * two versions of a Play, nobody is refilled again — so dragging a man, or
- * anything else that changes nobody's call, never swaps who drops.
- */
-function refillSignature(play: PlayDocument): string {
-  return [
-    play.unitCalls?.coverage ?? "",
-    ...play.players
-      .filter(({ unit }) => unit === "defense")
-      .map((player) => {
-        const { standing, ownPreset } = standingOf(play, player.id);
-        return `${player.id}:${player.label}:${standing}:${ownPreset ?? ""}`;
-      })
-      .sort(),
-  ].join("\n");
-}
-
-/**
  * The Play with its refills settled: every open zone that can be taken,
  * taken by the man the plan names, and every man who filled a zone that is
- * not open any more given back what his unit asks of him. Nothing happens
- * unless the edit from `before` changed the coverage, a defender's letter,
- * or whether one plays a unit call's job, his own call, is sent or has
- * nothing; with no `before`, the Play is settled as it stands.
+ * not open any more given back what his unit asks of him. Only an edit that
+ * changes a unit call does this, so an adjustment to one man never moves
+ * another (ADR 0092); with no `before`, the Play is settled as it stands.
  */
 export function settleRefills(
   before: PlayDocument | undefined,
   after: PlayDocument,
 ): PlayDocument {
-  if (before && refillSignature(before) === refillSignature(after)) {
-    return after;
-  }
+  if (before && sameUnitCalls(before, after)) return after;
   const players = new Map(after.players.map((player) => [player.id, player]));
   const coverage = coverageCallOf(after);
   const plan = refillPlanOf(after);
@@ -472,29 +446,65 @@ export function settleRefills(
 }
 
 /** What the roster calls a hook nobody is left to take. */
-function hookName(zone: Zone | undefined, field: DefensiveField): string {
-  if (!zone) return "Hook";
-  const off = zone.landmark.lateralYards - field.ballLateralYards;
-  return Math.abs(off) <= OVER_THE_BALL_YARDS
-    ? "Hook middle"
-    : off < 0
-      ? "Hook left"
-      : "Hook right";
+function hookName(zone: Zone): string {
+  if (zone.side === undefined) return "Hook middle";
+  return zone.side < 0 ? "Hook left" : "Hook right";
+}
+
+/**
+ * The hooks men have left with nobody in them. A hook is no fixed ground, so
+ * it is closed by the man who filled it for a unit call, or by any man the
+ * Coach drops into a hook on its side of the ball.
+ */
+function openHooksOf(
+  play: RefillPlay,
+  jobs: ReadonlyMap<string, string>,
+  field: DefensiveField,
+): readonly Zone[] {
+  // What a man does if the play breaks down takes him out of nothing.
+  const paths = play.paths.filter(({ trigger }) => trigger !== "scramble");
+  const filled = new Set(paths.map(({ fills }) => fills));
+  const hasLeft = (man: Player): boolean => {
+    const { standing, ownPreset } = standingOf({ paths }, man.id);
+    return (
+      standing === "sent" ||
+      (standing === "own" && ownPreset !== "hook") ||
+      // He rotated up to another man's zone.
+      paths.some(
+        ({ playerId, fills }) => playerId === man.id && fills !== undefined,
+      )
+    );
+  };
+  const left = coverageMenOf(play)
+    .filter(
+      (man) =>
+        jobs.get(man.id) === "hook" && !filled.has(man.id) && hasLeft(man),
+    )
+    .flatMap(
+      (man) => zoneOf(man, "hook", field, play.fieldProfile.widthYards) ?? [],
+    );
+  const dropped = play.players.filter(
+    ({ id }) =>
+      jobs.get(id) !== "hook" &&
+      paths.some(
+        ({ playerId, preset, fills }) =>
+          playerId === id && preset === "hook" && fills === undefined,
+      ),
+  );
+  const taken = matched(left, dropped, onHisSide(field));
+  return left.filter((zone) => !taken.has(zone));
 }
 
 /**
  * The zones the Play's coverage plays that nobody is in (ADR 0075): the deep
- * zones and curl/flats the defense has nobody to give, and every zone a man
- * left that nobody can take — a hook among them, though a hook the coverage
- * gave nobody is never open. Empty when the Play has no coverage this version
- * knows.
+ * zones and curl/flats nobody's line covers, and every hook a man left that
+ * nobody has taken. A hook the coverage gave nobody is never open. Empty when
+ * the Play has no coverage this version knows.
  */
 export function openZonesOf(play: RefillPlay): readonly string[] {
   const coverage = coverageCallOf(play);
   if (!coverage) return [];
   const field = defensiveFieldOf(play);
-  const width = play.fieldProfile.widthYards;
-  const grounds = coverageGroundsOf(coverage.key, play);
   const defenders = new Map(
     play.players
       .filter(({ unit }) => unit === "defense")
@@ -510,16 +520,11 @@ export function openZonesOf(play: RefillPlay): readonly string[] {
       return id ? [id] : [];
     }),
   );
-  const names = grounds
-    .filter(({ id }) => !held.has(id))
-    .map(({ name }) => name);
-  for (const { man, job } of refillPlanOf(play).unfilled) {
-    const ground = groundIdOf(job, man.position, field);
-    const name =
-      job === "hook"
-        ? hookName(zoneOf(man, job, field, width), field)
-        : grounds.find(({ id }) => id === ground)?.name;
-    if (name && !names.includes(name)) names.push(name);
-  }
-  return names;
+  const jobs = coverageJobsOf(play, coverage.key);
+  return [
+    ...coverageGroundsOf(coverage.key, play)
+      .filter(({ id }) => !held.has(id))
+      .map(({ name }) => name),
+    ...new Set(openHooksOf(play, jobs, field).map(hookName)),
+  ];
 }

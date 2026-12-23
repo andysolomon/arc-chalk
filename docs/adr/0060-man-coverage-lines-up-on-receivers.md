@@ -1,6 +1,6 @@
 ---
 status: accepted
-amended_by: 0061-the-scheme-decides-whether-man-lines-up
+amended_by: 0061-the-scheme-decides-whether-man-lines-up, 0092-an-adjustment-changes-one-man
 ---
 
 # Man coverage lines up on receivers
@@ -107,7 +107,8 @@ the side his man is on until the two read apart.
 the same undo step. An edit that changes neither the offense nor a man call — nor where a
 man in man stands — returns the Play untouched, so a Play stored with man lines is not
 rewritten by a rename. When the offense or the man calls change, every man call the Coach
-did not pick is matched again. A defender given a different man lines up on him; one whose
+did not pick is matched again. (Since ADR 0092, an adjustment to one man under a coverage
+leaves the others the receivers they have.) A defender given a different man lines up on him; one whose
 man moved without him goes with him, keeping his cushion and his leverage measured toward
 the ball; one the Coach dragged stays where he was put, and his line is re-aimed. A pick
 is kept while the man picked is still there to cover, and falls back to the best match

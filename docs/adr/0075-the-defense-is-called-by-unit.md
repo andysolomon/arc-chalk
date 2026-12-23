@@ -1,7 +1,7 @@
 ---
 status: accepted
 amends: 0059-zones-lay-out-as-a-shell
-amended_by: 0087-no-two-men-in-one-bubble
+amended_by: 0087-no-two-men-in-one-bubble, 0092-an-adjustment-changes-one-man
 ---
 
 # The defense is called by unit, the coverage is in charge, and a zone is the ground its name says
@@ -144,7 +144,8 @@ open. A defensive call from the Defenses browser sets the coverage it names. Its
 belong to the units, not to any man, and stay as the art draws them until a unit call or
 a refill redraws them.
 
-**A zone left open is refilled in the same step.** A zone is open when the coverage
+**A zone left open is refilled in the same step.** (Since ADR 0092, only a zone left by a man
+the linebackers' call sends. A man's own call moves nobody else.) A zone is open when the coverage
 plays it and the man it gave it to is sent, or is given his own call that takes him out
 of it. The nearest man who can take an open zone does:
 
@@ -172,7 +173,8 @@ not send plays the coverage: his coverage job when a coverage is on, and what he
 there is none. The call follows the rules for a man's own call, and pressing the call
 that is on takes it off, sending the backers it sent back to the coverage.
 
-**Refills are settled with every edit** (`settleRefills`), in the editor store's step
+**Refills are settled with every edit** (since ADR 0092, every edit that changes a unit
+call; `settleRefills`), in the editor store's step
 before man coverage, the way man coverage is settled (ADR 0060). So the linebacker call, a
 man's own call, the coverage, the front's call and clearing a man's lines all refill
 without each command doing it. The plan (`refillPlanOf`) is worked out afresh from the
