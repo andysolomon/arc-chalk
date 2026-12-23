@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, openBlankEditor, test } from "./fixtures";
 import { manPanel, openFold, startLine } from "./next-inspector";
+import { openScrubber } from "./playback-dock";
 
 /**
  * Issue #164: the run game. On an I-Form Right power a pull goes right, the
@@ -159,9 +160,10 @@ test("a jet motion leads into the sweep as one path", async ({
   await page.keyboard.press("Enter");
 
   // The clock stays at rest: nobody greyed out, Z still at his stance.
+  // Its bar is folded away here, and it still carries the Play's times.
   const slider = page
     .getByLabel("Playback controls")
-    .getByRole("slider", { name: "Scrub the play" });
+    .getByRole("slider", { name: "Scrub the play", includeHidden: true });
   const start = await slider.getAttribute("aria-valuemin");
   expect(Number(start)).toBeLessThan(0);
   await expect(slider).toHaveAttribute("aria-valuenow", start!);
@@ -204,7 +206,7 @@ test("a jet motion leads into the sweep as one path", async ({
   // Played, he runs on from the end of his motion rather than going back to
   // where he lined up.
   await page.keyboard.press("Escape");
-  await slider.focus();
+  await (await openScrubber(page)).focus();
   await page.keyboard.press("Home");
   const toSnap = -Number(start) / 100;
   for (let step = 0; step < toSnap + 3; step += 1) {

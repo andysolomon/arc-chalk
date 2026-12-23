@@ -165,9 +165,10 @@ test("a man is given a motion by type, and its panel is three choices", async ({
 
   // Still moving, he runs right up to the snap; set, he gets his breath
   // before it, so the timeline starts that much earlier.
+  // Its bar is folded away here, and it still carries the Play's times.
   const slider = page
     .getByLabel("Playback controls")
-    .getByRole("slider", { name: "Scrub the play" });
+    .getByRole("slider", { name: "Scrub the play", includeHidden: true });
   const moving = Number(await slider.getAttribute("aria-valuemin"));
   expect(moving).toBeLessThan(-1000);
   await snap.getByRole("button", { name: "Set" }).click();

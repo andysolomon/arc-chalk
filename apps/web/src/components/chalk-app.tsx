@@ -351,7 +351,7 @@ import {
 } from "./live-field-paint";
 import { FieldDiagram } from "./field-diagram";
 import { SELECTION_BLUE, sceneColors, selectionKey } from "./field-marks";
-import { PlaybackBar } from "./playback-bar";
+import { PlaybackDock } from "./playback-dock";
 import {
   SettingsCard,
   type SettingsDialogProps,
@@ -2626,10 +2626,7 @@ export function ChalkApp({
       );
       const clockNode = timeline.querySelector("code");
       if (clockNode) {
-        clockNode.textContent =
-          clockNode.getAttribute("data-clock") === "elapsed"
-            ? formatPlaybackClock(clock.timeMs)
-            : `${formatPlaybackClock(clock.timeMs)} / ${(bounds.endMs / 1000).toFixed(1)}s`;
+        clockNode.textContent = `${formatPlaybackClock(clock.timeMs)} / ${(bounds.endMs / 1000).toFixed(1)}s`;
       }
       const fill = timeline.querySelector<HTMLElement>(".scrubber-fill");
       if (fill) fill.style.width = `${progress * 100}%`;
@@ -6338,23 +6335,20 @@ export function ChalkApp({
   };
   const labelDensity = resolveTypeDensity(presentation).label;
   /**
-   * The play's timeline: under the field where there is room for it, and on
-   * a phone in the status bar's one row beside the zoom, where the readouts
-   * a wider bar carries have gone.
+   * The play's timeline on a desktop or an iPad, folded into a play button
+   * in the field's corner. A phone draws its own (`nextChrome.phonePlayback`).
    */
-  const playbackBar =
+  const playbackDock =
     animationPlan.items.length > 0 ? (
-      <div className="timeline-dock" ref={timelineRef}>
-        <PlaybackBar
-          clock={visibleClock}
-          compact={phoneWorkspace}
-          onPlay={togglePlay}
-          onRate={changeRate}
-          onReset={resetPlay}
-          onSeek={seekPlay}
-          plan={animationPlan}
-        />
-      </div>
+      <PlaybackDock
+        clock={visibleClock}
+        dockRef={timelineRef}
+        onPlay={togglePlay}
+        onRate={changeRate}
+        onReset={resetPlay}
+        onSeek={seekPlay}
+        plan={animationPlan}
+      />
     ) : null;
   const picking =
     coverPick !== undefined && selectedPlayer?.id === coverPick
@@ -7925,7 +7919,7 @@ export function ChalkApp({
                 </div>
               ) : null}
             </div>
-            {phoneWorkspace ? null : playbackBar}
+            {phoneWorkspace ? null : playbackDock}
             {phoneWorkspace &&
             animationPlan.items.length > 0 &&
             !interaction.drawing &&

@@ -6,6 +6,7 @@ import {
   openFold,
   quickCallButton,
 } from "./next-inspector";
+import { openScrubber } from "./playback-dock";
 
 /**
  * Man coverage (ADR 0060, 0061), the way a Coach meets it: a man call put
@@ -350,11 +351,8 @@ test("keeps each defender with his man through the play", async ({
   const atSnap = await apart();
   const zAtSnap = await spotOf(receiver);
 
-  const bar = page.getByLabel("Playback controls");
-  await bar.getByRole("button", { name: "Play", exact: true }).focus();
-  await page.keyboard.press("Tab");
-  const slider = bar.getByRole("slider", { name: "Scrub the play" });
-  await expect(slider).toBeFocused();
+  const slider = await openScrubber(page);
+  await slider.focus();
   await page.keyboard.press("End");
 
   // Z has run his route downfield, and the corner is still on him — closer

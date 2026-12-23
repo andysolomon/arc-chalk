@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, openSeededEditor, test } from "./fixtures";
 import { manPanel, startLine } from "./next-inspector";
+import { openScrubber } from "./playback-dock";
 
 /**
  * Pre-snap motion goes round the men in its way. Against the seeded Stick —
@@ -104,9 +105,7 @@ test("motion goes round the men in its way, on both sides of the ball", async ({
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
 
-  const slider = page
-    .getByLabel("Playback controls")
-    .getByRole("slider", { name: "Scrub the play" });
+  const slider = await openScrubber(page);
   await slider.focus();
   await page.keyboard.press("Home");
   const start = Number(await slider.getAttribute("aria-valuemin"));

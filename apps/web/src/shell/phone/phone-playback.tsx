@@ -1,16 +1,14 @@
 import { formatPlaybackClock } from "@chalk/domain";
 import { PLAYBACK_RATES, type PlaybackRate } from "@chalk/editor";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { Button } from "react-aria-components";
 
-import { useDismissOnPressOutside } from "../../components/page-press";
+import { PlayPauseIcon } from "../../components/play-pause-icon";
+import { usePlaybackFold } from "../../components/use-playback-fold";
 import type { PhonePlaybackParts } from "../chrome";
 import { playBreaks } from "../present/play-breaks";
 import { useLiveClock } from "../present/live-clock";
 import "./phone.css";
-
-/** How long the pill waits after the Play ends before it folds away. */
-const FOLD_AFTER_MS = 2500;
 
 const rateWords = (rate: PlaybackRate) => `${rate.toFixed(1)}×`;
 
@@ -27,11 +25,8 @@ function playPhase(timeMs: number, breaks: readonly number[]): string {
  * Playback on an iPhone's field (W-000018, board 11). At rest it is one
  * round play button in the field's bottom right corner. Playing opens it
  * leftward into a pill with the phase, the speed and the clock, and the
- * button stays under the thumb that pressed it.
- *
- * The pill folds a moment after the Play ends. Paused part way it stays
- * open, because the Coach is reading that moment, until they touch
- * something else.
+ * button stays under the thumb that pressed it. `usePlaybackFold` says when
+ * it folds.
  */
 export function PhonePlayback({ parts }: { parts: PhonePlaybackParts }) {
   const { plan, clock } = parts;
@@ -39,23 +34,13 @@ export function PhonePlayback({ parts }: { parts: PhonePlaybackParts }) {
   const breaks = useMemo(() => playBreaks(plan), [plan]);
   const root = useRef<HTMLDivElement>(null);
   const details = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(clock.playing);
-  // The space bar starts the Play too, so the clock opens the pill.
-  if (clock.playing && !open) setOpen(true);
-
-  const partWay = clock.timeMs > plan.startMs && clock.timeMs < plan.endMs;
-  useDismissOnPressOutside(open && !clock.playing, [root], () =>
-    setOpen(false),
-  );
-  useEffect(() => {
-    if (!open || clock.playing || partWay) return;
-    const waiting = setInterval(() => {
-      // A keyboard on the speed keeps the pill open under it.
-      if (details.current?.querySelector(":focus-visible")) return;
-      setOpen(false);
-    }, FOLD_AFTER_MS);
-    return () => clearInterval(waiting);
-  }, [open, clock.playing, clock.rate, partWay]);
+  // A keyboard on the speed keeps the pill open under it.
+  const [open, unfold] = usePlaybackFold({
+    clock,
+    plan,
+    root,
+    keyboard: details,
+  });
 
   const next =
     PLAYBACK_RATES[
@@ -97,22 +82,11 @@ export function PhonePlayback({ parts }: { parts: PhonePlaybackParts }) {
         onPress={() => {
           // With reduced motion the Play goes straight to its end and never
           // reads as playing, so the press opens the pill as well.
-          setOpen(true);
+          unfold();
           parts.onPlay();
         }}
       >
-        <svg aria-hidden="true" viewBox="0 0 16 16">
-          <path
-            className="next-phone-icon"
-            d="M5.5 3.8l6.5 4.2-6.5 4.2z"
-            data-shown={live.playing ? "false" : "true"}
-          />
-          <path
-            className="next-phone-icon"
-            d="M5.5 4v8M10.5 4v8"
-            data-shown={live.playing ? "true" : "false"}
-          />
-        </svg>
+        <PlayPauseIcon playing={live.playing} />
       </Button>
     </div>
   );
