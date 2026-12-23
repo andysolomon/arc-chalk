@@ -16,7 +16,7 @@ On an iPad the editor draws the Paper kit's boards 10, 14, 15 and 68. Upright, u
 - Tap a man on the field to open his panel. Tap the grass to close it.
 - Upright, tap the rail's first tile to open the sidebar. Tap its × or the dimmed field to close it.
 - From the app menu, "Sidebar on / off" also opens and closes the drawer.
-- Tap "Play details", "Playback bar" or "Inspector" at the tab bar's right end to show or hide that panel. Under 820 px "Playback bar" shows only while the bar is hidden.
+- Tap "Play details", "Playback bar" or "Inspector" at the tab bar's right end to show or hide that panel. "Playback bar" keeps the bar open. Under 820 px that button is not there, and the round play button on the field opens the bar.
 
 ## Driving it with chalk-verify
 

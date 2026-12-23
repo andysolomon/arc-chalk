@@ -7,6 +7,7 @@ import {
   playDetails,
   showNextSidebar,
 } from "./next-chrome";
+import { pillSettled, playbackBar } from "./playback-dock";
 
 /**
  * The left sidebar lists the Plays (ADR 0092). Every Play of every Playbook
@@ -14,7 +15,7 @@ import {
  * its own. A search and a filter by Playbook and unit narrow the list, "New
  * play" starts a Play in the Playbook it shows, and a click opens a Play
  * from any of them. The three buttons at the tab bar's right end show and
- * hide the Play's details, the playback bar and the inspector.
+ * hide the Play's details and the inspector, and keep the playback bar open.
  *
  * Ends on plays-sidebar.png, two Playbooks' Plays in the list, and on
  * panels-hidden.png and panels-shown.png, the editor with every panel off
@@ -236,12 +237,12 @@ test("starts a Play in the Playbook the list shows, and opens Plays from both Pl
   });
 });
 
-test("shows and hides the Play's details, the playback bar and the inspector from the tab bar", async ({
+test("shows the Play's details, keeps the playback bar open and hides the inspector from the tab bar", async ({
   page,
 }, testInfo) => {
   await openEditor(page);
   const details = playDetails(page);
-  const playback = page.getByLabel("Playback controls");
+  const scrubber = page.getByRole("slider", { name: "Scrub the play" });
   const inspector = page.getByRole("complementary", { name: "Play inspector" });
   const buttons = {
     details: panelButton(page, "Play details"),
@@ -249,22 +250,40 @@ test("shows and hides the Play's details, the playback bar and the inspector fro
     inspector: panelButton(page, "Inspector"),
   };
 
-  // A new device opens on the playback bar and the inspector.
+  // A new device opens on the inspector alone, with playback folded into its
+  // play button (ADR 0090).
   await expect(details).toHaveCount(0);
-  await expect(playback).toBeVisible();
+  await expect(playbackBar(page)).toBeVisible();
+  await pillSettled(page, false);
+  await expect(scrubber).toHaveCount(0);
   await expect(inspector).toBeVisible();
   await expect(buttons.details).toHaveAttribute("aria-pressed", "false");
-  await expect(buttons.playback).toHaveAttribute("aria-pressed", "true");
+  await expect(buttons.playback).toHaveAttribute("aria-pressed", "false");
   await expect(buttons.inspector).toHaveAttribute("aria-pressed", "true");
 
-  await buttons.playback.click();
   await buttons.inspector.click();
-  await expect(playback).toHaveCount(0);
   await expect(inspector).toHaveCount(0);
   await page.screenshot({
     path: testInfo.outputPath("panels-hidden.png"),
     animations: "disabled",
   });
+
+  // Kept open, the bar stays past the end of a run, when it folds
+  // otherwise. The space bar plays right after the press on the button.
+  await buttons.playback.click();
+  await expect(buttons.playback).toHaveAttribute("aria-pressed", "true");
+  await pillSettled(page, true);
+  await expect(scrubber).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(
+    playbackBar(page).getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+  await expect(
+    playbackBar(page).getByRole("button", { name: "Play", exact: true }),
+  ).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(3_500);
+  await expect(scrubber).toBeVisible();
+  await expect(buttons.playback).toHaveAttribute("aria-pressed", "true");
 
   // The device remembers what it had out.
   await buttons.details.click();
@@ -273,23 +292,26 @@ test("shows and hides the Play's details, the playback bar and the inspector fro
     .poll(() => storedChrome(page))
     .toMatchObject({
       detailsOpen: true,
-      playbackOpen: false,
+      playbackOpen: true,
       inspectorOpen: false,
     });
   await page.reload();
   await expect(drawn(page, PLAY)).toBeVisible({ timeout: 30_000 });
   await expect(details).toBeVisible();
-  await expect(playback).toHaveCount(0);
+  await expect(scrubber).toBeVisible();
   await expect(inspector).toHaveCount(0);
 
   // ⌥4, ⌥5 and ⌥1 are the buttons' keys.
   await page.keyboard.press("Alt+Digit4");
   await expect(details).toHaveCount(0);
+  await page.keyboard.press("Alt+Digit5");
+  await pillSettled(page, false);
+  await expect(scrubber).toHaveCount(0);
   await page.keyboard.press("Alt+Digit4");
   await page.keyboard.press("Alt+Digit5");
   await page.keyboard.press("Alt+Digit1");
   await expect(details).toBeVisible();
-  await expect(playback).toBeVisible();
+  await expect(scrubber).toBeVisible();
   await expect(inspector).toBeVisible();
 
   // The card says what the Play is, and its own mark puts it away.

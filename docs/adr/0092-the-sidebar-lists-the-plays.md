@@ -14,7 +14,7 @@ The left sidebar held the open Play's settings on two pages, "Play" and "Field".
 
 **The open Play's settings are a card.** "Play details" floats over the field's top right corner. It holds what the two pages held: the play type, the Library, the Formation or defensive call, the shadow, the ball, and what the field shows. It starts closed, because at 1280×720 and 1440×800 it covers the right receiver's route on "Stick — Thunder". The device remembers it once a Coach opens it.
 
-**Three buttons at the tab bar's right end.** "Play details" (⌥4), "Playback bar" (⌥5) and "Inspector" (⌥1) each show or hide one panel, and a pressed button carries an edge. They show only in the editor, while a Play is open. They replace the "Inspector" stub at the field's right side.
+**Three buttons at the tab bar's right end.** "Play details" (⌥4) and "Inspector" (⌥1) each show or hide one panel. "Playback bar" (⌥5) keeps the playback bar open. Without it, playback folds into a round play button on the field and opens while the Play runs (ADR 0090). A pressed button carries an edge. They show only in the editor, while a Play is open. They replace the "Inspector" stub at the field's right side.
 
 **The rail keeps its tools.** Its button for the shadow, the letter O or D, shows while "Play details" is closed, where it used to show while the sidebar was folded. That keeps one control for the shadow on screen ([ADR 0053](0053-offense-or-defense-with-a-shadow.md)).
 
@@ -31,7 +31,7 @@ The iPhone does not change. Its drawer keeps the open Plays and the two pages.
 
 - The ball and the layers take one more press on a desktop until "Play details" is open. The Formation and the shadow do not: the rail has a button for each, and ⇧⌘F and ⇧⌘D open the browsers.
 - Boards 02 to 06, 14, 24, 27, 50, 51 and 68 of the Paper kit draw the old sidebar. The sidebar follows this decision where they differ.
-- On a touch screen from 668 to 819 px wide, the "Playback bar" button shows only while the bar is hidden. The bar has no room for all three.
+- On a touch screen from 668 to 819 px wide there is no "Playback bar" button, because the tab bar has no room for all three. Playback always folds there.
 - On a touch screen under 960 px wide the save state is its mark without the word, because the buttons need the room. "save failed" keeps its words, and Zoom and the three buttons step out until the save lands.
 - A row says how long ago a Play was edited, so a screenshot that shows the sidebar needs a fixed clock.
 

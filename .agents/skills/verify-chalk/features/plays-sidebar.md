@@ -1,6 +1,6 @@
 # The plays sidebar
 
-The left sidebar lists every Play on the device, the newest edit first, with its Playbook's badge and name over its own. A search and a filter narrow the list, and "New play" starts a Play in the Playbook it shows. Three buttons at the tab bar's right end show and hide "Play details", the playback bar and the inspector (ADR 0092).
+The left sidebar lists every Play on the device, the newest edit first, with its Playbook's badge and name over its own. A search and a filter narrow the list, and "New play" starts a Play in the Playbook it shows. Three buttons at the tab bar's right end show and hide "Play details" and the inspector, and keep the playback bar open (ADR 0092).
 
 ## Sub-features
 
@@ -17,7 +17,7 @@ The left sidebar lists every Play on the device, the newest edit first, with its
 - Open Chalk on a desktop, or on an iPad held sideways. The sidebar is at the left.
 - Upright on an iPad, tap the first tile of the rail.
 - ⌥3 and ⇧. fold the sidebar. The first tile of the rail brings it back.
-- ⌥4, ⌥5 and ⌥1 show and hide "Play details", the playback bar and the inspector.
+- ⌥4 and ⌥1 show and hide "Play details" and the inspector. ⌥5 keeps the playback bar open, or lets it fold.
 
 ## Driving it with chalk-verify
 

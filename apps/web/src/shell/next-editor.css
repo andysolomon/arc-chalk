@@ -730,10 +730,10 @@
   }
 }
 /* A small iPad held upright has no room for three 44 px buttons beside the
-   open Play's tab. The playback bar's steps out while the bar shows, and
-   stands here whenever the bar is away, so a finger can bring it back. */
+   open Play's tab. The playback bar's steps out, and the bar opens from its
+   own play button (`playback-dock.tsx` has the same width). */
 @media (max-width: 819px) and (pointer: coarse) {
-  .next-panel-toggle[data-panel="bottomPanel"][aria-pressed="true"] {
+  .next-panel-toggle[data-panel="bottomPanel"] {
     display: none;
   }
   .next-desktop .kit-tab-bar .next-share {

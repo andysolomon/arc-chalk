@@ -248,7 +248,12 @@ function PanelButton({
       className="kit-tile next-panel-toggle"
       data-panel={icon}
       disabled={disabled}
-      onClick={toggle}
+      onClick={(event) => {
+        toggle();
+        // A click leaves the keys to the field, as it does in Safari, so the
+        // space bar plays. The keyboard's own press has no detail.
+        if (event.detail > 0) event.currentTarget.blur();
+      }}
       ref={control}
       title={`${name} on / off — ${keys}`}
       type="button"
