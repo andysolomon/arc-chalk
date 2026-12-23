@@ -5,10 +5,10 @@ On a desktop window the right panel draws the Paper kit's boards 03, 04, 06, 24,
 ## Sub-features
 
 - `next-inspector-player` shows a man's panel (ADR 0091): "Assignment" lists his lines, then a "+" row for each thing he can be given. A receiver or back has "Route", "Motion" and "Block", a lineman has "Block", and the quarterback has "Call", "Motion" and "Block". Each row holds its quick calls and its Draw button. They are folded when he has an assignment. "Appearance" holds his letter and tag, and "Flip, move or clear" holds the four actions.
-- `next-inspector-defender` shows a defender's panel: Assign rows, quick assignments, "Picking his man", "Alignment and depth" with a Depth well and his shade.
+- `next-inspector-defender` shows a defender's panel: Assign rows with the job he has now lit and none lit while he has none, quick assignments, "Picking his man", "Alignment and depth" with a Depth well and his shade.
 - `next-inspector-route` shows a line's panel: Depth and Delay in scrub wells, Speed on the kit's slider, "Add choice branch", Flip and Straighten, then the read, the note, the line style and the hold under "+" rows.
 - `next-inspector-route-tabs` gives a receiver's or back's route a Route, Motion and Block tab. Motion gives him a motion, says whether he moves at the snap and takes it off. Block draws or picks a block beside his route.
-- `next-inspector-group` shows two men or more picked: Split and Depth wells, a strip that lines them up, Group, Trips, Double team, Mirror selection, one colour for all their lines and Defensive adjustments.
+- `next-inspector-group` shows two men or more picked: Split and Depth wells, a strip that lines them up, Group, Trips, Double team, Mirror selection, one colour for all their lines and Defensive adjustments. Trips are named for the side they stand on, and a scheme or a double team only while the men still play it.
 - `next-inspector-drawing` puts the capsule over the field while a line is in hand. ⌥F ticks "Free draw", and Escape puts the line down and leaves the Play as it was.
 - `next-inspector-undo` makes every panel edit one step back with Ctrl+Z, and a drag across a well or the slider one step for the whole drag.
 - `concept-cards` opens "Concepts" from the "Concept" row and "Line calls" from the "Line call" row. Each call is a picture drawn on the men on the field, with its name under it. The call that is on is ringed and reads "Take off".
@@ -28,7 +28,7 @@ Preconditions:
 - `$V doctor` reads `ok` on every line.
 - The starter Playbook is open with `/?seed=starter` in the dark theme, at 1440×960.
 
-`tests/e2e/shell-editor.spec.ts` drives every sub-feature in the tests after the W-000015 comment. `tests/e2e/shell-save-state.spec.ts` drives the drawing capsule against the offline notice and a toast.
+`tests/e2e/shell-editor.spec.ts` drives every sub-feature in the tests after the W-000015 comment. `tests/e2e/shell-save-state.spec.ts` drives the drawing capsule against the offline notice and a toast. `tests/e2e/panel-highlights.spec.ts` changes what a man, a line or a group is doing and checks that the panel, the bar and the field's tags follow.
 
 - **Pick a man.** Click the screen point of `[data-scene-player="y"]`. `getByRole("complementary", { name: "Play inspector" })` holds the heading "Tight end" and the region "Assignment" with the button "Edit Route". The rows "Route", "Motion" and "Block" have `aria-expanded="false"`.
 - **Pick his route.** In the panel, press `getByRole("button", { name: "Edit Route", exact: true })`. The heading reads "Y · Route" and `getByRole("radio", { name: "Route" })` is checked.

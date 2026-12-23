@@ -23,6 +23,7 @@ export * from "./formations";
 export * from "./front-calls";
 export * from "./game-plan";
 export * from "./geometry";
+export * from "./group-designations";
 export * from "./image-normalize";
 export * from "./legacy";
 export * from "./man-coverage";

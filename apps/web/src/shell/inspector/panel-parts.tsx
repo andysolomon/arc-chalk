@@ -213,19 +213,24 @@ export function IconStrip({
 export function ActionRow({
   children,
   keys,
-  isSelected = false,
+  isSelected,
   isDisabled = false,
   onPress,
 }: {
   readonly children: ReactNode;
   readonly keys?: string;
-  /** The mode now on: board 24's "Draw route" while the route is drawn. */
+  /**
+   * For a row that is on or off: board 24's "Draw route" while the route is
+   * drawn, board 27's "Zone drop" while he has one. A row that only does
+   * something leaves it out.
+   */
   readonly isSelected?: boolean;
   readonly isDisabled?: boolean;
   readonly onPress: () => void;
 }) {
   return (
     <Button
+      {...(isSelected === undefined ? {} : { "aria-pressed": isSelected })}
       className="next-action"
       data-selected={isSelected ? "true" : undefined}
       isDisabled={isDisabled}

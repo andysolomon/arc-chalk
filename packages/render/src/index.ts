@@ -14,6 +14,7 @@ import {
   buildFieldLandmarks,
   evaluatePlayAt,
   GHOST_TRAIL_OPACITY,
+  groupDesignationOf,
   holdPathsInsideSidelines,
   labelSideOfBall,
   lineSideOfBall,
@@ -232,6 +233,13 @@ export function buildRenderScene(
   const fadedOpacity = emphasis?.fadedOpacity ?? FADED_GROUP_OPACITY;
   const faded = (playerId: string): boolean =>
     emphasis !== undefined && !emphasis.playerIds.has(playerId);
+  // Read off the whole Play, as the panels read it, whichever side is hidden.
+  const designations = new Map(
+    source.players.flatMap((man) => {
+      const designation = groupDesignationOf(source, man);
+      return designation ? [[man.id, designation] as const] : [];
+    }),
+  );
   return {
     schemaVersion: 2,
     playId: play.id,
@@ -289,7 +297,9 @@ export function buildRenderScene(
         color,
         ...(role === undefined ? {} : { role }),
         ...(group === undefined ? {} : { group }),
-        ...(groupDesignation === undefined ? {} : { groupDesignation }),
+        ...(designations.has(id)
+          ? { groupDesignation: designations.get(id)! }
+          : {}),
         ...(faded(id) ? { opacity: fadedOpacity } : {}),
       }),
     ),

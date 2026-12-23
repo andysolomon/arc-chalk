@@ -33,6 +33,7 @@ import {
   isAcrossTheLine,
   isLineLetter,
   isLineman,
+  isManLine,
   isOnTheLine,
   isQuarterback,
   OFF_THE_LINE_YARDS,
@@ -1037,9 +1038,41 @@ export function setRouteStyleCommand(
     scope.branchIndex,
     nextStyle,
   );
+  // A defender's zone line is man or a drop by how it ends (ADR 0060), so
+  // the ending alone can make it the other one.
+  if (isManLine(next) !== isManLine(path)) {
+    return turnedInto(document, path, next);
+  }
   return canonicalStringify(next) === canonicalStringify(path)
     ? undefined
     : { kind: "update-path", path: next };
+}
+
+/**
+ * A line turned into another job — a drop into a blitz, a zone into a man
+ * call, a route into the ball's flight — with everything that said which call
+ * it was taken off it. Left on, a blitz would still be named and lit as the
+ * Hook it was, pressing Hook would take it off, and the coverage would go on
+ * counting him in his zone: it is his own call now (ADR 0075). The name the
+ * old call wrote on the field goes too; the Coach's own words stay.
+ */
+function turnedInto(
+  document: PlayDocument,
+  path: MovementPath,
+  next: MovementPath,
+): PlayCommand {
+  const own = { ...next };
+  delete own.preset;
+  delete own.concept;
+  delete own.unitCall;
+  delete own.fills;
+  delete own.coverageAdjustment;
+  delete own.covers;
+  const turn: PrimitivePlayCommand = { kind: "update-path", path: own };
+  const renamed = renameForCall(document, path, undefined);
+  return renamed
+    ? { kind: "batch", label: "Edit route", commands: [turn, renamed] }
+    : turn;
 }
 
 /**
@@ -1064,15 +1097,12 @@ export function setRouteKindCommand(
     delete cleared.segmentStyle;
     return cleared;
   });
-  return {
-    kind: "update-path",
-    path: {
-      ...path,
-      kind,
-      points,
-      style: routeKindStyle(kind, path.style),
-    },
-  };
+  return turnedInto(document, path, {
+    ...path,
+    kind,
+    points,
+    style: routeKindStyle(kind, path.style),
+  });
 }
 
 /** Takes the bends out of the line the Coach is working on. */

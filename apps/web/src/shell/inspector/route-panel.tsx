@@ -200,6 +200,9 @@ function LineDetails(props: RoutePanelProps) {
       onExpandedChange: () => onToggle(key),
     };
   };
+  // A man call is a zone line to the model, and Man to a Coach (issue #154).
+  const kindName = (kind: (typeof kinds)[number]) =>
+    kind === path.kind ? lineKindWord(path) : lineKindNames[kind];
   const timingEdit = (field: "delay" | "speed" | "hold", value: number) =>
     next.edit(
       (document) => setRouteTimingCommand(document, path.id, field, value),
@@ -409,11 +412,11 @@ function LineDetails(props: RoutePanelProps) {
           <SegmentedControl
             label="Kind of line"
             onChange={(name) => {
-              const kind = kinds.find((each) => lineKindNames[each] === name);
+              const kind = kinds.find((each) => kindName(each) === name);
               if (kind) onKind(kind);
             }}
-            options={kinds.map((kind) => lineKindNames[kind])}
-            value={lineKindNames[path.kind]}
+            options={kinds.map(kindName)}
+            value={kindName(path.kind)}
           />
         </AddRow>
       ) : null}
