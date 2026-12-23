@@ -20,7 +20,7 @@ import {
  * A defensive Play starts from the Playbooks page's "+ New", which opens
  * on the Defenses browser. Its sheet's peek names the
  * coverage after the count, and "All 11" heads its list with the unit
- * calls, then the zones nobody is in (ADR 0092).
+ * calls, then the zones nobody is in (ADR 0093).
  */
 
 test.use({ viewport: { width: 390, height: 844 } });

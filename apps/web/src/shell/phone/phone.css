@@ -734,7 +734,7 @@
 .next-sheet-call:disabled {
   opacity: 0.5;
 }
-/* A zone the coverage plays that nobody is in (ADR 0092): said, not picked. */
+/* A zone the coverage plays that nobody is in (ADR 0093): said, not picked. */
 .next-sheet-open {
   margin: 0;
 }

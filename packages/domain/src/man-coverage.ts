@@ -695,7 +695,7 @@ function matchingSignature(play: PlayDocument): string {
 }
 
 /**
- * Whether the edit only adjusts men under a coverage that is on (ADR 0092).
+ * Whether the edit only adjusts men under a coverage that is on (ADR 0093).
  * Then every man in man keeps the receiver he has, and only a man with nobody
  * is matched, to a receiver nobody has. A new offense, a unit call, or a man
  * the Coach hands back to the best match has the whole defense matched again.

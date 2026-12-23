@@ -32,7 +32,7 @@ import { deepCallLandmark } from "./zone-shell";
  * - a man with his own call is never moved, each man fills one zone at most,
  *   and a zone nobody can take stays open, for the roster to name.
  *
- * A man the Coach gives his own call moves nobody else (ADR 0092). The zone
+ * A man the Coach gives his own call moves nobody else (ADR 0093). The zone
  * he leaves stays open, and the roster names it.
  *
  * "Nearest" is measured from where he stands to where the zone is. When there
@@ -364,7 +364,7 @@ function presetLine(
  * taken by the man the plan names, and every man who filled a zone that is
  * not open any more given back what his unit asks of him. Only an edit that
  * changes a unit call does this, so an adjustment to one man never moves
- * another (ADR 0092); with no `before`, the Play is settled as it stands.
+ * another (ADR 0093); with no `before`, the Play is settled as it stands.
  */
 export function settleRefills(
   before: PlayDocument | undefined,

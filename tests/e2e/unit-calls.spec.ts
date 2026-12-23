@@ -279,7 +279,7 @@ test("keeps a man's own call through a change of coverage, names the zone it lea
 
   // The strong safety's own call: the middle third with the free safety.
   // The curl/flat the coverage gave him is open, and nobody is moved to it
-  // (ADR 0092).
+  // (ADR 0093).
   const strongSafety = page.locator('[aria-label="$ defense player"]');
   await strongSafety.click({ force: true });
   await expect(manPanel(page)).toBeVisible();

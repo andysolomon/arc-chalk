@@ -2694,7 +2694,7 @@ function withUnitCalls(
  * front is given the job it asks of him, drawn as the quick assignment it is
  * and marked as the front's. It redraws the lines a call drew, whichever call
  * that was, so an end's own call stays, through the first front call too
- * (ADR 0092). Pressing the call that is on takes it off: its
+ * (ADR 0093). Pressing the call that is on takes it off: its
  * lines go and the men's own calls stay. A man the coverage has dropped off
  * the front into a zone is the coverage's, and the front call leaves him
  * there. The zone shell settles in the same step, since a call can take an
@@ -2894,7 +2894,7 @@ export function applyCoverageCallCommand(
  * as the call's; every other backer plays the coverage — his coverage job
  * when a coverage is on, and what he has when there is none. It redraws the
  * lines a call drew, so a backer's own call stays, through the first
- * linebackers' call too (ADR 0092).
+ * linebackers' call too (ADR 0093).
  * Pressing the call that is on takes it off, and the men it sent go back to
  * the coverage. The zones the men sent leave are refilled as every edit
  * settles (`settleRefills`), in the same step.

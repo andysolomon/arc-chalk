@@ -204,7 +204,7 @@ test("brings a deep safety down to curl/flat depth and leaves the half he left o
   const [bubble] = await bubblesOf(page, '[aria-label="S curl zone"]');
   expect(yards(bubble!.y)).toBeGreaterThanOrEqual(9);
   expect(yards(bubble!.y)).toBeLessThanOrEqual(12);
-  // The half he left is open, and nobody is moved to it (ADR 0092): the free
+  // The half he left is open, and nobody is moved to it (ADR 0093): the free
   // safety keeps his own half and the nickel stays underneath. Nothing
   // underneath stacks.
   await expect(page.locator('[aria-label$="deep zone"]')).toHaveCount(1);

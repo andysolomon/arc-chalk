@@ -9,7 +9,7 @@ import { assignmentButton } from "./defense-helpers";
  * with its lines over Gun Doubles Right, then the backers sent and the
  * coverage dropping the nearest man into each zone they leave. One man given
  * his own call moves nobody else: the zone he leaves is named open (ADR
- * 0092). Every man's job is read off the roster, and the field is saved at
+ * 0093). Every man's job is read off the roster, and the field is saved at
  * each stage as the run's artifact.
  */
 

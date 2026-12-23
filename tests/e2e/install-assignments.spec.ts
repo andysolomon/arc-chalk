@@ -132,7 +132,7 @@ test("a defensive install page lists every defender's job under the call it is",
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
 
   // The Mike is sent from Quick assignments through the A gap; every other
-  // defender keeps his job (ADR 0092).
+  // defender keeps his job (ADR 0093).
   await quickCall(page, "M defense player", "Quick assignments", "A gap");
 
   const preview = await installPreview(page);
