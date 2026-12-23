@@ -89,6 +89,12 @@ async function openSynced(page: Page) {
   await expect(saveState(page)).toHaveText("Synced", { timeout: 15_000 });
 }
 
+/** The colour of the paper under each copy the open inbox draws. */
+export const inboxPaper = (page: Page) =>
+  inbox(page)
+    .locator(".field-paper")
+    .evaluateAll((papers) => papers.map((node) => getComputedStyle(node).fill));
+
 /**
  * Both devices open the starter Play. The second goes offline; the first
  * adds a defense and syncs it; the second drops Z's route and comes back

@@ -153,3 +153,46 @@ export async function nextPick(
     .first()
     .click();
 }
+
+/**
+ * What is drawn of the button in a card's corner. Under a finger that is a box
+ * in the middle of a 44 px target; under a mouse it is the whole button.
+ */
+export const drawnCorner = (
+  card: Locator,
+): Promise<{
+  readonly left: number;
+  readonly bottom: number;
+  readonly target: number;
+}> =>
+  card.locator(".pb-card-more").evaluate((button) => {
+    const { left, bottom, width } = button.getBoundingClientRect();
+    const drawn =
+      Number.parseFloat(getComputedStyle(button, "::before").width) || width;
+    const inset = (width - drawn) / 2;
+    return { left: left + inset, bottom: bottom - inset, target: width };
+  });
+
+/** The men of a set's picture its card's button covers or its frame cuts. */
+export async function hiddenMen(card: Locator): Promise<number[]> {
+  const corner = await drawnCorner(card);
+  return card.locator(".pb-set-thumb svg").evaluate((art, { left, bottom }) => {
+    const frame = art.getBoundingClientRect();
+    return [...art.querySelectorAll(".pb-set-man")].flatMap((man, at) => {
+      const box = man.getBoundingClientRect();
+      const cut = box.top < frame.top || box.bottom > frame.bottom;
+      return cut || (box.right > left && box.top < bottom) ? [at] : [];
+    });
+  }, corner);
+}
+
+/**
+ * How far a Play card's button stands clear of its art, in pixels. The art is
+ * drawn 7 units in from the sides of a 160 by 90 frame, whole and centred.
+ */
+export async function artClearance(card: Locator): Promise<number> {
+  const { left } = await drawnCorner(card);
+  const thumb = (await card.locator(".pb-card-thumb").boundingBox())!;
+  const scale = Math.min(thumb.width / 160, thumb.height / 90);
+  return left - (thumb.x + thumb.width / 2 + (80 - 7) * scale);
+}

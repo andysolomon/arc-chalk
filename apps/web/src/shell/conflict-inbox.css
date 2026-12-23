@@ -217,9 +217,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kit-inbox-diagram {
+/* The `field-wrap` puts both copies under the dark field's rules in app.css
+   (ADR 0083). */
+.kit-inbox-diagram.field-wrap {
   height: 168px;
-  overflow: hidden;
+  flex: none;
   border-block: 1px solid var(--color-border);
   background: var(--color-field);
 }
@@ -230,7 +232,15 @@
   height: 100%;
   overflow: hidden;
   aspect-ratio: auto;
+  cursor: default;
   touch-action: auto;
+}
+/* A dark field takes the frame's colour, so no edge shows between them. A
+   field kept on paper stays white. */
+:root[data-theme="dark"]:not([data-field="paper"])
+  .kit-inbox-diagram
+  .field-diagram {
+  --paper: var(--color-field);
 }
 .kit-inbox-copy-foot {
   display: flex;
@@ -420,7 +430,7 @@
   .kit-inbox-copies {
     flex-direction: column;
   }
-  .kit-inbox-diagram {
+  .kit-inbox-diagram.field-wrap {
     height: 112px;
   }
   .kit-inbox-actions .kit-button:first-child {

@@ -1,4 +1,5 @@
 import { yardsToLegacyCanvas, type Formation } from "@chalk/domain";
+import { PLAYER_RADIUS } from "@chalk/render";
 
 /**
  * A card carries the shape of a set, not only its name — a Coach reads the
@@ -19,12 +20,34 @@ const tenth = (value: number): number => Number(value.toFixed(1));
  */
 export const FORMATION_THUMBNAIL = { width: 140, height: 48 } as const;
 
+/** The biggest a man gets, on a tight set. */
+const MOST_REACH = 3.9;
+
+/** A man on a set's card: his radius, and the ring drawn half outside it. */
+export interface CardMan {
+  readonly radius: number;
+  readonly ring: number;
+}
+
+/**
+ * The size a man is drawn on a card at `scale` card units to a field pixel.
+ * He takes no more room than he does on the field, ring and all, so men who
+ * stand clear of each other there stand clear on the card. `most` is the
+ * biggest he gets on a tight set.
+ */
+export function cardMan(scale: number, most: number): CardMan {
+  const reach = Math.min(most, PLAYER_RADIUS * scale);
+  const ring = Math.min(1, reach * 0.35);
+  return { radius: reach - ring / 2, ring };
+}
+
 export function formationThumbnail(formation: Formation): {
   readonly dots: readonly {
     readonly x: number;
     readonly y: number;
     readonly filled: boolean;
   }[];
+  readonly man: CardMan;
   readonly lineOfScrimmage: number;
 } {
   const drawn = formation.slots.map((slot) => {
@@ -38,14 +61,16 @@ export function formationThumbnail(formation: Formation): {
   const xs = drawn.map(({ x }) => x);
   const ys = drawn.map(({ y }) => y);
   const middle = (Math.min(...xs) + Math.max(...xs)) / 2;
-  const spanX = Math.max(360, Math.max(...xs) - Math.min(...xs) + 80);
+  // A tight set is drawn closer than a spread one, up to this.
+  const spanX = Math.max(480, Math.max(...xs) - Math.min(...xs) + 40);
   const scaleX = 132 / spanX;
-  const top = Math.min(...ys) - 16;
-  const spanY = Math.max(150, Math.max(...ys) - top + 16);
-  const scaleY = Math.min(scaleX, 66 / spanY);
+  // A deep set is drawn shallower, so its first and last men are whole.
+  const depth = Math.max(...ys) - Math.min(...ys);
+  const room = FORMATION_THUMBNAIL.height - MOST_REACH * 2 - 1;
+  const scaleY = Math.min(scaleX, room / depth);
   // The set sits in the middle of its card, not along the top edge with
   // two-thirds of the picture empty below it (issue #167).
-  const drawnHeight = (Math.max(...ys) - Math.min(...ys)) * scaleY;
+  const drawnHeight = depth * scaleY;
   const down = (y: number) =>
     tenth(
       FORMATION_THUMBNAIL.height / 2 -
@@ -67,6 +92,7 @@ export function formationThumbnail(formation: Formation): {
       y: down(y),
       filled,
     })),
+    man: cardMan(Math.min(scaleX, scaleY), MOST_REACH),
     lineOfScrimmage: down(busiest),
   };
 }

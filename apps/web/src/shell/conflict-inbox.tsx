@@ -305,7 +305,7 @@ function InboxCopy({
           {new Date(updatedAtMs).toLocaleString()}
         </span>
       </ToggleButton>
-      <div aria-hidden="true" className="kit-inbox-diagram">
+      <div aria-hidden="true" className="field-wrap kit-inbox-diagram">
         {document ? <CopyDiagram document={document} /> : null}
       </div>
       <div className="kit-inbox-copy-foot">

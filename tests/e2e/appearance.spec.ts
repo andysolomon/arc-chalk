@@ -9,6 +9,7 @@ import {
   tabBar,
   themeChoice,
 } from "./next-chrome";
+import { toPlaybooks } from "./next-library";
 
 /**
  * Light and dark (ADR 0061): Settings → Appearance picks the theme, the
@@ -129,6 +130,34 @@ test("Paper keeps the field white under a dark shell, on every tab", async ({
 
   await page.evaluate(async () => document.fonts.ready);
   await page.screenshot({ path: testInfo.outputPath("editor-dark-field.png") });
+});
+
+test("a yellow sticky keeps its dark words on the dark field", async ({
+  page,
+}, testInfo) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openSeededEditor(page);
+  const main = await toPlaybooks(page);
+  await main.getByText("Cover 3 — Fire Zone", { exact: true }).click();
+  const field = page.getByRole("img", {
+    name: "Cover 3 — Fire Zone football play",
+  });
+  await expect(field).toBeVisible();
+  expect(await fieldPaper(page)).toBe(COLORS.darkField);
+
+  // The note stays yellow, so its words stay ink. The men's letters go light.
+  const sticky = field.locator("[data-scene-label]", { hasText: "COVER 3" });
+  await expect(sticky.locator("rect").first()).toHaveCSS(
+    "fill",
+    "rgb(245, 217, 10)",
+  );
+  await expect(sticky.locator("text")).toHaveCSS("fill", "rgb(23, 23, 23)");
+  await expect(
+    field.locator("[data-scene-player] text", { hasText: "M" }).first(),
+  ).toHaveCSS("fill", "rgb(237, 237, 237)");
+
+  await page.evaluate(async () => document.fonts.ready);
+  await page.screenshot({ path: testInfo.outputPath("sticky-dark.png") });
 });
 
 test("System follows the device from light to dark and back", async ({

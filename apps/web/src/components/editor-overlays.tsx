@@ -512,8 +512,8 @@ export function FormationBrowser({
                               cx={dot.x}
                               cy={dot.y}
                               key={index}
-                              r={3.4}
-                              strokeWidth={1}
+                              r={shape.man.radius}
+                              strokeWidth={shape.man.ring}
                             />
                           ))}
                         </svg>
@@ -812,8 +812,8 @@ export function DefenseBrowser({
                               cx={dot.x}
                               cy={dot.y}
                               key={index}
-                              r={3}
-                              strokeWidth={1}
+                              r={shape.man.radius}
+                              strokeWidth={shape.man.ring}
                             />
                           ))}
                           {shape.art.map((stroke, index) => (
@@ -854,7 +854,7 @@ export function DefenseBrowser({
                               cx={dot.x}
                               cy={dot.y}
                               key={index}
-                              r={4.6}
+                              r={shape.man.radius + shape.man.ring / 2}
                             />
                           ))}
                         </svg>

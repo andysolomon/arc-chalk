@@ -28,7 +28,7 @@ Preconditions:
 - **Open it.** `getByRole("banner", { name: "Tab bar" }).getByRole("button", { name: "Conflict Inbox (1)" })`.
 - **Compare.** `getByRole("dialog", { name: "Conflict Inbox" })` holds the regions "This device" with "11P · 4R" and "Other device" with "22P · 16R".
 - **Keep one.** The button under a copy, or "Keep both as separate Plays". The dialog then reads "No unresolved conflicts.", and the tab bar's button is gone.
-- **Proof.** The specs save `conflict-inbox-desktop.png`, `conflict-inbox-empty.png`, `conflict-inbox-phone.png` and `conflict-settled-phone.png`.
+- **Proof.** The specs save `conflict-inbox-desktop.png`, `conflict-inbox-desktop-dark.png`, `conflict-inbox-empty.png`, `conflict-inbox-phone.png`, `conflict-inbox-phone-dark.png` and `conflict-settled-phone.png`. The dark ones show both copies on the dark field.
 
 ## Gotchas
 

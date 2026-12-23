@@ -12,7 +12,8 @@ screen.
 ## Decision
 
 **Under a dark shell, the field on screen goes dark by default.** That covers the
-editor's field and minimap (`.field-wrap`).
+editor's field and minimap, the Preview a Play's card opens on the Playbooks page, and
+the two copies the Conflict Inbox compares (`.field-wrap`).
 The print preview (`.print-sheet`), exports, the share page and Present are
 unchanged: what prints stays on paper. Under a light shell the field is paper, as before.
 
@@ -34,18 +35,35 @@ presentation attribute, so `app.css` does two things:
   selector (`[fill="#171717" i]` and so on). Paper and ink trade places, so a solid
   man keeps legible text, and the palette and coverage colours brighten just enough
   to hold against the dark. The swaps sit under `:where(...)`, so the selection
-  rules still win.
+  rules still win. A yellow sticky stays yellow, so ink words on it stay ink.
 
 A blanket `filter: invert()` was rejected. It turns yellow dark and shifts every hue,
 so a yellow route would disappear on the dark ground.
+
+**A Play's card repeats the dark field's colours.** A card's picture is an SVG in an
+`<img>`, which cannot read the page's stylesheet. `apps/web/src/library/play-thumbnail.ts`
+writes the same dark partners into the picture, so a card and its Preview match under a
+dark shell. The cards keep that dark ground under a light shell too (ADR 0061).
+
+**A card draws men at the field's own scale.** The card uses the editor's proportions, and
+a man's symbol shrinks with the crop. Linemen stand 36 field pixels apart and a man is 26
+across, so men who stand clear of each other on the field stand clear on the card. The
+Formations and Defenses pictures follow the same rule.
 
 ## Consequences
 
 - A colour added to `@chalk/render`, `field-diagram.tsx` or `field-minimap.tsx`
   needs a partner in the dark-field block in `app.css`. Without one it shows as its
-  print colour on the dark ground.
+  print colour on the dark ground. A palette or coverage colour also needs its partner in
+  `play-thumbnail.ts`.
+- A change to the card art bumps `PLAY_THUMBNAIL_RENDERER_VERSION`, so each device draws
+  its saved pictures again.
+- `tests/e2e/card-art.spec.ts` and `phone-card-art.spec.ts` check that no two men touch on
+  a card and that the Preview follows the theme and the Field choice.
 - `tests/e2e/appearance.spec.ts` checks the dark field, Paper, the choice reaching
-  another tab, and the boot attribute. It saves `editor-dark.png` and
-  `editor-dark-field.png`. `phone-appearance.spec.ts` and `thanksgiving.spec.ts`
+  another tab, the boot attribute, and the words on a yellow sticky. It saves
+  `editor-dark.png`, `editor-dark-field.png` and `sticky-dark.png`.
+  `shell-conflicts.spec.ts` and `phone-shell-conflicts.spec.ts` check the Conflict
+  Inbox's two copies. `phone-appearance.spec.ts` and `thanksgiving.spec.ts`
   now expect the dark field under a dark shell.
 - The parity goldens still run in light, so they are unchanged.

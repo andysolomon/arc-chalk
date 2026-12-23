@@ -2,10 +2,14 @@ import { expect, test } from "./fixtures";
 import {
   conflictOnSecondDevice,
   inbox,
+  inboxPaper,
   saveState,
   settleFonts,
   tabBar,
 } from "./two-devices";
+
+const DARK_FIELD = "rgb(20, 20, 21)";
+const PAPER = "rgb(255, 255, 255)";
 
 /**
  * W-000026 (#300) on a phone: the tab bar's cloud opens the Conflict Inbox
@@ -51,6 +55,15 @@ test("on a phone the Conflict Inbox is a full sheet, and keeping both versions e
   await second.screenshot({
     path: testInfo.outputPath("conflict-inbox-phone.png"),
   });
+
+  // Under a dark shell both copies are drawn on the dark field (ADR 0083).
+  expect(await inboxPaper(second)).toEqual([PAPER, PAPER]);
+  await second.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(() => inboxPaper(second)).toEqual([DARK_FIELD, DARK_FIELD]);
+  await second.screenshot({
+    path: testInfo.outputPath("conflict-inbox-phone-dark.png"),
+  });
+  await second.emulateMedia({ colorScheme: "light" });
 
   // Keep both: the open Play takes the other device's version, with its
   // defense, and this device's version becomes a Play of its own.
