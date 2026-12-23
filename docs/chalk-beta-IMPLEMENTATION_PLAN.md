@@ -167,6 +167,7 @@ Deliverables:
 - Every original direct-manipulation behavior: selection/marquee/multi-select, pan/zoom/pinch/minimap, player and label tools, route nodes/curves/segments/branches/alternates, route kinds and styling, assignments/reads/conversions/notes, snapping, mirroring, copy/paste, contextual actions, and clear-by-layer.
 - Every original football workflow: Formation/defense libraries and favorites, pinned previews, role-aware realignment, semantic strength flip, ball hash, line calls, quick routes/blocks/defensive presets, Concepts, edit scopes, and route rules.
 - Original Editor, Demo/Tour, Present, and Print modes; panel/focus behavior; command palette; keyboard shortcuts; help; typography presets; annotation layers; and status feedback.
+- Defensive adjustments beside the field, for the whole defense or the defenders picked, with no dialog over the men they move (ADR 0092).
 - Keyboard navigation, visible focus, meaningful SVG accessibility, reduced-motion behavior, and screen-reader-compatible controls.
 - Desktop and iPad full-editor layouts plus safe read-only phone behavior.
 

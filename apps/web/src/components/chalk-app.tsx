@@ -1,4 +1,3 @@
-import { DefensiveAdjustmentsDialog } from "./defensive-adjustments-dialog";
 import { TipsPage, type DefensiveTip } from "../coaching/tips-page";
 import { SelectionToolbar } from "./selection-toolbar";
 import { quarterbackPassCalls, quarterbackRunCalls } from "./inspector-choices";
@@ -110,6 +109,7 @@ import {
   buildDeleteCommand,
   setMotionAtSnapCommand,
   defensiveAdjustmentCommand,
+  type DefensiveAdjustment,
   addDepthLabelCommand,
   alignPlayersCommand,
   formationFix,
@@ -1365,6 +1365,9 @@ function receiverName({ player, kind, side }: CoverableReceiver): string {
     : `${letter} — ${receiverKindNames[kind]} ${side}`;
 }
 
+/** The inspector row Defensive adjustments folds under, on this device. */
+const ADJUSTMENTS_FOLD = "defensive-adjustments";
+
 /** How many panels back the back arrow remembers. */
 const PANEL_TRAIL_LIMIT = 20;
 
@@ -1706,7 +1709,6 @@ function Inspector({
   if (labelEditor) {
     return (
       <aside className="inspector" aria-label="Play inspector" ref={ref}>
-        {defensiveAdjustments}
         {labelEditor}
       </aside>
     );
@@ -1831,9 +1833,6 @@ export function ChalkApp({
   const [activeView, setActiveView] = useState<View>(
     initialView === "Game Plans" ? "Playbooks" : initialView,
   );
-  const [defenseAdjustmentScope, setDefenseAdjustmentScope] = useState<
-    readonly string[] | null
-  >(null);
   const [presentation, setPresentation] =
     useState<Presentation>(defaultPresentation);
   /** Which tour Help opened; the Demo tabs take over from there. */
@@ -2730,6 +2729,12 @@ export function ChalkApp({
     };
   };
   /** Whom a defender in man covers, and whom he could (ADR 0060). */
+  /** The receivers a defender can be given, named the way the field reads them. */
+  const receiverChoices = () =>
+    coverableReceivers(editor.document).map((receiver) => ({
+      id: receiver.player.id,
+      name: receiverName(receiver),
+    }));
   const playerCoverage = (player: Player): PlayerCoverage | undefined => {
     if (player.unit !== "defense") return undefined;
     const coverage = manCoverageFor(editor.document, player.id);
@@ -2739,10 +2744,7 @@ export function ChalkApp({
       ...(coverage.receiver ? { receiverId: coverage.receiver.player.id } : {}),
       chosen: coverage.chosen,
       ...(scheme ? { scheme } : {}),
-      receivers: coverableReceivers(editor.document).map((receiver) => ({
-        id: receiver.player.id,
-        name: receiverName(receiver),
-      })),
+      receivers: receiverChoices(),
     };
   };
   /** Every call off a catalogue he is already running, by its key. */
@@ -5989,6 +5991,38 @@ export function ChalkApp({
   const groupPicked =
     !interaction.drawing &&
     selection.filter(({ kind }) => kind === "player").length >= 2;
+  /**
+   * One defensive adjustment (ADR 0092), to these defenders or to all of
+   * them. A Coach makes several in a row and watches the field as he does, so
+   * unlike a pick it leaves a phone's sheet and a tablet's drawer out.
+   */
+  const adjustDefense = (
+    action: DefensiveAdjustment,
+    playerIds?: readonly string[],
+  ): void => {
+    runPanelEdit(
+      (document, createId) =>
+        defensiveAdjustmentCommand(document, playerIds, action, createId),
+      {},
+    );
+  };
+  /** The defenders among two men or more picked: whom an adjustment changes. */
+  const pickedDefenders = groupPicked
+    ? editor.document.players
+        .filter(
+          ({ id, unit }) =>
+            unit === "defense" &&
+            selection.some((item) => item.kind === "player" && item.id === id),
+        )
+        .map(({ id }) => id)
+    : [];
+  /** Brings out the inspector, or raises a phone's sheet, on the adjustments. */
+  const showAdjustments = (): void => {
+    if (!chromeRef.current.open[ADJUSTMENTS_FOLD])
+      toggleDisclosure(ADJUSTMENTS_FOLD);
+    if (phoneWorkspace) setSheetSnap("all");
+    else setInspectorOpen(true);
+  };
   const selectedRosterRow = inspectedPlayer
     ? roster.rows.find(({ player }) => player.id === inspectedPlayer.id)
     : undefined;
@@ -6888,8 +6922,10 @@ export function ChalkApp({
           )}
           onApply={applyTip}
           onOpenAdjustments={() => {
+            // The adjustments are the whole defense's with nobody picked.
+            dispatchField({ type: "escape" });
             goToView("Editor");
-            setDefenseAdjustmentScope([]);
+            showAdjustments();
           }}
         />
         {overlay === "palette" ? paletteOverlay : null}
@@ -7078,6 +7114,28 @@ export function ChalkApp({
     </>
   );
 
+  /**
+   * Defensive adjustments (ADR 0092), while there is a defense to see: for the
+   * defenders picked, or for all of them with nobody picked.
+   */
+  const defenseAdjustments =
+    (editor.document.unit === "defense" || shadowOnField) &&
+    editor.document.players.some((man) => man.unit === "defense") ? (
+      <nextPanels.adjustments
+        adjust={(action) =>
+          adjustDefense(
+            action,
+            pickedDefenders.length > 0 ? pickedDefenders : undefined,
+          )
+        }
+        document={editor.document}
+        isExpanded={chrome.open[ADJUSTMENTS_FOLD] ?? false}
+        onExpandedChange={() => toggleDisclosure(ADJUSTMENTS_FOLD)}
+        {...(pickedDefenders.length > 0
+          ? { playerIds: pickedDefenders }
+          : { onTips: () => goToView("Tips") })}
+      />
+    ) : undefined;
   /** What is picked out, in the inspector's own panel or a phone's sheet. */
   const inspectorLabelEditor =
     selectedPath?.kind === "motion" ? (
@@ -7400,16 +7458,8 @@ export function ChalkApp({
           ...panelEdits,
           document: editor.document,
           ...(interaction.drawing ? { drawing: interaction.drawing.kind } : {}),
-          ...(editor.document.players.some((man) => man.unit === "defense")
-            ? {
-                adjustDefense: () =>
-                  setDefenseAdjustmentScope(
-                    inspectedPlayer.unit === "defense"
-                      ? [inspectedPlayer.id]
-                      : [],
-                  ),
-              }
-            : {}),
+          adjust: (action) => adjustDefense(action, [inspectedPlayer.id]),
+          receivers: receiverChoices(),
         }}
       />
     ) : selectedLabel ? (
@@ -7454,32 +7504,13 @@ export function ChalkApp({
       />
     ) : groupPicked ? (
       <nextPanels.group
-        adjustDefense={(ids) => setDefenseAdjustmentScope(ids)}
+        adjustments={
+          pickedDefenders.length > 0 ? defenseAdjustments : undefined
+        }
         document={editor.document}
         {...panelEdits}
         selection={selection}
       />
-    ) : undefined;
-  const inspectorDefense =
-    // A man's panel and a group's carry their own way in (W-000015).
-    !(inspectedPlayer || groupPicked) &&
-    editor.document.players.some((man) => man.unit === "defense") ? (
-      <section className="inspector-section">
-        <button
-          className="wide-picker"
-          type="button"
-          // A lone defender's panel opens them on him, the way two
-          // or more picked open them from the selection's bar;
-          // the dialog widens to the whole defense from there.
-          onClick={() =>
-            setDefenseAdjustmentScope(
-              selectedPlayer?.unit === "defense" ? [selectedPlayer.id] : [],
-            )
-          }
-        >
-          Defensive adjustments <span aria-hidden="true">›</span>
-        </button>
-      </section>
     ) : undefined;
   /** The calls the Play makes, as the sheet's head names them. */
   const sheetCalls = (
@@ -7495,13 +7526,7 @@ export function ChalkApp({
       )
     : undefined;
   /** A phone's sheet (W-000018, boards 11, 12, 17 and 44). */
-  const phoneSheetBody =
-    inspectorLabelEditor && selectedThing ? (
-      <>
-        {inspectorDefense}
-        {inspectorLabelEditor}
-      </>
-    ) : undefined;
+  const phoneSheetBody = selectedThing ? inspectorLabelEditor : undefined;
   const phoneSheetParts: Parameters<NextChrome["phoneSheet"]>[0] = {
     ref: inspectorRef,
     height: sheetSnap === "full" ? (phoneSheetBody ? "man" : "all") : sheetSnap,
@@ -7570,6 +7595,7 @@ export function ChalkApp({
         }
       : {}),
     ...(phoneSheetBody ? { body: phoneSheetBody } : {}),
+    ...(defenseAdjustments ? { adjustments: defenseAdjustments } : {}),
     onBack: () => {
       dispatchField({ type: "escape" });
       setSheetSnap("all");
@@ -7769,7 +7795,10 @@ export function ChalkApp({
               />
               {!picking && !interaction.drawing ? (
                 <SelectionToolbar
-                  onAdjustDefense={(ids) => setDefenseAdjustmentScope(ids)}
+                  // Beside the open inspector the row is already there.
+                  {...(phoneWorkspace || !inspectorOpen
+                    ? { onAdjustDefense: showAdjustments }
+                    : {})}
                   document={editor.document}
                   selection={selection}
                   onEdit={(build) => runPanelEdit(build, {})}
@@ -7941,7 +7970,7 @@ export function ChalkApp({
             <Inspector
               ref={inspectorRef}
               labelEditor={inspectorLabelEditor}
-              defensiveAdjustments={inspectorDefense}
+              defensiveAdjustments={defenseAdjustments}
               currentConcept={currentConcept}
               currentLineCall={currentLineCall}
               linemanCount={linemen.length}
@@ -8033,18 +8062,6 @@ export function ChalkApp({
           }}
           onRemember={playbook.rememberBrowser}
           playTypes={playbook.snapshot.playbook.playTypes}
-        />
-      ) : null}
-      {defenseAdjustmentScope !== null ? (
-        <DefensiveAdjustmentsDialog
-          document={editor.document}
-          selectedIds={defenseAdjustmentScope}
-          onEdit={(build) => runPanelEdit(build, {})}
-          onClose={() => setDefenseAdjustmentScope(null)}
-          onTips={() => {
-            setDefenseAdjustmentScope(null);
-            goToView("Tips");
-          }}
         />
       ) : null}
       {sharedOverlays}

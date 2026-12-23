@@ -7,6 +7,7 @@ import type {
 } from "@chalk/domain";
 import type {
   BuildEdit,
+  DefensiveAdjustment,
   EditorUndoState,
   FieldDrawingKind,
   FieldItemRef,
@@ -325,8 +326,13 @@ export type PlayerPanelProps = PlayerInspectorProps & {
     readonly document: PlayDocument;
     /** The kind of line in hand from him, while one is being drawn. */
     readonly drawing?: FieldDrawingKind;
-    /** Opens Defensive adjustments on him, while a defense is on the field. */
-    readonly adjustDefense?: () => void;
+    /** Sets a defender's technique, his reads or his depth (ADR 0092). */
+    readonly adjust: (action: DefensiveAdjustment) => void;
+    /** The receivers he can plaster, as the field reads them. */
+    readonly receivers: readonly {
+      readonly id: string;
+      readonly name: string;
+    }[];
   };
 };
 
@@ -351,8 +357,20 @@ export type RoutePanelProps = RouteInspectorProps & {
 export interface GroupPanelProps extends PanelEdits {
   readonly document: PlayDocument;
   readonly selection: readonly FieldItemRef[];
-  /** Opens Defensive adjustments on the defenders picked, or the defense. */
-  readonly adjustDefense?: (playerIds: readonly string[]) => void;
+  /** Defensive adjustments for the defenders among them. */
+  readonly adjustments?: ReactNode;
+}
+
+/** Defensive adjustments, in the panel beside the field (ADR 0092). */
+export interface DefenseAdjustmentsProps {
+  readonly document: PlayDocument;
+  /** The defenders it changes. Left out, it changes the whole defense. */
+  readonly playerIds?: readonly string[];
+  /** One adjustment to the men above, undone as one. */
+  readonly adjust: (action: DefensiveAdjustment) => void;
+  readonly isExpanded: boolean;
+  readonly onExpandedChange: () => void;
+  readonly onTips?: () => void;
 }
 
 /** The inspector's panels for each selection. */
@@ -360,6 +378,7 @@ export interface InspectorPanels {
   readonly player: ComponentType<PlayerPanelProps>;
   readonly route: ComponentType<RoutePanelProps>;
   readonly group: ComponentType<GroupPanelProps>;
+  readonly adjustments: ComponentType<DefenseAdjustmentsProps>;
 }
 
 /** A line in hand (board 24): what the capsule over the field shows and does. */
@@ -432,6 +451,8 @@ export interface PhoneSheetParts {
    * or the offense's Line call. A row opens the calls of its kind.
    */
   readonly unitCalls?: readonly PhoneUnitCall[];
+  /** Defensive adjustments, under the calls. */
+  readonly adjustments?: ReactNode;
 }
 
 /** One of the Play's calls in the phone's sheet. */

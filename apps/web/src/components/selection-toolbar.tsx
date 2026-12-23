@@ -28,7 +28,8 @@ export function SelectionToolbar({
   onEdit,
   onAdjustDefense,
 }: {
-  onAdjustDefense?: (ids: readonly string[]) => void;
+  /** Opens Defensive adjustments, which change the defenders picked. */
+  onAdjustDefense?: () => void;
   document: PlayDocument;
   selection: readonly FieldItemRef[];
   /** Built again from the Play its turn in the save queue finds. */
@@ -38,12 +39,12 @@ export function SelectionToolbar({
   const ids = selection
     .filter(({ kind }) => kind === "player")
     .map(({ id }) => id);
-  const selectedDefenders = document.players.filter(
+  const hasDefenders = document.players.some(
     (man) => ids.includes(man.id) && man.unit === "defense",
   );
   const group = sharedGroup(document, selection);
   // The bar is a group's: two men or more. One man, a lone defender too, is
-  // worked from his own panel, whose Defensive adjustments open on him. A
+  // worked from his own panel. A
   // Group tied with its lines still gets the bar, so the Coach can see why
   // one click picked all of it and untie it from there.
   if (
@@ -85,13 +86,8 @@ export function SelectionToolbar({
           Ungroup
         </button>
       ) : null}
-      {selectedDefenders.length > 0 && onAdjustDefense ? (
-        <button
-          type="button"
-          onClick={() =>
-            onAdjustDefense(selectedDefenders.map((man) => man.id))
-          }
-        >
+      {hasDefenders && onAdjustDefense ? (
+        <button type="button" onClick={onAdjustDefense}>
           Adjust defense
         </button>
       ) : null}

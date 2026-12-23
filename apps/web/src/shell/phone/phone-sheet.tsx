@@ -400,6 +400,9 @@ export function PhoneSheet({
                     ))}
                   </div>
                 ) : null}
+                {parts.adjustments ? (
+                  <div role="listitem">{parts.adjustments}</div>
+                ) : null}
                 {parts.rows.map((row) => (
                   <div key={row.id} role="listitem">
                     <button

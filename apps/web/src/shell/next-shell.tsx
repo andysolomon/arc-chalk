@@ -19,6 +19,7 @@ import { NextPhoneBar } from "./phone/phone-bar";
 import { PhonePlayback } from "./phone/phone-playback";
 import { PhoneSheet } from "./phone/phone-sheet";
 import { allTabsClosedAtom } from "./open-tabs";
+import { DefenseAdjustments } from "./inspector/defense-adjustments";
 import { DrawingCapsule } from "./inspector/drawing-capsule";
 import { GroupPanel } from "./inspector/group-panel";
 import { PlayerPanel } from "./inspector/player-panel";
@@ -69,6 +70,7 @@ const INSPECTOR_PANELS = {
   player: PlayerPanel,
   route: RoutePanel,
   group: GroupPanel,
+  adjustments: DefenseAdjustments,
 } as const;
 
 /**
