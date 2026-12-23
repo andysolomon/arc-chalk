@@ -39,3 +39,4 @@ The spec `tests/e2e/goal-line-formation.spec.ts` drives `formations-open` by key
 - Choosing a set leaves the men selected. Press `Escape` before you read the status bar or take the screenshot.
 - The sidebar row's accessible name includes the current alignment, such as `Formation, Custom alignment`. Match it with `/^Formation,/`.
 - On a phone the sidebar is a drawer. Open it with the bar's "Menu" button before you look for the row.
+- On a phone or an iPad each filter is one line that scrolls sideways. `getByRole("group", { name: "Set" })` is the row, and its "All" chip does not scroll. On a phone the save row shows only on the "Mine" tab.
