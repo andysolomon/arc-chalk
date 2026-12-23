@@ -126,6 +126,12 @@ export interface LibraryBrowserState {
   readonly layout?: PlaybookLayout;
 }
 
+/** Which Plays the sidebar lists: one Playbook's, one unit's, or all of them. */
+export interface PlayListFilter {
+  readonly playbookId?: string;
+  readonly unit?: "offense" | "defense";
+}
+
 /**
  * How the Coach left the chrome: which panels stand open, which inspector
  * sections he unfolded, and the presets he starred or reached for lately.
@@ -137,6 +143,12 @@ export interface ChromeState {
   readonly railOpen: boolean;
   /** The left sidebar (ADR 0058); unset reads as open, as the panels do. */
   readonly sidebarOpen?: boolean;
+  /** The Play details card over the field (ADR 0092); unset reads as closed. */
+  readonly detailsOpen?: boolean;
+  /** The playback bar kept open (ADR 0092); unset reads as folded. */
+  readonly playbackOpen?: boolean;
+  /** What the sidebar's list of Plays is narrowed to. */
+  readonly playList?: PlayListFilter;
   /**
    * Whether the tool rail shows each tool's name beside its glyph (issue
    * #65). Unset until the Coach chooses: a touch screen shows them, a desk
@@ -166,6 +178,17 @@ export const defaultChromeState: ChromeState = Object.freeze({
   open: {},
 });
 
+function readPlayListFilter(value: unknown): PlayListFilter | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const { playbookId, unit } = value as Record<string, unknown>;
+  return {
+    ...(typeof playbookId === "string" ? { playbookId } : {}),
+    ...(unit === "offense" || unit === "defense" ? { unit } : {}),
+  };
+}
+
 export function readChromeState(value: unknown): ChromeState {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return defaultChromeState;
@@ -182,6 +205,7 @@ export function readChromeState(value: unknown): ChromeState {
           ),
         )
       : {};
+  const playList = readPlayListFilter(record.playList);
   return {
     inspectorOpen:
       typeof record.inspectorOpen === "boolean" ? record.inspectorOpen : true,
@@ -189,6 +213,13 @@ export function readChromeState(value: unknown): ChromeState {
     ...(typeof record.sidebarOpen === "boolean"
       ? { sidebarOpen: record.sidebarOpen }
       : {}),
+    ...(typeof record.detailsOpen === "boolean"
+      ? { detailsOpen: record.detailsOpen }
+      : {}),
+    ...(typeof record.playbackOpen === "boolean"
+      ? { playbackOpen: record.playbackOpen }
+      : {}),
+    ...(playList ? { playList } : {}),
     ...(typeof record.railLabels === "boolean"
       ? { railLabels: record.railLabels }
       : {}),

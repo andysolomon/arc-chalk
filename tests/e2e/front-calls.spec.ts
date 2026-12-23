@@ -2,6 +2,7 @@ import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
 import { manPanel, putDownSet } from "./next-inspector";
 import { assignmentButton } from "./defense-helpers";
+import { openPlayDetails } from "./next-chrome";
 
 /**
  * The front's call (ADR 0075, issue #189), called the way a defensive line
@@ -353,17 +354,17 @@ test("aims the front at the offense's gaps with the ball on the right hash", asy
   page,
 }, testInfo) => {
   await openDefense(page);
-  const sidebar = page.getByRole("navigation", { name: "Sidebar" });
-  const rightHash = sidebar.getByRole("button", {
+  const details = await openPlayDetails(page);
+  const rightHash = details.getByRole("button", {
     name: "R hash",
     exact: true,
   });
   if (!(await rightHash.isVisible())) {
-    await sidebar.getByRole("button", { name: /^Ball on/ }).click();
+    await details.getByRole("button", { name: /^Ball on/ }).click();
   }
   await rightHash.click();
   await expect(
-    sidebar.getByRole("button", { name: /^Ball on/ }),
+    details.getByRole("button", { name: /^Ball on/ }),
   ).toHaveAccessibleName("Ball on, R hash");
 
   // Pinched, the tackles come through the A gaps, either side of the centre.

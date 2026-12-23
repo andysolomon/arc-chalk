@@ -78,7 +78,7 @@ test("goal line formations", async ({ page }, testInfo) => {
       await d.press("Control+Shift+f");
       await expect(browser).toBeVisible();
     },
-    { detail: "The Formation row in the sidebar opens the same browser." },
+    { detail: "The Formation button in the rail opens the same browser." },
   );
 
   await d.beat("Choose the Goal line chip", async () => {

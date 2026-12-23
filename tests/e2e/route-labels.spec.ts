@@ -286,9 +286,9 @@ test("a route's conversion shares its Assignment's line, notes wait for the Note
 
   // Show on field → Notes puts the coaching notes on the diagram, and each
   // block reads top to bottom: Assignment, conversion, note. Show on field
-  // sits unfolded on the sidebar's Field page.
-  const sidebar = await openFieldControls(page);
-  const notes = sidebar.getByRole("button", { name: "Notes", exact: true });
+  // is a row in Play details (ADR 0092).
+  const details = await openFieldControls(page);
+  const notes = details.getByRole("button", { name: "Notes", exact: true });
   await notes.click();
   await expect(field.locator('[data-scene-coaching$="-note"]')).toHaveCount(2);
   const x = await readRoute(field, "COMET FADE-OUT");

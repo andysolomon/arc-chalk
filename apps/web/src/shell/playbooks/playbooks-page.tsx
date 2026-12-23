@@ -69,10 +69,7 @@ import {
   type ShelfActions,
 } from "../../library/playbooks-shelf";
 import type { ShelfSort } from "../../library/shelf-order";
-import {
-  createPlaySearchClient,
-  projectionsForHits,
-} from "../../library/play-search-client";
+import { usePlaySearch } from "../../library/use-play-search";
 import { SegmentedControl } from "../kit/controls";
 import { Icon } from "../kit/icons";
 import { playCount, savedSets } from "./library-counts";
@@ -528,40 +525,14 @@ export function PlaybooksPage({
   );
 
   // A search ranks on the worker, best match first; without one the sort holds.
-  const search = useMemo(() => createPlaySearchClient(), []);
-  useEffect(() => () => search.dispose(), [search]);
-  const text = query.trim();
-  const [found, setFound] = useState<{
-    readonly text: string;
-    readonly scoped: readonly PlaySearchProjection[];
-    readonly hits: readonly PlaySearchProjection[];
-  }>();
-  useEffect(() => {
-    if (!text) return;
-    let cancelled = false;
-    void search.search(scoped, { text }).then((ranked) => {
-      if (!cancelled) {
-        setFound({ text, scoped, hits: projectionsForHits(scoped, ranked) });
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [scoped, search, text]);
+  const { text, hits, pending } = usePlaySearch(scoped, query);
   // The install order is the open book's own, so it is offered on its page.
   const ordered = values.playbookId === openPlaybookId && section === "plays";
   const sort: Sort = chosenSort === "order" && !ordered ? "recent" : chosenSort;
-  const answered = found?.text === text && found.scoped === scoped;
   const shown = useMemo(
-    () =>
-      text
-        ? answered
-          ? found.hits
-          : (found?.hits ?? [])
-        : sortPlays(scoped, sort, playOrder),
-    [answered, found, playOrder, scoped, sort, text],
+    () => (text ? hits : sortPlays(scoped, sort, playOrder)),
+    [hits, playOrder, scoped, sort, text],
   );
-  const pending = text !== "" && !answered;
 
   const clear = () => {
     setQuery("");

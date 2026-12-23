@@ -36,9 +36,10 @@ play shows a hidden shadow again, so the pick lands in view. A new play opens wi
 shadow shown. _Select all_ now selects what is drawn, so a hidden shadow or a hidden
 layer is not swept into a move or a delete unseen.
 
-The shadow has one control on screen at a time. With the sidebar open beside the rail,
-it is the sidebar's Shadow row. When the sidebar is folded, or is a drawer as on an
-upright iPad and a phone, it is a button with the tools: the other unit's letter, O or D.
+The shadow has one control on screen at a time. While "Play details" is open
+([ADR 0092](0092-the-sidebar-lists-the-plays.md)), it is the card's Shadow row. While the
+card is closed, and on a phone, it is a button with the tools: the other unit's letter, O
+or D.
 The button opens the browser for that unit while nobody is there, then shows and hides
 the shadow. H and the command palette work in every layout.
 

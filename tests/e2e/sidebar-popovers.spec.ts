@@ -1,10 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test } from "./fixtures";
-import { sidebarRow } from "./next-chrome";
+import { openPlayDetails, settingRow } from "./next-chrome";
 
 /**
- * Every sidebar row's popover opens the same way: the row's name as its
+ * Every row in Play details opens its popover the same way: the row's name as its
  * title with any count, action or ? beside it, then the control, then words,
  * on one even inset. The Library used to nest an inspector section inside the
  * popover — 27 px over its heading and 10 px under its last button, a letter-
@@ -14,14 +14,14 @@ import { sidebarRow } from "./next-chrome";
  */
 test.use({ viewport: { width: 1440, height: 960 }, colorScheme: "dark" });
 
-const rowButton = (page: Page, id: string) => sidebarRow(page, id);
+const rowButton = (page: Page, id: string) => settingRow(page, id);
 
 const popover = (page: Page) =>
   page.locator(".next-sidebar-row-wrap .sidebar-popover");
 
 /**
- * The rows that open a popover. Show on field is no popover: its eye
- * toggles stand on the sidebar's Field page (board 05).
+ * The rows whose popover holds one control. Show on field is a list of eye
+ * toggles, which shell-play-details.spec.ts covers.
  */
 const ROWS = [
   { id: "ball", title: "Ball on" },
@@ -54,10 +54,11 @@ const insets = (pop: Locator) =>
     };
   });
 
-test("each sidebar popover leads with its name and sits on one even inset", async ({
+test("each Play details popover leads with its name and sits on one even inset", async ({
   page,
 }, testInfo) => {
   await openSeededEditor(page);
+  await openPlayDetails(page);
 
   for (const { id, title } of ROWS) {
     await rowButton(page, id).click();

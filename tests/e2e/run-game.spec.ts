@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, openBlankEditor, test } from "./fixtures";
 import { manPanel, openFold, startLine } from "./next-inspector";
+import { openFormations } from "./next-chrome";
 import { openScrubber } from "./playback-dock";
 
 /**
@@ -90,7 +91,7 @@ async function lineFrom(page: Page, spot: Point): Promise<Point[]> {
 
 async function iFormRight(page: Page): Promise<void> {
   await openBlankEditor(page);
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   await page
     .getByRole("dialog", { name: "Formations" })
     .getByText("I-Form Right", { exact: true })

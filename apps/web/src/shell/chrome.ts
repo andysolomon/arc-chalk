@@ -16,7 +16,10 @@ import type {
   PlayerAppearance,
   RouteTimingField,
 } from "@chalk/editor";
+import type { PlaybookSummary, PlaySearchProjection } from "@chalk/local-db";
 import type { ComponentType, ReactElement, ReactNode, Ref } from "react";
+
+import type { PlayListFilter } from "../app/editor-runtime";
 
 import type { PlayerCoverage } from "../components/cover-words";
 import type {
@@ -70,6 +73,11 @@ export interface TabBarParts {
     readonly snapping: boolean;
     readonly toggleSnapping: () => void;
   };
+  /**
+   * The panels around the field, each with a button at the bar's right end
+   * (ADR 0092). An iPhone has no such panels, so its bar gets none.
+   */
+  readonly panels?: PanelToggles;
   readonly session: AuthSession;
   /** Focus mode: the tab bar, sidebar, rail and inspector put away (board 26). */
   readonly focused: boolean;
@@ -87,6 +95,26 @@ export interface TabBarParts {
    * names the action in `actions` that opens Print & export on it again.
    */
   readonly recentOutputs?: readonly MenuEntry[];
+}
+
+/** One panel's button: whether the panel shows, and the press that flips it. */
+export interface PanelToggle {
+  readonly shown: boolean;
+  readonly toggle: () => void;
+  /** The Play gives the panel nothing to show. */
+  readonly disabled?: boolean;
+  /** The button itself, for a panel that closes on a press past it. */
+  readonly control?: Ref<HTMLButtonElement>;
+}
+
+/** The three panels a Coach turns on and off from the tab bar (ADR 0092). */
+export interface PanelToggles {
+  /** The card of the Play's own settings, over the field. */
+  readonly details: PanelToggle;
+  /** Keeps the playback bar open; otherwise it folds into its play button. */
+  readonly playback: PanelToggle;
+  /** The panel at the field's right. */
+  readonly inspector: PanelToggle;
 }
 
 /** The open Play's snapshots, and the two ways to keep a version of it. */
@@ -140,8 +168,12 @@ export interface SidebarRowSpec {
   readonly data?: Readonly<Record<string, string | undefined>>;
 }
 
-export interface SidebarParts {
-  readonly playbookName: string;
+/**
+ * The open Play's own settings: what it is filed as, its versions, what is on
+ * the field and what the field shows. A desktop and an iPad draw them in the
+ * Play details card, and an iPhone in its drawer.
+ */
+export interface PlaySettingsParts {
   /** What the Play is filed as: its unit, and the type inside it. */
   readonly playType: SidebarRowSpec;
   /** Formation, Ball on and the shadow: what is on the field. */
@@ -154,16 +186,51 @@ export interface SidebarParts {
   /** Which row's popover is open. */
   readonly open: string | null;
   readonly onOpen: (id: string | null) => void;
+  readonly settings: (tab?: SettingsTab) => void;
+}
+
+/** The Play details card, over the field's top right corner (ADR 0092). */
+export interface PlayDetailsParts extends PlaySettingsParts {
+  readonly close: () => void;
+}
+
+/** The iPhone's drawer: the open Plays, then the open Play's settings. */
+export interface PhoneDrawerParts extends PlaySettingsParts {
+  readonly playbookName: string;
+  readonly close: () => void;
+  readonly actions: ActionMap;
+  /**
+   * The tabs fold into the drawer (board 16): Playbooks, Game Plans and the
+   * open Plays sit above the settings (W-000018).
+   */
+  readonly openPlays: TabBarParts;
+}
+
+/** The left sidebar: the Plays on this device, the newest edit first (ADR 0092). */
+export interface SidebarParts {
+  readonly plays: readonly PlaySearchProjection[];
+  /** Every Playbook on this device, the archived ones included. */
+  readonly playbooks: readonly PlaybookSummary[];
+  readonly openPlaybookId: string;
+  /**
+   * The Play the editor holds, as it stands now. The list is read from what
+   * is stored, and this one can be new or have a name still being saved.
+   */
+  readonly current: ChromePlay;
+  /** A Formation's name by its id, for the row's last line. */
+  readonly formationName: (formationId: string) => string | undefined;
+  readonly filter: PlayListFilter;
+  readonly onFilter: (filter: PlayListFilter) => void;
+  readonly openPlay: (playId: string) => void;
+  /** Starts a Play in a Playbook, which opens first if it is not the open one. */
+  readonly newPlay: (unit: ChromePlay["unit"], playbookId: string) => void;
+  /** Makes a Playbook, and returns its id. The open one stays open. */
+  readonly createPlaybook: (name: string) => Promise<string>;
   readonly fold: () => void;
   /** Upright on an iPad: a drawer over the field, which closes in place of folding (W-000017). */
   readonly drawer: boolean;
   readonly settings: (tab?: SettingsTab) => void;
   readonly actions: ActionMap;
-  /**
-   * On an iPhone the tabs fold into the drawer (board 16): Playbooks, Game
-   * Plans and the open Plays sit above the sidebar's own rows (W-000018).
-   */
-  readonly openPlays?: TabBarParts;
 }
 
 /**
@@ -394,10 +461,10 @@ export interface DrawingCapsuleParts {
   readonly cancel: () => void;
 }
 
-/** The drawing tools, and on an upright iPad the way to the sidebar's drawer. */
+/** The drawing tools, and the way back to a sidebar that is put away. */
 export interface RailParts {
   readonly tools: ReactNode;
-  /** Opens the sidebar as a drawer, where it does not stand beside the field (W-000017). */
+  /** Brings the sidebar back: a drawer on an upright iPad (W-000017), and beside the field elsewhere. */
   readonly openSidebar?: () => void;
 }
 
@@ -481,6 +548,8 @@ export interface PhonePlaybackParts {
 export interface NextChrome {
   readonly tabBar: (parts: TabBarParts) => ReactNode;
   readonly sidebar: (parts: SidebarParts) => ReactNode;
+  /** The open Play's settings, on a card over the field. */
+  readonly playDetails: (parts: PlayDetailsParts) => ReactNode;
   /** The drawing tools, in the rail. */
   readonly rail: (parts: RailParts) => ReactNode;
   /** Every tab is closed: this stands where the editor was. */
@@ -497,6 +566,8 @@ export interface NextChrome {
   readonly phoneBar: (
     parts: TabBarParts & { readonly openDrawer: () => void },
   ) => ReactNode;
+  /** Under 668 px, the drawer that the bar's menu opens. */
+  readonly phoneDrawer: (parts: PhoneDrawerParts) => ReactNode;
   /** Under 668 px, the one sheet in place of the inspector. */
   readonly phoneSheet: (
     parts: PhoneSheetParts & { readonly ref: Ref<HTMLElement> },

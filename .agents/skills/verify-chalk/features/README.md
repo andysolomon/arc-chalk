@@ -16,7 +16,7 @@ This folder is the maintained source for verifying what a Coach can do in Chalk.
 - Find controls by ARIA role and accessible name. Marks on the field have no role, so use their `data-scene-*` attributes.
 - Run `$V look` to print the roles and names on a screen before you write a locator.
 - Use the words in `CONTEXT.md` for what you see: Coach, Playbook, Play, Formation, Defensive call, Game Plan.
-- A phone has a different header and puts the sidebar in a drawer. `playNameField`, `headerCommand` and `chooseWorkspaceView` in `tests/e2e/fixtures.ts` find a control on either layout.
+- A phone has a different header, and its drawer holds the open Play's settings. `playNameField`, `headerCommand` and `chooseWorkspaceView` in `tests/e2e/fixtures.ts` find a control on either layout.
 
 ## Proof and skip reporting
 
@@ -43,6 +43,7 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 ## Features
 
 - [Formations](./formations.md) covers the Formations browser, its filters, putting a set on the field, and the left-handed twin.
+- [The plays sidebar](./plays-sidebar.md) covers the list of Plays, its search and filter, "New play", "Play details" and the three panel buttons.
 - [Routes](./routes.md) covers drawing a route for a selected man, finishing it, and undoing it.
 - [Defensive calls](./defensive-calls.md) covers the Defenses browser, putting a call on the field, and the coverage depth settings.
 - [Playback](./playback.md) covers running, pausing, scrubbing and resetting a Play, the trails behind the men, the football, and the round play button that opens into the bar.

@@ -53,6 +53,8 @@ export type ActionId =
   | "freeDraw"
   | "toggleInspector"
   | "toggleRail"
+  | "togglePlayDetails"
+  | "togglePlaybackBar"
   | "present"
   | "print"
   /** The output workflow (issue #69) and the outputs run lately. */
@@ -311,6 +313,16 @@ export function paletteCommands(
     { id: "toggleInspector", label: "Inspector on / off", shortcut: "⌥1" },
     { id: "toggleRail", label: "Tools on / off", shortcut: "⌥2" },
     { id: "toggleSidebar", label: "Sidebar on / off", shortcut: "⌥3" },
+    {
+      id: "togglePlayDetails",
+      label: "Play details on / off",
+      shortcut: "⌥4",
+    },
+    {
+      id: "togglePlaybackBar",
+      label: "Playback bar on / off",
+      shortcut: "⌥5",
+    },
     { id: "present", label: "Present the play" },
     { id: "print", label: "Print preview" },
     { id: "fitToSelection", label: "Fit to selection", shortcut: "⌘2" },
@@ -425,6 +437,8 @@ export const shortcutRows: readonly (readonly [string, string])[] = [
   ["Inspector on / off", "⌥1"],
   ["Tools on / off", "⌥2"],
   ["Sidebar on / off", "⌥3"],
+  ["Play details on / off", "⌥4"],
+  ["Playback bar on / off", "⌥5"],
   ["Fit to selection", "⌘2"],
   ["Leave present / print", "esc"],
   ["Formations", "⇧⌘F"],

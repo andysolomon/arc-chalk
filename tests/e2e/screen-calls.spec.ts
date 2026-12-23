@@ -2,6 +2,7 @@ import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
 import { manPanel } from "./next-inspector";
+import { openFormations } from "./next-chrome";
 
 /**
  * ADR 0081: a screen is a call. Screen is on the route tree a back, a
@@ -119,7 +120,7 @@ function expectPassSet(line: Point[], from: Point): void {
 
 async function gunDoublesRight(page: Page): Promise<void> {
   await openBlankEditor(page);
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   await page
     .getByRole("dialog", { name: "Formations" })
     .getByText("Gun Doubles Right", { exact: true })

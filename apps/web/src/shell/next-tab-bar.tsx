@@ -9,8 +9,13 @@ import type { Connectivity } from "../app/app-lifecycle";
 import type { ChalkRuntime } from "../app/editor-runtime";
 import { askToType, useFocusWhenAsked } from "../components/ask-to-type";
 import type { EditorAtoms } from "../state/editor-atoms";
-import type { ChromePage, TabBarParts } from "./chrome";
-import { ChromeIcon } from "./chrome-icons";
+import type {
+  ChromePage,
+  PanelToggle,
+  PanelToggles,
+  TabBarParts,
+} from "./chrome";
+import { ChromeIcon, type ChromeIconName } from "./chrome-icons";
 import { TabBar, TabBarSeparator, TabLabel } from "./kit/controls";
 import { Icon } from "./kit/icons";
 import "./conflict-inbox.css";
@@ -222,11 +227,73 @@ function PlayTabs({ parts }: { parts: TabBarParts }) {
 }
 
 /**
+ * One panel's button, pressed while its panel shows. It is a plain button, as
+ * "Retry" is, so that its title reaches the page.
+ */
+function PanelButton({
+  icon,
+  keys,
+  name,
+  panel: { control, disabled, shown, toggle },
+}: {
+  icon: ChromeIconName;
+  keys: string;
+  name: string;
+  panel: PanelToggle;
+}) {
+  return (
+    <button
+      aria-label={name}
+      aria-pressed={shown}
+      className="kit-tile next-panel-toggle"
+      data-panel={icon}
+      disabled={disabled}
+      onClick={toggle}
+      ref={control}
+      title={`${name} on / off — ${keys}`}
+      type="button"
+    >
+      <ChromeIcon name={icon} />
+    </button>
+  );
+}
+
+/**
+ * The panels around the field (ADR 0092), in the order and the place T3 Code
+ * keeps its own: the card over the field, the bar under it, and the panel at
+ * its right.
+ */
+function PanelButtons({ panels }: { panels: PanelToggles }) {
+  return (
+    <div aria-label="Panels" className="next-panels" role="group">
+      <PanelButton
+        icon="details"
+        keys="⌥4"
+        name="Play details"
+        panel={panels.details}
+      />
+      <PanelButton
+        icon="bottomPanel"
+        keys="⌥5"
+        name="Playback bar"
+        panel={panels.playback}
+      />
+      <PanelButton
+        icon="rightPanel"
+        keys="⌥1"
+        name="Inspector"
+        panel={panels.inspector}
+      />
+    </div>
+  );
+}
+
+/**
  * The new shell's tab bar, drawn from the Paper chrome kit's boards 02 and
  * 13 and 49: the menu, Playbooks and Game Plans, a tab for each open Play
  * and "+", then the way into the Conflict Inbox while a Play differs between
- * two devices, the save state, Zoom, Share and the avatar. Zoom and Share
- * show only while a Play is open.
+ * two devices, the save state, Zoom, Share, the panels' buttons and the
+ * avatar. Zoom, Share and the panels show only while a Play is open.
  */
 export function NextTabBar({
   atoms,
@@ -273,6 +340,7 @@ export function NextTabBar({
       <RetrySave atoms={atoms} runtime={runtime} />
       {playOpen ? <ZoomMenu zoom={parts.zoom} /> : null}
       {playOpen ? <ShareButton parts={parts} runtime={runtime} /> : null}
+      {playOpen && parts.panels ? <PanelButtons panels={parts.panels} /> : null}
       <AccountMenu
         conflicts={conflicts}
         onOpenConflicts={onOpenConflicts}

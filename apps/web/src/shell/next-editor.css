@@ -78,7 +78,7 @@
 .next-avatar[data-focus-visible],
 .next-button[data-focus-visible],
 .next-sidebar-row:focus-visible,
-.next-sidebar-foot button:focus-visible,
+.next-sidebar-foot-words button:focus-visible,
 .next-rail button:focus-visible {
   outline: 2px solid var(--color-accent-text);
   outline-offset: 2px;
@@ -400,17 +400,39 @@
   color: var(--ink);
 }
 .next-sidebar-foot {
-  height: 38px;
+  height: 40px;
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 12px;
+  gap: 4px;
+  padding: 0 8px;
   border-top: 1px solid var(--color-border);
   color: var(--color-muted);
   font-size: var(--dim-small);
 }
-.next-sidebar-foot button {
+.next-foot-button {
+  width: var(--dim-ctl);
+  height: var(--dim-ctl);
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: default;
+}
+.next-foot-button .nm-icon {
+  color: inherit;
+}
+/* The iPhone's drawer keeps the words (board 16). */
+.next-sidebar-foot-words {
+  height: 38px;
+  gap: 8px;
+  padding: 0 12px;
+}
+.next-sidebar-foot-words button {
   margin: 0;
   padding: 0;
   border: 0;
@@ -419,17 +441,401 @@
   font: inherit;
   cursor: default;
 }
-.next-sidebar-foot button:hover {
-  color: var(--color-ink);
+/* A finger's tap leaves no hover behind. */
+@media (hover: hover) {
+  .next-foot-button:hover {
+    background: var(--color-well);
+    color: var(--color-ink);
+  }
+  .next-sidebar-foot-words button:hover {
+    color: var(--color-ink);
+  }
 }
 /* Under a finger Settings, Shortcuts and Demo are a finger tall. */
 @media (pointer: coarse) {
   .next-sidebar-foot {
     height: auto;
+    min-height: var(--dim-row);
   }
-  .next-sidebar-foot button {
+  .next-sidebar-foot-words button {
     min-height: var(--dim-ctl);
   }
+}
+
+/* The Plays in the sidebar, laid out as T3 Code lays out its threads (ADR
+   0092): the search and its two tools, then a row of three lines for each
+   Play. */
+.next-plays-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px 8px;
+}
+.next-search {
+  min-width: 0;
+  height: var(--dim-ctl);
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  box-sizing: border-box;
+}
+.next-search:focus-within {
+  border-color: var(--color-accent-text);
+}
+.next-search-input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+}
+.next-search-input:focus-visible {
+  outline: none;
+}
+.next-search-input::placeholder {
+  color: var(--color-muted);
+}
+.next-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+/* Safari on an iPad zooms the page on a field under 16 px. */
+@media (pointer: coarse) {
+  .next-search-input {
+    font-size: 16px;
+  }
+}
+.next-plays-tool {
+  color: var(--color-muted);
+}
+.next-plays-tool[aria-expanded="true"],
+.next-plays-tool[data-lit] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.next-plays {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px;
+  scrollbar-width: none;
+  /* The last row runs out under the foot, and is clear once scrolled to. */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+}
+.next-plays::-webkit-scrollbar {
+  display: none;
+}
+.next-plays-list {
+  position: relative;
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+}
+.next-plays-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding-bottom: 2px;
+  box-sizing: border-box;
+}
+.next-plays-none {
+  flex: 1;
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--color-muted);
+  font-size: var(--dim-body);
+}
+.next-play-row {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  text-align: left;
+  box-sizing: border-box;
+  cursor: default;
+}
+@media (hover: hover) {
+  .next-play-row:hover {
+    background: var(--color-well);
+  }
+}
+.next-play-row:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: -2px;
+}
+.next-play-row[aria-current="page"] {
+  border-color: var(--color-accent-ring);
+  background: var(--color-accent-fill);
+}
+.next-play-book,
+.next-play-about {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  line-height: 15px;
+}
+.next-play-book-name,
+.next-play-about-words {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-play-time,
+.next-play-personnel {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.next-play-name {
+  min-width: 0;
+  display: flex;
+  color: var(--color-ink);
+  font-size: var(--dim-title);
+  font-weight: 500;
+  line-height: 18px;
+  white-space: pre;
+}
+.next-play-name-head,
+.next-play-name-tail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.next-play-name-head {
+  flex: 0 1 auto;
+}
+.next-play-name-tail {
+  max-width: 78%;
+  flex: none;
+}
+.next-play-about .unit-letter {
+  flex: none;
+}
+/* A Playbook's square: two letters on a colour of its own. One lightness for
+   every hue keeps the white letters readable on all of them. */
+.next-badge {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: oklch(0.5 0.13 var(--badge-hue));
+  color: #fff;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1;
+}
+
+/* The filter over the list: the Playbooks, then the unit. */
+.kit-popover.next-filter {
+  width: 264px;
+  min-width: 0;
+}
+.next-filter-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  outline: none;
+}
+.next-filter-list {
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.next-filter-list section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.next-filter-list .nm-row > .kit-icon {
+  width: var(--dim-icon);
+  height: var(--dim-icon);
+  flex: none;
+  visibility: hidden;
+}
+.next-filter-list .nm-row[data-selected] {
+  color: var(--color-ink);
+}
+.next-filter-list .nm-row[data-selected] > .kit-icon {
+  visibility: visible;
+}
+.next-filter-none {
+  margin: 0;
+  padding: 8px;
+  color: var(--color-muted);
+  font-size: var(--dim-body);
+}
+.next-filter-unit {
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-border);
+}
+.next-filter-name {
+  padding: 4px;
+}
+
+/* The panels' buttons at the tab bar's right end. */
+.next-panels {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.next-panel-toggle {
+  color: var(--color-muted);
+}
+.next-panel-toggle[aria-pressed="true"] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.next-panel-toggle:disabled {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-faint);
+}
+@media (hover: hover) {
+  .next-panel-toggle:not([aria-pressed="true"]):enabled:hover {
+    background: var(--color-well);
+  }
+}
+/* A small iPad held upright has no room for three 44 px buttons beside the
+   open Play's tab. The playback bar's steps out while the bar shows, and
+   stands here whenever the bar is away, so a finger can bring it back. */
+@media (max-width: 819px) and (pointer: coarse) {
+  .next-panel-toggle[data-panel="bottomPanel"][aria-pressed="true"] {
+    display: none;
+  }
+}
+/* In Split View the bar gives up its spacing before the open Play's tab
+   gives up its name. Every target keeps its 44 px. */
+@media (max-width: 743px) and (pointer: coarse) {
+  .next-desktop .kit-tab-bar .kit-nav {
+    padding: 0 6px;
+  }
+  .next-desktop .kit-tab-bar .next-zoom {
+    padding: 0 4px;
+  }
+  .next-desktop .kit-tab-bar .next-zoom .kit-icon,
+  .next-desktop .kit-tab-bar .kit-tab-bar-sep {
+    display: none;
+  }
+  .next-desktop .next-tab[aria-current="page"] {
+    min-width: 112px;
+  }
+}
+.next-panel-toggle:focus-visible,
+.next-foot-button:focus-visible,
+.next-details-close:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+
+/* The Play details card, over the field's top right corner. Its popovers
+   open to its left, so it stands above what the field floats. */
+.next-details {
+  position: absolute;
+  top: 30px;
+  right: 30px;
+  z-index: 4;
+  width: 236px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-popover);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-popover);
+  box-sizing: border-box;
+}
+.next-details-top {
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 8px;
+}
+.next-details-title {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.next-details-close {
+  width: var(--dim-ctl);
+  height: var(--dim-ctl);
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: default;
+}
+.next-details-close .kit-icon {
+  width: 11px;
+  height: 11px;
+}
+@media (hover: hover) {
+  .next-details-close:hover {
+    background: var(--color-well);
+    color: var(--color-ink);
+  }
+}
+.next-details-rule {
+  height: 1px;
+  flex: none;
+  margin: 3px 2px;
+  background: var(--color-border);
+}
+.next-details .next-sidebar-popover {
+  right: calc(100% + 14px);
+  left: auto;
+}
+.next-details-field,
+.next-details-field > section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.next-details-field > .next-sidebar-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
 }
 
 /* The tool rail: today's tools as the kit's tiles. */

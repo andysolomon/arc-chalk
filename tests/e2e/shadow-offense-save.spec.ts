@@ -2,6 +2,7 @@ import { expect, type Page, type TestInfo, test } from "@playwright/test";
 
 import { savedOnDevice, startNewPlay } from "./fixtures";
 import { expectPlayName, renamePlay } from "./next-inspector";
+import { openPlayDetails } from "./next-chrome";
 
 /**
  * A defensive play drawn against a shadow offense (issue #152). The play
@@ -160,11 +161,10 @@ test("keeps a defensive play's shadow offense through a save and a reload", asyn
   await expect(savedOnDevice(page)).toBeVisible();
   expect(failures).toEqual([]);
 
-  // The sidebar reads the shadow as the set it is in, and once the play
+  // Play details reads the shadow as the set it is in, and once the play
   // remembers that set it offers to put the men back in it.
-  const shadow = page
-    .getByRole("navigation", { name: "Sidebar" })
-    .getByRole("button", { name: /^Shadow offense/ });
+  const details = await openPlayDetails(page);
+  const shadow = details.getByRole("button", { name: /^Shadow offense/ });
   await expect(shadow).toContainText("Gun Doubles Right");
   await shadow.click();
   await expect(

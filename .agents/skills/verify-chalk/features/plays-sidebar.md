@@ -1,0 +1,46 @@
+# The plays sidebar
+
+The left sidebar lists every Play on the device, the newest edit first, with its Playbook's badge and name over its own. A search and a filter narrow the list, and "New play" starts a Play in the Playbook it shows. Three buttons at the tab bar's right end show and hide "Play details", the playback bar and the inspector (ADR 0092).
+
+## Sub-features
+
+- `plays-list` shows a row for each Play and marks the open one.
+- `plays-open` opens a Play from any Playbook beside the tabs already open.
+- `plays-search` narrows the list by what a Play is called and what is on it.
+- `plays-filter` narrows the list to one Playbook, one unit, or both, and is there after a reload.
+- `plays-new` starts a Play in the Playbook the list shows.
+- `plays-details` shows the open Play's type, Library, Formation or call, shadow, ball, and "Show on field".
+- `plays-panels` shows and hides each panel, and the device remembers which were out.
+
+## How to get to it (user POV)
+
+- Open Chalk on a desktop, or on an iPad held sideways. The sidebar is at the left.
+- Upright on an iPad, tap the first tile of the rail.
+- ⌥3 and ⇧. fold the sidebar. The first tile of the rail brings it back.
+- ⌥4, ⌥5 and ⌥1 show and hide "Play details", the playback bar and the inspector.
+
+## Driving it with chalk-verify
+
+Preconditions:
+
+- `$V doctor` reads `ok` on every line.
+- The starter Playbook is open on `Stick — Thunder` with `/?seed=starter`. It holds 8 Plays.
+
+`tests/e2e/plays-sidebar.spec.ts` drives every sub-feature. Run it with `$V drive tests/e2e/plays-sidebar.spec.ts`.
+
+- **A row.** `getByRole("navigation", { name: "Sidebar" }).locator("[data-play]")` counts 8. The open one has `aria-current="page"`. A row's name reads `Four Verticals, Chalk Starter Playbook, edited 14 days ago`.
+- **Open.** Click a row. `getByRole("img", { name: "Four Verticals football play" })` appears, and the tab bar keeps the first Play's tab.
+- **Keys.** With a row focused, ArrowDown and ArrowUp move along the list and Enter opens a Play.
+- **Search.** Fill `getByRole("searchbox", { name: "Search plays" })`. "zzqx" leaves `No play matches "zzqx"`.
+- **Filter.** `getByRole("button", { name: "Filter plays" })` opens `getByRole("dialog", { name: "Filter plays" })`. It lists "New playbook", "All playbooks" and each Playbook, over the choice All, Offense or Defense.
+- **New play.** The Sidebar's `getByRole("button", { name: "New play" })` opens a menu headed `New in <Playbook>`.
+- **Panels.** `panelButton(page, "Play details")` in `tests/e2e/next-chrome.ts` finds a button. `aria-pressed` says whether its panel shows.
+- **Proof.** The spec saves `plays-sidebar.png`, `panels-hidden.png` and `panels-shown.png`.
+
+## Gotchas
+
+- The tab bar has a "New play" button too. Scope a locator to the Sidebar or to the "Tab bar" banner.
+- The list says how long ago each Play was edited. Call `pinClock(page)` before you take a picture to compare.
+- The starter Plays' names are in the list, so `getByText("Gun Doubles Left")` matches several places. Scope it.
+- "Playback bar" is disabled on a Play with no lines, because there is nothing to run.
+- A phone has no plays sidebar. Its drawer keeps the open Plays and the Play and Field pages.

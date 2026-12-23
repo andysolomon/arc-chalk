@@ -15,7 +15,9 @@ import { PrintExport } from "./print/print-export";
 import { NextPresent } from "./present/next-present";
 import { NextRail, NextSidebar } from "./next-sidebar";
 import { NextTabBar, NoPlayOpen } from "./next-tab-bar";
+import { PlayDetails } from "./play-details";
 import { NextPhoneBar } from "./phone/phone-bar";
+import { PhoneDrawer } from "./phone/phone-drawer";
 import { PhonePlayback } from "./phone/phone-playback";
 import { PhoneSheet } from "./phone/phone-sheet";
 import { allTabsClosedAtom } from "./open-tabs";
@@ -141,6 +143,7 @@ function NextShellBody(props: NextShellProps) {
             />
           ),
           sidebar: (parts) => <NextSidebar parts={parts} />,
+          playDetails: (parts) => <PlayDetails parts={parts} />,
           rail: (parts) => <NextRail parts={parts} />,
           ...(allClosed
             ? { empty: (parts) => <NoPlayOpen parts={parts} /> }
@@ -158,6 +161,7 @@ function NextShellBody(props: NextShellProps) {
               sync={syncAtom(sync)}
             />
           ),
+          phoneDrawer: (parts) => <PhoneDrawer parts={parts} />,
           phoneSheet: ({ ref, ...parts }) => (
             <PhoneSheet parts={parts} sheetRef={ref} />
           ),

@@ -71,7 +71,8 @@ Every control takes `POINTER` or `TOUCH`, so one definition draws the desktop, i
 
 ## Where the chrome lives
 
-- The tab bar's right end holds the save state, Zoom, Share and the avatar, so they stay put when the right panel closes, on Playbooks and Game Plans, and on the iPad. Zoom and Share show only while a Play is open.
+- The tab bar's right end holds the save state, Zoom, Share, the panels' buttons and the avatar, so they stay put when the right panel closes, on Playbooks and Game Plans, and on the iPad. Zoom, Share and the panels' buttons show only while a Play is open.
+- The sidebar lists the Plays, and "Play details" holds the open Play's settings (ADR 0092). The boards still draw the sidebar's old "Play" and "Field" pages, which only the iPhone's drawer keeps.
 - The save state has six words: "Saving…", "Saved", "save failed", "Synced", "Sync failed" and "Offline". "Saved" means stored on this device. "Synced" means it reached the cloud. Under 1024 px "Saved" is a check, and the other five keep their words. On an iPhone the state sits after the Play's name. Boards 46 to 48 draw each one.
 - While a Play differs between two devices, "Conflict Inbox (2)" sits before the save state, in amber with the cloud. Under 1024 px it is the cloud alone. It opens the Conflict Inbox: a dialog on a desktop and a full sheet on an iPhone, with both copies of the Play and a button under each that keeps it. Board 49 draws it.
 - The offline notice, a toast, and the playback pill or the drawing capsule stack at the bottom of the field, in that order from the top, and none covers another.
@@ -80,7 +81,7 @@ Every control takes `POINTER` or `TOUCH`, so one definition draws the desktop, i
 - On an iPhone the bar keeps the menu, the Play's name, Undo, Redo and More. More holds Share, Present, Print & export, Zoom and Account.
 - Share opens one panel: the Share Link first, then Present, Print and the exports. "Versions…" is in the app menu. On an iPhone, Share in More opens the same panel as a sheet; board 69 draws it.
 - The iPhone has one sheet, and it never leaves the screen. It moves between four heights, each with a grabber: one row while drawing (board 17), the peek with the players' chips (11), "All 11" at half height (44), and one man's rows at full height (12).
-- Each setting has one control. Theme and field ground are set in Settings, under Appearance; the Field tab links there. Free draw is a check box in the drawing capsule.
+- Each setting has one control. Theme and field ground are set in Settings, under Appearance; "Show on field" links there. Free draw is a check box in the drawing capsule.
 
 Colour: one blue, `#2563eb`, sits under white labels in both themes. On dark grounds blue text and blue lines use `#60a5fa`. `muted` is for secondary text. `faint` is for separators only.
 

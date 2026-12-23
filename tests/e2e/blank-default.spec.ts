@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { openBlankEditor, savedOnDevice } from "./fixtures";
-import { openLibraryControls } from "./next-chrome";
+import { openFormations, openLibraryControls } from "./next-chrome";
 import { expectPlayName, renamePlay } from "./next-inspector";
 
 /**
@@ -85,7 +85,7 @@ test("saves the first formation-based play and keeps it after reload", async ({
   ).toBeVisible({ timeout: 30_000 });
   await expectPlayName(page, "Untitled play");
 
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   await page
     .getByRole("dialog", { name: "Formations" })
     .getByText("Gun Doubles Right", { exact: true })

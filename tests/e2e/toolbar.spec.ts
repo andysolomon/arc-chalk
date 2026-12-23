@@ -1,7 +1,13 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
-import { sidebar, sidebarPopover, sidebarRow } from "./next-chrome";
+import {
+  closePlayDetails,
+  openPlayDetails,
+  playDetails,
+  settingPopover,
+  settingRow,
+} from "./next-chrome";
 import {
   expectPlayName,
   inspector,
@@ -14,20 +20,20 @@ import {
  * on the browser for its unit, so the set is the first thing chosen, and
  * closing it leaves the field blank. From a blank field the rail's Formation
  * button puts a set on or changes it, Clear every line and Clear every player
- * take the routes or the men off, and the trash takes what is picked. Beside
- * the sidebar the rail has no shadow button: the sidebar's Shadow row adds
- * the other unit and then shows or hides it. With the sidebar folded the row
- * is gone, so the rail has the button. The field after each run, and the rail
- * beside it, are the artifacts.
+ * take the routes or the men off, and the trash takes what is picked. While
+ * Play details is open the rail has no shadow button: the card's Shadow row
+ * adds the other unit and then shows or hides it. With the card closed the
+ * row is gone, so the rail has the button (ADR 0053). The field after each
+ * run, and the rail beside it, are the artifacts.
  */
 
 const rail = (page: Page) =>
   page.getByRole("navigation", { name: "Drawing tools" });
 const men = (page: Page) => page.locator("[data-scene-player]");
 const lines = (page: Page) => page.locator("[data-scene-path-group]");
-/** The sidebar's Shadow row, the shadow's one control while it is open. */
-const shadowRow = (page: Page) => sidebarRow(page, "shadow");
-const shadowPopover = (page: Page) => sidebarPopover(page, "shadow");
+/** The Shadow row in Play details, the shadow's one control while it is open. */
+const shadowRow = (page: Page) => settingRow(page, "shadow");
+const shadowPopover = (page: Page) => settingPopover(page, "shadow");
 
 /** A new Play from the "+" menu, which gets its own tab. */
 async function newPlay(page: Page, unit: "offensive" | "defensive") {
@@ -66,6 +72,7 @@ test("an offensive play starts on its set, and the rail puts men on and takes th
   page,
 }, testInfo) => {
   await openBlankEditor(page);
+  await openPlayDetails(page);
   const tools = rail(page);
   const clearLines = tools.getByRole("button", { name: "Clear every line" });
   const clearPlayers = tools.getByRole("button", {
@@ -91,8 +98,8 @@ test("an offensive play starts on its set, and the rail puts men on and takes th
   await expect(men(page)).toHaveCount(11);
   await expect(clearPlayers).toBeEnabled();
 
-  // The rail has no shadow button; with no defense yet the sidebar's
-  // Shadow row adds one…
+  // With Play details open the rail has no shadow button; with no defense
+  // yet the card's Shadow row adds one…
   await expect(tools.getByRole("button", { name: /shadow/i })).toHaveCount(0);
   await expect(shadowRow(page)).toHaveAccessibleName(
     "Shadow defense, No defense yet",
@@ -128,9 +135,7 @@ test("an offensive play starts on its set, and the rail puts men on and takes th
     .click();
   await pick(page, "Formations", "Gun Doubles Right");
   await expect(
-    page
-      .getByRole("navigation", { name: "Sidebar" })
-      .locator("[data-current-formation]"),
+    playDetails(page).locator("[data-current-formation]"),
   ).toContainText("Gun Doubles Right");
   await expect(men(page)).toHaveCount(22);
 
@@ -139,6 +144,7 @@ test("an offensive play starts on its set, and the rail puts men on and takes th
   const drawn = await lines(page).count();
   expect(drawn).toBeGreaterThan(0);
   await expect(trash).toBeDisabled();
+  await closePlayDetails(page);
   await page.getByRole("img", { name: "M defense player" }).click();
   await expect(trash).toBeEnabled();
   await trash.click();
@@ -161,6 +167,7 @@ test("an offensive play starts on its set, and the rail puts men on and takes th
   await expect(men(page)).toHaveCount(0);
   await expect(toast(page)).toContainText("Clear every player — 22 men off");
   await expect(clearPlayers).toBeDisabled();
+  await openPlayDetails(page);
   await expect(shadowRow(page)).toHaveAccessibleName(
     "Shadow defense, No defense yet",
   );
@@ -185,18 +192,19 @@ test("an offensive play starts on its set, and the rail puts men on and takes th
   });
 });
 
-test("a defensive play starts on its call, and the sidebar adds its shadow offense", async ({
+test("a defensive play starts on its call, and Play details adds its shadow offense", async ({
   page,
 }, testInfo) => {
   await openBlankEditor(page);
+  await openPlayDetails(page);
   const tools = rail(page);
 
   await newPlay(page, "defensive");
   await pick(page, "Defenses", "4-3 Cover 3");
   await expect(men(page)).toHaveCount(11);
 
-  // On a defensive play the rail's set is the call, and the sidebar's
-  // Shadow row adds the offense from its own browser.
+  // On a defensive play the rail's set is the call, and the Shadow row
+  // in Play details adds the offense from its own browser.
   await expect(
     tools.getByRole("button", { name: "Add or change the formation — ⇧⌘F" }),
   ).toHaveCount(0);
@@ -221,10 +229,11 @@ test("a defensive play starts on its call, and the sidebar adds its shadow offen
   await tools.screenshot({ path: testInfo.outputPath("defense-rail.png") });
 });
 
-test("with the sidebar folded, the rail adds, hides and shows the shadow offense", async ({
+test("with Play details closed, the rail adds, hides and shows the shadow offense", async ({
   page,
 }, testInfo) => {
   await openBlankEditor(page);
+  await openPlayDetails(page);
   const tools = rail(page);
   const add = tools.getByRole("button", {
     name: "Add a shadow offense — ⇧⌘F",
@@ -236,10 +245,9 @@ test("with the sidebar folded, the rail adds, hides and shows the shadow offense
   await expect(men(page)).toHaveCount(11);
   await expect(add).toHaveCount(0);
 
-  // Folding the sidebar takes its Shadow row away, and the rail offers to
+  // Closing Play details takes its Shadow row away, and the rail offers to
   // put the offense on.
-  await page.keyboard.press("Shift+Period");
-  await expect(sidebar(page)).toHaveCount(0);
+  await closePlayDetails(page);
   await add.click();
   await pick(page, "Formations", "Gun Doubles Left");
   await expect(men(page)).toHaveCount(22);
@@ -247,7 +255,7 @@ test("with the sidebar folded, the rail adds, hides and shows the shadow offense
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await settle(page);
   await page.screenshot({
-    path: testInfo.outputPath("folded-shadow-shown.png"),
+    path: testInfo.outputPath("rail-shadow-shown.png"),
   });
 
   // The button hides the offense and leaves the eleven defenders.
@@ -259,17 +267,17 @@ test("with the sidebar folded, the rail adds, hides and shows the shadow offense
   );
   await settle(page);
   await page.screenshot({
-    path: testInfo.outputPath("folded-shadow-hidden.png"),
+    path: testInfo.outputPath("rail-shadow-hidden.png"),
   });
 
-  // With the sidebar open again the row has the control, still hidden, and
-  // the rail's button is gone.
-  await page.keyboard.press("Shift+Period");
+  // With the card open again the row has the control, still hidden, and the
+  // rail's button is gone.
+  await openPlayDetails(page);
   await expect(shadowRow(page)).toHaveAccessibleName("Shadow offense, hidden");
   await expect(tools.getByRole("button", { name: /shadow/i })).toHaveCount(0);
 
-  // Folded once more, the button puts all eleven back.
-  await page.keyboard.press("Shift+Period");
+  // Closed once more, the button puts all eleven back.
+  await closePlayDetails(page);
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(men(page)).toHaveCount(22);

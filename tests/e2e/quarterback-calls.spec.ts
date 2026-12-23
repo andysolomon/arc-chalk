@@ -6,6 +6,7 @@ import {
   manPanel,
   openFold,
 } from "./next-inspector";
+import { openFormations } from "./next-chrome";
 
 /**
  * A quarterback is offered a quarterback's calls. Picking him used to offer
@@ -130,7 +131,7 @@ async function openHisLine(panel: Locator): Promise<void> {
 
 async function formation(page: Page, name: string): Promise<void> {
   await openBlankEditor(page);
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   await page
     .getByRole("dialog", { name: "Formations" })
     .getByText(name, { exact: true })

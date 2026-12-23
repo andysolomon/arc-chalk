@@ -30,6 +30,8 @@ for (const touch of [false, true]) {
           "A very long play name that must never push Save onto another row";
         const header = tabBar(page);
         await renamePlay(page, long);
+        // "Saving…" is wider than the check it leaves behind.
+        await expect(header.getByRole("status")).toHaveAccessibleName("Saved");
         const check = async () => {
           const rect = await header.boundingBox();
           expect(rect!.height).toBeLessThanOrEqual(60);

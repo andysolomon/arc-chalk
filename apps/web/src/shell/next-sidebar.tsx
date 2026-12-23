@@ -1,125 +1,620 @@
-import { useAtom } from "@effect/atom-react";
-import { useCallback, useRef, type ReactNode, type Ref } from "react";
-import { Button } from "react-aria-components";
-import { Atom } from "effect/reactivity";
+import type { PlaybookSummary, PlaySearchProjection } from "@chalk/local-db";
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
+import {
+  Autocomplete,
+  Button,
+  Dialog,
+  DialogTrigger,
+  Input,
+  Menu,
+  MenuItem,
+  MenuSection,
+  MenuTrigger,
+  Popover,
+  SearchField,
+  Text,
+} from "react-aria-components";
 
-import { keepInViewport } from "../components/keep-in-viewport";
-import { useDismissOnPressOutside } from "../components/page-press";
-import type { RailParts, SidebarParts, SidebarRowSpec } from "./chrome";
-import { SegmentedControl } from "./kit/controls";
+import type { PlayListFilter } from "../app/editor-runtime";
+import { agoShort, agoStamp } from "../components/ago-stamp";
+import { askToType } from "../components/ask-to-type";
+import { UnitLetter } from "../components/chalk-toolbar-icons";
+import { PlaybookNameForm } from "../library/playbooks-shelf";
+import { usePlaySearch } from "../library/use-play-search";
+import type { ChromePlay, RailParts, SidebarParts } from "./chrome";
 import { ChromeIcon } from "./chrome-icons";
-import { PhoneOpenPlays } from "./phone/phone-bar";
+import { SegmentedControl } from "./kit/controls";
+import { Icon } from "./kit/icons";
+import { MenuIcon, type MenuIconName } from "./menus/menu-icons";
+import { KeepKeys, MenuHead, MenuRow } from "./menus/menu-parts";
+import { allTabsClosedAtom, openBeside, openTabsAtom } from "./open-tabs";
 
-type SidebarPage = "Play" | "Field";
-
-/** The sidebar's page outlives a fold, so ⇧. brings back the page it left. */
-const sidebarPageAtom = Atom.keepAlive(Atom.make<SidebarPage>("Play"));
-
-function SidebarRow({
-  spec,
-  open,
-  onOpen,
-  control,
-  popover,
-}: {
-  spec: SidebarRowSpec;
-  open: boolean;
-  onOpen: (id: string | null) => void;
-  control: Ref<HTMLButtonElement>;
-  popover: Ref<HTMLDivElement>;
-}) {
-  const detailed = spec.detail !== undefined;
-  const data = Object.fromEntries(
-    Object.entries(spec.data ?? {}).map(([key, value]) => [
-      `data-${key}`,
-      value,
-    ]),
-  );
+/** Chalk's mark, at the head of the sidebar and of the iPhone's drawer. */
+export function ChalkMark() {
   return (
-    <div className="next-sidebar-row-wrap" data-row={spec.id}>
-      <button
-        aria-expanded={detailed ? open : undefined}
-        aria-haspopup={detailed ? "dialog" : undefined}
-        aria-label={
-          spec.name ?? (spec.value ? `${spec.label}, ${spec.value}` : undefined)
-        }
-        className="next-sidebar-row"
-        data-active={open ? "true" : undefined}
-        onClick={() => {
-          if (detailed) onOpen(open ? null : spec.id);
-          else spec.onOpen?.();
-        }}
-        ref={open ? control : undefined}
-        title={spec.title}
-        type="button"
-        {...data}
-      >
-        <span className="next-sidebar-label">{spec.label}</span>
-        {spec.value ? (
-          <span className="next-sidebar-value">{spec.value}</span>
-        ) : null}
-      </button>
-      {open && detailed ? (
-        <div
-          aria-label={spec.label}
-          className="sidebar-popover next-sidebar-popover"
-          ref={popover}
-          role="group"
-        >
-          <div className="sidebar-popover-head">
-            <span className="sidebar-popover-title">{spec.label}</span>
-            {spec.aside}
-          </div>
-          {spec.detail}
-        </div>
-      ) : null}
-      {spec.below}
-    </div>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="next-sidebar-group">
-      <h3 className="next-sidebar-head">{title}</h3>
-      {children}
-    </section>
+    <span aria-hidden="true" className="next-sidebar-mark">
+      <svg viewBox="0 0 10 10">
+        <polygon points="2,1 9,5 2,9" />
+      </svg>
+    </span>
   );
 }
 
 /**
- * The new shell's left sidebar, drawn from board 02 and board 05: the
- * Playbook's name, then "Play" and "Field". "Play" holds what is on the
- * field and the Library; "Field" holds what the field shows, with theme and
- * field ground a link to Settings, under Appearance. Each row opens
- * today's control beside it.
+ * A Playbook's two letters: the first of its first two words, or the first
+ * two of a name of one word.
+ */
+function badgeLetters(name: string): string {
+  const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const [first = "", second] = words;
+  return (
+    second
+      ? `${[...first][0]}${[...second][0]}`
+      : [...first].slice(0, 2).join("")
+  ).toUpperCase();
+}
+
+/** A Playbook's hue. It comes from the id, so a renamed book keeps it. */
+function badgeHue(playbookId: string): number {
+  let hash = 0;
+  for (const letter of playbookId) {
+    hash = (hash * 31 + (letter.codePointAt(0) ?? 0)) >>> 0;
+  }
+  return (hash % 12) * 30;
+}
+
+/** The square that marks a Playbook wherever the sidebar names one. */
+function PlaybookBadge({ id, name }: { id: string; name: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="next-badge"
+      style={{ "--badge-hue": badgeHue(id) } as CSSProperties}
+    >
+      {badgeLetters(name)}
+    </span>
+  );
+}
+
+/** The minute the sidebar's times are told from. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+/**
+ * A Play's name on one line. A Variation's own name comes last, where a long
+ * name would be cut, so the cut falls before it.
+ */
+function PlayName({ name }: { name: string }) {
+  const at = name.lastIndexOf(" — ");
+  if (at <= 0) return <span className="next-play-name-head">{name}</span>;
+  return (
+    <>
+      <span className="next-play-name-head">{name.slice(0, at + 1)}</span>
+      <span className="next-play-name-tail">{name.slice(at + 1)}</span>
+    </>
+  );
+}
+
+/**
+ * One Play in the list: its Playbook and when it was last edited, its name,
+ * then its unit, type and Formation.
+ */
+function PlayRow({
+  play,
+  playbook,
+  current,
+  formationName,
+  now,
+  onOpen,
+}: {
+  play: PlaySearchProjection;
+  playbook: PlaybookSummary;
+  current: boolean;
+  formationName: string | undefined;
+  now: number;
+  onOpen: () => void;
+}) {
+  // A Play with nothing on it yet is stored with its first edit.
+  const stored = play.updatedAtMs > 0;
+  const about = [play.playTypeName, formationName].filter(Boolean).join(" · ");
+  return (
+    <button
+      aria-current={current ? "page" : undefined}
+      aria-label={[
+        play.name,
+        playbook.name,
+        ...(stored ? [`edited ${agoStamp(play.updatedAtMs, now)}`] : []),
+      ].join(", ")}
+      className="next-play-row"
+      data-play={play.playId}
+      onClick={(event) => {
+        onOpen();
+        // A click leaves the keys to the field, so space plays the Play that
+        // was just opened. A key press leaves the row in hand.
+        if (event.detail > 0) event.currentTarget.blur();
+      }}
+      title={play.name}
+      type="button"
+    >
+      <span className="next-play-book">
+        <PlaybookBadge id={playbook.id} name={playbook.name} />
+        <span className="next-play-book-name">{playbook.name}</span>
+        {stored ? (
+          <span className="next-play-time">
+            {agoShort(play.updatedAtMs, now)}
+          </span>
+        ) : null}
+      </span>
+      <span className="next-play-name">
+        <PlayName name={play.name} />
+      </span>
+      <span className="next-play-about">
+        <UnitLetter size={12} unit={play.unit} />
+        <span className="next-play-about-words">
+          {about || (play.unit === "defense" ? "Defense" : "Offense")}
+        </span>
+        {play.personnelLabel ? (
+          <span className="next-play-personnel">{play.personnelLabel}</span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+/** Every row is this tall, so a book of 2,000 Plays scrolls without measuring (ADR 0037). */
+const ROW_HEIGHT = 68;
+
+/** The rows in view, and the arrow keys that walk them. */
+function PlayList({
+  parts,
+  plays,
+  playbooks,
+  currentId,
+  onOpen,
+}: {
+  parts: SidebarParts;
+  plays: readonly PlaySearchProjection[];
+  playbooks: ReadonlyMap<string, PlaybookSummary>;
+  currentId: string | undefined;
+  onOpen: (playId: string) => void;
+}) {
+  const now = useNow();
+  const scroller = useRef<HTMLDivElement>(null);
+  // TanStack Virtual returns functions the compiler cannot memoize.
+  // eslint-disable-next-line react-hooks/incompatible-library -- virtualizer API
+  const virtualizer = useVirtualizer({
+    count: plays.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: () => ROW_HEIGHT,
+    getItemKey: (index) => plays[index]?.playId ?? index,
+    overscan: 4,
+  });
+  // The open Play's row comes into view as the Play opens, whichever way it
+  // was opened. An edit that moves the row leaves the list where it is.
+  const showRow = useEffectEvent((playId: string) => {
+    const index = plays.findIndex((play) => play.playId === playId);
+    if (index >= 0) virtualizer.scrollToIndex(index, { align: "auto" });
+  });
+  useEffect(() => {
+    if (currentId) showRow(currentId);
+  }, [currentId]);
+
+  const walk = (event: KeyboardEvent<HTMLUListElement>) => {
+    const step =
+      event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (step === 0 || !(event.target instanceof HTMLElement)) return;
+    const from = event.target.closest("li");
+    // The arrows walk the list here. On the field they nudge what is picked.
+    event.preventDefault();
+    event.nativeEvent.stopPropagation();
+    const next =
+      step > 0 ? from?.nextElementSibling : from?.previousElementSibling;
+    next?.querySelector("button")?.focus();
+  };
+
+  return (
+    <div className="next-plays" ref={scroller}>
+      <ul
+        aria-label="Plays"
+        className="next-plays-list"
+        onKeyDown={walk}
+        style={{ height: virtualizer.getTotalSize() }}
+      >
+        {virtualizer.getVirtualItems().map((item) => {
+          const play = plays[item.index];
+          const playbook = play && playbooks.get(play.playbookId);
+          if (!play || !playbook) return null;
+          return (
+            <li
+              aria-posinset={item.index + 1}
+              aria-setsize={plays.length}
+              className="next-plays-item"
+              key={item.key}
+              style={{
+                height: item.size,
+                transform: `translateY(${item.start}px)`,
+              }}
+            >
+              <PlayRow
+                current={play.playId === currentId}
+                formationName={
+                  play.formationId
+                    ? parts.formationName(play.formationId)
+                    : undefined
+                }
+                now={now}
+                onOpen={() => onOpen(play.playId)}
+                play={play}
+                playbook={playbook}
+              />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const UNITS = {
+  All: undefined,
+  Offense: "offense",
+  Defense: "defense",
+} as const;
+type UnitChoice = keyof typeof UNITS;
+
+/** The row that lists every Playbook's Plays again. */
+const EVERY_BOOK = "every-playbook";
+
+/**
+ * Which Playbook and which unit the list shows. It narrows the list alone:
+ * the open Play and its Playbook stay as they are.
+ */
+function PlayFilter({
+  parts,
+  playbooks,
+  filter,
+}: {
+  parts: SidebarParts;
+  playbooks: readonly PlaybookSummary[];
+  filter: PlayListFilter;
+}) {
+  const [query, setQuery] = useState("");
+  const [naming, setNaming] = useState(false);
+  const needle = query.trim().toLowerCase();
+  const found = playbooks.filter(({ name }) =>
+    name.toLowerCase().includes(needle),
+  );
+  const counts = useMemo(() => {
+    const tally = new Map<string, number>();
+    for (const { playbookId } of parts.plays) {
+      tally.set(playbookId, (tally.get(playbookId) ?? 0) + 1);
+    }
+    return tally;
+  }, [parts.plays]);
+  const pick = (playbookId: string | undefined) =>
+    parts.onFilter({
+      ...(playbookId === undefined ? {} : { playbookId }),
+      ...(filter.unit === undefined ? {} : { unit: filter.unit }),
+    });
+  const unit =
+    (Object.keys(UNITS) as UnitChoice[]).find(
+      (name) => UNITS[name] === filter.unit,
+    ) ?? "All";
+  return (
+    <DialogTrigger
+      onOpenChange={() => {
+        setQuery("");
+        setNaming(false);
+      }}
+    >
+      <Button
+        aria-label="Filter plays"
+        className="kit-tile next-plays-tool"
+        data-lit={
+          filter.playbookId !== undefined || filter.unit !== undefined
+            ? "true"
+            : undefined
+        }
+      >
+        <ChromeIcon name="filter" />
+      </Button>
+      <Popover
+        className="kit-popover next-filter"
+        offset={4}
+        placement="bottom start"
+      >
+        <KeepKeys>
+          <Dialog aria-label="Filter plays" className="next-filter-body">
+            {({ close }) =>
+              naming ? (
+                <PlaybookNameForm
+                  className="next-filter-name"
+                  field="playbook-name"
+                  label="New playbook"
+                  onCancel={() => setNaming(false)}
+                  onSave={async (name) => {
+                    const made = await parts.createPlaybook(name);
+                    parts.onFilter({ playbookId: made });
+                    close();
+                  }}
+                  placeholder="Name the playbook"
+                  taken={parts.playbooks.map(({ name }) => name)}
+                />
+              ) : (
+                <>
+                  <Autocomplete inputValue={query} onInputChange={setQuery}>
+                    <SearchField
+                      aria-label="Search playbooks"
+                      className="next-search"
+                    >
+                      <MenuIcon name="search" />
+                      <Input
+                        className="next-search-input"
+                        placeholder="Search playbooks…"
+                        spellCheck={false}
+                      />
+                    </SearchField>
+                    <Menu
+                      aria-label="Playbooks"
+                      className="kit-list next-filter-list"
+                      onAction={(key) => {
+                        if (key === "new") {
+                          askToType("playbook-name");
+                          setNaming(true);
+                        }
+                      }}
+                      renderEmptyState={() => (
+                        <p className="next-filter-none">
+                          No playbook matches "{query.trim()}"
+                        </p>
+                      )}
+                    >
+                      {needle ? null : (
+                        <MenuSection aria-label="Make a playbook">
+                          <MenuRow
+                            icon="plus"
+                            id="new"
+                            label="New playbook"
+                            shouldCloseOnSelect={false}
+                          />
+                        </MenuSection>
+                      )}
+                      <MenuSection
+                        aria-label="Show plays from"
+                        disallowEmptySelection
+                        onSelectionChange={(keys) => {
+                          const [key] = keys === "all" ? [] : keys;
+                          if (typeof key !== "string") return;
+                          pick(key === EVERY_BOOK ? undefined : key);
+                          close();
+                        }}
+                        selectedKeys={[filter.playbookId ?? EVERY_BOOK]}
+                        selectionMode="single"
+                      >
+                        {needle ? null : (
+                          <MenuItem
+                            className="nm-row"
+                            id={EVERY_BOOK}
+                            textValue="All playbooks"
+                          >
+                            <MenuIcon name="book" />
+                            <Text className="nm-label" slot="label">
+                              All playbooks
+                            </Text>
+                            <Icon name="check" />
+                          </MenuItem>
+                        )}
+                        {found.map(({ id, name }) => (
+                          <MenuItem
+                            className="nm-row"
+                            id={id}
+                            key={id}
+                            textValue={name}
+                          >
+                            <PlaybookBadge id={id} name={name} />
+                            <Text className="nm-label" slot="label">
+                              {name}
+                            </Text>
+                            <span aria-hidden="true" className="nm-keys">
+                              {counts.get(id) ?? 0}
+                            </span>
+                            <Icon name="check" />
+                          </MenuItem>
+                        ))}
+                      </MenuSection>
+                    </Menu>
+                  </Autocomplete>
+                  <div className="next-filter-unit">
+                    <SegmentedControl
+                      label="Unit"
+                      onChange={(next) => {
+                        const chosen = UNITS[next as UnitChoice];
+                        parts.onFilter({
+                          ...(filter.playbookId === undefined
+                            ? {}
+                            : { playbookId: filter.playbookId }),
+                          ...(chosen === undefined ? {} : { unit: chosen }),
+                        });
+                      }}
+                      options={Object.keys(UNITS)}
+                      value={unit}
+                    />
+                  </div>
+                </>
+              )
+            }
+          </Dialog>
+        </KeepKeys>
+      </Popover>
+    </DialogTrigger>
+  );
+}
+
+/** Starts a Play in the Playbook the list shows, or in the open one. */
+function NewPlayButton({
+  playbook,
+  onNew,
+}: {
+  playbook: PlaybookSummary;
+  onNew: (unit: ChromePlay["unit"]) => void;
+}) {
+  return (
+    <MenuTrigger>
+      <Button aria-label="New play" className="kit-tile next-plays-tool">
+        <ChromeIcon name="compose" />
+      </Button>
+      <Popover
+        className="kit-popover nm-popover"
+        offset={4}
+        placement="bottom end"
+      >
+        <KeepKeys>
+          <Menu
+            aria-label="New play"
+            className="kit-list nm-menu"
+            onAction={(key) => onNew(key === "defense" ? "defense" : "offense")}
+          >
+            <MenuSection>
+              <MenuHead>New in {playbook.name}</MenuHead>
+              <MenuRow id="offense" label="Offensive Play" />
+              <MenuRow id="defense" label="Defensive Play" />
+            </MenuSection>
+          </Menu>
+        </KeepKeys>
+      </Popover>
+    </MenuTrigger>
+  );
+}
+
+/** One of the sidebar's foot buttons: a mark, and its words for a reader. */
+function FootButton({
+  icon,
+  label,
+  title = label,
+  onPress,
+}: {
+  icon: MenuIconName;
+  label: string;
+  title?: string;
+  onPress: (() => void) | undefined;
+}) {
+  return (
+    <button
+      aria-label={label}
+      className="next-foot-button"
+      onClick={onPress}
+      title={title}
+      type="button"
+    >
+      <MenuIcon name={icon} />
+    </button>
+  );
+}
+
+/**
+ * The left sidebar (ADR 0092): every Play on this device, the newest edit
+ * first, the way T3 Code lists its threads. A search and a filter by Playbook
+ * and unit stand over the list, and Settings, Shortcuts and Demo under it.
  */
 export function NextSidebar({ parts }: { parts: SidebarParts }) {
-  const [page, setPage] = useAtom(sidebarPageAtom);
-  const { open, onOpen } = parts;
-  const openControl = useRef<HTMLButtonElement>(null);
-  const openPopover = useRef<HTMLDivElement>(null);
-  const popover = useCallback((node: HTMLDivElement | null) => {
-    openPopover.current = node;
-    const release = keepInViewport(node);
-    return () => {
-      openPopover.current = null;
-      release?.();
+  const { current, openPlaybookId, plays } = parts;
+  const [tabs, setTabs] = useAtom(openTabsAtom);
+  const setAllClosed = useAtomSet(allTabsClosedAtom);
+  const allClosed = useAtomValue(allTabsClosedAtom);
+  const [query, setQuery] = useState("");
+
+  const shelf = useMemo(
+    () =>
+      parts.playbooks.filter(({ archivedAtMs }) => archivedAtMs === undefined),
+    [parts.playbooks],
+  );
+  const books = useMemo(
+    () => new Map(shelf.map((book) => [book.id, book])),
+    [shelf],
+  );
+  // A Playbook deleted or archived since narrows nothing.
+  const filter = useMemo((): PlayListFilter => {
+    const { playbookId, unit } = parts.filter;
+    return {
+      ...(playbookId !== undefined && books.has(playbookId)
+        ? { playbookId }
+        : {}),
+      ...(unit === undefined ? {} : { unit }),
     };
-  }, []);
-  useDismissOnPressOutside(open !== null, [openControl, openPopover], () =>
-    onOpen(null),
-  );
-  const row = (spec: SidebarRowSpec) => (
-    <SidebarRow
-      control={openControl}
-      key={spec.id}
-      onOpen={onOpen}
-      open={open === spec.id}
-      popover={popover}
-      spec={spec}
-    />
-  );
+  }, [books, parts.filter]);
+  const filtered =
+    filter.playbookId === undefined ? undefined : books.get(filter.playbookId);
+
+  // The open Play reads as it stands in the editor: by the name it has now,
+  // and in the list before its first edit stores it.
+  const listed = useMemo(() => {
+    const stored = plays.find(({ playId }) => playId === current.id);
+    const live: PlaySearchProjection = {
+      ...(stored ?? {
+        playId: current.id,
+        playbookId: openPlaybookId,
+        tags: [],
+        playerRoles: [],
+        assignmentText: [],
+        notes: "",
+        documentHash: "",
+        updatedAtMs: 0,
+      }),
+      name: current.name,
+      unit: current.unit,
+    };
+    const time = ({ playId, updatedAtMs }: PlaySearchProjection) =>
+      playId === current.id && !stored ? Infinity : updatedAtMs;
+    return [live, ...plays.filter(({ playId }) => playId !== current.id)]
+      .filter(
+        ({ playbookId, unit }) =>
+          books.has(playbookId) &&
+          (filter.playbookId === undefined ||
+            playbookId === filter.playbookId) &&
+          (filter.unit === undefined || unit === filter.unit),
+      )
+      .sort(
+        (left, right) =>
+          time(right) - time(left) || left.name.localeCompare(right.name),
+      );
+  }, [
+    books,
+    current.id,
+    current.name,
+    current.unit,
+    filter,
+    openPlaybookId,
+    plays,
+  ]);
+  const { text, hits, pending } = usePlaySearch(listed, query);
+  const shown = text ? hits : listed;
+
+  const open = (playId: string) => {
+    // With every tab closed the editor still holds the last Play, so opening
+    // that one again has to bring its tab back here.
+    if (allClosed) {
+      setTabs(openBeside(tabs, playId, undefined));
+      setAllClosed(false);
+    }
+    parts.openPlay(playId);
+  };
+  const newIn = filtered ?? books.get(openPlaybookId);
 
   return (
     <nav
@@ -128,12 +623,11 @@ export function NextSidebar({ parts }: { parts: SidebarParts }) {
       data-drawer={parts.drawer ? "true" : undefined}
     >
       <div className="next-sidebar-top">
-        <span aria-hidden="true" className="next-sidebar-mark">
-          <svg viewBox="0 0 10 10">
-            <polygon points="2,1 9,5 2,9" />
-          </svg>
+        <ChalkMark />
+        <span className="next-sidebar-title">
+          {filtered?.name ??
+            (shelf.length === 1 ? shelf[0]?.name : "All playbooks")}
         </span>
-        <span className="next-sidebar-title">{parts.playbookName}</span>
         <Button
           aria-label={parts.drawer ? "Close the sidebar" : "Fold the sidebar"}
           className="kit-tile next-sidebar-fold"
@@ -142,91 +636,73 @@ export function NextSidebar({ parts }: { parts: SidebarParts }) {
           <ChromeIcon name={parts.drawer ? "close" : "sidebar"} />
         </Button>
       </div>
-      {parts.openPlays ? (
-        // On an iPhone the tabs fold in here (board 16).
-        <PhoneOpenPlays onDone={parts.fold} parts={parts.openPlays} />
-      ) : null}
-      <div className="next-sidebar-switch">
-        <SegmentedControl
-          label="Sidebar page"
-          onChange={(next) => {
-            onOpen(null);
-            setPage(next === "Field" ? "Field" : "Play");
-          }}
-          options={["Play", "Field"]}
-          value={page}
-        />
-      </div>
-      <div className="next-sidebar-body">
-        {page === "Play" ? (
-          <>
-            {/* No board draws a Play type row. Today's header pill has
-                nowhere to go in the tab bar, so it heads the Play page as
-                a row of its own (W-000030). */}
-            <Group title="This play">{row(parts.playType)}</Group>
-            <Group title="Variations">{row(parts.library)}</Group>
-            <Group title="On the field">{parts.onField.map(row)}</Group>
-          </>
-        ) : (
-          <>
-            <Group title="Field profile">
-              {row({
-                id: "field-profile",
-                icon: "settings",
-                label: parts.fieldProfile,
-                value: "Settings ›",
-                name: `Field profile, ${parts.fieldProfile}`,
-                onOpen: () => parts.settings("field"),
-              })}
-            </Group>
-            <Group title="Show on field">
-              {parts.layers.map((layer) => (
-                <button
-                  aria-pressed={layer.on}
-                  className="next-sidebar-row next-sidebar-layer"
-                  key={layer.id}
-                  onClick={() => parts.toggleLayer(layer.id)}
-                  type="button"
-                >
-                  <span className="next-sidebar-label">{layer.name}</span>
-                  <ChromeIcon name="eye" />
-                </button>
-              ))}
-            </Group>
-            {row({
-              id: "appearance",
-              icon: "settings",
-              label: "Theme and field ground",
-              value: "Settings ›",
-              onOpen: () => parts.settings("appearance"),
-            })}
-          </>
-        )}
-      </div>
-      <div className="next-sidebar-foot">
-        <button
-          onClick={() => parts.settings()}
-          title="Settings — field, playbook, appearance, account"
-          type="button"
+      <div className="next-plays-tools">
+        <SearchField
+          aria-label="Search plays"
+          className="next-search"
+          onChange={setQuery}
+          value={query}
         >
-          Settings
-        </button>
-        <span aria-hidden="true">·</span>
-        <button onClick={parts.actions.shortcuts} type="button">
-          Shortcuts
-        </button>
-        <span aria-hidden="true">·</span>
-        <button onClick={parts.actions.demo} type="button">
-          Demo
-        </button>
+          <MenuIcon name="search" />
+          <Input
+            className="next-search-input"
+            placeholder="Search"
+            spellCheck={false}
+          />
+        </SearchField>
+        <PlayFilter filter={filter} parts={parts} playbooks={shelf} />
+        {newIn ? (
+          <NewPlayButton
+            onNew={(unit) => {
+              setAllClosed(false);
+              parts.newPlay(unit, newIn.id);
+            }}
+            playbook={newIn}
+          />
+        ) : null}
+      </div>
+      {shown.length > 0 ? (
+        <PlayList
+          currentId={allClosed ? undefined : current.id}
+          onOpen={open}
+          parts={parts}
+          playbooks={books}
+          plays={shown}
+        />
+      ) : (
+        <p className="next-plays-none" role="status">
+          {pending || shelf.length === 0
+            ? null
+            : text
+              ? `No play matches "${text}"`
+              : filter.unit === undefined
+                ? "No plays in this playbook yet."
+                : `No ${filter.unit === "defense" ? "defensive" : "offensive"} plays here yet.`}
+        </p>
+      )}
+      <div className="next-sidebar-foot">
+        <FootButton
+          icon="gear"
+          label="Settings"
+          onPress={() => parts.settings()}
+          title="Settings — field, playbook, appearance, account"
+        />
+        <FootButton
+          icon="keyboard"
+          label="Shortcuts"
+          onPress={parts.actions.shortcuts}
+          title="Shortcuts — ?"
+        />
+        <FootButton icon="play" label="Demo" onPress={parts.actions.demo} />
       </div>
     </nav>
   );
 }
 
 /**
- * The tool rail. Upright on an iPad its first tile opens the sidebar's
- * drawer (board 68), since the sidebar does not stand beside the field.
+ * The tool rail. While the sidebar is put away the rail's first tile brings
+ * it back: as a drawer upright on an iPad (board 68), and beside the field
+ * elsewhere (ADR 0092).
  */
 export function NextRail({ parts }: { parts: RailParts }) {
   return (

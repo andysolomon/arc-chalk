@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { openFieldControls } from "./next-chrome";
 
 /**
  * ADR 0058: the right inspector is assignments only. What is not about what
@@ -76,34 +77,34 @@ for (const [label, viewport] of VIEWPORTS) {
         inspector.getByRole("button", { name: /^Print/ }),
       ).toHaveCount(0);
 
-      // Those things are the sidebar's.
-      const sidebar = page.getByRole("navigation", { name: "Sidebar" });
-      await expect(sidebar).toBeVisible();
-      // Board 02's sidebar: the set, the shadow, the ball and the library
-      // on its Play page, what the field shows on its Field page, and
-      // Settings and Shortcuts at its foot.
+      // Those things are the Play's own settings, in Play details (ADR
+      // 0092): the set, the shadow, the ball, the library and what the
+      // field shows.
+      const details = await openFieldControls(page);
       for (const name of [
         /^Formation/,
         /^Shadow defense/,
         /^Ball on/,
         /^Library/,
-        /^Settings/,
-        /^Shortcuts/,
+        /^Show on field/,
       ]) {
-        await expect(sidebar.getByRole("button", { name })).toBeVisible();
+        await expect(details.getByRole("button", { name })).toBeVisible();
       }
-      await sidebar.getByRole("radio", { name: "Field" }).click();
       await expect(
-        sidebar.getByRole("region", { name: "Show on field" }),
-      ).toBeVisible();
-      await expect(
-        sidebar.getByRole("button", { name: /^Type of play/ }),
+        details.getByRole("button", { name: /^Type of play/ }),
       ).toHaveCount(0);
       await expect(
-        sidebar.getByRole("button", { name: "Print & export" }),
+        details.getByRole("button", { name: "Print & export" }),
       ).toHaveCount(0);
+      // Settings and Shortcuts stand at the sidebar's foot.
+      const sidebar = page.getByRole("navigation", { name: "Sidebar" });
+      for (const name of ["Settings", "Shortcuts"]) {
+        await expect(
+          sidebar.getByRole("button", { name, exact: true }),
+        ).toBeVisible();
+      }
       await page.screenshot({
-        path: test.info().outputPath("sidebar-field-page.png"),
+        path: test.info().outputPath("play-details.png"),
       });
     });
   });

@@ -1,7 +1,12 @@
 import { type Locator, type Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test } from "./fixtures";
-import { openTabBarMenu, sidebarPopover, sidebarRow } from "./next-chrome";
+import {
+  openPlayDetails,
+  openTabBarMenu,
+  settingPopover,
+  settingRow,
+} from "./next-chrome";
 
 /**
  * A panel that goes away on a press past it goes away on a press on a field
@@ -107,13 +112,14 @@ test.describe("a desktop", () => {
     await saveWorkspace(page, testInfo.outputPath("more-closed.png"));
   });
 
-  test("a sidebar popover closes on a press on a field handle", async ({
+  test("a Play details popover closes on a press on a field handle", async ({
     page,
   }, testInfo) => {
     await openSeededEditor(page);
     const handle = await selectRoute(page, "rz");
-    await sidebarRow(page, "ball").click();
-    await expectClosedByHandle(handle, sidebarPopover(page, "ball"));
+    await openPlayDetails(page);
+    await settingRow(page, "ball").click();
+    await expectClosedByHandle(handle, settingPopover(page, "ball"));
     await saveWorkspace(page, testInfo.outputPath("popover-closed.png"));
   });
 });
