@@ -1,6 +1,6 @@
 # The iPhone editor
 
-On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17, 44, 45 and 69. The bar holds the menu, the Play's name with its save state, Undo, Redo and More. The menu opens the drawer, where the open Plays sit above the sidebar. One sheet sits over the tools and never leaves the screen: it peeks, opens to "All 11", opens to one man's rows, and keeps one row while a line is drawn. Playback is a pill on the field. The field runs edge to edge between the bar and the sheet, and nothing sits in the insets the phone reports (ADR 0090).
+On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17, 44, 45 and 69. The bar holds the menu, the Play's name with its save state, Undo, Redo and More. The menu opens the drawer, where the open Plays sit above the sidebar. One sheet sits over the tools and never leaves the screen: it peeks, opens to "All 11", opens to one man's rows, and keeps one row while a line is drawn. Playback is a round button in the field's bottom right corner that opens into a pill. The field runs edge to edge between the bar and the sheet, and nothing sits in the insets the phone reports (ADR 0090).
 
 ## Sub-features
 
@@ -10,7 +10,7 @@ On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17,
 - `next-iphone-sheet-scroll` scrolls the sheet's list under a drag, and moves the sheet down a height once the list is at its top.
 - `next-iphone-more` lists "Share…", "Present", "Print & export", "Zoom to fit", "Zoom to selection" and "Account" in More (board 45).
 - `next-iphone-share-sheet` opens the Share panel as a sheet from "Share…" in More, with "Done" to put it away (board 69).
-- `next-iphone-playback` plays the Play from the pill on the field, which reads "Pre-snap", then "Phase 1", "Phase 2".
+- `next-iphone-playback` plays the Play from the round button in the field's bottom right corner. The button opens leftward into a pill with the phase, the speed and the clock. The pill folds 2.5 seconds after the Play ends. Paused part way, it stays open until a tap elsewhere.
 - `next-iphone-whole-glass` starts the bar at the top of the page and ends the tools at its foot when the phone reports no insets, as in Safari.
 - `next-iphone-safe-areas` keeps every control clear of the insets the phone does report.
 
@@ -20,7 +20,7 @@ On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17,
 - Tap the menu at the left of the bar for the drawer. Tap its × or the dimmed field to close it.
 - Drag the sheet's grabber up or down. Tap a man's chip or his row in "All 11" for his rows. "Done" lowers the sheet to its peek, and "All 11" goes back to the list.
 - Tap "More" at the right of the bar, then "Share…".
-- Tap the play button in the pill at the foot of the field.
+- Tap the round play button in the field's bottom right corner. Tap the speed in the open pill to change it.
 
 ## Driving it with chalk-verify
 
@@ -36,8 +36,8 @@ Preconditions:
 - **The sheet.** `getByRole("complementary", { name: "Play inspector" })` carries `data-height`: `drawing`, `peek`, `all` or `man`. Tap the chip named `Y, Over` for `man`, then open "Route" and press "Draw route" for `drawing`. Drag `.next-sheet-grabber` up 280 px from the peek for `all`. Hold still before lifting, or the drag reads as a fling.
 - **The scroll.** At `all`, drag up inside `getByRole("list", { name: "All 11" })`: its `scrollTop` grows and the grabber stays put. Drag down 400 px from the list's top: `data-height` reads `peek`.
 - **More and Share.** Tap "More". `getByRole("menu", { name: "More" })` lists the six rows. Tap "Share…": `getByRole("dialog", { name: "Share" })` is 390 px wide and holds the heading "Share Link".
-- **Playback.** `getByRole("group", { name: "Playback" })` has a status reading "Pre-snap". Tap its "Play": the status reads `Phase 1` or later, and `[data-scene-player="x"]` moves.
-- **Proof.** The spec keeps the baselines `phone-shell-board-11.png`, `-12`, `-16`, `-17`, `-44`, `-45` and `-69` for each project, and saves `phone-drawer.png`, `phone-man-rows.png`, `phone-list-scrolled.png`, `phone-sheet-lowered.png`, `phone-share-sheet.png`, `phone-playing.png`, `phone-whole-glass-<size>.png` and `phone-insets.png`, with every control's box in `insets.json`.
+- **Playback.** `getByRole("group", { name: "Playback" })` has `data-open="false"` and is 44 px wide. Tap its "Play": `data-open` reads `true`, the pill is 214 px wide, the status reads `Phase 1` or later, and `[data-scene-player="x"]` moves.
+- **Proof.** The spec keeps the baselines `phone-shell-board-11.png`, `-12`, `-16`, `-17`, `-44`, `-45` and `-69` for each project, and saves `phone-drawer.png`, `phone-man-rows.png`, `phone-list-scrolled.png`, `phone-sheet-lowered.png`, `phone-share-sheet.png`, `phone-play-rest.png`, `phone-playing.png`, `phone-whole-glass-<size>.png` and `phone-insets.png`, with every control's box in `insets.json`.
 
 ## Gotchas
 

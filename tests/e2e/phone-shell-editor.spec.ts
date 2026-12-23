@@ -330,20 +330,54 @@ test.describe("in the light theme", () => {
   });
 });
 
-test("plays the Play from the control on the field", async ({
+const playbackPill = (page: Page) =>
+  page.getByRole("group", { name: "Playback" });
+
+/** The pill opens and folds on a transition; this waits for it to land. */
+async function pillSettled(page: Page, open: boolean): Promise<void> {
+  await expect(playbackPill(page)).toHaveAttribute("data-open", String(open));
+  await expect
+    .poll(() =>
+      playbackPill(page).evaluate(
+        (node) => node.getAnimations({ subtree: true }).length,
+      ),
+    )
+    .toBe(0);
+  const { width } = await box(playbackPill(page));
+  expect(width).toBe(open ? 214 : 44);
+}
+
+test("opens the play button into the playback pill, and folds it when the Play ends", async ({
   page,
 }, testInfo) => {
   await openEditor(page);
-  const playback = page.getByRole("group", { name: "Playback" });
-  await expect(playback.getByRole("status")).toHaveText("Pre-snap");
-  // Playback is on the field, between the bar and the sheet.
-  const pill = await box(playback);
-  const stage = await box(page.locator(".field-wrap"));
-  expect(pill.y).toBeGreaterThan(stage.y);
-  expect(pill.y + pill.height).toBeLessThanOrEqual(stage.y + stage.height);
+  const playback = playbackPill(page);
+  // At rest it is one round button in the field's bottom right corner.
+  await pillSettled(page, false);
+  await expect(playback.getByRole("button")).toHaveCount(1);
+  const rest = await box(playback);
+  const sheetTop = (await box(sheet(page))).y;
+  expect(rest.height).toBe(44);
+  expect(390 - (rest.x + rest.width)).toBe(12);
+  expect(sheetTop - (rest.y + rest.height)).toBeCloseTo(12, 0);
+  await page.screenshot({ path: testInfo.outputPath("phone-play-rest.png") });
 
   const x = page.locator('[data-scene-player="x"]');
   const stance = await x.getAttribute("transform");
+  // Each frame of the opening is read for where the button stands.
+  await playback.evaluate((node) => {
+    const button = node.querySelector(":scope > button");
+    const seen: { left: number; width: number }[] = [];
+    Object.assign(window, { pillFrames: seen });
+    const read = () => {
+      seen.push({
+        left: button!.getBoundingClientRect().left,
+        width: node.getBoundingClientRect().width,
+      });
+      if (seen.length < 60) requestAnimationFrame(read);
+    };
+    read();
+  });
   await playback.getByRole("button", { name: "Play" }).click();
   await expect(playback.getByRole("status")).toHaveText(/^Phase \d+$/, {
     timeout: 10_000,
@@ -351,7 +385,69 @@ test("plays the Play from the control on the field", async ({
   await expect
     .poll(async () => x.getAttribute("transform"), { timeout: 10_000 })
     .not.toBe(stance);
+
+  await playback.getByRole("button", { name: "Pause" }).click();
+  await pillSettled(page, true);
+  // It opens leftward, so the thumb that pressed Play is over Pause, and
+  // the button holds still on every frame while the pill grows.
+  const frames = await page.evaluate(
+    () =>
+      (window as unknown as { pillFrames: { left: number; width: number }[] })
+        .pillFrames,
+  );
+  expect(new Set(frames.map(({ width }) => width)).size).toBeGreaterThan(2);
+  expect(
+    Math.max(...frames.map(({ left }) => Math.abs(left - frames[0]!.left))),
+  ).toBeLessThan(0.5);
+  const open = await box(playback);
+  expect(open.x + open.width).toBe(rest.x + rest.width);
+
+  // Paused part way it stays open, and the speed is there to change.
+  await playback.getByRole("button", { name: /^Speed 1\.0×/ }).click();
+  await expect(
+    playback.getByRole("button", { name: /^Speed 2\.0×/ }),
+  ).toBeVisible();
+  await page.waitForTimeout(3_000);
+  await pillSettled(page, true);
   await page.screenshot({ path: testInfo.outputPath("phone-playing.png") });
+
+  // Played to its end, it folds back into the corner on its own.
+  await playback.getByRole("button", { name: "Play" }).click();
+  await expect(playback).toHaveAttribute("data-playback-playing", "true");
+  await expect(playback).toHaveAttribute("data-playback-playing", "false", {
+    timeout: 15_000,
+  });
+  await expect(playback).toHaveAttribute("data-open", "true");
+  await pillSettled(page, false);
+  expect(await box(playback)).toEqual(rest);
+});
+
+test("folds a paused pill when the Coach touches the field", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const playback = playbackPill(page);
+  await playback.getByRole("button", { name: "Play" }).click();
+  await expect(playback.getByRole("status")).toHaveText(/^Phase \d+$/, {
+    timeout: 10_000,
+  });
+  await playback.getByRole("button", { name: "Pause" }).click();
+  await pillSettled(page, true);
+  const stage = await box(page.locator(".field-wrap"));
+  await page.touchscreen.tap(stage.x + stage.width / 2, stage.y + 90);
+  await pillSettled(page, false);
+});
+
+test("opens the pill with reduced motion, where the Play goes straight to its end", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openEditor(page);
+  const playback = playbackPill(page);
+  await playback.getByRole("button", { name: "Play" }).click();
+  await pillSettled(page, true);
+  await expect(playback.getByRole("status")).toHaveText(/^Phase \d+$/);
+  await pillSettled(page, false);
 });
 
 for (const size of [
