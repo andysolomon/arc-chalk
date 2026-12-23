@@ -312,6 +312,7 @@ test("keeps clear of the field's map, and of a panel over the field", async ({
 
   // Under 1024 px a man's panel slides over the field's right side.
   await page.setViewportSize({ width: 834, height: 1194 });
+  await expect(inspector(page)).toHaveCount(0);
   await page
     .getByRole("list", { name: "Everything on the field" })
     .getByRole("button", { name: /^Y/ })
