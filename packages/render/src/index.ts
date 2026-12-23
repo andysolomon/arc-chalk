@@ -1,4 +1,5 @@
 import type {
+  Color,
   Coordinate,
   FieldLandmarks,
   FieldProfile,
@@ -17,6 +18,7 @@ import {
   groupDesignationOf,
   holdPathsInsideSidelines,
   labelSideOfBall,
+  leavesTrail,
   lineSideOfBall,
   opposingUnit,
   playbackShowsAnimation,
@@ -101,6 +103,11 @@ export type SceneLabel = Pick<
   | "leader"
 >;
 
+export interface SceneBall {
+  readonly position: Coordinate;
+  readonly color: Color;
+}
+
 export interface RenderScene {
   readonly schemaVersion: 2;
   readonly playId: string;
@@ -118,6 +125,8 @@ export interface RenderScene {
   readonly players: readonly ScenePlayer[];
   readonly paths: readonly ScenePath[];
   readonly labels: readonly SceneLabel[];
+  /** Only while the Play is running: the still diagram has no ball on it. */
+  readonly ball?: SceneBall;
 }
 
 export interface RenderSceneOptions {
@@ -363,22 +372,33 @@ export function buildRenderScene(
           ...(frame === undefined ? {} : { opacity: GHOST_TRAIL_OPACITY }),
         };
       }),
-      ...(frame?.trails ?? []).flatMap((trail) => {
-        const source = play.paths.find(({ id }) => id === trail.pathId);
-        if (!source || trail.points.length < 2) return [];
+      ...(frame && plan ? plan.items : []).flatMap((item) => {
+        const source = item.path;
+        const points =
+          frame?.trails.find(({ pathId }) => pathId === source.id)?.points ??
+          [];
+        // A running Play is drawn once and then only patched (ADR 0002), so
+        // a line has its trail on the field before its man has left one.
+        if (points.length < 2 && !(options.playing && leavesTrail(item))) {
+          return [];
+        }
         return [
           {
             id: `${source.id}-trail`,
             kind: source.kind,
             playerId: source.playerId,
-            points: trail.points.map((point) => ({
+            points: points.map((point) => ({
               lateralYards: point.lateralYards,
               depthYards: point.depthYards,
             })),
             branches: [],
             style: {
               ...source.style,
-              line: "solid" as const,
+              // A flight is dotted, so it does not read as a man's track.
+              line:
+                source.kind === "ball"
+                  ? ("dotted" as const)
+                  : ("solid" as const),
               ending: "none" as const,
             },
             trail: true,
@@ -402,6 +422,9 @@ export function buildRenderScene(
           ...(label.leader === undefined ? {} : { leader: label.leader }),
         }))
       : [],
+    ...(frame?.ball && plan?.ball
+      ? { ball: { position: frame.ball, color: plan.ball.color } }
+      : {}),
   };
 }
 

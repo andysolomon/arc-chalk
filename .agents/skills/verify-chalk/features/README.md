@@ -45,6 +45,7 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 - [Formations](./formations.md) covers the Formations browser, its filters, putting a set on the field, and the left-handed twin.
 - [Routes](./routes.md) covers drawing a route for a selected man, finishing it, and undoing it.
 - [Defensive calls](./defensive-calls.md) covers the Defenses browser, putting a call on the field, and the coverage depth settings.
+- [Playback](./playback.md) covers running, pausing, scrubbing and resetting a Play, the trails behind the men, and the football.
 - [Save and sync state](./save-state.md) covers the tab bar saying "Saved", "save failed", "Synced", "Sync failed" and "Offline".
 - [Share Links](./share-links.md) covers the page a Share Link opens and its states.
 - [Conflict Inbox](./conflict-inbox.md) covers a Play changed on two devices, the inbox, and keeping one version.
@@ -60,4 +61,4 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 
 ## Not mapped yet
 
-Playback and Present, Playbook pages, versions, appearance settings and the offline shell have specs in `tests/e2e` and no feature file. Add a file here when you first verify a change to one of them.
+Present, Playbook pages, versions, appearance settings and the offline shell have specs in `tests/e2e` and no feature file. Add a file here when you first verify a change to one of them.
