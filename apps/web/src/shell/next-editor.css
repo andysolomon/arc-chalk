@@ -570,6 +570,13 @@
 .next-line-chip ~ .next-field-note {
   top: 46px;
 }
+/* The defense's chip stands under the offense's, and the note under both. */
+.next-line-chip + .next-line-chip {
+  top: 42px;
+}
+.next-line-chip + .next-line-chip ~ .next-field-note {
+  top: 74px;
+}
 .next-line-chip-dot {
   width: 6px;
   height: 6px;

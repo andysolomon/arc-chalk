@@ -32,6 +32,7 @@ The spec `tests/e2e/coverage-defaults.spec.ts` drives all four sub-features from
 - **Set depths.** Open Settings with `openSettings(page)`, then run `settings.getByRole("tab", { name: "Playbook" }).click()`. In `settings.getByRole("group", { name: "Coverage defaults" })`, set the comboboxes `Corners off the ball` and `Deep safeties off the ball` with `selectOption({ label: "Press — 1 yard" })` and `selectOption({ label: "14 yards" })`. Close with `settings.getByRole("button", { name: "Close" }).click()`.
 - **Read a depth.** A defender is `page.locator('[aria-label="C defense player"]')`. The spec's `yardsOff` helper turns his `transform` into yards off the ball. After the depths above and a new call, each corner is 1 yard off and the free safety is 14.
 - **As drawn.** Set both comboboxes to `As the call draws it` and put the call on again. The corners return to the call's own depth.
+- **Status.** Press `Escape` to clear the selection. `page.locator("[data-defense-status]")` reads `4-3 COVER 3 · 4-3-4`, under the offense's line. `H` hides the shadow and takes it away. `tests/e2e/defense-status.spec.ts` drives it.
 - **Proof.** The spec writes `1-cover-3-press-and-14.png`, `2-bear-cover-0-pressed.png` and `3-cover-3-as-drawn.png`, each a screenshot of the field alone.
 
 ## Gotchas
