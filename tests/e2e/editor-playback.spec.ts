@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
 import { openPresent } from "./next-chrome";
 import { inspector } from "./next-inspector";
@@ -68,6 +70,65 @@ test("plays the seeded Play and leaves it editable at a frozen frame", async ({
     .click();
   await expect(x).toHaveAttribute("transform", stance!);
 });
+
+for (const view of ["the editor", "Present"] as const) {
+  const openSeed = async (page: Page) => {
+    await page.goto("/");
+    const field = page.getByRole("img", {
+      name: "Stick — Thunder football play",
+    });
+    await expect(field).toBeVisible();
+    if (view === "Present") await openPresent(page);
+    return field;
+  };
+
+  test(`draws a man's trail behind him while the Play runs in ${view}`, async ({
+    page,
+  }, testInfo) => {
+    const field = await openSeed(page);
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    // Read off one frame: a pause draws the trails whether or not the run did.
+    await expect
+      .poll(() =>
+        page.evaluate(() => ({
+          running:
+            document.querySelector('[data-playback-playing="true"]') !== null,
+          trail:
+            document
+              .querySelector('[data-scene-path="rx-trail"]')
+              ?.getAttribute("d")
+              ?.includes("L") ?? false,
+        })),
+      )
+      .toEqual({ running: true, trail: true });
+
+    // The picture is of one time on the clock, so a rerun draws the same one.
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await page.getByRole("slider", { name: "Scrub the play" }).focus();
+    await page.keyboard.press("End");
+    await field.screenshot({ path: testInfo.outputPath("trails.png") });
+  });
+
+  test(`puts the men back on a reset while the Play runs in ${view}`, async ({
+    page,
+  }, testInfo) => {
+    const field = await openSeed(page);
+    const x = page.locator('[data-scene-player="x"]');
+    const stance = await x.getAttribute("transform");
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await expect(x).not.toHaveAttribute("transform", stance!);
+    await expect(
+      page.getByRole("button", { name: "Pause", exact: true }),
+    ).toBeVisible();
+
+    await page
+      .getByRole("button", { name: "Reset positions", exact: true })
+      .click();
+    await expect(x).toHaveAttribute("transform", stance!);
+    await expect(page.locator("[data-scene-trail]")).toHaveCount(0);
+    await field.screenshot({ path: testInfo.outputPath("after-reset.png") });
+  });
+}
 
 test("space plays and pauses in Present", async ({ page }) => {
   await page.goto("/");

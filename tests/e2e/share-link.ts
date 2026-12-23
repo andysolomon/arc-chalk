@@ -1,4 +1,4 @@
-import { createSharePublication } from "@chalk/domain";
+import { createSharePublication, type SharePublication } from "@chalk/domain";
 import { offensiveStickThunderPlay } from "@chalk/test-fixtures";
 import type { Page, Route } from "@playwright/test";
 
@@ -52,8 +52,12 @@ export type ShareAnswer =
   | { readonly outcome: "revoked" | "expired" | "invalid-secret" | "not-found" }
   | { readonly outcome: "held"; readonly release: Promise<void> };
 
-/** Answers the page's share calls with `answer`. */
-export async function answerShare(page: Page, answer: ShareAnswer) {
+/** Answers the page's share calls with `answer`, sharing `shared`. */
+export async function answerShare(
+  page: Page,
+  answer: ShareAnswer,
+  shared: SharePublication = publication,
+) {
   await page.route("**/__test-cloud/sharesOpen", async (route: Route) => {
     if (answer.outcome === "held") {
       await answer.release;
@@ -63,7 +67,7 @@ export async function answerShare(page: Page, answer: ShareAnswer) {
     await route.fulfill({
       json:
         answer.outcome === "granted"
-          ? { outcome: "granted", publicationJson: JSON.stringify(publication) }
+          ? { outcome: "granted", publicationJson: JSON.stringify(shared) }
           : { outcome: answer.outcome },
     });
   });

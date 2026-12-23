@@ -191,6 +191,7 @@ Deliverables:
 - Play, pause, restart, speed controls, and deterministic scrubbing.
 - Integer-millisecond playback clock that isolates transient presentation state from the stored Play.
 - Shared playback behavior for private editor and read-only Share Link presentation.
+- A football that is snapped, carried and thrown along the Ball lines a Coach drew while a Play runs.
 - Reduced-motion and keyboard-operable playback controls.
 
 Dependencies: Phases 2 and 4.

@@ -1,35 +1,40 @@
 import {
-  evaluatePlayAt,
+  playbackShowsAnimation,
   playDocumentFromPublished,
   planPlay,
   publicIdFromSharePath,
   secretFromLocationHash,
-  type PlayAnimationPlan,
-  type PlayDocument,
   type ShareAccessOutcome,
   type SharePublication,
 } from "@chalk/domain";
 import {
   idlePlayback,
-  pausePlayback,
-  playPlayback,
   resetPlayback,
   seekPlayback,
   setPlaybackRate,
   tickPlayback,
+  togglePlayback,
   type PlaybackClock,
   type PlaybackRate,
 } from "@chalk/editor";
 import {
   buildRenderScene,
   buildSvgRenderScene,
-  createSvgProjection,
   defaultPresentation,
-  projectCoordinate,
 } from "@chalk/render";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
-import { applyLiveFieldPaint } from "../components/live-field-paint";
+import {
+  applyLiveFieldPaint,
+  livePlaybackPaint,
+} from "../components/live-field-paint";
 import { readPlaybackNow } from "../components/playback-now";
 import { openShareFromLocation, type ShareOpenResult } from "./share-location";
 
@@ -158,6 +163,18 @@ export function useSharePlayback({
     [entry.play],
   );
   const plan = useMemo(() => planPlay(play), [play]);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const clockRef = useRef<PlaybackClock>(idlePlayback(plan.startMs));
+  const [clock, setClock] = useState<PlaybackClock>(() =>
+    idlePlayback(plan.startMs),
+  );
+  const showAnimation = playbackShowsAnimation(
+    clock.timeMs,
+    plan.startMs,
+    clock.playing,
+  );
+  // The clock in state holds still while the Play runs, so the field is drawn
+  // where the run started and the frame loop moves it from there.
   const scene = useMemo(
     () =>
       buildSvgRenderScene(
@@ -170,14 +187,18 @@ export function useSharePlayback({
                 ? "blank"
                 : "full",
           },
+          ...(showAnimation
+            ? { atMs: clock.timeMs, playing: clock.playing }
+            : {}),
         }),
       ),
-    [play, publication.presentation.fieldStyle],
-  );
-  const svgRef = useRef<SVGSVGElement>(null);
-  const clockRef = useRef<PlaybackClock>(idlePlayback(plan.startMs));
-  const [clock, setClock] = useState<PlaybackClock>(() =>
-    idlePlayback(plan.startMs),
+    [
+      clock.playing,
+      clock.timeMs,
+      play,
+      publication.presentation.fieldStyle,
+      showAnimation,
+    ],
   );
   const reducedMotion =
     typeof globalThis.matchMedia === "function" &&
@@ -187,40 +208,45 @@ export function useSharePlayback({
     [plan.startMs, plan.endMs],
   );
 
-  const paint = useCallback(
-    (next: PlaybackClock) => {
-      const svg = svgRef.current;
-      if (svg) paintSharePlayback(svg, play, next.timeMs, plan);
-    },
-    [play, plan],
-  );
+  const run = useCallback((next: PlaybackClock) => {
+    clockRef.current = next;
+    setClock(next);
+  }, []);
+
+  useLayoutEffect(() => {
+    svgRef.current?.setAttribute("data-playback-time", String(clock.timeMs));
+  }, [clock.timeMs]);
 
   useEffect(() => {
     if (!clock.playing) return;
     let frame = 0;
     const loop = (now: number) => {
       const next = tickPlayback(clockRef.current, now, bounds);
-      clockRef.current = next;
-      paint(next);
       if (!next.playing) {
-        setClock(next);
+        run(next);
         return;
+      }
+      clockRef.current = next;
+      const svg = svgRef.current;
+      if (svg) {
+        applyLiveFieldPaint(svg, {
+          playback: livePlaybackPaint(play, plan, next.timeMs),
+        });
+        svg.setAttribute("data-playback-time", String(next.timeMs));
       }
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [clock.playing, bounds, paint]);
+  }, [clock.playing, bounds, plan, play, run]);
 
   const toggle = useCallback(() => {
-    setClock((current) => {
-      const next = current.playing
-        ? pausePlayback(current)
-        : playPlayback(current, readPlaybackNow(), bounds, { reducedMotion });
-      clockRef.current = next;
-      return next;
-    });
-  }, [bounds, reducedMotion]);
+    run(
+      togglePlayback(clockRef.current, readPlaybackNow(), bounds, {
+        reducedMotion,
+      }),
+    );
+  }, [bounds, reducedMotion, run]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -239,31 +265,20 @@ export function useSharePlayback({
     return () => window.removeEventListener("keydown", onKey);
   }, [index, onIndex, publication.entries.length, toggle]);
 
-  const rate = useCallback((value: PlaybackRate) => {
-    setClock((current) => {
-      const next = setPlaybackRate(current, value, readPlaybackNow());
-      clockRef.current = next;
-      return next;
-    });
-  }, []);
+  const rate = useCallback(
+    (value: PlaybackRate) =>
+      run(setPlaybackRate(clockRef.current, value, readPlaybackNow())),
+    [run],
+  );
 
-  // A paused Play moves only when the Coach moves it: the frame loop paints
-  // while it plays, so a reset or a scrub paints its own frame.
-  const reset = useCallback(() => {
-    const next = resetPlayback(clockRef.current, bounds.startMs);
-    clockRef.current = next;
-    setClock(next);
-    paint(next);
-  }, [bounds.startMs, paint]);
+  const reset = useCallback(
+    () => run(resetPlayback(clockRef.current, bounds.startMs)),
+    [bounds.startMs, run],
+  );
 
   const seek = useCallback(
-    (timeMs: number) => {
-      const next = seekPlayback(clockRef.current, timeMs, bounds);
-      clockRef.current = next;
-      setClock(next);
-      paint(next);
-    },
-    [bounds, paint],
+    (timeMs: number) => run(seekPlayback(clockRef.current, timeMs, bounds)),
+    [bounds, run],
   );
 
   return {
@@ -279,35 +294,6 @@ export function useSharePlayback({
     reset,
     seek,
   };
-}
-
-function paintSharePlayback(
-  svg: SVGSVGElement,
-  play: PlayDocument,
-  timeMs: number,
-  plan: PlayAnimationPlan,
-): void {
-  const frame = evaluatePlayAt(play, timeMs, plan);
-  const projection = createSvgProjection(play.fieldProfile);
-  applyLiveFieldPaint(svg, {
-    playback: {
-      players: play.players.map((player) => {
-        const position = frame.playerPositions[player.id] ?? player.position;
-        const point = projectCoordinate(position, projection);
-        return { id: player.id, x: point.x, y: point.y };
-      }),
-      trails: frame.trails.map((trail) => ({
-        pathId: `${trail.pathId}-trail`,
-        d: trail.points
-          .map((point, index) => {
-            const projected = projectCoordinate(point, projection);
-            return `${index === 0 ? "M" : "L"} ${projected.x.toFixed(1)} ${projected.y.toFixed(1)}`;
-          })
-          .join(" "),
-      })),
-    },
-  });
-  svg.setAttribute("data-playback-time", String(timeMs));
 }
 
 /** Loads an attached image's address once, if the page can. */

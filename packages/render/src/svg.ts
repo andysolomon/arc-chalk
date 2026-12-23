@@ -584,6 +584,10 @@ export interface SvgRenderScene {
     };
     readonly text: SvgTextPrimitive;
   })[];
+  readonly ball?: {
+    readonly position: SvgPoint;
+    readonly shape: SvgShapePrimitive;
+  };
 }
 
 function buildSvgPlayer(
@@ -1476,11 +1480,11 @@ export function buildSvgRenderScene(
             fill: paint(coverageFills[coverage.type], type.flat),
           }
         : undefined;
-    const strokes = buildPathStrokes(
-      path.id,
-      path.points,
-      path.style,
-      viewport,
+    const strokes = (
+      path.trail && path.points.length < 2
+        ? // A trail nobody has left yet: a mark with nothing to draw.
+          [{ id: path.id, d: "", style: path.style }]
+        : buildPathStrokes(path.id, path.points, path.style, viewport)
     ).map((stroke, index, all) => {
       const ended =
         coverageArea &&
@@ -1551,5 +1555,22 @@ export function buildSvgRenderScene(
     ),
     paths: words.paths,
     labels: words.labels,
+    ...(scene.ball === undefined
+      ? {}
+      : {
+          ball: {
+            position: projectCoordinate(scene.ball.position, viewport),
+            shape: {
+              kind: "ellipse" as const,
+              cx: 0,
+              cy: 0,
+              rx: 5.5,
+              ry: 3.6,
+              fill: "#FFFFFF",
+              stroke: paint(svgColors[scene.ball.color], type.flat),
+              strokeWidth: 1.6,
+            },
+          },
+        }),
   };
 }

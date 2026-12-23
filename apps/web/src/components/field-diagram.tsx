@@ -10,7 +10,12 @@ import {
 } from "@chalk/render";
 import { useLayoutEffect } from "react";
 
-import { applyLiveFieldPaint, type LiveFieldPaint } from "./live-field-paint";
+import {
+  applyLiveFieldPaint,
+  movePlaybackMarks,
+  playbackMarks,
+  type LiveFieldPaint,
+} from "./live-field-paint";
 import { sceneColors, SELECTION_BLUE, selectionKey } from "./field-marks";
 import { routeDotGeometry, routeDotPressStartsRoute } from "./route-dot";
 
@@ -200,6 +205,14 @@ export function FieldDiagram({
   const viewBox = camera
     ? `${camera.x} ${camera.y} ${camera.width} ${camera.height}`
     : `0 0 ${scene.viewport.width} ${scene.viewport.height}`;
+  // Playback moves the men, the ball and the trails without React, and React
+  // writes only the marks that differ from the last scene it drew. A Play put
+  // back to the frame its run started from differs in none of them, so a new
+  // scene sets every mark itself.
+  useLayoutEffect(() => {
+    const node = svgRef && typeof svgRef !== "function" ? svgRef.current : null;
+    if (node) movePlaybackMarks(node, playbackMarks(scene));
+  }, [scene, svgRef]);
   useLayoutEffect(() => {
     const node = svgRef && typeof svgRef !== "function" ? svgRef.current : null;
     if (!node) return;
@@ -769,6 +782,20 @@ export function FieldDiagram({
           );
         })}
       </g>
+      {scene.ball ? (
+        <g
+          aria-label="Football"
+          data-base-x={scene.ball.position.x}
+          data-base-y={scene.ball.position.y}
+          data-scene-ball=""
+          // It rides on top of a man, and the press is meant for him.
+          pointerEvents="none"
+          role="img"
+          transform={`translate(${scene.ball.position.x} ${scene.ball.position.y})`}
+        >
+          <SceneShape shape={scene.ball.shape} />
+        </g>
+      ) : null}
       {overlay ? <g data-print-chrome="">{overlay}</g> : null}
     </svg>
   );

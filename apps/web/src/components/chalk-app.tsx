@@ -38,7 +38,6 @@ import {
   type DemoPlayback,
   type DemoTour,
   defensiveLineKinds,
-  evaluatePlayAt,
   formatPlaybackClock,
   labelRolePresets,
   planPlay,
@@ -345,7 +344,11 @@ import { BackButton, MotionInspector } from "./motion-inspector";
 import { LineCountChip, SnapGuideMark } from "./alignment-guides";
 import { defenseStatusWords } from "./defense-status";
 import { lineFaultWords, lineStatusWords } from "./line-count";
-import { applyLiveFieldPaint, type LiveFieldPaint } from "./live-field-paint";
+import {
+  applyLiveFieldPaint,
+  livePlaybackPaint,
+  type LiveFieldPaint,
+} from "./live-field-paint";
 import { FieldDiagram } from "./field-diagram";
 import { SELECTION_BLUE, sceneColors, selectionKey } from "./field-marks";
 import { PlaybackBar } from "./playback-bar";
@@ -2600,33 +2603,13 @@ export function ChalkApp({
   const paintPlaybackFrame = (clock: PlaybackClock): void => {
     const svg = fieldSvgRef.current;
     const timeline = timelineRef.current;
-    const frame = evaluatePlayAt(
-      editorStore.getSnapshot().document,
-      clock.timeMs,
-      animationPlan,
-    );
-    const projection = createSvgProjection(
-      editorStore.getSnapshot().document.fieldProfile,
-    );
     if (svg) {
       applyLiveFieldPaint(svg, {
-        playback: {
-          players: editorStore.getSnapshot().document.players.map((player) => {
-            const position =
-              frame.playerPositions[player.id] ?? player.position;
-            const point = projectCoordinate(position, projection);
-            return { id: player.id, x: point.x, y: point.y };
-          }),
-          trails: frame.trails.map((trail) => ({
-            pathId: `${trail.pathId}-trail`,
-            d: trail.points
-              .map((point, index) => {
-                const projected = projectCoordinate(point, projection);
-                return `${index === 0 ? "M" : "L"} ${projected.x.toFixed(1)} ${projected.y.toFixed(1)}`;
-              })
-              .join(" "),
-          })),
-        },
+        playback: livePlaybackPaint(
+          editorStore.getSnapshot().document,
+          animationPlan,
+          clock.timeMs,
+        ),
       });
       svg.setAttribute("data-playback-time", String(clock.timeMs));
     }

@@ -235,6 +235,10 @@ test("plays the shared Play and offers nothing to edit", async ({
   });
   await page.keyboard.press("Escape");
   await expect(picture).toHaveCount(0);
+  // Focus goes back to the button a frame later, and Space there opens it again.
+  await expect(
+    shared.getByRole("button", { name: "Attached image" }),
+  ).toBeFocused();
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
 
   // Space plays the Play, and the tile stays on while it runs.
