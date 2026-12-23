@@ -63,14 +63,15 @@ const coverageRow = (page: Page) =>
 /** Opens the Coverage row's catalogue and presses one coverage in it. */
 async function callCoverage(page: Page, name: string): Promise<void> {
   await coverageRow(page).click();
-  const picker = page.getByRole("dialog", { name: "Unit calls" });
+  const picker = page.getByRole("dialog", { name: "Coverages" });
   await expect(picker).toBeVisible();
   await picker
-    .locator(".preset-choice")
+    .locator(".call-card")
     .filter({
-      has: page.locator(".preset-name", { hasText: new RegExp(`^${name}$`) }),
+      has: page.locator(".call-card-name", {
+        hasText: new RegExp(`^${name}$`),
+      }),
     })
-    .first()
     .click();
   await expect(picker).toBeHidden();
 }
@@ -151,8 +152,8 @@ test("gives every man who drops the job each coverage asks of him", async ({
 
   // The catalogue offers the eight coverages and nothing else.
   await coverageRow(page).click();
-  const picker = page.getByRole("dialog", { name: "Unit calls" });
-  await expect(picker.locator(".preset-name")).toHaveText([
+  const picker = page.getByRole("dialog", { name: "Coverages" });
+  await expect(picker.locator(".call-card-name")).toHaveText([
     "Cover 0",
     "Cover 1",
     "Cover 2",

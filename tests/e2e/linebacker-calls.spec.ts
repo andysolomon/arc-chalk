@@ -59,14 +59,17 @@ const unitRow = (page: Page, group: string) =>
 /** Opens a unit call's row and presses one call in its catalogue. */
 async function callUnit(page: Page, group: string, name: string) {
   await unitRow(page, group).click();
-  const picker = page.getByRole("dialog", { name: "Unit calls" });
+  const picker = page.getByRole("dialog", {
+    name: group === "linebackers" ? "Linebacker calls" : "Coverages",
+  });
   await expect(picker).toBeVisible();
   await picker
-    .locator(".preset-choice")
+    .locator(".call-card")
     .filter({
-      has: page.locator(".preset-name", { hasText: new RegExp(`^${name}$`) }),
+      has: page.locator(".call-card-name", {
+        hasText: new RegExp(`^${name}$`),
+      }),
     })
-    .first()
     .click();
   await expect(picker).toBeHidden();
 }
@@ -201,7 +204,9 @@ test("offers the linebacker calls and sends the backers each one names", async (
 
   await unitRow(page, "linebackers").click();
   await expect(
-    page.getByRole("dialog", { name: "Unit calls" }).locator(".preset-name"),
+    page
+      .getByRole("dialog", { name: "Linebacker calls" })
+      .locator(".call-card-name"),
   ).toHaveText(["Base", "Mike", "Will", "Sam", "Fire", "Spy"]);
   await page.keyboard.press("Escape");
 

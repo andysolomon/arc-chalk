@@ -7,7 +7,8 @@ import { phonePlaybooks, phoneSheet } from "./next-phone";
  * The coverage on a phone (ADR 0075, issue #188): the assignments sheet's
  * peek names it, its full height reaches the Coverage row, and a coverage
  * picked there drops the sheet back to its peek so the field shows what was
- * called. The field with the new coverage drawn is the run's artifact.
+ * called. The Coverages and the field with the
+ * new one drawn are the run's artifacts.
  *
  * A defensive Play starts from the Playbooks page's "+ New", which opens
  * on the Defenses browser. Its sheet's peek names the
@@ -68,7 +69,13 @@ test("names the coverage in the sheet's peek and changes it from the sheet", asy
   await row.tap();
 
   // A coverage picked drops the sheet to its peek, naming the new one.
-  await pickFrom(page, "Unit calls", "Cover 4");
+  const coverages = page.getByRole("dialog", { name: "Coverages" });
+  await expect(coverages.locator(".call-card")).toHaveCount(8);
+  await expect(coverages.locator('[aria-pressed="true"]')).toHaveText(
+    "Cover 3Take off",
+  );
+  await page.screenshot({ path: testInfo.outputPath("phone-coverages.png") });
+  await pickFrom(page, "Coverages", "Cover 4");
   await expect(sheet).toHaveAttribute("data-height", "peek");
   await expect(peekWords).toHaveText(["11 of 11", "Cover 4"]);
   await page

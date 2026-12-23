@@ -208,7 +208,8 @@ test("moves the sheet between four heights as boards 17, 11, 44 and 12", async (
   // The grabber, dragged up, brings "All 11" (board 44), then his rows (12).
   await dragGrabber(page, -280);
   await expect(sheet(page)).toHaveAttribute("data-height", "all");
-  await expect(allList(page).getByRole("listitem")).toHaveCount(11);
+  // The Line call, then the eleven.
+  await expect(allList(page).getByRole("listitem")).toHaveCount(12);
   await boardShot(page, "phone-shell-board-44.png");
 
   await dragGrabber(page, -320);
@@ -315,7 +316,7 @@ test.describe("in the light theme", () => {
     ).toHaveAttribute("aria-pressed", "true");
     await dragGrabber(page, -280);
     await expect(sheet(page)).toHaveAttribute("data-height", "all");
-    await expect(allList(page).getByRole("listitem")).toHaveCount(11);
+    await expect(allList(page).getByRole("listitem")).toHaveCount(12);
     await boardShot(page, "phone-shell-board-82.png");
   });
 

@@ -184,10 +184,7 @@ const SCREENS: readonly Screen[] = [
   },
   {
     name: "the Concepts browser",
-    open: dialog(
-      (page) => tool(page, "Add or change the concept"),
-      "Concepts and line calls",
-    ),
+    open: dialog((page) => tool(page, "Add or change the concept"), "Concepts"),
   },
   {
     name: "the Arrange menu",

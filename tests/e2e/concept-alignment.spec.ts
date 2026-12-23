@@ -286,13 +286,8 @@ async function putOnFormation(page: Page, name: string): Promise<void> {
 
 async function drawConcept(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: /Concept ›/ }).click();
-  const picker = page.getByRole("dialog", { name: "Concepts and line calls" });
-  await picker
-    .getByRole("button", {
-      name: new RegExp(`^${name.replace(/[-]/g, "\\$&")} Concept`),
-    })
-    .first()
-    .click();
+  const picker = page.getByRole("dialog", { name: "Concepts" });
+  await picker.getByRole("button", { name, exact: true }).click();
   await expect(picker).toBeHidden();
   await expect(toast(page)).toContainText(name);
   await expect(toast(page)).toContainText("routes drawn");

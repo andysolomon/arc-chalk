@@ -375,7 +375,7 @@ export function PhoneSheet({
               >
                 {parts.unitCalls?.length ? (
                   <div
-                    aria-label="Unit calls"
+                    aria-label="Play call"
                     className="next-sheet-calls"
                     role="listitem"
                   >

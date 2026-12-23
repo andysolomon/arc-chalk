@@ -150,8 +150,6 @@ export interface ChromeState {
    */
   readonly freeDraw?: boolean;
   readonly open: Readonly<Record<string, boolean>>;
-  readonly favoritePresets: readonly string[];
-  readonly recentPresets: readonly string[];
 }
 
 export const CHROME_KEY = "chrome.v1";
@@ -166,8 +164,6 @@ export const defaultChromeState: ChromeState = Object.freeze({
   inspectorOpen: true,
   railOpen: true,
   open: {},
-  favoritePresets: [],
-  recentPresets: [],
 });
 
 export function readChromeState(value: unknown): ChromeState {
@@ -198,8 +194,6 @@ export function readChromeState(value: unknown): ChromeState {
       : {}),
     ...(record.freeDraw === true ? { freeDraw: true } : {}),
     open,
-    favoritePresets: readIds(record.favoritePresets),
-    recentPresets: readIds(record.recentPresets),
   };
 }
 

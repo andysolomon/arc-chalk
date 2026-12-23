@@ -5,8 +5,8 @@ import { newPlayInBrowser, putDownSet, toast } from "./next-inspector";
 
 /**
  * The rail's play call (ADR 0078): beside the set and the shadow, a button
- * that opens the catalogue the inspector's Concept row opens, on its
- * Concepts — or, on a defensive play, on its Coverages. It is grey while
+ * that opens the Concepts the inspector's Concept row opens — or, on a
+ * defensive play, the Coverages. It is grey while
  * nobody on the field could run one, and drawing from it is the same call
  * the inspector makes. The field with the concept drawn, and the rail beside
  * it, are the artifacts.
@@ -63,19 +63,13 @@ test("the rail draws a concept on an offensive play", async ({
   await expect(concept).toBeEnabled();
   await expect(lines(page)).toHaveCount(0);
 
-  // It opens the catalogue on its Concepts.
+  // It opens the Concepts, and nothing else.
   await concept.click();
-  const picker = page.getByRole("dialog", { name: "Concepts and line calls" });
+  const picker = page.getByRole("dialog", { name: "Concepts" });
   await expect(picker).toBeVisible();
-  await expect(
-    picker.getByRole("button", { name: "Concepts", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(picker.locator(".preset-kind")).not.toContainText(["Line call"]);
+  await expect(picker.getByRole("button", { name: "Pass set" })).toHaveCount(0);
 
-  await picker
-    .getByRole("button", { name: /^Mesh Concept/ })
-    .first()
-    .click();
+  await picker.getByRole("button", { name: "Mesh", exact: true }).click();
   await expect(picker).toBeHidden();
   await expect(toast(page)).toContainText("Mesh");
   await expect(toast(page)).toContainText("routes drawn");
@@ -86,10 +80,7 @@ test("the rail draws a concept on an offensive play", async ({
 
   // Changing it is the same press.
   await concept.click();
-  await picker
-    .getByRole("button", { name: /^Smash Concept/ })
-    .first()
-    .click();
+  await picker.getByRole("button", { name: "Smash", exact: true }).click();
   await expect(picker).toBeHidden();
   await expect(
     inspector(page).getByRole("button", { name: /Concept ›/ }),
@@ -128,16 +119,9 @@ test("the rail calls a coverage on a defensive play", async ({
   await expect(coverage).toBeEnabled();
 
   await coverage.click();
-  const picker = page.getByRole("dialog", { name: "Unit calls" });
+  const picker = page.getByRole("dialog", { name: "Coverages" });
   await expect(picker).toBeVisible();
-  await expect(
-    picker.getByRole("button", { name: "Coverages", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await picker
-    .locator(".preset-choice")
-    .filter({ has: page.locator(".preset-name", { hasText: /^Cover 2$/ }) })
-    .first()
-    .click();
+  await picker.getByRole("button", { name: "Cover 2", exact: true }).click();
   await expect(picker).toBeHidden();
   await expect(
     inspector(page).locator('.play-call [data-unit-call="coverage"]'),

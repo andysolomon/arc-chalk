@@ -428,13 +428,13 @@ export interface PhoneSheetParts {
   /** Puts the pick down and goes back to "All 11". */
   readonly onBack: () => void;
   /**
-   * A defense's unit calls (ADR 0075): Front, Coverage and the rest, at the
-   * head of "All 11". A row opens the calls of its kind.
+   * The calls at the head of "All 11": a defense's unit calls (ADR 0075),
+   * or the offense's Line call. A row opens the calls of its kind.
    */
   readonly unitCalls?: readonly PhoneUnitCall[];
 }
 
-/** One of a defense's unit calls in the phone's sheet. */
+/** One of the Play's calls in the phone's sheet. */
 export interface PhoneUnitCall {
   /** The kind of call, such as "coverage". */
   readonly id: string;

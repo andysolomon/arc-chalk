@@ -296,7 +296,7 @@ export async function meshFromGunTripsRight(
   await renamePlay(page, name);
   await (await conceptRow(page)).click();
   await page
-    .getByRole("dialog", { name: "Concepts and line calls" })
+    .getByRole("dialog", { name: "Concepts" })
     .getByRole("button", { name: /^Mesh/ })
     .first()
     .click();
