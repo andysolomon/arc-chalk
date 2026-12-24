@@ -136,6 +136,7 @@ test("walks the list with the arrow keys and opens a Play with Enter", async ({
   page,
 }) => {
   await openEditor(page);
+  await expect(rows(page)).toHaveCount(8);
   const order = await names(page);
   await rows(page).first().focus();
   await page.keyboard.press("ArrowDown");
