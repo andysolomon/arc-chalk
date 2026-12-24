@@ -269,6 +269,7 @@ import {
   SHELF_SORT_KEY,
   type ChalkRuntime,
   type ChromeState,
+  type LibrarySnapshot,
   type PlayMove,
 } from "../app/editor-runtime";
 import { useFieldPreference, useThemePreference } from "../app/theme";
@@ -282,7 +283,11 @@ import { PlaybookBrowser } from "../library/playbook-browser";
 
 import { askToType, useFocusWhenAsked } from "./ask-to-type";
 import { sortShelf, type ShelfSort } from "../library/shelf-order";
-import { canSwitchPlay, createUntitledPlay } from "../library/library-actions";
+import {
+  canSwitchPlay,
+  createUntitledPlay,
+  deleteLibraryPlay,
+} from "../library/library-actions";
 
 import {
   projectionFor,
@@ -376,7 +381,7 @@ import { createDiagramRenderer } from "./export-diagram";
 import { downloadBlob, downloadText, pngFromSvg } from "./export-files";
 import { openPrintField, svgMarkupForPrint } from "./print-field";
 import { type PlayerCoverage } from "./cover-words";
-import { openPrintWindow } from "./print-window";
+import { openPrintWindow, openPrintWindowFor } from "./print-window";
 import {
   downloadFrameSequence,
   openProgressionStrip,
@@ -2279,6 +2284,17 @@ export function ChalkApp({
       }),
     [editorStore],
   );
+  // A new Play is written on its first edit, after the book was last read.
+  // The book is read again then, so the Library row counts the Play.
+  const openPlaySaved = everyPlay.some(
+    ({ playId }) => playId === editor.document.id,
+  );
+  const openPlayListed = playbook.snapshot.members.some(
+    ({ playId }) => playId === editor.document.id,
+  );
+  useEffect(() => {
+    if (openPlaySaved && !openPlayListed) void refreshLibrary();
+  }, [openPlayListed, openPlaySaved, refreshLibrary]);
   const animationPlan = useMemo(
     () => planPlay(editor.document),
     [editor.document],
@@ -3766,10 +3782,14 @@ export function ChalkApp({
       .then(setFreedStorage)
       .catch(() => undefined);
   };
+  // The toast names the last edit and offers its Undo. Once that edit is
+  // undone another way, its Undo would take back the edit before it.
   const undo = () => {
+    setToast(undefined);
     void editorStore.undo().catch(() => undefined);
   };
   const redo = () => {
+    setToast(undefined);
     void editorStore.redo().catch(() => undefined);
   };
   const focused = !railOpen && !inspectorOpen && !sidebarOpen;
@@ -4514,6 +4534,72 @@ export function ChalkApp({
     }
     setOpenMenu(null);
   };
+  /**
+   * "Print playbook": every Play of one book, under the book's name, in its
+   * install order once the Coach sets one (issue #166) and until then in the
+   * order its page reads (issue #156). With no book named it prints every
+   * Play on the shelf as "All Plays", which is what that page lists. The
+   * Plays are read from the device, since only the open one is in memory.
+   */
+  const printBook = (bookId: string | undefined) => {
+    const shelved = playbookSummaries.filter(
+      ({ archivedAtMs }) => archivedAtMs === undefined,
+    );
+    const books = bookId ? shelved.filter(({ id }) => id === bookId) : shelved;
+    const bookIds = new Set(books.map(({ id }) => id));
+    const members = (
+      everyPlay.length > 0 ? everyPlay : playbook.snapshot.members
+    ).filter(({ playbookId }) => bookIds.has(playbookId));
+    setOpenMenu(null);
+    // The Playbooks page says it in its own toast; the editor's is not there.
+    const say = (name: string, text: string, sentence: string) =>
+      activeView === "Playbooks"
+        ? setLibraryNotice(sentence)
+        : setToast({ name, text });
+    if (members.length === 0) {
+      say(
+        "No plays to print",
+        "— add a play first",
+        "There are no plays to print here yet.",
+      );
+      return;
+    }
+    const html = Promise.all(
+      books.map(({ id }) => runtime.repository.loadPlaybook(id)),
+    ).then((read) => {
+      const open = editorStore.getSnapshot().document;
+      const envelopes = read.flatMap((envelope) => envelope ?? []);
+      const one = envelopes.length === 1 ? envelopes[0]?.playbook : undefined;
+      const concepts = envelopes.flatMap((envelope) => envelope.concepts);
+      const order = bookDefaultOrder(playbook.browserState, one ?? {});
+      return playbookHtml(
+        bookPlaysInOrder(
+          envelopes.flatMap((envelope) =>
+            envelope.plays.map((play) => (play.id === open.id ? open : play)),
+          ),
+          order,
+          members,
+          concepts,
+          one?.playOrder,
+        ),
+        {
+          ...libraryOptions,
+          concepts,
+          year: new Date().getFullYear(),
+          title: one?.name ?? "All Plays",
+          order,
+        },
+      );
+    });
+    if (!openPrintWindowFor(html)) {
+      // A blocked pop-up is said, and the way round it named (issue #69).
+      say(
+        "The browser blocked the print window",
+        "— open Print & export to print from here",
+        "The browser blocked the print window. Allow pop-ups for Chalk, then print again.",
+      );
+    }
+  };
   const positionAction = (groupId: PositionGroupId) => () => {
     const play = editorStore.getSnapshot().document;
     printOrSay(
@@ -4610,34 +4696,7 @@ export function ChalkApp({
         "",
       );
     },
-    printPlaybook: () => {
-      // The book prints under its own name, in its install order once the
-      // Coach sets one (issue #166) and until then in the order its page
-      // reads (issue #156).
-      const order = bookDefaultOrder(
-        playbook.browserState,
-        playbook.snapshot.playbook,
-      );
-      printOrSay(
-        playbookHtml(
-          bookPlaysInOrder(
-            libraryPlays,
-            order,
-            playbook.snapshot.members,
-            libraryConcepts,
-            playbook.snapshot.playbook.playOrder,
-          ),
-          {
-            ...libraryOptions,
-            year: new Date().getFullYear(),
-            title: playbook.snapshot.playbook.name,
-            order,
-          },
-        ),
-        "The library is empty",
-        "— save a play first",
-      );
-    },
+    printPlaybook: () => printBook(runtime.library.playbookId),
   };
 
   /**
@@ -5201,6 +5260,7 @@ export function ChalkApp({
         // header buttons ran them. Left to the browser inside a text field,
         // where undo means the words rather than the Play.
         event.preventDefault();
+        setToast(undefined);
         void (event.shiftKey ? editorStore.redo() : editorStore.undo()).catch(
           () => undefined,
         );
@@ -5354,17 +5414,21 @@ export function ChalkApp({
 
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.key !== " ") return;
+      const held = spaceHeldRef.current;
       spaceHeldRef.current = false;
-      // Present plays on keydown — there is no space-to-pan there. Doing it
-      // again here would start and stop in the same tap.
+      const panned = spacePannedRef.current;
+      spacePannedRef.current = false;
+      // Only a space that keydown accepted for the field starts playback.
+      // Spaces typed into a name or a note, or pressed on a button, never set
+      // `held`. Present plays on keydown, so it skips this too.
       if (
+        held &&
         activeView === "Editor" &&
-        !spacePannedRef.current &&
+        !panned &&
         animationPlan.items.length > 0
       ) {
         togglePlayRef.current();
       }
-      spacePannedRef.current = false;
     };
     globalThis.addEventListener("keydown", onKeyDown);
     globalThis.addEventListener("keyup", onKeyUp);
@@ -6848,20 +6912,70 @@ export function ChalkApp({
       void playbook.refresh();
       goToView("Editor");
     };
-    const inOpenBook = (member: PlaySearchProjection) =>
-      member.playbookId === runtime.library.playbookId;
     // Deleting the Play a Concept is named for lets the Concept go too; its
     // versions stay, each its own Play (the library panel asks the same).
-    const deletePlayPrompt = (playId: string) => {
-      const member = playbook.snapshot.members.find(
-        (entry) => entry.playId === playId,
-      );
-      const concept = playbook.snapshot.concepts.find(
+    // That is the one delete Undo cannot put back, so only it says so.
+    const namesItsConcept = (
+      playId: string,
+      snapshot: LibrarySnapshot = playbook.snapshot,
+    ) => {
+      const member = snapshot.members.find((entry) => entry.playId === playId);
+      const concept = snapshot.concepts.find(
         ({ id }) => id === member?.conceptId,
       );
-      return concept && concept.name === member?.name
-        ? "Its concept goes with it; the other versions stay as plays of their own. This can’t be undone."
-        : "It will be removed from this Playbook. This can’t be undone.";
+      return concept !== undefined && concept.name === member?.name;
+    };
+    const deletePlayPrompt = (playIds: readonly string[]) => {
+      const naming = playIds.filter((playId) => namesItsConcept(playId));
+      if (playIds.length === 1) {
+        return naming.length === 1
+          ? "Its concept goes with it; the other versions stay as plays of their own. This can’t be undone."
+          : "It goes to the Trash. Undo brings it back.";
+      }
+      if (naming.length === 0) {
+        return "They go to the Trash. Undo brings them back.";
+      }
+      return naming.length === 1
+        ? "One of them names a concept. That concept goes with it, and Undo brings back only the other plays."
+        : `${naming.length} of them name a concept. Those concepts go with them, and Undo brings back only the other plays.`;
+    };
+    // A Play of any book can be deleted from its card (it used to be only
+    // the open book's). Each goes to the Trash; the ids that come back are
+    // the ones Undo can restore.
+    const deletePlays = async (playIds: readonly string[]) => {
+      if (!canSwitchPlay(editorStore.getSnapshot().localSave.phase)) {
+        return undefined;
+      }
+      const restorable: string[] = [];
+      const elsewhere: string[] = [];
+      for (const playId of new Set(playIds)) {
+        const member = everyPlay.find((entry) => entry.playId === playId);
+        if (member && member.playbookId !== runtime.library.playbookId) {
+          elsewhere.push(playId);
+          continue;
+        }
+        // The open book is read again for each Play: the one before may have
+        // taken a Concept with it or changed the Play in the editor.
+        const snapshot = await runtime.library.loadSnapshot();
+        if (!snapshot) continue;
+        const undoable = !namesItsConcept(playId, snapshot);
+        await deleteLibraryPlay({
+          library: runtime.library,
+          editorStore,
+          snapshot,
+          playId,
+        });
+        if (undoable) restorable.push(playId);
+      }
+      restorable.push(...(await runtime.trashPlays(elsewhere)));
+      await playbook.refresh();
+      await refreshShelf();
+      return restorable;
+    };
+    const undoDelete = async (playIds: readonly string[]) => {
+      await runtime.restorePlays(playIds);
+      await playbook.refresh();
+      await refreshShelf();
     };
     // "Game Plans" draws the plan, its packet and the Game Day reader
     // (W-000020); "Playbooks" draws the card grid.
@@ -6920,7 +7034,6 @@ export function ChalkApp({
           <NextPlaybooks
             calls={defensiveCalls}
             currentPlayId={editor.document.id}
-            deletable={inOpenBook}
             deletePrompt={deletePlayPrompt}
             formations={allFormations}
             library={runtime.library}
@@ -6933,13 +7046,13 @@ export function ChalkApp({
               const id = await runtime.createPlaybook(name);
               return (await openBook(id)) ? id : undefined;
             }}
-            onDelete={(playId) => playbook.removePlay(playId, true)}
+            onDelete={deletePlays}
             onMove={movePlays}
             onNewPlay={startPlay}
             onNoticeDone={() => setLibraryNotice(undefined)}
             onOpen={openPlay}
             onOpenBook={openBook}
-            onPrint={() => actions.printPlaybook?.()}
+            onPrint={printBook}
             onRenamePlay={renamePlay}
             onReorder={reorderBook}
             onSort={(sort) =>
@@ -6957,6 +7070,7 @@ export function ChalkApp({
             }}
             onStartIn={(pick) => void startPlayIn(pick)}
             onTransfer={transferPlay}
+            onUndoDelete={undoDelete}
             onUndoMove={undoMove}
             openPlaybookId={runtime.library.playbookId}
             playbooks={playbookSummaries}
@@ -8080,14 +8194,7 @@ export function ChalkApp({
                   <span>
                     <strong>{toast.name}</strong> {toast.text}
                   </span>
-                  <button
-                    onClick={() => {
-                      setToast(undefined);
-                      undo();
-                    }}
-                    title="Undo — ⌘Z"
-                    type="button"
-                  >
+                  <button onClick={undo} title="Undo — ⌘Z" type="button">
                     Undo
                   </button>
                 </div>

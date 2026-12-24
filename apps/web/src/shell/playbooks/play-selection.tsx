@@ -26,11 +26,13 @@ export function PickCapsule({
   count,
   books,
   onMove,
+  onDelete,
   onCancel,
 }: {
   readonly count: number;
   readonly books: readonly PlaybookSummary[];
   readonly onMove: (playbookId: string) => void;
+  readonly onDelete: () => void;
   readonly onCancel: () => void;
 }) {
   return (
@@ -66,6 +68,13 @@ export function PickCapsule({
           </Menu>
         </Popover>
       </MenuTrigger>
+      <Button
+        className="pb-capsule-chip"
+        isDisabled={count === 0}
+        onPress={onDelete}
+      >
+        Delete…
+      </Button>
       <Button className="pb-capsule-chip" onPress={onCancel}>
         Cancel
         <kbd className="pb-capsule-key">esc</kbd>
@@ -74,7 +83,7 @@ export function PickCapsule({
   );
 }
 
-/** What moved, with one Undo that puts it all back. */
+/** What moved or was deleted, with one Undo that puts it all back. */
 export function MoveToast({
   notice,
   onUndo,
@@ -100,7 +109,7 @@ export function MoveToast({
       <span className="pb-toast-text" role="status">
         {notice.text}
       </span>
-      {notice.move ? (
+      {notice.move || notice.deleted?.length ? (
         <Button className="pb-toast-undo" onPress={onUndo}>
           Undo
         </Button>

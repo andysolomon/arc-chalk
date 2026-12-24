@@ -397,6 +397,13 @@ export interface ChalkRuntime {
    */
   undoPlayMove(move: PlayMove): Promise<void>;
   /**
+   * Puts Plays in the Trash, in whichever books they are kept, and says
+   * which went so `restorePlays` can bring them back.
+   */
+  trashPlays(playIds: readonly string[]): Promise<readonly string[]>;
+  /** Brings Plays back out of the Trash, to the books they were in. */
+  restorePlays(playIds: readonly string[]): Promise<void>;
+  /**
    * Names a Play that is not open in the editor, in whichever book it is
    * kept. The Play in the editor is named through its store, so its undo
    * history and save state stay its own.
@@ -1157,6 +1164,27 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       }
       for (const conceptId of move.concepts) {
         await repository.deleteConcept(conceptId);
+      }
+      for (const listener of localEditListeners) listener();
+    },
+    async trashPlays(playIds) {
+      const gone: string[] = [];
+      for (const playId of new Set(playIds)) {
+        const stored = await repository.getPlay(playId);
+        if (!stored || stored.deletedAtMs !== undefined) continue;
+        await repository.movePlayToTrash(playId);
+        gone.push(playId);
+      }
+      if (gone.length > 0) {
+        for (const listener of localEditListeners) listener();
+      }
+      return gone;
+    },
+    async restorePlays(playIds) {
+      for (const playId of new Set(playIds)) {
+        const stored = await repository.getPlay(playId);
+        if (!stored || stored.deletedAtMs === undefined) continue;
+        await repository.restorePlayFromTrash(playId);
       }
       for (const listener of localEditListeners) listener();
     },

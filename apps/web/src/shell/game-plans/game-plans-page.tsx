@@ -684,18 +684,32 @@ function CodeChip({
   code,
   name,
   editable,
+  refusal,
   onCommit,
+  onEdit,
 }: {
   readonly code: string;
   readonly name: string;
   readonly editable: boolean;
+  /** Counts the numbers the plan refused for this call; unset while none was. */
+  readonly refusal: number | undefined;
   readonly onCommit: (code: string) => void;
+  /** The Coach is typing a number again. */
+  readonly onEdit: () => void;
 }) {
   const [draft, setDraft] = useState(code);
   const [shown, setShown] = useState(code);
   if (shown !== code) {
     setShown(code);
     setDraft(code);
+  }
+  // A number the plan refused was never saved, so the chip goes back to the
+  // one the plan holds. Left in the chip it would read as the call's number
+  // while the wristband printed another.
+  const [refused, setRefused] = useState(refusal);
+  if (refused !== refusal) {
+    setRefused(refusal);
+    if (refusal !== undefined) setDraft(code);
   }
   if (!editable) return <span className="gp-code">{code}</span>;
   return (
@@ -705,7 +719,10 @@ function CodeChip({
       onBlur={() => {
         if (draft !== code) onCommit(draft);
       }}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        onEdit();
+      }}
       onKeyDown={(event) => {
         if (event.key === "Enter") event.currentTarget.blur();
         if (event.key === "Escape") {
@@ -836,9 +853,15 @@ export function GamePlansPage({
   const phone = layout === "phone";
   const state = useGamePlans(library);
   const [reading, setReading] = useState(false);
+  /**
+   * Why a call's number was refused. It stays under that call until the
+   * Coach types a number for it again.
+   */
   const [codeNotice, setCodeNotice] = useState<{
     readonly callId: string;
     readonly text: string;
+    /** Counts refusals, so the chip resets on each one. */
+    readonly count: number;
   }>();
   /** The plan as a removal left it, and the plan before it, while Undo can put it back. */
   const [undo, setUndo] = useState<{
@@ -982,13 +1005,14 @@ export function GamePlansPage({
         const holder = current.calls.find(
           ({ id }) => id === result.holderCallId,
         );
-        setCodeNotice({
+        setCodeNotice((last) => ({
           callId,
           text: `${result.reason} It belongs to ${holder ? (nameOf(holder.playId) ?? "another call") : "another call"}.`,
-        });
+          count: (last?.count ?? 0) + 1,
+        }));
         return current;
       }
-      setCodeNotice(undefined);
+      setCodeNotice((last) => (last?.callId === callId ? undefined : last));
       return result.plan;
     });
   };
@@ -1394,6 +1418,16 @@ export function GamePlansPage({
                     editable={desk || phone}
                     name={name}
                     onCommit={(code) => commitCode(row.callId, code)}
+                    onEdit={() =>
+                      setCodeNotice((last) =>
+                        last?.callId === row.callId ? undefined : last,
+                      )
+                    }
+                    refusal={
+                      codeNotice?.callId === row.callId
+                        ? codeNotice.count
+                        : undefined
+                    }
                   />
                   {phone ? (
                     <>

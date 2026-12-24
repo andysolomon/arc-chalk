@@ -648,7 +648,7 @@ test.describe("Playbooks page", () => {
     });
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText(
-      "It will be removed from this Playbook. This can’t be undone.",
+      "It goes to the Trash. Undo brings it back.",
     );
     await page.screenshot({
       path: testInfo.outputPath("next-playbooks-delete-asks.png"),

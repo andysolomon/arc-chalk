@@ -77,6 +77,7 @@ import { CardBones, ConceptsSection, FormationsSection } from "./library-pages";
 import { FilterPicker, SearchBox, type Option } from "./pb-controls";
 import { PickerSheet } from "./picker-sheet";
 import {
+  ConfirmDelete,
   PlayGrid,
   type GridLayout,
   type PageLayout,
@@ -92,7 +93,7 @@ import {
   type LibrarySection,
 } from "./playbooks-atoms";
 import { ShelfSection } from "./shelf";
-import { usePickKeys } from "./use-pick-keys";
+import { useEscapeFolds, usePickKeys } from "./use-pick-keys";
 import "./playbooks.css";
 import "./playbooks-pages.css";
 import "./playbooks-more.css";
@@ -108,11 +109,17 @@ export interface PlaybooksPageData {
   readonly formations: readonly Formation[];
   /** The Play open in the editor. */
   readonly currentPlayId: string;
-  /** Only a Play of the open book can be deleted from here. */
-  readonly deletable: (play: PlaySearchProjection) => boolean;
-  /** What deleting this Play also does, said before the Coach confirms. */
-  readonly deletePrompt: (playId: string) => string;
-  readonly onDelete: (playId: string) => void;
+  /** What deleting these Plays also does, said before the Coach confirms. */
+  readonly deletePrompt: (playIds: readonly string[]) => string;
+  /**
+   * Deletes the Plays, in whichever books they are kept, and says which of
+   * them Undo can bring back; nothing when the editor is busy saving.
+   */
+  readonly onDelete: (
+    playIds: readonly string[],
+  ) => Promise<readonly string[] | undefined>;
+  /** Brings back the Plays one delete took. */
+  readonly onUndoDelete: (playIds: readonly string[]) => Promise<void>;
   /** Every shelved book's Concepts, read when the Concepts page opens. */
   readonly loadConcepts: () => Promise<readonly Concept[]>;
   /** Moves the Plays into a book in one step; nothing when the editor is busy saving. */
@@ -124,7 +131,8 @@ export interface PlaybooksPageData {
   readonly onUndoMove: (move: PlayMove) => Promise<void>;
   readonly onNewPlay: (unit: PlayUnit) => void;
   readonly onOpen: (playId: string) => void;
-  readonly onPrint: () => void;
+  /** Prints one book, or every Play on the shelf when none is named. */
+  readonly onPrint: (playbookId: string | undefined) => void;
   /** The shell's tab bar, with "Playbooks" current. */
   readonly tabBar: ReactNode;
   /** The book the editor works in, which a new Play goes into. */
@@ -395,10 +403,10 @@ export function PlaybooksPage({
   playTypes,
   formations,
   currentPlayId,
-  deletable,
   deletePrompt,
   loadConcepts,
   onDelete,
+  onUndoDelete,
   onMove,
   onUndoMove,
   onNewPlay: startNewPlay,
@@ -434,6 +442,9 @@ export function PlaybooksPage({
   const [values, setValues] = useState<PlayFilterValues>(emptyPlayFilters);
   const chosenSort: Sort = storedSort ?? "recent";
   const [advanced, setAdvanced] = useState(false);
+  useEscapeFolds(advanced, () => setAdvanced(false));
+  /** The picked Plays, while the page asks before deleting them. */
+  const [deletingPicked, setDeletingPicked] = useState(false);
   const [renamingBook, setRenamingBook] = useState(false);
   const [chosenGrid, setGrid] = useAtom(gridLayoutAtom);
   // A phone draws cards in one column and offers no list.
@@ -501,6 +512,17 @@ export function PlaybooksPage({
     values.playbookId,
     values.unit,
   ]);
+  // A book with no Plays has nothing to count, and is still the book in
+  // view: the chip names it.
+  const viewedBook = books.find(({ id }) => id === values.playbookId);
+  const playbookOptions: readonly Option[] =
+    viewedBook &&
+    !choices.playbooks.some(({ value }) => value === viewedBook.id)
+      ? [
+          ...choices.playbooks,
+          { value: viewedBook.id, name: viewedBook.name, count: 0 },
+        ]
+      : choices.playbooks;
   const typeOptions: readonly Option[] = [
     { value: ANY, name: "Any" },
     ...choices.playTypes.filter(({ count }) => (count ?? 0) > 0),
@@ -588,18 +610,58 @@ export function PlaybooksPage({
           },
     );
   };
+  // One card's Delete and the capsule's both come here. What Undo can
+  // bring back rides on the toast, as a move does.
+  const remove = async (ids: readonly string[]) => {
+    const first = shelf.find(({ playId }) => playId === ids[0]);
+    const wasPicking = picking;
+    stopPicking();
+    setNotice({ text: `Deleting ${playCount(ids.length)}…`, pending: true });
+    let restorable: readonly string[] | undefined;
+    try {
+      restorable = await onDelete(ids);
+    } catch {
+      restorable = undefined;
+    }
+    if (!restorable) {
+      // Nothing went: the picks stay, so the Coach can try again.
+      if (wasPicking) {
+        setPicked(ids);
+        setPicking(true);
+      }
+      setNotice({ text: "The plays could not be deleted" });
+      return;
+    }
+    setNotice({
+      text:
+        ids.length === 1 && first
+          ? `${first.name} deleted`
+          : `${playCount(ids.length)} deleted`,
+      ...(restorable.length > 0 ? { deleted: restorable } : {}),
+    });
+  };
+  const undoable =
+    notice?.move !== undefined || (notice?.deleted?.length ?? 0) > 0;
   const undo = () => {
-    const last = notice?.move;
-    if (!last) return;
-    setNotice({ text: "Putting the plays back…", pending: true });
-    onUndoMove(last).then(
-      () => setNotice(undefined),
-      () => setNotice({ text: "The move could not be undone" }),
-    );
+    const move = notice?.move;
+    const deleted = notice?.deleted;
+    if (move) {
+      setNotice({ text: "Putting the plays back…", pending: true });
+      onUndoMove(move).then(
+        () => setNotice(undefined),
+        () => setNotice({ text: "The move could not be undone" }),
+      );
+    } else if (deleted && deleted.length > 0) {
+      setNotice({ text: "Putting the plays back…", pending: true });
+      onUndoDelete(deleted).then(
+        () => setNotice(undefined),
+        () => setNotice({ text: "The delete could not be undone" }),
+      );
+    }
   };
   usePickKeys({
     picking,
-    undoable: notice?.move !== undefined,
+    undoable,
     onStop: stopPicking,
     onUndo: undo,
   });
@@ -720,7 +782,7 @@ export function PlaybooksPage({
       <FilterPicker
         label="Playbook"
         onChange={(id) => setValue("playbookId", id)}
-        options={optionsOf(choices.playbooks)}
+        options={optionsOf(playbookOptions)}
         value={values.playbookId}
       />
       <FilterPicker
@@ -911,7 +973,6 @@ export function PlaybooksPage({
         <PlayGrid
           bookName={bookName}
           currentPlayId={currentPlayId}
-          deletable={deletable}
           deletePrompt={deletePrompt}
           edits={edits}
           empty={
@@ -950,7 +1011,7 @@ export function PlaybooksPage({
           grid={grid}
           layout={layout}
           library={library}
-          onDelete={onDelete}
+          onDelete={(playId) => void remove([playId])}
           onOpen={onOpen}
           onPick={pick}
           picked={picked}
@@ -1029,7 +1090,16 @@ export function PlaybooksPage({
               {titleBlock}
               {layout === "phone" ? null : (
                 <div className="pb-head-actions">
-                  <Button className="pb-button" onPress={onPrint}>
+                  <Button
+                    className="pb-button"
+                    onPress={() =>
+                      onPrint(
+                        values.playbookId === ANY
+                          ? undefined
+                          : values.playbookId,
+                      )
+                    }
+                  >
                     Print playbook
                   </Button>
                   <NewPlayMenu label="+ New play" onNewPlay={onNewPlay} />
@@ -1100,10 +1170,27 @@ export function PlaybooksPage({
                     books={books}
                     count={pickedIds.length}
                     onCancel={stopPicking}
+                    onDelete={() => setDeletingPicked(true)}
                     onMove={(target) => void move(target)}
                   />
                 ) : null}
               </div>
+            ) : null}
+            {deletingPicked && pickedIds.length > 0 ? (
+              <ConfirmDelete
+                action={`Delete ${playCount(pickedIds.length)}`}
+                detail={deletePrompt(pickedIds)}
+                onCancel={() => setDeletingPicked(false)}
+                onDelete={() => {
+                  setDeletingPicked(false);
+                  void remove(pickedIds);
+                }}
+                title={
+                  pickedIds.length === 1
+                    ? `Delete "${shelf.find(({ playId }) => playId === pickedIds[0])?.name ?? "this play"}"?`
+                    : `Delete ${playCount(pickedIds.length)}?`
+                }
+              />
             ) : null}
           </main>
         </div>
