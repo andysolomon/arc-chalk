@@ -14,7 +14,7 @@ test("a drawer page carries its action and ? in the head beside its name", async
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  const drawer = await openPhoneDrawer(page);
+  const drawer = await openPhoneDrawer(page, "Play details");
   const libraryRow = drawer.getByRole("button", { name: /^Library,/ });
   await libraryRow.tap();
   const library = drawer.getByRole("group", { name: "Library" });

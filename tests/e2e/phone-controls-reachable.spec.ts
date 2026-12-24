@@ -120,7 +120,7 @@ const SCREENS: readonly Screen[] = [
   {
     name: "the drawer's Library popover",
     open: async (page) => {
-      const drawer = await openPhoneDrawer(page);
+      const drawer = await openPhoneDrawer(page, "Play details");
       await drawer.getByRole("button", { name: /^Library,/ }).tap();
       const popover = drawer.getByRole("group", { name: "Library" });
       await expect(popover).toBeVisible();

@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, openGamePlans } from "./fixtures";
+import { choosePlaybooks } from "./next-chrome";
 
 /**
  * Ways into the library through the tab bar. Each helper returns the page
@@ -9,11 +10,9 @@ import { expect, openGamePlans } from "./fixtures";
 
 const tabBar = (page: Page) => page.getByRole("banner", { name: "Tab bar" });
 
-/** Opens Playbooks from the tab bar. */
+/** Opens Playbooks from the app menu. */
 export async function toPlaybooks(page: Page): Promise<Locator> {
-  await tabBar(page)
-    .getByRole("button", { name: "Playbooks", exact: true })
-    .click();
+  await choosePlaybooks(page);
   const main = page.getByRole("main", { name: "Playbooks" });
   await expect(main).toBeVisible({ timeout: 30_000 });
   return main;

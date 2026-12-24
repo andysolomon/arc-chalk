@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { openLibraryControls, tabBar } from "./next-chrome";
+import { openPhoneDrawer } from "./next-phone";
 
 /**
  * Overlay formation, defense, and play cards on a phone. The desktop books
@@ -25,9 +26,7 @@ const enterEditorOnPhone = async (page: Page) => {
   await expect(
     page.getByRole("navigation", { name: "Drawing tools" }),
   ).toBeVisible();
-  // The phone bar opens the sidebar from its Menu.
-  await tabBar(page).getByRole("button", { name: "Menu", exact: true }).click();
-  await expect(page.getByRole("navigation", { name: "Sidebar" })).toBeVisible();
+  await openPhoneDrawer(page, "Play details");
 };
 
 test.describe("phone overlay cards", () => {

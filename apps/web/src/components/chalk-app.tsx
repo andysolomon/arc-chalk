@@ -260,6 +260,7 @@ import type {
   NextChrome,
   RouteCoachingField,
   PlaySettingsParts,
+  SidebarParts,
   SidebarRowSpec,
   TabBarParts,
 } from "../shell/chrome";
@@ -7095,67 +7096,59 @@ export function ChalkApp({
     onOpen: setSidebarPopover,
     settings: openSettings,
   };
+  const sidebarParts: SidebarParts = {
+    plays: everyPlay,
+    playbooks: playbookSummaries.some(
+      ({ id }) => id === runtime.library.playbookId,
+    )
+      ? playbookSummaries
+      : // The first book is stored with its first Play.
+        [
+          {
+            id: runtime.library.playbookId,
+            name: playbook.snapshot.playbook.name,
+            playCount: 0,
+            offenseCount: 0,
+            defenseCount: 0,
+            updatedAtMs: 0,
+            defaultFieldProfileId:
+              playbook.snapshot.playbook.defaultFieldProfileId,
+          },
+          ...playbookSummaries,
+        ],
+    openPlaybookId: runtime.library.playbookId,
+    current: tabBarParts.play,
+    formationName: (id) =>
+      allFormations.find((formation) => formation.id === id)?.name ??
+      defensiveCalls.find(({ formation }) => formation.id === id)?.formation
+        .name,
+    filter: chrome.playList ?? {},
+    onFilter: (playList) => rememberChrome({ playList }),
+    openPlay: (playId) => {
+      if (sidebarFloats) setSidebarOpen(false);
+      openPlay(playId);
+    },
+    newPlay: (unit, playbookId) => {
+      if (sidebarFloats) setSidebarOpen(false);
+      void startPlayInBook(unit, playbookId);
+    },
+    createPlaybook: async (name) => {
+      const id = await runtime.createPlaybook(name);
+      await refreshShelf();
+      return id;
+    },
+    fold: () => setSidebarOpen(false),
+    drawer: sidebarFloats,
+    settings: openSettings,
+    actions,
+  };
   const sidebarSlot = !sidebarOpen ? null : phoneWorkspace ? (
     <ChromeSlot
       draw={nextChrome.phoneDrawer}
-      parts={{
-        ...playSettings,
-        playbookName: playbook.snapshot.playbook.name,
-        close: () => setSidebarOpen(false),
-        actions,
-        openPlays: tabBarParts,
-      }}
+      parts={{ ...playSettings, sidebar: sidebarParts }}
     />
   ) : (
-    <ChromeSlot
-      draw={nextChrome.sidebar}
-      parts={{
-        plays: everyPlay,
-        playbooks: playbookSummaries.some(
-          ({ id }) => id === runtime.library.playbookId,
-        )
-          ? playbookSummaries
-          : // The first book is stored with its first Play.
-            [
-              {
-                id: runtime.library.playbookId,
-                name: playbook.snapshot.playbook.name,
-                playCount: 0,
-                offenseCount: 0,
-                defenseCount: 0,
-                updatedAtMs: 0,
-                defaultFieldProfileId:
-                  playbook.snapshot.playbook.defaultFieldProfileId,
-              },
-              ...playbookSummaries,
-            ],
-        openPlaybookId: runtime.library.playbookId,
-        current: tabBarParts.play,
-        formationName: (id) =>
-          allFormations.find((formation) => formation.id === id)?.name ??
-          defensiveCalls.find(({ formation }) => formation.id === id)?.formation
-            .name,
-        filter: chrome.playList ?? {},
-        onFilter: (playList) => rememberChrome({ playList }),
-        openPlay: (playId) => {
-          if (tablet) setSidebarOpen(false);
-          openPlay(playId);
-        },
-        newPlay: (unit, playbookId) => {
-          if (tablet) setSidebarOpen(false);
-          void startPlayInBook(unit, playbookId);
-        },
-        createPlaybook: async (name) => {
-          const id = await runtime.createPlaybook(name);
-          await refreshShelf();
-          return id;
-        },
-        fold: () => setSidebarOpen(false),
-        drawer: tablet,
-        settings: openSettings,
-        actions,
-      }}
-    />
+    <ChromeSlot draw={nextChrome.sidebar} parts={sidebarParts} />
   );
   const railTools = (
     <>

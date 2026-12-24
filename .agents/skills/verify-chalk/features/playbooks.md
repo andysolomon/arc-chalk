@@ -16,7 +16,7 @@ Playbooks is a grid of Play cards drawn from the Paper kit's boards 07, 19 and 1
 
 ## How to get to it (user POV)
 
-- From the editor, press "Playbooks" in the tab bar. Under 668 px the tab bar hides it.
+- Press the "Menu" button at the left of the tab bar, then "Playbooks". In a phone's editor the same button opens the drawer, which has "Playbooks" at its top.
 - From the editor, open the command palette with Control+K and run "Playbooks".
 - Open Chalk with `?page=playbooks`.
 
@@ -29,7 +29,7 @@ Preconditions:
 
 `tests/e2e/playbook-library.spec.ts` drives the desktop and iPad sub-features. `tests/e2e/phone-playbooks.spec.ts` drives the phone. `tests/e2e/card-art.spec.ts` and `tests/e2e/phone-card-art.spec.ts` drive the pictures and the Preview.
 
-- **Page.** `page.getByRole("banner", { name: "Tab bar" }).getByRole("button", { name: "Playbooks", exact: true })` opens it. `page.getByRole("main", { name: "Playbooks" })` holds 8 `.pb-card` elements, and the tab bar shows no Zoom or Share.
+- **Page.** `choosePlaybooks(page)` in `tests/e2e/next-chrome.ts` opens it from the app menu. `page.getByRole("main", { name: "Playbooks" })` holds 8 `.pb-card` elements, and the tab bar shows no Zoom or Share.
 - **Search.** Fill `getByRole("searchbox", { name: "Search plays" })`. A string no Play matches shows `getByRole("status")` with "No Plays match".
 - **Filters.** `getByRole("button", { name: /Unit/ })` opens the choices. The option "Defense" leaves "Cover 3 — Fire Zone".
 - **Delete.** `getByRole("button", { name: "Actions for Four Verticals" })`, then `getByRole("menuitem", { name: "Delete…" })`. The `alertdialog` named `Delete "Four Verticals"?` offers "Cancel" and "Delete play".
@@ -40,5 +40,5 @@ Preconditions:
 
 - A card's "116 days ago" reads the clock, so a screenshot masks `.pb-card-when`.
 - The baselines need the dark theme and Liberation fonts, which the specs set before the picture.
-- A phone's tab bar hides "Playbooks". Open it from the drawer's "Playbooks" row, or with `?page=playbooks`.
+- The tab bar has no "Playbooks" button (ADR 0095). In a phone's editor open it from the drawer's "Playbooks", or with `?page=playbooks`.
 - WebKit may lack system libraries on this machine. The baselines are taken on Chromium only.

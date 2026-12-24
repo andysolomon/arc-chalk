@@ -65,7 +65,7 @@ test("keeps one row through portrait, destinations and rotation", async ({
     await expect(title).toHaveText(name);
     await check();
 
-    const drawer = await openPhoneDrawer(page);
+    const drawer = await openPhoneDrawer(page, "Play details");
     await drawer.locator('[data-row="play-type"] > button').tap();
     await expect(
       drawer.getByRole("group", { name: "Play classification" }),

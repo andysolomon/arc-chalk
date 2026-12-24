@@ -40,7 +40,7 @@ import { KeepKeys, MenuHead, MenuRow } from "./menus/menu-parts";
 import { allTabsClosedAtom, openBeside, openTabsAtom } from "./open-tabs";
 
 /** Chalk's mark, at the head of the sidebar and of the iPhone's drawer. */
-export function ChalkMark() {
+function ChalkMark() {
   return (
     <span aria-hidden="true" className="next-sidebar-mark">
       <svg viewBox="0 0 10 10">
@@ -527,18 +527,8 @@ function FootButton({
   );
 }
 
-/**
- * The left sidebar (ADR 0094): every Play on this device, the newest edit
- * first, the way T3 Code lists its threads. A search and a filter by Playbook
- * and unit stand over the list, and Settings, Shortcuts and Demo under it.
- */
-export function NextSidebar({ parts }: { parts: SidebarParts }) {
-  const { current, openPlaybookId, plays } = parts;
-  const [tabs, setTabs] = useAtom(openTabsAtom);
-  const setAllClosed = useAtomSet(allTabsClosedAtom);
-  const allClosed = useAtomValue(allTabsClosedAtom);
-  const [query, setQuery] = useState("");
-
+/** The Playbooks the list can show, and which of them the filter leaves in. */
+function usePlayShelf(parts: SidebarParts) {
   const shelf = useMemo(
     () =>
       parts.playbooks.filter(({ archivedAtMs }) => archivedAtMs === undefined),
@@ -560,6 +550,42 @@ export function NextSidebar({ parts }: { parts: SidebarParts }) {
   }, [books, parts.filter]);
   const filtered =
     filter.playbookId === undefined ? undefined : books.get(filter.playbookId);
+  return { shelf, books, filter, filtered };
+}
+
+/** Chalk's mark, what the list shows, and the button that puts it away. */
+export function SidebarTop({ parts }: { parts: SidebarParts }) {
+  const { shelf, filtered } = usePlayShelf(parts);
+  return (
+    <div className="next-sidebar-top">
+      <ChalkMark />
+      <span className="next-sidebar-title">
+        {filtered?.name ??
+          (shelf.length === 1 ? shelf[0]?.name : "All playbooks")}
+      </span>
+      <Button
+        aria-label={parts.drawer ? "Close the sidebar" : "Fold the sidebar"}
+        className="kit-tile next-sidebar-fold"
+        onPress={parts.fold}
+      >
+        <ChromeIcon name={parts.drawer ? "close" : "sidebar"} />
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Every Play on this device, the newest edit first, under a search, a filter
+ * by Playbook and unit, and "New play". The iPhone's drawer has it too
+ * (ADR 0095).
+ */
+export function SidebarPlays({ parts }: { parts: SidebarParts }) {
+  const { current, openPlaybookId, plays } = parts;
+  const [tabs, setTabs] = useAtom(openTabsAtom);
+  const setAllClosed = useAtomSet(allTabsClosedAtom);
+  const allClosed = useAtomValue(allTabsClosedAtom);
+  const [query, setQuery] = useState("");
+  const { shelf, books, filter, filtered } = usePlayShelf(parts);
 
   // The open Play reads as it stands in the editor: by the name it has now,
   // and in the list before its first edit stores it.
@@ -617,25 +643,7 @@ export function NextSidebar({ parts }: { parts: SidebarParts }) {
   const newIn = filtered ?? books.get(openPlaybookId);
 
   return (
-    <nav
-      aria-label="Sidebar"
-      className="next-sidebar"
-      data-drawer={parts.drawer ? "true" : undefined}
-    >
-      <div className="next-sidebar-top">
-        <ChalkMark />
-        <span className="next-sidebar-title">
-          {filtered?.name ??
-            (shelf.length === 1 ? shelf[0]?.name : "All playbooks")}
-        </span>
-        <Button
-          aria-label={parts.drawer ? "Close the sidebar" : "Fold the sidebar"}
-          className="kit-tile next-sidebar-fold"
-          onPress={parts.fold}
-        >
-          <ChromeIcon name={parts.drawer ? "close" : "sidebar"} />
-        </Button>
-      </div>
+    <>
       <div className="next-plays-tools">
         <SearchField
           aria-label="Search plays"
@@ -680,6 +688,23 @@ export function NextSidebar({ parts }: { parts: SidebarParts }) {
                 : `No ${filter.unit === "defense" ? "defensive" : "offensive"} plays here yet.`}
         </p>
       )}
+    </>
+  );
+}
+
+/**
+ * The left sidebar (ADR 0094): every Play on this device, the way T3 Code
+ * lists its threads, with Settings, Shortcuts and Demo under it.
+ */
+export function NextSidebar({ parts }: { parts: SidebarParts }) {
+  return (
+    <nav
+      aria-label="Sidebar"
+      className="next-sidebar"
+      data-drawer={parts.drawer ? "true" : undefined}
+    >
+      <SidebarTop parts={parts} />
+      <SidebarPlays parts={parts} />
       <div className="next-sidebar-foot">
         <FootButton
           icon="gear"

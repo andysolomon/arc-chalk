@@ -26,6 +26,15 @@ export async function openTabBarMenu(
 }
 
 /**
+ * Playbooks, from the app menu (ADR 0095). In a phone's editor the Menu opens
+ * the drawer instead, where Playbooks is a button.
+ */
+export async function choosePlaybooks(page: Page): Promise<void> {
+  const menu = await openTabBarMenu(page, "Menu");
+  await menu.getByRole("menuitem", { name: "Playbooks", exact: true }).click();
+}
+
+/**
  * Settings, from the app menu's Settings item, which every page has on a
  * desk or an iPad. On a phone the Menu opens the sidebar's drawer instead.
  */
@@ -114,7 +123,10 @@ export const panelButton = (
     .getByRole("group", { name: "Panels" })
     .getByRole("button", { name, exact: true });
 
-/** Shows the open Play's settings. On a phone the drawer has to be open. */
+/**
+ * Shows the open Play's settings. On a phone the drawer has to be open, and
+ * this turns it to its "Play details" page.
+ */
 export async function openPlayDetails(page: Page): Promise<Locator> {
   const details = playDetails(page);
   const button = panelButton(page, "Play details");
@@ -133,6 +145,8 @@ export async function openPlayDetails(page: Page): Promise<Locator> {
     }
     await expect(details).toBeVisible({ timeout: 1_000 });
   }).toPass();
+  const drawerPage = details.getByRole("radio", { name: "Play details" });
+  if (await drawerPage.isVisible()) await drawerPage.click();
   return details;
 }
 
@@ -150,9 +164,7 @@ export async function openFieldControls(page: Page): Promise<Locator> {
   const details = await openPlayDetails(page);
   const layers = details.getByRole("region", { name: "Show on field" });
   if (!(await layers.isVisible())) {
-    const tab = details.getByRole("radio", { name: "Field", exact: true });
-    if (await tab.isVisible()) await tab.click();
-    else await settingRow(page, "show-on-field").click();
+    await settingRow(page, "show-on-field").click();
   }
   await expect(layers).toBeVisible();
   return details;
@@ -161,8 +173,6 @@ export async function openFieldControls(page: Page): Promise<Locator> {
 /** Shows the Library row. */
 export async function openLibraryControls(page: Page): Promise<Locator> {
   const details = await openPlayDetails(page);
-  const tab = details.getByRole("radio", { name: "Play", exact: true });
-  if (await tab.isVisible()) await tab.click();
   await expect(details.getByRole("button", { name: /^Library/ })).toBeVisible();
   return details;
 }
@@ -275,8 +285,8 @@ export async function showNextSidebar(page: Page): Promise<Locator> {
 }
 
 /**
- * Playbooks at any width, from the tab bar, which on a phone keeps
- * Playbooks in the sidebar's drawer.
+ * Playbooks at any width: from the app menu, or in a phone's editor from the
+ * drawer that the same Menu opens.
  */
 export async function toPlaybooksPage(page: Page): Promise<Locator> {
   // The shell has drawn once the tab bar is up.
@@ -284,16 +294,17 @@ export async function toPlaybooksPage(page: Page): Promise<Locator> {
   await expect(
     tabBar(page).getByRole("button", { name: "Menu", exact: true }),
   ).toBeVisible();
-  const destination = tabBar(page).getByRole("button", {
-    name: "Playbooks",
-    exact: true,
-  });
-  if (await destination.isVisible()) {
-    await destination.click();
-  } else {
-    const side = await showNextSidebar(page);
-    await side.getByRole("button", { name: "Playbooks", exact: true }).click();
-  }
+  await tabBar(page).getByRole("button", { name: "Menu", exact: true }).click();
+  await page
+    .getByRole("menu", { name: "Menu", exact: true })
+    .getByRole("menuitem", { name: "Playbooks", exact: true })
+    .or(
+      page
+        .locator(".next-phone")
+        .getByRole("navigation", { name: "Sidebar", exact: true })
+        .getByRole("button", { name: "Playbooks", exact: true }),
+    )
+    .click();
   const main = page.getByRole("main", { name: "Playbooks" });
   await expect(main).toBeVisible({ timeout: 30_000 });
   return main;

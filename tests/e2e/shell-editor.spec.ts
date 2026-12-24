@@ -1,7 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { closeNewPlayBrowser, expect, pinClock, test } from "./fixtures";
-import { openPlayDetails, panelButton, settingRow } from "./next-chrome";
+import {
+  choosePlaybooks,
+  openPlayDetails,
+  panelButton,
+  settingRow,
+} from "./next-chrome";
 import { coarsePointer, POINTER, TOUCH } from "./shell-controls";
 import { openFold } from "./next-inspector";
 
@@ -136,7 +141,7 @@ test("keeps the save state, Zoom, Share and the avatar at the tab bar's right en
   await expect(end.zoom).toHaveAccessibleName("Zoom, 100%");
 
   // On Playbooks: the save state and the avatar, and no Zoom or Share.
-  await tabBar(page).getByRole("button", { name: "Playbooks" }).click();
+  await choosePlaybooks(page);
   await expect(page.getByRole("main", { name: "Playbooks" })).toBeVisible();
   await expect(end.save).toBeVisible();
   await expect(end.avatar).toBeVisible();

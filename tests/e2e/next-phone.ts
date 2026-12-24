@@ -130,11 +130,27 @@ export async function sheetToPeek(page: Page): Promise<void> {
   await expectSheetHeight(page, "peek");
 }
 
-/** Opens the drawer from the phone bar's Menu. */
-export async function openPhoneDrawer(page: Page): Promise<Locator> {
+/**
+ * Opens the drawer from the phone bar's Menu, on one of its two pages: the
+ * list of Plays, or the open Play's settings (ADR 0095). The drawer opens
+ * on the page it was closed on.
+ */
+export async function openPhoneDrawer(
+  page: Page,
+  show: "Plays" | "Play details" = "Plays",
+): Promise<Locator> {
   await phoneBar(page).getByRole("button", { name: "Menu", exact: true }).tap();
-  await expect(phoneDrawer(page)).toBeVisible();
-  return phoneDrawer(page);
+  const drawer = phoneDrawer(page);
+  await expect(drawer).toBeVisible();
+  const tab = drawer.getByRole("radio", { name: show, exact: true });
+  if (!(await tab.isChecked())) {
+    await drawer
+      .getByRole("radiogroup", { name: "Sidebar page" })
+      .getByText(show, { exact: true })
+      .tap();
+  }
+  await expect(tab).toBeChecked();
+  return drawer;
 }
 
 /**
@@ -158,12 +174,16 @@ export async function openPhoneMore(page: Page): Promise<Locator> {
 }
 
 /**
- * A new offensive Play from the drawer's "+". It opens on the Formations
+ * A new offensive Play from the drawer's "New play". It opens on the Formations
  * browser, which this returns.
  */
 export async function newPlayFromDrawer(page: Page): Promise<Locator> {
   const drawer = await openPhoneDrawer(page);
   await drawer.getByRole("button", { name: "New play", exact: true }).tap();
+  await page
+    .getByRole("menu", { name: "New play" })
+    .getByRole("menuitem", { name: "Offensive Play" })
+    .tap();
   const browser = page.getByRole("dialog", { name: "Formations" });
   await expect(browser).toBeVisible();
   return browser;

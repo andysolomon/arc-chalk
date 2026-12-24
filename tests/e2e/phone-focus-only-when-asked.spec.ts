@@ -25,7 +25,7 @@ test("a phone opens browsers and filters without raising the keyboard", async ({
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  const drawer = await openPhoneDrawer(page);
+  const drawer = await openPhoneDrawer(page, "Play details");
   await drawer.getByRole("button", { name: /^Formation, / }).tap();
   const browser = page.getByRole("dialog", { name: "Formations" });
   await expect(

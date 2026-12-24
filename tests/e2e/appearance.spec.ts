@@ -2,11 +2,11 @@ import type { Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test } from "./fixtures";
 import {
+  choosePlaybooks,
   expectChosen,
   fieldChoice,
   openSettingsPage,
   pickField,
-  tabBar,
   themeChoice,
 } from "./next-chrome";
 import { toPlaybooks } from "./next-library";
@@ -189,9 +189,7 @@ test("the Playbooks page reads in the dark", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await openSeededEditor(page);
   // Playbooks is a page of its own, with its Library pages down its left.
-  await tabBar(page)
-    .getByRole("button", { name: "Playbooks", exact: true })
-    .click();
+  await choosePlaybooks(page);
   const library = page.getByRole("navigation", { name: "Library" });
   await expect(library).toBeVisible();
   expect(await background(page, ".pb-shell")).toBe("rgb(15, 15, 16)");
