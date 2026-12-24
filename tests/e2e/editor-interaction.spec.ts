@@ -130,7 +130,7 @@ const fieldToast = (page: Page) =>
 
 /**
  * The defensive call on an offensive play is the Shadow defense row in Play
- * details (issue #64, ADR 0092); its value says what is on the field.
+ * details (issue #64, ADR 0094); its value says what is on the field.
  */
 const opponentLook = async (page: import("@playwright/test").Page) =>
   (await openPlayDetails(page)).getByRole("button", {
@@ -1502,7 +1502,7 @@ test("puts a dragged man back in the set he picked, from under the picker (ADR 0
   await expect(browser).toBeHidden();
 
   // Once a set is picked the row is there to stay, under the Formation row
-  // in Play details (ADR 0092), and says there is nothing to put back while
+  // in Play details (ADR 0094), and says there is nothing to put back while
   // everyone stands where the set put him.
   const details = await openPlayDetails(page);
   const reset = details.getByRole("button", {
@@ -1888,7 +1888,7 @@ test("spots the ball on a hash and takes the whole Play with it", async ({
   const before = await playerAt(page, "z");
   const routes = await page.locator("[data-scene-path]").count();
 
-  // The ball's spot is behind the Ball on row in Play details (ADR 0092).
+  // The ball's spot is behind the Ball on row in Play details (ADR 0094).
   await (
     await openPlayDetails(page)
   )

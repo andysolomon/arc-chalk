@@ -1,6 +1,6 @@
 # The plays sidebar
 
-The left sidebar lists every Play on the device, the newest edit first, with its Playbook's badge and name over its own. A search and a filter narrow the list, and "New play" starts a Play in the Playbook it shows. Three buttons at the tab bar's right end show and hide "Play details" and the inspector, and keep the playback bar open (ADR 0092).
+The left sidebar lists every Play on the device, the newest edit first, with its Playbook's badge and name over its own. A search and a filter narrow the list, and "New play" starts a Play in the Playbook it shows. Three buttons at the tab bar's right end show and hide "Play details" and the inspector, and keep the playback bar open (ADR 0094).
 
 ## Sub-features
 

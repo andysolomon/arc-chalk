@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 /**
  * Ways to reach the chrome, for the chrome, layout, menu and settings
  * specs: the tab bar, its app menu, the sidebar's list of Plays and the
- * open Play's settings (ADR 0092).
+ * open Play's settings (ADR 0094).
  */
 
 /** The tab bar across the top of the app. */ export const tabBar = (
@@ -105,7 +105,7 @@ export const playDetails = (page: Page): Locator =>
       page.locator(".next-phone").getByRole("navigation", { name: "Sidebar" }),
     );
 
-/** One of the panels' buttons at the tab bar's right end (ADR 0092). */
+/** One of the panels' buttons at the tab bar's right end (ADR 0094). */
 export const panelButton = (
   page: Page,
   name: "Play details" | "Playback bar" | "Inspector",

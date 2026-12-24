@@ -97,7 +97,7 @@ export async function closePlayName(page: Page): Promise<void> {
 
 /**
  * Holds the clock two weeks past the starter Plays' edit time. The sidebar
- * says how long ago each Play was edited (ADR 0092), so a picture that
+ * says how long ago each Play was edited (ADR 0094), so a picture that
  * shows it needs the same "now" on every run. Timers still run.
  */
 export async function pinClock(page: Page): Promise<void> {

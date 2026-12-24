@@ -5,7 +5,7 @@ import { appearanceRow, fieldProfileRow, useSettingRows } from "./setting-rows";
 
 /**
  * The open Play's settings on a card over the field's top right corner (ADR
- * 0092): its type and versions, what is on the field and what the field
+ * 0094): its type and versions, what is on the field and what the field
  * shows. Each row opens its control at the card's left, over the field.
  */
 export function PlayDetails({ parts }: { parts: PlayDetailsParts }) {

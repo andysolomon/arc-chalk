@@ -143,9 +143,9 @@ export interface ChromeState {
   readonly railOpen: boolean;
   /** The left sidebar (ADR 0058); unset reads as open, as the panels do. */
   readonly sidebarOpen?: boolean;
-  /** The Play details card over the field (ADR 0092); unset reads as closed. */
+  /** The Play details card over the field (ADR 0094); unset reads as closed. */
   readonly detailsOpen?: boolean;
-  /** The playback bar kept open (ADR 0092); unset reads as folded. */
+  /** The playback bar kept open (ADR 0094); unset reads as folded. */
   readonly playbackOpen?: boolean;
   /** What the sidebar's list of Plays is narrowed to. */
   readonly playList?: PlayListFilter;

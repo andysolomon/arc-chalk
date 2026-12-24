@@ -528,7 +528,7 @@ function FootButton({
 }
 
 /**
- * The left sidebar (ADR 0092): every Play on this device, the newest edit
+ * The left sidebar (ADR 0094): every Play on this device, the newest edit
  * first, the way T3 Code lists its threads. A search and a filter by Playbook
  * and unit stand over the list, and Settings, Shortcuts and Demo under it.
  */
@@ -702,7 +702,7 @@ export function NextSidebar({ parts }: { parts: SidebarParts }) {
 /**
  * The tool rail. While the sidebar is put away the rail's first tile brings
  * it back: as a drawer upright on an iPad (board 68), and beside the field
- * elsewhere (ADR 0092).
+ * elsewhere (ADR 0094).
  */
 export function NextRail({ parts }: { parts: RailParts }) {
   return (

@@ -1604,7 +1604,7 @@ function RosterList({
  * play's own unit is asked to do. Idle, it lists the play call — concept and
  * line call — and the roster; a picked man, line or note gets his own panel.
  * Formation, ball, shadow, library and layers live in Play details (ADR
- * 0092), print in Share, not here. A phone has its own sheet in its place.
+ * 0094), print in Share, not here. A phone has its own sheet in its place.
  */
 function Inspector({
   defensiveAdjustments,
@@ -1891,12 +1891,12 @@ export function ChalkApp({
   /** The left sidebar (ADR 0058): docked on a desktop, a drawer on a phone. */
   const [sidebarOpen, setSidebarOpen] = useState(true);
   /**
-   * The open Play's settings, on a card over the field (ADR 0092). It starts
+   * The open Play's settings, on a card over the field (ADR 0094). It starts
    * closed, because on most screens it stands over the right receiver's route.
    */
   const [detailsOpen, setDetailsOpen] = useState(false);
   /**
-   * The playback bar kept open (ADR 0092). Otherwise it folds into its play
+   * The playback bar kept open (ADR 0094). Otherwise it folds into its play
    * button and opens as the Play runs.
    */
   const [playbackOpen, setPlaybackOpen] = useState(false);
@@ -6054,7 +6054,7 @@ export function ChalkApp({
       unit: editor.document.unit,
     },
     // Every Playbook's Plays, so a tab stays when a Play of another book
-    // opens beside it from the sidebar (ADR 0092).
+    // opens beside it from the sidebar (ADR 0094).
     plays: (everyPlay.length > 0 ? everyPlay : playbook.snapshot.members).map(
       ({ playId, name, unit }) => ({ id: playId, name, unit }),
     ),
@@ -7763,7 +7763,7 @@ export function ChalkApp({
         header
       )}
       {!phoneWorkspace && nextChrome.empty ? (
-        // With no Play open the list stays, to open one from (ADR 0092).
+        // With no Play open the list stays, to open one from (ADR 0094).
         <div className="workspace">
           {tablet ? null : sidebarSlot}
           <ChromeSlot draw={nextChrome.empty} parts={tabBarParts} />

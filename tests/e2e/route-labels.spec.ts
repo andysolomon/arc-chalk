@@ -286,7 +286,7 @@ test("a route's conversion shares its Assignment's line, notes wait for the Note
 
   // Show on field → Notes puts the coaching notes on the diagram, and each
   // block reads top to bottom: Assignment, conversion, note. Show on field
-  // is a row in Play details (ADR 0092).
+  // is a row in Play details (ADR 0094).
   const details = await openFieldControls(page);
   const notes = details.getByRole("button", { name: "Notes", exact: true });
   await notes.click();

@@ -99,7 +99,7 @@ test("draws the editor with nothing selected, as board 02 and board 13 at 1440 d
   ).toBeVisible();
   await expect(page.locator(".field-wrap")).toBeVisible();
   await expect(page.locator(".inspector")).toBeVisible();
-  // The sidebar lists the Plays, with the open one marked (ADR 0092).
+  // The sidebar lists the Plays, with the open one marked (ADR 0094).
   await expect(
     sidebar(page).locator("[data-play][aria-current=page]"),
   ).toHaveAccessibleName(new RegExp(`^${PLAY}, `));

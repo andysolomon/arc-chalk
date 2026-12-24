@@ -10,7 +10,7 @@ import {
 import { pillSettled, playbackBar } from "./playback-dock";
 
 /**
- * The left sidebar lists the Plays (ADR 0092). Every Play of every Playbook
+ * The left sidebar lists the Plays (ADR 0094). Every Play of every Playbook
  * is a row, the newest edit first, with its Playbook's badge and name over
  * its own. A search and a filter by Playbook and unit narrow the list, "New
  * play" starts a Play in the Playbook it shows, and a click opens a Play

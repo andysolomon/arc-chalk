@@ -78,7 +78,7 @@ for (const [label, viewport] of VIEWPORTS) {
       ).toHaveCount(0);
 
       // Those things are the Play's own settings, in Play details (ADR
-      // 0092): the set, the shadow, the ball, the library and what the
+      // 0094): the set, the shadow, the ball, the library and what the
       // field shows.
       const details = await openFieldControls(page);
       for (const name of [

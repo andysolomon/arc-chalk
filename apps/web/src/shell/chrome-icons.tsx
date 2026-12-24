@@ -1,7 +1,7 @@
 /**
  * The editor chrome's icons that the kit's `icons.tsx` does not carry. The
  * sidebar, eye, close and user marks are copied from `primitives.ts` in the
- * Paper kit; the rest are drawn to match (ADR 0092).
+ * Paper kit; the rest are drawn to match (ADR 0094).
  */
 const PATHS = {
   sidebar: (

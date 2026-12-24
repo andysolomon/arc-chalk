@@ -39,7 +39,7 @@ test("a Play details popover low on a short window stays inside it", async ({
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  // The Library is a row in Play details (ADR 0092).
+  // The Library is a row in Play details (ADR 0094).
   await openLibraryControls(page);
   await settingRow(page, "library").click();
   const library = settingPopover(page, "library");

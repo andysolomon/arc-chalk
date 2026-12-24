@@ -68,7 +68,7 @@ const storedIds = (page: import("@playwright/test").Page, key: string) =>
     key,
   );
 
-/** Opens the Library row in Play details (issue #64, ADR 0058, ADR 0092). */
+/** Opens the Library row in Play details (issue #64, ADR 0058, ADR 0094). */
 const unfoldLibrary = async (page: import("@playwright/test").Page) => {
   const details = await openLibraryControls(page);
   const toggle = details.getByRole("button", { name: /^Library/ });
@@ -80,7 +80,7 @@ const unfoldLibrary = async (page: import("@playwright/test").Page) => {
 
 /**
  * Opens the Shadow defense row in Play details on an offensive play (issue
- * #64, ADR 0053, ADR 0092). Scoped to the card: the rail's Shadow button
+ * #64, ADR 0053, ADR 0094). Scoped to the card: the rail's Shadow button
  * answers to the same name.
  */
 const unfoldOpponentLook = async (page: import("@playwright/test").Page) => {
@@ -296,7 +296,7 @@ test("changes the markings and the words from the inspector without moving the P
 
   // Page and type moved into the Settings overlay (along with Field,
   // Playbook settings and History), under its Print & export tab. The
-  // layers are the Show on field row in Play details (ADR 0092).
+  // layers are the Show on field row in Play details (ADR 0094).
   const settings = await openSettingsDialog(page);
   await settings.getByRole("tab", { name: "Print & export" }).click();
   await expect(settings.getByText("Page", { exact: true })).toBeVisible();

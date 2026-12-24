@@ -298,7 +298,7 @@ async function expectClear(page: Page, width: number) {
 }
 
 // An iPad mini, an iPad and an iPad's Split View. The panels' buttons share
-// the bar with the save state here, so its words give way (ADR 0092).
+// the bar with the save state here, so its words give way (ADR 0094).
 for (const width of [668, 744, 820]) {
   test.describe(`on a touch screen ${width} px wide`, () => {
     test.use({

@@ -187,7 +187,7 @@ for (const [label, viewport] of VIEWPORTS) {
       // Below the editor floor the Play is a page, not a dialog over the field.
       if (viewport.width < 668) return;
       await page.goto("/");
-      // The formation and the library are rows in Play details (ADR 0092),
+      // The formation and the library are rows in Play details (ADR 0094),
       // which the tab bar's button opens at every width.
       const details = await openPlayDetails(page);
       await details.getByTitle("Browse formations — ⇧⌘F").click();

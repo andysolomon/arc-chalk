@@ -75,7 +75,7 @@ export interface TabBarParts {
   };
   /**
    * The panels around the field, each with a button at the bar's right end
-   * (ADR 0092). An iPhone has no such panels, so its bar gets none.
+   * (ADR 0094). An iPhone has no such panels, so its bar gets none.
    */
   readonly panels?: PanelToggles;
   readonly session: AuthSession;
@@ -107,7 +107,7 @@ export interface PanelToggle {
   readonly control?: Ref<HTMLButtonElement>;
 }
 
-/** The three panels a Coach turns on and off from the tab bar (ADR 0092). */
+/** The three panels a Coach turns on and off from the tab bar (ADR 0094). */
 export interface PanelToggles {
   /** The card of the Play's own settings, over the field. */
   readonly details: PanelToggle;
@@ -189,7 +189,7 @@ export interface PlaySettingsParts {
   readonly settings: (tab?: SettingsTab) => void;
 }
 
-/** The Play details card, over the field's top right corner (ADR 0092). */
+/** The Play details card, over the field's top right corner (ADR 0094). */
 export interface PlayDetailsParts extends PlaySettingsParts {
   readonly close: () => void;
 }
@@ -206,7 +206,7 @@ export interface PhoneDrawerParts extends PlaySettingsParts {
   readonly openPlays: TabBarParts;
 }
 
-/** The left sidebar: the Plays on this device, the newest edit first (ADR 0092). */
+/** The left sidebar: the Plays on this device, the newest edit first (ADR 0094). */
 export interface SidebarParts {
   readonly plays: readonly PlaySearchProjection[];
   /** Every Playbook on this device, the archived ones included. */

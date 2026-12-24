@@ -59,7 +59,7 @@ for (const [label, viewport] of [
       // The roster follows: the first man's row is in reach.
       await within(/^X: /);
       // Formation, the shadow and the library are rows in Play details
-      // (ADR 0092).
+      // (ADR 0094).
       const details = await openPlayDetails(page);
       await expect(
         details.getByRole("button", {

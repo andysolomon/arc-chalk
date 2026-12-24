@@ -264,7 +264,7 @@ function PanelButton({
 }
 
 /**
- * The panels around the field (ADR 0092), in the order and the place T3 Code
+ * The panels around the field (ADR 0094), in the order and the place T3 Code
  * keeps its own: the card over the field, the bar under it, and the panel at
  * its right.
  */

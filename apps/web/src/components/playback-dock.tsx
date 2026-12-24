@@ -31,7 +31,7 @@ function watchNoPin(changed: () => void): () => void {
  * button or the keyboard on it opens the bar as well. The Coach can then
  * scrub without playing the Play first.
  *
- * Pinned from the tab bar's "Playback bar", it stays open (ADR 0092).
+ * Pinned from the tab bar's "Playback bar", it stays open (ADR 0094).
  */
 export function PlaybackDock({
   dockRef,
