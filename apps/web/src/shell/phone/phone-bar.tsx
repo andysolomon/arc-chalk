@@ -7,9 +7,7 @@ import type { ChalkRuntime } from "../../app/editor-runtime";
 import type { HeardSync } from "../../state/cloud-atoms";
 import type { EditorAtoms } from "../../state/editor-atoms";
 import type { TabBarParts } from "../chrome";
-import { ChromeIcon } from "../chrome-icons";
 import { Icon } from "../kit/icons";
-import { MenuIcon } from "../menus/menu-icons";
 import { KeepKeys, MenuRow, MenuRule } from "../menus/menu-parts";
 import { ShareSheet } from "../menus/share-panel";
 import { askToType } from "../../components/ask-to-type";
@@ -19,7 +17,7 @@ import {
   SaveState,
   TabNameInput,
 } from "../next-tab-bar";
-import { usePlayTabs, useTrackOpenTabs } from "../play-tabs";
+import { useTrackOpenTabs } from "../play-tabs";
 import { saveWords, useSaveStatus } from "../save-status";
 import "../menus/menus.css";
 import "./phone.css";
@@ -209,89 +207,5 @@ export function NextPhoneBar({
         sync={sync}
       />
     </header>
-  );
-}
-
-/**
- * The top of an iPhone's drawer (board 16): Playbooks, Game Plans and a row
- * for each open Play, with "+" for a new one. A row opens its Play, and its
- * close mark closes it as the tab's would.
- */
-export function PhoneOpenPlays({
-  parts,
-  onDone,
-}: {
-  parts: TabBarParts;
-  /** Puts the drawer away once the Coach has gone somewhere. */
-  onDone: () => void;
-}) {
-  const { shown, active, close } = usePlayTabs(parts);
-  const go = (action: (() => void) | undefined) => () => {
-    onDone();
-    action?.();
-  };
-  const { actions } = parts;
-  return (
-    <div className="next-phone-plays">
-      <button
-        className="next-phone-nav"
-        onClick={go(actions.playbooks)}
-        type="button"
-      >
-        <MenuIcon name="book" />
-        Playbooks
-      </button>
-      <button
-        className="next-phone-nav"
-        onClick={go(actions.gamePlans)}
-        type="button"
-      >
-        <MenuIcon name="present" />
-        Game Plans
-      </button>
-      <div className="next-phone-plays-head">
-        <h3 className="next-sidebar-head">Open Plays</h3>
-        <Button
-          aria-label="New play"
-          className="kit-tile next-phone-tile"
-          onPress={go(actions.newOffensivePlay)}
-        >
-          <Icon name="plus" />
-        </Button>
-      </div>
-      <nav aria-label="Open Plays" className="next-phone-plays-list">
-        {shown.map((tab) => {
-          const current = tab.id === active;
-          return (
-            <div
-              aria-current={current ? "page" : undefined}
-              className="next-phone-play"
-              data-unit={tab.unit}
-              key={tab.id}
-            >
-              <button
-                className="next-phone-play-open"
-                onClick={() => {
-                  onDone();
-                  parts.openPlay(tab.id);
-                }}
-                type="button"
-              >
-                <span aria-hidden="true" className="kit-tab-dot" />
-                <span className="next-phone-play-name">{tab.name}</span>
-              </button>
-              <button
-                aria-label={`Close ${tab.name}`}
-                className="kit-tile next-phone-tile"
-                onClick={() => close(tab)}
-                type="button"
-              >
-                <ChromeIcon name="close" />
-              </button>
-            </div>
-          );
-        })}
-      </nav>
-    </div>
   );
 }

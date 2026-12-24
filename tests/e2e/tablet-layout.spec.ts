@@ -96,13 +96,14 @@ for (const [label, viewport] of VIEWPORTS) {
         await noHorizontalOverflow(page);
         return;
       }
-      for (const name of ["Playbooks", "Game Plans"]) {
-        const tab = tabBar(page).getByRole("button", { name, exact: true });
-        await expect(tab).toBeVisible();
-        const rect = await box(tab);
-        expect(rect.height).toBeGreaterThanOrEqual(44);
-        expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width);
-      }
+      const plans = tabBar(page).getByRole("button", {
+        name: "Game Plans",
+        exact: true,
+      });
+      await expect(plans).toBeVisible();
+      const plansBox = await box(plans);
+      expect(plansBox.height).toBeGreaterThanOrEqual(44);
+      expect(plansBox.x + plansBox.width).toBeLessThanOrEqual(viewport.width);
 
       // Every tile on the rail is at least 44 px and none shares a box.
       await expect(rail).toBeVisible();

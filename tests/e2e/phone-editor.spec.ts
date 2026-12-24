@@ -195,7 +195,7 @@ for (const viewport of VIEWPORTS) {
     test("fits the whole field inside the stage", async ({ page }) => {
       await enterEditor(page);
       // A formation comes from the sidebar drawer (ADR 0058).
-      const drawer = await openPhoneDrawer(page);
+      const drawer = await openPhoneDrawer(page, "Play details");
       await drawer.getByRole("button", { name: /^Formation, / }).click();
       await page
         .getByRole("dialog", { name: "Formations" })
@@ -520,7 +520,7 @@ test.describe("phone workspace at 400×496", () => {
       page.getByRole("button", { name: "Edit on this screen" }),
     ).toHaveCount(0);
     const viewport = { width: 400, height: 496 };
-    // The phone bar, and the drawer's Playbooks, Game Plans and "+".
+    // The phone bar, and the drawer's Playbooks, Game Plans and "New play".
     await insideViewport(page, phoneBar(page), viewport);
     await expectSavedOnThisDevice(page);
     const drawer = await openPhoneDrawer(page);
@@ -570,7 +570,7 @@ const barTitle = (page: Page) =>
 
 /** A formation from the drawer, its set put down after. */
 async function formationFromDrawer(page: Page): Promise<void> {
-  const drawer = await openPhoneDrawer(page);
+  const drawer = await openPhoneDrawer(page, "Play details");
   await drawer.getByRole("button", { name: /^Formation, / }).tap();
   await page
     .getByRole("dialog", { name: "Formations" })
@@ -651,13 +651,14 @@ async function withinReach(
     viewport,
   );
 
-  // The drawer's "+" starts a Play; Present rides in More.
+  // The drawer's "New play" starts a Play; Present rides in More.
   const drawer = await openPhoneDrawer(page);
   await insideViewport(
     page,
     drawer.getByRole("button", { name: "New play", exact: true }),
     viewport,
   );
+  await drawer.getByRole("radio", { name: "Play details" }).click();
   await insideViewport(
     page,
     drawer.locator('[data-row="play-type"] > button'),

@@ -1,6 +1,7 @@
 import { closeNewPlayBrowser, expect, openBlankEditor, test } from "./fixtures";
 import {
   backToEditor,
+  choosePlaybooks,
   openPresent,
   openSharePanel,
   openTabBarMenu,
@@ -65,10 +66,8 @@ for (const touch of [false, true]) {
         await page.screenshot({
           path: info.outputPath("editor-single-row.png"),
         });
-        // Playbooks opens from the tab bar, and the Play's tab goes back.
-        await header
-          .getByRole("button", { name: "Playbooks", exact: true })
-          .click();
+        // Playbooks opens from the app menu, and the Play's tab goes back.
+        await choosePlaybooks(page);
         await expect(
           page.getByRole("main", { name: "Playbooks" }),
         ).toBeVisible();

@@ -43,4 +43,4 @@ Preconditions:
 - The list says how long ago each Play was edited. Call `pinClock(page)` before you take a picture to compare.
 - The starter Plays' names are in the list, so `getByText("Gun Doubles Left")` matches several places. Scope it.
 - "Playback bar" is disabled on a Play with no lines, because there is nothing to run.
-- A phone has no plays sidebar. Its drawer keeps the open Plays and the Play and Field pages.
+- A phone has the same list on the "Plays" page of its drawer (ADR 0095). `tests/e2e/phone-plays-list.spec.ts` drives it.

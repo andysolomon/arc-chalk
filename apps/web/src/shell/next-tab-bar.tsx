@@ -295,10 +295,11 @@ function PanelButtons({ panels }: { panels: PanelToggles }) {
 
 /**
  * The new shell's tab bar, drawn from the Paper chrome kit's boards 02 and
- * 13 and 49: the menu, Playbooks and Game Plans, a tab for each open Play
- * and "+", then the way into the Conflict Inbox while a Play differs between
+ * 13 and 49: the menu, Game Plans, a tab for each open Play and "+", then the way into the Conflict Inbox while a Play differs between
  * two devices, the save state, Zoom, Share, the panels' buttons and the
- * avatar. Zoom, Share and the panels show only while a Play is open.
+ * avatar. Zoom, Share and the panels show only while a Play is open. The
+ * boards' Playbooks is in the menu, since the sidebar lists the Plays (ADR
+ * 0095).
  */
 export function NextTabBar({
   atoms,
@@ -336,7 +337,6 @@ export function NextTabBar({
   return (
     <TabBar>
       <AppMenu parts={parts} />
-      {nav("Playbooks", "playbooks", parts.actions.playbooks)}
       {nav("Game Plans", "game-plans", parts.actions.gamePlans)}
       <TabBarSeparator />
       <PlayTabs parts={parts} />

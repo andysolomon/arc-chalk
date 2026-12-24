@@ -1,5 +1,6 @@
 ---
 status: accepted
+amended_by: 0095-the-phone-lists-the-plays
 ---
 
 # The sidebar lists the Plays
@@ -18,7 +19,7 @@ The left sidebar held the open Play's settings on two pages, "Play" and "Field".
 
 **The rail keeps its tools.** Its button for the shadow, the letter O or D, shows while "Play details" is closed, where it used to show while the sidebar was folded. That keeps one control for the shadow on screen ([ADR 0053](0053-offense-or-defense-with-a-shadow.md)).
 
-The iPhone does not change. Its drawer keeps the open Plays and the two pages.
+The iPhone does not change. Its drawer keeps the open Plays and the two pages. (Since [ADR 0095](0095-the-phone-lists-the-plays.md), the drawer lists the Plays too.)
 
 ## Considered Options
 

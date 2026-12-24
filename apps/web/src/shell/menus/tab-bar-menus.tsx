@@ -78,6 +78,12 @@ export function AppMenu({ parts }: { parts: TabBarParts }) {
               />
               <MenuRule />
               <MenuRow
+                icon="book"
+                isDisabled={!actions.playbooks}
+                label="Playbooks"
+                onAction={run(actions.playbooks)}
+              />
+              <MenuRow
                 icon="search"
                 isDisabled={!actions.palette}
                 keys="⌘K"

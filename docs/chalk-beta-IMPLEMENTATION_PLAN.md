@@ -218,7 +218,7 @@ Deliverables:
 - Formation and Field Profile management with explicit version and reapply behavior.
 - Original Concept tree, variation creation/naming, collapse state, edit scopes, propagation/skip feedback, detach, rename, delete, save/update, and guarded transitions.
 - The original library panel remains available; any dedicated Playbook browser is additive rather than a replacement.
-- A list of every Play in the editor's sidebar, with a search and a filter by Playbook and unit.
+- A list of every Play in the editor's sidebar and a phone's drawer, with a search and a filter by Playbook and unit.
 
 Dependencies: Phases 2–4.
 

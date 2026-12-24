@@ -1,11 +1,12 @@
 # The iPhone editor
 
-On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17, 44, 45 and 69. The bar holds the menu, the Play's name with its save state, Undo, Redo and More. The menu opens the drawer, where the open Plays sit above the open Play's settings. One sheet sits over the tools and never leaves the screen: it peeks, opens to "All 11", opens to one man's rows, and keeps one row while a line is drawn. Playback is a round button in the field's bottom right corner that opens into a pill. The field runs edge to edge between the bar and the sheet, and nothing sits in the insets the phone reports (ADR 0090).
+On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17, 44, 45 and 69. The bar holds the menu, the Play's name with its save state, Undo, Redo and More. The menu opens the drawer, which lists every Play and holds the open Play's settings (ADR 0095). One sheet sits over the tools and never leaves the screen: it peeks, opens to "All 11", opens to one man's rows, and keeps one row while a line is drawn. Playback is a round button in the field's bottom right corner that opens into a pill. The field runs edge to edge between the bar and the sheet, and nothing sits in the insets the phone reports (ADR 0090).
 
 ## Sub-features
 
 - `next-iphone-bar` draws the bar with "Menu", the Play's name, "Undo", "Redo" and "More", and no tabs (board 11).
-- `next-iphone-drawer` opens the drawer from "Menu": "Playbooks", "Game Plans", "Open Plays" with a row and a close mark for each open Play, then the Play and Field pages (board 16).
+- `next-iphone-drawer` opens the drawer from "Menu": "Playbooks" and "Game Plans", then the pages "Plays" and "Play details" (board 16, amended by ADR 0095).
+- `next-iphone-plays` lists every Play on the "Plays" page, with the search, the filter and "New play" of the [plays sidebar](./plays-sidebar.md). Opening or starting a Play closes the drawer.
 - `next-iphone-sheet-heights` moves the sheet between one row while drawing (board 17), the peek, one row with a chip for each man with a job, the count and the call (board 11, amended by ADR 0090), "All 11" (board 44) and one man's rows with a pager (board 12).
 - `next-iphone-sheet-scroll` scrolls the sheet's list under a drag, and moves the sheet down a height once the list is at its top.
 - `next-iphone-more` lists "Share…", "Present", "Print & export", "Zoom to fit", "Zoom to selection" and "Account" in More (board 45).
@@ -33,7 +34,7 @@ Preconditions:
 `tests/e2e/phone-man-jobs.spec.ts` drives the rows of a receiver, a lineman and the quarterback. `tests/e2e/phone-shell-editor.spec.ts` drives every sub-feature on `phone-chromium` and `phone-webkit`. Run it with `$V drive tests/e2e/phone-shell-editor.spec.ts --project all`.
 
 - **The bar.** `getByRole("banner", { name: "Tab bar" })` holds the heading `Stick — Thunder` and the buttons "Menu", "Undo", "Redo" and "More", and no navigation.
-- **The drawer.** Tap "Menu". `getByRole("navigation", { name: "Sidebar" })` holds the navigation "Open Plays", whose `[aria-current="page"]` row reads `Stick — Thunder`.
+- **The drawer.** Tap "Menu". `getByRole("navigation", { name: "Sidebar" })` holds 8 `[data-play]` rows, and the one with `aria-current="page"` is titled `Stick — Thunder`. The radio "Play details" turns to the settings. `tests/e2e/phone-plays-list.spec.ts` drives both pages and saves `phone-plays.png`, `phone-play-details.png` and `phone-plays-sideways.png`.
 - **The sheet.** `getByRole("complementary", { name: "Play inspector" })` carries `data-height`: `drawing`, `peek`, `all` or `man`. Tap the chip named `Y, Over` for `man`, then open "Route" and press "Draw route" for `drawing`. Drag `.next-sheet-grabber` up 280 px from the peek for `all`. Hold still before lifting, or the drag reads as a fling.
 - **The scroll.** At `all`, drag up inside `getByRole("list", { name: "All 11" })`: its `scrollTop` grows and the grabber stays put. Drag down 400 px from the list's top: `data-height` reads `peek`.
 - **More and Share.** Tap "More". `getByRole("menu", { name: "More" })` lists the six rows. Tap "Share…": `getByRole("dialog", { name: "Share" })` is 390 px wide and holds the heading "Share Link".

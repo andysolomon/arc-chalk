@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from "@playwright/test";
+import { choosePlaybooks } from "./next-chrome";
 
 /**
  * Interaction and parity shells still exercise the Stick family. Product boot
@@ -164,7 +165,7 @@ export async function closeNewPlayBrowser(
 }
 
 /**
- * Opens Playbooks from the tab bar, or goes back to the editor through the
+ * Opens Playbooks from the app menu, or goes back to the editor through the
  * open Play's tab.
  */
 export async function chooseWorkspaceView(
@@ -172,9 +173,7 @@ export async function chooseWorkspaceView(
   label: "Editor" | "Playbooks",
 ) {
   if (label === "Playbooks") {
-    await tabBar(page)
-      .getByRole("button", { name: "Playbooks", exact: true })
-      .click();
+    await choosePlaybooks(page);
     await expect(page.getByRole("main", { name: "Playbooks" })).toBeVisible({
       timeout: 30_000,
     });

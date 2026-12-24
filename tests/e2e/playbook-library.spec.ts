@@ -20,6 +20,7 @@ import {
   toNextShelf,
   toPlaybooks,
 } from "./next-library";
+import { choosePlaybooks } from "./next-chrome";
 
 /**
  * Organizing a real library (issue #166), the way a Coach reorganizes over a
@@ -418,7 +419,7 @@ const reopenNext = async (page: Page): Promise<Page> => {
 
 /**
  * The Playbooks page (W-000019), drawn from the Paper kit's
- * boards 07 at 1440×960 and 19 at 834×1194. The tab bar's "Playbooks"
+ * boards 07 at 1440×960 and 19 at 834×1194. The app menu's "Playbooks"
  * opens it from the editor, as the command palette's "Playbooks" does.
  * The cards sit on a virtual grid, a search with no match says so, and
  * deleting a Play from its card's menu asks first.
@@ -443,16 +444,13 @@ const openNextPlaybooks = async (page: Page) => {
   return toNextPlaybooks(page);
 };
 
-/** The editor on "Stick — Thunder", then the tab bar's "Playbooks". */
+/** The editor on "Stick — Thunder", then the app menu's "Playbooks". */
 const toNextPlaybooks = async (page: Page, cards = 8) => {
   await page.goto("/?seed=starter");
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
   ).toBeVisible({ timeout: 30_000 });
-  await page
-    .getByRole("banner", { name: "Tab bar" })
-    .getByRole("button", { name: "Playbooks", exact: true })
-    .click();
+  await choosePlaybooks(page);
   return nextPlaybooksShown(page, cards);
 };
 

@@ -194,16 +194,12 @@ export interface PlayDetailsParts extends PlaySettingsParts {
   readonly close: () => void;
 }
 
-/** The iPhone's drawer: the open Plays, then the open Play's settings. */
+/**
+ * The iPhone's drawer: the way to Playbooks and Game Plans, then the Plays
+ * the sidebar lists or the open Play's settings (ADR 0095).
+ */
 export interface PhoneDrawerParts extends PlaySettingsParts {
-  readonly playbookName: string;
-  readonly close: () => void;
-  readonly actions: ActionMap;
-  /**
-   * The tabs fold into the drawer (board 16): Playbooks, Game Plans and the
-   * open Plays sit above the settings (W-000018).
-   */
-  readonly openPlays: TabBarParts;
+  readonly sidebar: SidebarParts;
 }
 
 /** The left sidebar: the Plays on this device, the newest edit first (ADR 0094). */
@@ -227,7 +223,7 @@ export interface SidebarParts {
   /** Makes a Playbook, and returns its id. The open one stays open. */
   readonly createPlaybook: (name: string) => Promise<string>;
   readonly fold: () => void;
-  /** Upright on an iPad: a drawer over the field, which closes in place of folding (W-000017). */
+  /** On an iPhone, and upright on an iPad: a drawer over the field, which closes in place of folding (W-000017). */
   readonly drawer: boolean;
   readonly settings: (tab?: SettingsTab) => void;
   readonly actions: ActionMap;

@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
+import { expect, pinClock, test } from "./fixtures";
 import { openFold } from "./next-inspector";
 
 /**
@@ -135,9 +135,11 @@ async function boardShot(page: Page, name: string): Promise<void> {
   });
 }
 
-test("folds the tabs into the drawer as board 16", async ({
+test("folds the tabs into the drawer, over the list of Plays", async ({
   page,
 }, testInfo) => {
+  // A row says how long ago its Play was edited.
+  await pinClock(page);
   await openEditor(page);
   // The bar has no tabs: the menu, the name, Undo, Redo and More.
   await expect(bar(page).getByRole("navigation")).toHaveCount(0);
@@ -153,11 +155,12 @@ test("folds the tabs into the drawer as board 16", async ({
   await expect(
     drawer.getByRole("button", { name: "Game Plans" }),
   ).toBeVisible();
-  const open = drawer.getByRole("navigation", { name: "Open Plays" });
-  await expect(open.locator('[aria-current="page"]')).toContainText(PLAY);
+  // The Plays a wider screen lists in its sidebar, the open one marked
+  // (ADR 0095).
+  await expect(drawer.getByRole("radio", { name: "Plays" })).toBeChecked();
   await expect(
-    open.getByRole("button", { name: `Close ${PLAY}` }),
-  ).toBeVisible();
+    drawer.locator("[data-play][aria-current=page]"),
+  ).toHaveAttribute("title", PLAY);
 
   await pinFonts(page);
   await boardShot(page, "phone-shell-board-16.png");

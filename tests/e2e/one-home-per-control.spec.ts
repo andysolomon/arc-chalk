@@ -1,7 +1,12 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { openSettingsDialog, openTabBarMenu, tabBar } from "./next-chrome";
+import {
+  choosePlaybooks,
+  openSettingsDialog,
+  openTabBarMenu,
+  tabBar,
+} from "./next-chrome";
 
 /**
  * ADR 0074: every control has one home. On the Playbooks page, Settings
@@ -29,9 +34,7 @@ test("the Playbooks page carries Help and Settings in the app menu", async ({
   await openStarter(page);
   // Playbooks keeps Settings and Help in the app menu at the tab bar's
   // left, as every page does.
-  await tabBar(page)
-    .getByRole("button", { name: "Playbooks", exact: true })
-    .click();
+  await choosePlaybooks(page);
   await expect(page.getByRole("main", { name: "Playbooks" })).toBeVisible();
 
   // Settings opens over the page, and Escape puts it away without
@@ -39,14 +42,15 @@ test("the Playbooks page carries Help and Settings in the app menu", async ({
   const settings = await openSettingsDialog(page);
   await page.keyboard.press("Escape");
   await expect(settings).toHaveCount(0);
-  await expect(
-    tabBar(page).getByRole("button", { name: "Playbooks", exact: true }),
-  ).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("main", { name: "Playbooks" })).toBeVisible();
 
-  // Help: the shortcuts and the tour.
+  // Playbooks has its home there too, and no tab (ADR 0095). Help is the
+  // shortcuts and the tour.
+  await expect(
+    tabBar(page).getByRole("button", { name: "Playbooks", exact: true }),
+  ).toHaveCount(0);
   const menu = await openTabBarMenu(page, "Menu");
-  for (const name of ["Shortcuts", "Demo"]) {
+  for (const name of ["Playbooks", "Shortcuts", "Demo"]) {
     await expect(menu.getByRole("menuitem", { name })).toBeVisible();
   }
   await page.screenshot({

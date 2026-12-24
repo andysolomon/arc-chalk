@@ -145,6 +145,7 @@ test("draws the app menu, New Play, Zoom and the account menus as board 25 does"
         "Redo",
         "Reset positions",
         "Versions…",
+        "Playbooks",
         "Command palette",
         "Focus mode",
         "Minimize UI to rail",

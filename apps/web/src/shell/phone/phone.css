@@ -335,8 +335,8 @@
   }
 }
 
-/* The drawer (board 16): Playbooks, Game Plans and the open Plays above
-   the sidebar, inside the safe areas. */
+/* The drawer (board 16, ADR 0095): Playbooks and Game Plans, then the Plays
+   or the open Play's settings, inside the safe areas. */
 .next-phone .next-sidebar[data-drawer] {
   position: fixed;
   top: var(--next-phone-top);
@@ -352,6 +352,9 @@
    is squeezed under the next. */
 .next-phone .next-sidebar[data-drawer] > * {
   flex-shrink: 0;
+}
+.next-phone .next-sidebar[data-drawer] > .next-plays {
+  flex: 1 1 0;
 }
 .next-phone .next-sidebar[data-drawer] > .next-sidebar-body {
   flex: 1 1 0;
@@ -378,23 +381,20 @@
   z-index: 14;
   background: var(--color-scrim);
 }
-.next-phone-plays {
-  flex: none;
+/* Playbooks and Game Plans share a line, so the list keeps the height. */
+.next-phone-places {
   display: flex;
-  flex-direction: column;
   gap: 2px;
-  padding: 0 8px 8px;
-  border-bottom: 1px solid var(--color-border);
-  margin: 0 4px 10px;
+  padding: 0 10px 8px;
 }
-.next-phone-nav,
-.next-phone-play-open {
+.next-phone-nav {
   min-width: 0;
   height: var(--dim-ctl);
+  flex: 1;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 8px;
+  gap: 8px;
+  padding: 0 6px;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
@@ -402,53 +402,13 @@
   font: inherit;
   font-size: var(--dim-body);
   text-align: left;
+  white-space: nowrap;
 }
 .next-phone-nav .nm-icon {
   width: var(--dim-icon);
   height: var(--dim-icon);
+  flex: none;
   color: var(--color-muted);
-}
-.next-phone-plays-head {
-  height: var(--dim-ctl);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 4px;
-  padding-left: 8px;
-}
-.next-phone-plays-head .next-sidebar-head {
-  margin: 0;
-}
-.next-phone-plays-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.next-phone-play {
-  display: flex;
-  align-items: center;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-}
-.next-phone-play[aria-current="page"] {
-  border-color: var(--color-edge);
-  background: var(--color-active);
-}
-.next-phone-play[aria-current="page"] .next-phone-play-open {
-  color: var(--color-ink);
-  font-weight: 500;
-}
-.next-phone-play[data-unit="defense"] .kit-tab-dot {
-  background: var(--color-unit-defense);
-}
-.next-phone-play-open {
-  flex: 1;
-}
-.next-phone-play-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /*
@@ -977,11 +937,14 @@
   .next-phone .editor-stage .toast {
     bottom: 14px;
   }
-  /* The head and the open Plays alone nearly fill the glass, so the whole
-     drawer scrolls, and the body keeps its height. */
+  /* The head and the foot take most of the glass, so the whole drawer
+     scrolls. The settings keep their height, and the list two rows. */
   .next-phone .next-sidebar[data-drawer] {
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  .next-phone .next-sidebar[data-drawer] > .next-plays {
+    flex: 1 0 168px;
   }
   .next-phone .next-sidebar[data-drawer] > .next-sidebar-body {
     flex: 1 0 auto;
