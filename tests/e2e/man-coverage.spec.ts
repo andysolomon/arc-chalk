@@ -6,6 +6,7 @@ import {
   openFold,
   quickCallButton,
 } from "./next-inspector";
+import { closePlayDetails, openPlayDetails } from "./next-chrome";
 import { openScrubber } from "./playback-dock";
 
 /**
@@ -222,10 +223,11 @@ test("gives each man his receiver in Cover 1 without moving him, until the call 
     ]);
   // The call is still read as the call it is.
   await expect(
-    page
-      .getByRole("navigation", { name: "Sidebar" })
-      .getByRole("button", { name: /^Shadow defense/ }),
+    (await openPlayDetails(page)).getByRole("button", {
+      name: /^Shadow defense/,
+    }),
   ).toContainText("Nickel Cover 1");
+  await closePlayDetails(page);
 
   // With the free safety deep behind them, nobody in man has moved off the
   // call: each stands where it put him, and his arrow says whom he has.

@@ -23,6 +23,9 @@ test("the editor at 1440×960", async ({ page }) => {
     }
   });
 
+  // The sidebar says how long ago each Play was edited (ADR 0094), so the
+  // clock stands two weeks past the starter Plays.
+  await page.clock.setFixedTime(new Date("2026-08-20T12:00:00Z"));
   await page.goto("/?seed=starter");
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),

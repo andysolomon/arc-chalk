@@ -3,14 +3,17 @@ import {
   backToEditor,
   historyCommand,
   openFieldControls,
+  openFormations,
   openLibraryControls,
+  openPlayDetails,
   openPresent,
   openSettingsDialog,
   openSharePanel,
   openTabBarMenu,
   openVersions,
   paletteCommand,
-  sidebarRow,
+  playDetails,
+  settingRow,
   tabBar,
   zoomMenu,
 } from "./next-chrome";
@@ -65,12 +68,10 @@ const storedIds = (page: import("@playwright/test").Page, key: string) =>
     key,
   );
 
-/** Opens the sidebar's Library row (issue #64, ADR 0058, ADR 0074). */
+/** Opens the Library row in Play details (issue #64, ADR 0058, ADR 0094). */
 const unfoldLibrary = async (page: import("@playwright/test").Page) => {
-  await openLibraryControls(page);
-  const toggle = page
-    .getByRole("navigation", { name: "Sidebar" })
-    .getByRole("button", { name: /^Library/ });
+  const details = await openLibraryControls(page);
+  const toggle = details.getByRole("button", { name: /^Library/ });
   await expect(toggle).toBeVisible();
   if ((await toggle.getAttribute("aria-expanded")) === "false") {
     await toggle.click();
@@ -78,14 +79,13 @@ const unfoldLibrary = async (page: import("@playwright/test").Page) => {
 };
 
 /**
- * Opens the sidebar's Shadow defense row on an offensive play (issue #64,
- * ADR 0053, ADR 0058). Scoped to the sidebar: the rail's Shadow button
+ * Opens the Shadow defense row in Play details on an offensive play (issue
+ * #64, ADR 0053, ADR 0094). Scoped to the card: the rail's Shadow button
  * answers to the same name.
  */
 const unfoldOpponentLook = async (page: import("@playwright/test").Page) => {
-  const toggle = page
-    .getByRole("navigation", { name: "Sidebar" })
-    .getByRole("button", { name: /^Shadow defense/ });
+  const details = await openPlayDetails(page);
+  const toggle = details.getByRole("button", { name: /^Shadow defense/ });
   if ((await toggle.getAttribute("aria-expanded")) === "false") {
     await toggle.click();
   }
@@ -293,12 +293,10 @@ test("changes the markings and the words from the inspector without moving the P
   page,
 }) => {
   await page.goto("/");
-  const sidebar = page.getByRole("navigation", { name: "Sidebar" });
 
   // Page and type moved into the Settings overlay (along with Field,
   // Playbook settings and History), under its Print & export tab. The
-  // layers are the sidebar's Show on field row (ADR 0058), under View &
-  // library (ADR 0074).
+  // layers are the Show on field row in Play details (ADR 0094).
   const settings = await openSettingsDialog(page);
   await settings.getByRole("tab", { name: "Print & export" }).click();
   await expect(settings.getByText("Page", { exact: true })).toBeVisible();
@@ -316,15 +314,14 @@ test("changes the markings and the words from the inspector without moving the P
 
   await settings.getByRole("button", { name: "Full field" }).click();
   await expect(page.locator("[data-field-yard-line]")).toHaveCount(9);
-  // The overlay sits over the sidebar; put it away before using the row.
+  // The overlay sits over the editor; put it away before using the row.
   await settings.getByRole("button", { name: "Close" }).click();
   await expect(settings).toHaveCount(0);
 
-  await openFieldControls(page);
-  // The layers stand on the sidebar's Field page, unfolded.
-  await sidebar.getByRole("button", { name: "Text" }).click();
+  const details = await openFieldControls(page);
+  await details.getByRole("button", { name: "Text" }).click();
   await expect(page.locator("[data-scene-label]")).toHaveCount(0);
-  await sidebar.getByRole("button", { name: "Text" }).click();
+  await details.getByRole("button", { name: "Text" }).click();
   await expect(page.locator("[data-scene-label]")).toHaveCount(12);
 });
 
@@ -423,7 +420,7 @@ async function cameraFromZoomMenu(
   await expect(page.locator("[data-formation-status]")).toHaveText(
     "CUSTOM ALIGNMENT",
   );
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   await page.getByText("Empty Right", { exact: true }).click();
   await expect(page.locator("[data-formation-status]")).toHaveText(
     "EMPTY RIGHT · 11",
@@ -442,7 +439,7 @@ test("stars a set, keeps the offense as one of his own, and reopens both", async
 }) => {
   await page.goto("/");
 
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   const book = page.getByRole("dialog", { name: "Formations" });
 
   await book.getByRole("tab", { name: "Favorites" }).click();
@@ -497,7 +494,7 @@ test("stars a set, keeps the offense as one of his own, and reopens both", async
   ).toBeVisible();
   await expectPlayName(page, "Stick — Thunder");
 
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   const reopened = page.getByRole("dialog", { name: "Formations" });
   await reopened.getByRole("tab", { name: "Mine" }).click();
   await expect(reopened.getByText("Andy's Empty")).toBeVisible();
@@ -517,7 +514,7 @@ test("stars a set, keeps the offense as one of his own, and reopens both", async
   await page.keyboard.press("Escape");
 
   await page.reload();
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   await page
     .getByRole("dialog", { name: "Formations" })
     .getByRole("tab", { name: "Mine" })
@@ -541,7 +538,7 @@ test("reaches a saved set from the command palette and pans from the map", async
 }) => {
   await page.goto("/");
 
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   const book = page.getByRole("dialog", { name: "Formations" });
   await book
     .getByRole("textbox", { name: "Save the offense on the field as" })
@@ -670,17 +667,25 @@ test("opens a library variation, searches the Playbook, and restores browser scr
 }) => {
   await page.goto("/");
   await unfoldLibrary(page);
-  await expect(page.getByText("Gun Doubles Left")).toBeVisible();
+  const variation = playDetails(page).getByText("Gun Doubles Left", {
+    exact: true,
+  });
+  await expect(variation).toBeVisible();
 
-  await page.getByText("Gun Doubles Left").click();
+  await variation.click();
   await expectPlayName(page, "Stick — Thunder — Gun Doubles Left");
 
   await page.getByRole("button", { name: "Browse Playbook" }).click();
   const book = page.getByRole("dialog", { name: "Playbook" });
   await expect(book).toBeVisible();
   await book.getByLabel("Search plays").fill("red zone");
-  await expect(book.getByText("Stick — Thunder — Red zone")).toBeVisible();
-  await book.getByText("Stick — Thunder — Red zone").click();
+  // The cards regroup as the search narrows them; one with its picture has
+  // taken its place.
+  const redZone = book.getByRole("button", {
+    name: /Stick — Thunder — Red zone/,
+  });
+  await expect(redZone.locator("img")).toBeVisible();
+  await redZone.click();
   await expectPlayName(page, "Stick — Thunder — Red zone");
 
   await openPresent(page);
@@ -707,7 +712,7 @@ test("opens Game Plans from the Playbook browser", async ({
 /**
  * Issue #63: the header said Pass whatever Play was open, because the
  * original's category control was never bound to the document. The Play
- * type row at the head of the sidebar's Play page now reads the Play's Unit
+ * type row at the head of Play details now reads the Play's Unit
  * and the Type inside it: a new defensive Play reads "Defense", its panel
  * offers only defensive types, and the type chosen is kept on a reload.
  */
@@ -716,7 +721,7 @@ test("shows a defensive play's real unit in the header and keeps a chosen type a
 }) => {
   await page.goto("/");
   const side = await openLibraryControls(page);
-  const row = sidebarRow(page, "play-type");
+  const row = settingRow(page, "play-type");
   await expect(row.locator(".next-sidebar-value")).toHaveText("Offense · Pass");
 
   await startNewPlay(page, "defensive");
@@ -735,7 +740,7 @@ test("shows a defensive play's real unit in the header and keeps a chosen type a
   await page.reload();
   await openLibraryControls(page);
   await expect(
-    sidebarRow(page, "play-type").locator(".next-sidebar-value"),
+    settingRow(page, "play-type").locator(".next-sidebar-value"),
   ).toHaveText("Defense · Coverage", { timeout: 30_000 });
 });
 
@@ -768,7 +773,11 @@ test("keeps undo and redo inside the Play after saving it and starting a new one
   await unfoldLibrary(page);
   await page.getByRole("button", { name: "Browse Playbook" }).click();
   const book = page.getByRole("dialog", { name: "Playbook" });
-  await book.getByRole("button", { name: /Mesh — Alert/ }).click();
+  // The cards regroup into columns as the dialog opens; one with its picture
+  // has taken its place.
+  const saved = book.getByRole("button", { name: /Mesh — Alert/ });
+  await expect(saved.locator("img")).toBeVisible();
+  await saved.click();
   await expectPlayName(page, "Mesh — Alert");
   await undo.expectSomething();
   await undo.expectTitle("Undo Rename Play");

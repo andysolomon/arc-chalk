@@ -2,7 +2,8 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Ways to reach the chrome, for the chrome, layout, menu and settings
- * specs: the tab bar, its app menu and the sidebar's two pages.
+ * specs: the tab bar, its app menu, the sidebar's list of Plays and the
+ * open Play's settings (ADR 0094).
  */
 
 /** The tab bar across the top of the app. */ export const tabBar = (
@@ -93,36 +94,102 @@ export async function expectChosen(
   }
 }
 
-/** Shows the sidebar's Field page, with its controls for what the field shows. */
-export async function openFieldControls(page: Page): Promise<Locator> {
-  const side = sidebar(page);
-  await side.getByRole("radio", { name: "Field", exact: true }).click();
+/**
+ * The open Play's settings: the Play details card on a desk or an iPad, and
+ * the drawer on a phone, which the phone bar's Menu opens.
+ */
+export const playDetails = (page: Page): Locator =>
+  page
+    .getByRole("complementary", { name: "Play details" })
+    .or(
+      page.locator(".next-phone").getByRole("navigation", { name: "Sidebar" }),
+    );
+
+/** One of the panels' buttons at the tab bar's right end (ADR 0094). */
+export const panelButton = (
+  page: Page,
+  name: "Play details" | "Playback bar" | "Inspector",
+): Locator =>
+  tabBar(page)
+    .getByRole("group", { name: "Panels" })
+    .getByRole("button", { name, exact: true });
+
+/** Shows the open Play's settings. On a phone the drawer has to be open. */
+export async function openPlayDetails(page: Page): Promise<Locator> {
+  const details = playDetails(page);
+  const button = panelButton(page, "Play details");
+  // The editor has drawn once its field is up.
   await expect(
-    side.getByRole("region", { name: "Show on field" }),
-  ).toBeVisible();
-  return side;
+    page.getByRole("img", { name: /football play$/ }).first(),
+  ).toBeVisible({ timeout: 30_000 });
+  // A reload puts back the panels the device remembers a moment after it
+  // draws, which can undo a press made before that. So press until it holds.
+  await expect(async () => {
+    if (
+      (await button.isVisible()) &&
+      (await button.getAttribute("aria-pressed")) !== "true"
+    ) {
+      await button.click();
+    }
+    await expect(details).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  return details;
 }
 
-/** Shows the sidebar's Play page, with its Library row. */
+/** Puts Play details away, so the men under the card can be reached. */
+export async function closePlayDetails(page: Page): Promise<void> {
+  const button = panelButton(page, "Play details");
+  if ((await button.getAttribute("aria-pressed")) === "true") {
+    await button.click();
+  }
+  await expect(playDetails(page)).toHaveCount(0);
+}
+
+/** Shows the controls for what the field shows. */
+export async function openFieldControls(page: Page): Promise<Locator> {
+  const details = await openPlayDetails(page);
+  const layers = details.getByRole("region", { name: "Show on field" });
+  if (!(await layers.isVisible())) {
+    const tab = details.getByRole("radio", { name: "Field", exact: true });
+    if (await tab.isVisible()) await tab.click();
+    else await settingRow(page, "show-on-field").click();
+  }
+  await expect(layers).toBeVisible();
+  return details;
+}
+
+/** Shows the Library row. */
 export async function openLibraryControls(page: Page): Promise<Locator> {
-  const side = sidebar(page);
-  await side.getByRole("radio", { name: "Play", exact: true }).click();
-  await expect(side.getByRole("button", { name: /^Library/ })).toBeVisible();
-  return side;
+  const details = await openPlayDetails(page);
+  const tab = details.getByRole("radio", { name: "Play", exact: true });
+  if (await tab.isVisible()) await tab.click();
+  await expect(details.getByRole("button", { name: /^Library/ })).toBeVisible();
+  return details;
 }
 
 /**
- * One of the sidebar's rows by its id, such as "shadow" or "ball": the
- * button that opens it. The row's wrapper carries `data-row`, and its
- * button is the wrapper's first child.
+ * One of the open Play's settings by its id, such as "shadow" or "ball": the
+ * button that opens it. The row's wrapper carries `data-row`, and its button
+ * is the wrapper's first child.
  */
-export function sidebarRow(page: Page, id: string): Locator {
-  return sidebar(page).locator(`[data-row="${id}"] > button`).first();
+export function settingRow(page: Page, id: string): Locator {
+  return playDetails(page).locator(`[data-row="${id}"] > button`).first();
 }
 
-/** The control an open sidebar row shows beside it. */
-export function sidebarPopover(page: Page, id: string): Locator {
-  return sidebar(page).locator(`[data-row="${id}"] .sidebar-popover`);
+/** The control an open setting shows beside its row. */
+export function settingPopover(page: Page, id: string): Locator {
+  return playDetails(page).locator(`[data-row="${id}"] .sidebar-popover`);
+}
+
+/** The Formations browser, from the rail's button on an offensive Play. */
+export async function openFormations(page: Page): Promise<Locator> {
+  await page
+    .getByRole("navigation", { name: "Drawing tools" })
+    .getByRole("button", { name: "Add or change the formation — ⇧⌘F" })
+    .click();
+  const formations = page.getByRole("dialog", { name: "Formations" });
+  await expect(formations).toBeVisible();
+  return formations;
 }
 
 /** The Versions panel, a dialog beside the app menu. */

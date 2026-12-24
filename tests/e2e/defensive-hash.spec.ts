@@ -7,6 +7,7 @@ import {
   toast,
 } from "./next-inspector";
 import { installPreview, leavePrintExport } from "./output-screen";
+import { openPlayDetails, playDetails } from "./next-chrome";
 
 /**
  * Issue #159: the ball spotted on a hash for a defensive Play. A defense
@@ -19,19 +20,17 @@ import { installPreview, leavePrintExport } from "./output-screen";
  */
 test.use({ viewport: { width: 1440, height: 960 } });
 
-const sidebar = (page: Page) =>
-  page.getByRole("navigation", { name: "Sidebar" });
 const ballOnRow = (page: Page) =>
-  sidebar(page).getByRole("button", { name: /^Ball on/ });
+  playDetails(page).getByRole("button", { name: /^Ball on/ });
 const callRow = (page: Page) =>
-  sidebar(page).getByRole("button", { name: /^Defensive call/ });
+  playDetails(page).getByRole("button", { name: /^Defensive call/ });
 
 /** One of the three spots' buttons, opening the Ball on row when it is folded. */
 async function spotButton(
   page: Page,
   name: "Middle" | "L hash" | "R hash",
 ): Promise<Locator> {
-  const button = sidebar(page).getByRole("button", { name, exact: true });
+  const button = playDetails(page).getByRole("button", { name, exact: true });
   if (!(await button.isVisible())) await ballOnRow(page).click();
   await expect(button).toBeVisible();
   return button;
@@ -92,6 +91,7 @@ test("spots the ball on a hash and takes the defense with it, call and all", asy
   ).toBeVisible({ timeout: 30_000 });
   await startNewPlay(page, "defensive");
   await expect(page.locator("[data-scene-player]")).toHaveCount(0);
+  await openPlayDetails(page);
   await renamePlay(page, "Cover 3 on the hash");
 
   await page.keyboard.press("Control+Shift+d");

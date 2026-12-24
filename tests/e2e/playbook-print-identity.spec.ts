@@ -19,6 +19,7 @@ import {
   pickSource,
   previewFrame,
 } from "./output-screen";
+import { openFormations } from "./next-chrome";
 
 /**
  * Issue #156: a Full playbook is the book it came from. The cover and every
@@ -92,7 +93,7 @@ test("prints the book under its name, in its page's order, with every line call 
   ) => {
     const formations = page.getByRole("dialog", { name: "Formations" });
     if (browserOpen) await expect(formations).toBeVisible();
-    else await page.getByTitle("Browse formations — ⇧⌘F").click();
+    else await openFormations(page);
     await formations.getByText("Gun Doubles Right", { exact: true }).click();
     await expect(page.locator("[data-scene-player]")).toHaveCount(11);
     // A set put on picks every man in it; Escape puts the pick down, and

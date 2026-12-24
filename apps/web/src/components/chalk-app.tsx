@@ -259,6 +259,7 @@ import { installQuiet, type AppLifecycle } from "../app/app-lifecycle";
 import type {
   NextChrome,
   RouteCoachingField,
+  PlaySettingsParts,
   SidebarRowSpec,
   TabBarParts,
 } from "../shell/chrome";
@@ -282,7 +283,11 @@ import { askToType, useFocusWhenAsked } from "./ask-to-type";
 import { sortShelf, type ShelfSort } from "../library/shelf-order";
 import { canSwitchPlay, createUntitledPlay } from "../library/library-actions";
 
-import type { PlaySearchProjection, PlaybookSummary } from "@chalk/local-db";
+import {
+  projectionFor,
+  type PlaySearchProjection,
+  type PlaybookSummary,
+} from "@chalk/local-db";
 import { defaultOutputSpec, type OutputSpec } from "../output/output-spec";
 import { bookDefaultOrder, bookPlaysInOrder } from "../output/book-order";
 
@@ -1587,8 +1592,7 @@ function RosterList({
       ))}
       {roster.total === 0 ? (
         <p className="roster-empty">
-          Nobody on the field yet. Pick a formation from the tools or the
-          sidebar to start.
+          Nobody on the field yet. Pick a formation to start.
         </p>
       ) : null}
     </div>
@@ -1599,8 +1603,8 @@ function RosterList({
  * The right inspector is assignments only (ADR 0058): what each man on the
  * play's own unit is asked to do. Idle, it lists the play call — concept and
  * line call — and the roster; a picked man, line or note gets his own panel.
- * Formation, ball, shadow, library, layers and print live in the sidebar and
- * in Settings, not here. A phone has its own sheet in its place.
+ * Formation, ball, shadow, library and layers live in Play details (ADR
+ * 0094), print in Share, not here. A phone has its own sheet in its place.
  */
 function Inspector({
   defensiveAdjustments,
@@ -1886,7 +1890,20 @@ export function ChalkApp({
   const [inspectorOpen, setInspectorOpen] = useState(true);
   /** The left sidebar (ADR 0058): docked on a desktop, a drawer on a phone. */
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  /** Which sidebar row's control is open — a popover, or a page in the drawer. */
+  /**
+   * The open Play's settings, on a card over the field (ADR 0094). It starts
+   * closed, because on most screens it stands over the right receiver's route.
+   */
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  /**
+   * The playback bar kept open (ADR 0094). Otherwise it folds into its play
+   * button and opens as the Play runs.
+   */
+  const [playbackOpen, setPlaybackOpen] = useState(false);
+  /** The Inspector's button in the tab bar, which closes what it opened. */
+  const inspectorToggleRef = useRef<HTMLButtonElement>(null);
+  const detailsToggleRef = useRef<HTMLButtonElement>(null);
+  /** Which of those settings has its control open: a popover, or a page in the drawer. */
   const [sidebarPopover, setSidebarPopover] = useState<string | null>(null);
   /**
    * The phone's sheet: its peek, "All 11" at half the height, or full
@@ -2239,6 +2256,28 @@ export function ChalkApp({
       cancelled = true;
     };
   }, [runtime.library, playbook.snapshot]);
+  // The Play in the editor is stored with every edit, and the library is read
+  // again only when a Play opens or the shelf changes. So each save puts what
+  // was stored into the list, and the sidebar names and orders it from that.
+  useEffect(
+    () =>
+      editorStore.subscribe(() => {
+        const { document, localSave } = editorStore.getSnapshot();
+        if (localSave.phase !== "saved" || localSave.savedAtMs === undefined) {
+          return;
+        }
+        const { documentHash, savedAtMs } = localSave;
+        setEveryPlay((plays) => {
+          const at = plays.findIndex(({ playId }) => playId === document.id);
+          if (plays[at]?.documentHash === documentHash) return plays;
+          const saved = projectionFor(document, documentHash, savedAtMs);
+          return at < 0
+            ? [...plays, saved]
+            : plays.map((play, index) => (index === at ? saved : play));
+        });
+      }),
+    [editorStore],
+  );
   const animationPlan = useMemo(
     () => planPlay(editor.document),
     [editor.document],
@@ -4613,17 +4652,16 @@ export function ChalkApp({
    * set comes first on almost every play — and closing it leaves the field
    * blank to draw on (ADR 0077).
    */
+  /** The browser for a new Play's unit. Anything he opened meanwhile is left as it is. */
+  const askForAlignment = (unit: PlayUnit) =>
+    setOverlay(
+      (current) => current ?? (unit === "defense" ? "defenses" : "formations"),
+    );
   const startPlay = (unit: PlayUnit) => {
     if (interactionRef.current.drawing) {
       dispatchFieldRef.current({ type: "escape" });
     }
-    void playbook.newPlay(unit).then(() =>
-      // Anything he opened meanwhile is left as it is.
-      setOverlay(
-        (current) =>
-          current ?? (unit === "defense" ? "defenses" : "formations"),
-      ),
-    );
+    void playbook.newPlay(unit).then(() => askForAlignment(unit));
     setPresentation((current) =>
       current.hideShadow ? { ...current, hideShadow: false } : current,
     );
@@ -4641,13 +4679,19 @@ export function ChalkApp({
       ...current,
       hideShadow: shadowShown(current),
     }));
+  const toggleDetails = () => {
+    setSidebarPopover(null);
+    setDetailsOpen((shown) => !shown);
+  };
   const startVariation = () => {
     askToType("variation-name");
     playbook.startVariation();
     if (!phoneWorkspace) {
-      // A Variation is named in the sidebar's Library popover, so
-      // "Duplicate this Play" and "Save as variant" open it (W-000016).
-      setSidebarOpen(true);
+      // A Variation is named in the Library popover of the Play's settings,
+      // so "Duplicate this Play" and "Save as variant" open it (W-000016).
+      // Focus mode puts that card away, so it ends here.
+      if (focused) setPanels(true);
+      setDetailsOpen(true);
       setSidebarPopover("library");
     }
   };
@@ -4665,6 +4709,8 @@ export function ChalkApp({
     toggleInspector: () => setInspectorOpen((shown) => !shown),
     toggleRail: () => setRailOpen((shown) => !shown),
     toggleSidebar: () => setSidebarOpen((shown) => !shown),
+    togglePlayDetails: toggleDetails,
+    togglePlaybackBar: () => setPlaybackOpen((shown) => !shown),
     account: () => {
       setOpenMenu(null);
       setSettingsTab("account");
@@ -4881,6 +4927,7 @@ export function ChalkApp({
       if (query.matches && !was) {
         setInspectorOpen(false);
         setSidebarOpen(false);
+        setDetailsOpen(false);
       }
     };
     read();
@@ -5202,20 +5249,17 @@ export function ChalkApp({
         setOverlay("shortcuts");
         return;
       }
-      if (
-        event.altKey &&
-        !meta &&
-        !typing &&
-        (event.code === "Digit1" ||
-          event.code === "Digit2" ||
-          event.code === "Digit3")
-      ) {
-        // ⌥1, ⌥2 and ⌥3 fold the inspector, the tools and the sidebar, as
-        // their titles say.
+      if (event.altKey && !meta && !typing && /^Digit[1-5]$/.test(event.code)) {
+        // ⌥1 to ⌥5 fold the inspector, the tools, the sidebar, the Play's
+        // details and the playback bar, as their titles say.
         event.preventDefault();
         if (event.code === "Digit1") setInspectorOpen((shown) => !shown);
         else if (event.code === "Digit2") setRailOpen((shown) => !shown);
-        else setSidebarOpen((shown) => !shown);
+        else if (event.code === "Digit3") setSidebarOpen((shown) => !shown);
+        else if (event.code === "Digit4") {
+          setSidebarPopover(null);
+          setDetailsOpen((shown) => !shown);
+        } else setPlaybackOpen((shown) => !shown);
         return;
       }
       if (
@@ -5298,7 +5342,7 @@ export function ChalkApp({
       if (key === "s") setSnapEnabled((enabled) => !enabled);
       if (key === "h") {
         // H takes the other unit's shadow off the field and puts it back;
-        // the sidebar's Shadow row and the rail's button do the same
+        // the Shadow row in Play details and the rail's button do the same
         // (ADR 0053).
         setPresentation((current) => ({
           ...current,
@@ -5346,7 +5390,7 @@ export function ChalkApp({
     inspectorFloats &&
       !sidebarOpen &&
       (phoneWorkspace ? sheetSnap !== "peek" : inspectorOpen),
-    [inspectorRef, quickTrayRef],
+    [inspectorRef, quickTrayRef, inspectorToggleRef],
     () => {
       // A phone's sheet never leaves: it goes back to its peek.
       if (phoneWorkspace) setSheetSnap("peek");
@@ -5360,11 +5404,13 @@ export function ChalkApp({
       if (cancelled) return;
       chromeRef.current = state;
       setChrome(state);
-      // A drawer starts closed so the field has the width; the stub, ⌥1
-      // and Layers bring it out.
+      // A drawer starts closed so the field has the width; its button
+      // in the tab bar and ⌥1 bring it out.
       setInspectorOpen(state.inspectorOpen && !compactRef.current);
       setRailOpen(state.railOpen);
       setSidebarOpen((state.sidebarOpen ?? true) && !compactRef.current);
+      setDetailsOpen((state.detailsOpen ?? false) && !compactRef.current);
+      setPlaybackOpen(state.playbackOpen ?? false);
       setFreeDraw(state.freeDraw === true);
       chromeLoadedRef.current = true;
     });
@@ -5390,12 +5436,27 @@ export function ChalkApp({
     if (
       current.inspectorOpen === inspectorOpen &&
       current.railOpen === railOpen &&
-      (current.sidebarOpen ?? true) === sidebarOpen
+      (current.sidebarOpen ?? true) === sidebarOpen &&
+      (current.detailsOpen ?? false) === detailsOpen &&
+      (current.playbackOpen ?? false) === playbackOpen
     ) {
       return;
     }
-    rememberChrome({ inspectorOpen, railOpen, sidebarOpen });
-  }, [inspectorOpen, railOpen, sidebarOpen, rememberChrome]);
+    rememberChrome({
+      inspectorOpen,
+      railOpen,
+      sidebarOpen,
+      detailsOpen,
+      playbackOpen,
+    });
+  }, [
+    detailsOpen,
+    inspectorOpen,
+    playbackOpen,
+    railOpen,
+    sidebarOpen,
+    rememberChrome,
+  ]);
   const toggleDisclosure = (id: string) =>
     rememberChrome({
       open: { ...chromeRef.current.open, [id]: !chromeRef.current.open[id] },
@@ -5570,8 +5631,8 @@ export function ChalkApp({
       },
     };
   })();
-  // The shadow is not a layer here: the sidebar's Shadow row shows and hides
-  // it, and so does the rail's button while that row is away (ADR 0053).
+  // The shadow is not a layer here: the Shadow row in Play details shows and
+  // hides it, and so does the rail's button while that row is away (ADR 0053).
   const fieldLayers: readonly FieldLayerToggle[] = fieldLayerCatalog.map(
     (layer) => ({
       id: layer.id,
@@ -5705,7 +5766,7 @@ export function ChalkApp({
       .then(() => playbook.refresh())
       .catch(() => undefined);
   };
-  /** The sidebar's Play type row, which opens the classification panel. */
+  /** The Play type row in Play details, which opens the classification panel. */
   const playTypeRow: SidebarRowSpec = {
     id: "play-type",
     icon: <UnitLetter size={16} unit={editor.document.unit} />,
@@ -5866,6 +5927,114 @@ export function ChalkApp({
         : null}
     </>
   );
+  /**
+   * The default Field Profile of the open book, which a Play started from
+   * the shelf or a set is drawn on rather than whatever the last Play used.
+   */
+  const openBookFieldProfile = async (): Promise<FieldProfile> => {
+    const book = await runtime.library.getPlaybook();
+    return (
+      book?.fieldProfiles.find(({ id }) => id === book.defaultFieldProfileId) ??
+      book?.fieldProfiles[0] ??
+      editorStore.getSnapshot().document.fieldProfile
+    );
+  };
+
+  /**
+   * The editor takes up the Play the Coach last changed in the open book,
+   * or — in an empty book — a blank one that is written only once he puts
+   * something on it, so opening a book never leaves an untitled Play in it
+   * (issue #166).
+   */
+  const takeUpBookPlay = async (): Promise<void> => {
+    const snapshot = await runtime.library.loadSnapshot();
+    const recent = [...(snapshot?.members ?? [])].sort(
+      (left, right) => right.updatedAtMs - left.updatedAtMs,
+    )[0];
+    if (recent) {
+      await playbook.loadPlay(recent.playId);
+      return;
+    }
+    await editorStore.showUnsavedPlay(
+      emptyPlayDocument({
+        playbookId: runtime.library.playbookId,
+        fieldProfile: await openBookFieldProfile(),
+      }),
+    );
+    await playbook.refresh();
+  };
+
+  /**
+   * Opens another book (ADR 0060): the runtime reads from it from here on,
+   * its saved sets replace the last book's, and the editor takes up the Play
+   * `enter` opens in it, or else the one the Coach last changed there. The
+   * book that is already open just opens.
+   */
+  const openBook = async (
+    playbookId: string,
+    enter?: () => Promise<boolean>,
+  ): Promise<boolean> => {
+    if (playbookId !== runtime.library.playbookId) {
+      if (!canSwitchPlay(editorStore.getSnapshot().localSave.phase)) {
+        return false;
+      }
+      setCoachFormations(await runtime.openPlaybook(playbookId));
+      if (!enter || !(await enter())) await takeUpBookPlay();
+    }
+    setBookOpen(true);
+    return true;
+  };
+
+  /** The books and every Play read again, after the shelf changed. */
+  const refreshShelf = async (): Promise<void> => {
+    const [books, plays] = await Promise.all([
+      runtime.library.listPlaybooks(),
+      runtime.library.listEveryPlaySummary(),
+    ]);
+    setPlaybookSummaries(books);
+    setEveryPlay(plays);
+  };
+
+  /** Opens a Play in the editor. One of another book opens its book first (ADR 0060). */
+  const openPlay = (playId: string) => {
+    if (interactionRef.current.drawing) {
+      dispatchFieldRef.current({ type: "escape" });
+    }
+    const book = everyPlay.find(
+      (member) => member.playId === playId,
+    )?.playbookId;
+    if (book && book !== runtime.library.playbookId) {
+      void openBook(book, () => playbook.loadPlay(playId));
+    } else if (playId !== editorStore.getSnapshot().document.id) {
+      void playbook.loadPlay(playId);
+    }
+    goToView("Editor");
+  };
+
+  /** Starts a blank Play in a book, on that book's own field when it was not the open one. */
+  const startPlayInBook = async (
+    unit: PlayUnit,
+    playbookId: string,
+  ): Promise<void> => {
+    if (playbookId === runtime.library.playbookId) {
+      startPlay(unit);
+      return;
+    }
+    if (interactionRef.current.drawing) {
+      dispatchFieldRef.current({ type: "escape" });
+    }
+    const opened = await openBook(playbookId, async () => {
+      await createUntitledPlay(
+        runtime.library,
+        editorStore,
+        unit,
+        await openBookFieldProfile(),
+      );
+      await playbook.refresh();
+      return true;
+    });
+    if (opened) askForAlignment(unit);
+  };
   const canResetPositions =
     animationPlan.items.length > 0 &&
     (visibleClock.playing || visibleClock.timeMs !== animationPlan.startMs);
@@ -5884,18 +6053,12 @@ export function ChalkApp({
       name: editor.document.name,
       unit: editor.document.unit,
     },
-    plays: playbook.snapshot.members.map(({ playId, name, unit }) => ({
-      id: playId,
-      name,
-      unit,
-    })),
-    openPlay: (playId) => {
-      if (interactionRef.current.drawing) {
-        dispatchFieldRef.current({ type: "escape" });
-      }
-      if (playId !== editor.document.id) void playbook.loadPlay(playId);
-      goToView("Editor");
-    },
+    // Every Playbook's Plays, so a tab stays when a Play of another book
+    // opens beside it from the sidebar (ADR 0094).
+    plays: (everyPlay.length > 0 ? everyPlay : playbook.snapshot.members).map(
+      ({ playId, name, unit }) => ({ id: playId, name, unit }),
+    ),
+    openPlay,
     actions,
     undo: { ...editor.undo, run: undo, runRedo: redo },
     rename: {
@@ -5920,6 +6083,30 @@ export function ChalkApp({
       snapping: snapEnabled,
       toggleSnapping: () => setSnapEnabled((enabled) => !enabled),
     },
+    // Print & export stands where the editor's panels do, so it has none to
+    // show or hide.
+    ...(phoneWorkspace || activeView !== "Editor"
+      ? {}
+      : {
+          panels: {
+            details: {
+              shown: detailsOpen,
+              toggle: toggleDetails,
+              control: detailsToggleRef,
+            },
+            playback: {
+              shown: playbackOpen,
+              toggle: () => setPlaybackOpen((shown) => !shown),
+              // A Play with nothing drawn on it has nothing to run.
+              disabled: animationPlan.items.length === 0,
+            },
+            inspector: {
+              shown: inspectorOpen,
+              toggle: () => setInspectorOpen((shown) => !shown),
+              control: inspectorToggleRef,
+            },
+          },
+        }),
     session: identitySession,
     // Board 26 draws Focus mode on a desktop; a narrower screen keeps its bar.
     focused: focused && !sidebarFloats,
@@ -5937,20 +6124,6 @@ export function ChalkApp({
     recentOutputs,
   };
   const header = <ChromeSlot draw={nextChrome.tabBar} parts={tabBarParts} />;
-
-  // The handle that brings the inspector back on a desktop. An upright iPad
-  // has none, so the field keeps the full width while nothing is picked
-  // (board 15), and a phone has its sheet.
-  const inspectorStub = (
-    <button
-      className="inspector-stub"
-      onClick={() => setInspectorOpen(true)}
-      title="Show the inspector — ⌥1"
-      type="button"
-    >
-      Inspector
-    </button>
-  );
 
   /** The play's own men and what each is asked to do (ADR 0058). */
   const roster = useMemo(() => rosterFor(editor.document), [editor.document]);
@@ -6381,6 +6554,7 @@ export function ChalkApp({
         onRate={changeRate}
         onReset={resetPlay}
         onSeek={seekPlay}
+        pinned={playbackOpen}
         plan={animationPlan}
       />
     ) : null;
@@ -6508,73 +6682,6 @@ export function ChalkApp({
   if (activeView === "Playbooks") {
     // The Playbook and the Game plans are one destination with two pages;
     // opening a Play from either steps back into the editor with it.
-    /**
-     * The default Field Profile of the open book, which a Play started from
-     * the shelf or a set is drawn on rather than whatever the last Play used.
-     */
-    const openBookFieldProfile = async (): Promise<FieldProfile> => {
-      const book = await runtime.library.getPlaybook();
-      return (
-        book?.fieldProfiles.find(
-          ({ id }) => id === book.defaultFieldProfileId,
-        ) ??
-        book?.fieldProfiles[0] ??
-        editorStore.getSnapshot().document.fieldProfile
-      );
-    };
-
-    /**
-     * Opens another book from the shelf (ADR 0060): the runtime reads from it
-     * from here on, its saved sets replace the last book's, and the editor
-     * takes up the Play the Coach last changed in it — or a blank one when
-     * the book is empty. The book that is already open just opens.
-     */
-    const openBook = async (playbookId: string): Promise<boolean> => {
-      if (playbookId !== runtime.library.playbookId) {
-        if (!canSwitchPlay(editorStore.getSnapshot().localSave.phase)) {
-          return false;
-        }
-        setCoachFormations(await runtime.openPlaybook(playbookId));
-        await takeUpBookPlay();
-      }
-      setBookOpen(true);
-      return true;
-    };
-
-    /**
-     * The editor takes up the Play the Coach last changed in the open book,
-     * or — in an empty book — a blank one that is written only once he puts
-     * something on it, so opening a book never leaves an untitled Play in it
-     * (issue #166).
-     */
-    const takeUpBookPlay = async (): Promise<void> => {
-      const snapshot = await runtime.library.loadSnapshot();
-      const recent = [...(snapshot?.members ?? [])].sort(
-        (left, right) => right.updatedAtMs - left.updatedAtMs,
-      )[0];
-      if (recent) {
-        await playbook.loadPlay(recent.playId);
-        return;
-      }
-      await editorStore.showUnsavedPlay(
-        emptyPlayDocument({
-          playbookId: runtime.library.playbookId,
-          fieldProfile: await openBookFieldProfile(),
-        }),
-      );
-      await playbook.refresh();
-    };
-
-    /** The books and every Play read again, after the shelf changed. */
-    const refreshShelf = async (): Promise<void> => {
-      const [books, plays] = await Promise.all([
-        runtime.library.listPlaybooks(),
-        runtime.library.listEveryPlaySummary(),
-      ]);
-      setPlaybookSummaries(books);
-      setEveryPlay(plays);
-    };
-
     /**
      * Putting away or deleting the open book first opens the one edited
      * most recently after it, and the Coach stays on the shelf.
@@ -6738,22 +6845,6 @@ export function ChalkApp({
         });
       }
       void playbook.refresh();
-      goToView("Editor");
-    };
-    const openPlay = (playId: string) => {
-      if (interactionRef.current.drawing) {
-        dispatchFieldRef.current({ type: "escape" });
-      }
-      // A Play of another book opens its book first (ADR 0060).
-      const book = everyPlay.find(
-        (member) => member.playId === playId,
-      )?.playbookId;
-      void (async () => {
-        if (book && book !== runtime.library.playbookId) {
-          if (!(await openBook(book))) return;
-        }
-        await playbook.loadPlay(playId);
-      })();
       goToView("Editor");
     };
     const inOpenBook = (member: PlaySearchProjection) =>
@@ -6953,11 +7044,12 @@ export function ChalkApp({
       <UnitLetter unit={playUnit} />
     </button>
   );
-  // An open sidebar beside the rail has the Shadow row, the shadow's one
-  // control there. Folded away, or a drawer as on a tablet and a phone, it
-  // leaves none in view, so the tools have a button.
-  const shadowRowDocked = sidebarOpen && !sidebarFloats;
-  const railShadowButton = shadowRowDocked ? null : shadowCount === 0 ? (
+  // Play details has the Shadow row, the shadow's one control while the card
+  // is open. With the card away, and on a phone, whose row is in a drawer,
+  // no row is in view, so the tools have a button. The card also steps aside
+  // while a line is drawn, and the rail holds still for that.
+  const shadowRowInView = detailsOpen && !phoneWorkspace && !focused;
+  const railShadowButton = shadowRowInView ? null : shadowCount === 0 ? (
     // Nobody to show yet: the button puts the other unit on, in the
     // browser for its side, and is a toggle once it is there.
     <button
@@ -6984,32 +7076,87 @@ export function ChalkApp({
     </button>
   );
   const [formationRow, ballRow, shadowRow] = sidebarThisPlay;
-  const nextSidebar =
-    sidebarOpen && formationRow && ballRow && shadowRow ? (
-      <ChromeSlot
-        draw={nextChrome.sidebar}
-        parts={{
-          playbookName: playbook.snapshot.playbook.name,
-          playType: playTypeRow,
-          onField: [formationRow, shadowRow, ballRow],
-          library: libraryRow,
-          layers: fieldLayers,
-          toggleLayer: toggleFieldLayer,
-          fieldProfile: editor.document.fieldProfile.name,
-          open: sidebarPopover,
-          onOpen: setSidebarPopover,
-          fold: () => setSidebarOpen(false),
-          drawer: sidebarFloats,
-          ...(phoneWorkspace ? { openPlays: tabBarParts } : {}),
-          settings: (tab) => {
-            setSidebarPopover(null);
-            if (tab) setSettingsTab(tab);
-            setOverlay("settings");
-          },
-          actions,
-        }}
-      />
-    ) : null;
+  const openSettings = (tab?: SettingsTab) => {
+    setSidebarPopover(null);
+    if (tab) setSettingsTab(tab);
+    setOverlay("settings");
+  };
+  /** The open Play's settings, for the card over the field and a phone's drawer. */
+  const playSettings: PlaySettingsParts = {
+    playType: playTypeRow,
+    onField: [formationRow, shadowRow, ballRow].filter(
+      (row) => row !== undefined,
+    ),
+    library: libraryRow,
+    layers: fieldLayers,
+    toggleLayer: toggleFieldLayer,
+    fieldProfile: editor.document.fieldProfile.name,
+    open: sidebarPopover,
+    onOpen: setSidebarPopover,
+    settings: openSettings,
+  };
+  const sidebarSlot = !sidebarOpen ? null : phoneWorkspace ? (
+    <ChromeSlot
+      draw={nextChrome.phoneDrawer}
+      parts={{
+        ...playSettings,
+        playbookName: playbook.snapshot.playbook.name,
+        close: () => setSidebarOpen(false),
+        actions,
+        openPlays: tabBarParts,
+      }}
+    />
+  ) : (
+    <ChromeSlot
+      draw={nextChrome.sidebar}
+      parts={{
+        plays: everyPlay,
+        playbooks: playbookSummaries.some(
+          ({ id }) => id === runtime.library.playbookId,
+        )
+          ? playbookSummaries
+          : // The first book is stored with its first Play.
+            [
+              {
+                id: runtime.library.playbookId,
+                name: playbook.snapshot.playbook.name,
+                playCount: 0,
+                offenseCount: 0,
+                defenseCount: 0,
+                updatedAtMs: 0,
+                defaultFieldProfileId:
+                  playbook.snapshot.playbook.defaultFieldProfileId,
+              },
+              ...playbookSummaries,
+            ],
+        openPlaybookId: runtime.library.playbookId,
+        current: tabBarParts.play,
+        formationName: (id) =>
+          allFormations.find((formation) => formation.id === id)?.name ??
+          defensiveCalls.find(({ formation }) => formation.id === id)?.formation
+            .name,
+        filter: chrome.playList ?? {},
+        onFilter: (playList) => rememberChrome({ playList }),
+        openPlay: (playId) => {
+          if (tablet) setSidebarOpen(false);
+          openPlay(playId);
+        },
+        newPlay: (unit, playbookId) => {
+          if (tablet) setSidebarOpen(false);
+          void startPlayInBook(unit, playbookId);
+        },
+        createPlaybook: async (name) => {
+          const id = await runtime.createPlaybook(name);
+          await refreshShelf();
+          return id;
+        },
+        fold: () => setSidebarOpen(false),
+        drawer: tablet,
+        settings: openSettings,
+        actions,
+      }}
+    />
+  );
   const railTools = (
     <>
       {/* How the pointer meets the field (ADR 0079), then what goes on
@@ -7616,12 +7763,16 @@ export function ChalkApp({
         header
       )}
       {!phoneWorkspace && nextChrome.empty ? (
-        <ChromeSlot draw={nextChrome.empty} parts={tabBarParts} />
+        // With no Play open the list stays, to open one from (ADR 0094).
+        <div className="workspace">
+          {tablet ? null : sidebarSlot}
+          <ChromeSlot draw={nextChrome.empty} parts={tabBarParts} />
+        </div>
       ) : (
         <div className="workspace">
           {!phoneWorkspace ? (
             <>
-              {nextSidebar && sidebarFloats ? (
+              {sidebarSlot && tablet ? (
                 // Upright on an iPad the sidebar is a drawer over the field
                 // (W-000017); a tap past it puts it away.
                 <button
@@ -7631,14 +7782,14 @@ export function ChalkApp({
                   type="button"
                 />
               ) : null}
-              {nextSidebar}
+              {sidebarSlot}
               {/* Focus mode leaves the field alone (board 26). */}
               {focused ? null : (
                 <ChromeSlot
                   draw={nextChrome.rail}
                   parts={{
                     tools: railTools,
-                    ...(tablet
+                    ...(tablet || !sidebarOpen
                       ? { openSidebar: () => setSidebarOpen(true) }
                       : {}),
                   }}
@@ -7655,7 +7806,7 @@ export function ChalkApp({
                   type="button"
                 />
               ) : null}
-              {nextSidebar}
+              {sidebarSlot}
               {railOpen ? (
                 <nav className="tool-rail" aria-label="Drawing tools">
                   {railTools}
@@ -7949,6 +8100,25 @@ export function ChalkApp({
                 </div>
               ) : null}
             </div>
+            {/* The card steps aside while a line is drawn, so the line can
+                run under where it stood. */}
+            {!phoneWorkspace &&
+            detailsOpen &&
+            !focused &&
+            !interaction.drawing ? (
+              <ChromeSlot
+                draw={nextChrome.playDetails}
+                parts={{
+                  ...playSettings,
+                  close: () => {
+                    toggleDetails();
+                    // The mark goes with the card, so the keys go to the
+                    // button that brings the card back.
+                    detailsToggleRef.current?.focus();
+                  },
+                }}
+              />
+            ) : null}
             {phoneWorkspace ? null : playbackDock}
             {phoneWorkspace &&
             animationPlan.items.length > 0 &&
@@ -7985,9 +8155,7 @@ export function ChalkApp({
               unit={editor.document.unit}
               unitCalls={unitCallRows}
             />
-          ) : tablet ? null : (
-            inspectorStub
-          )}
+          ) : null}
         </div>
       )}
       {overlay === "palette" ? paletteOverlay : null}

@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   openLibraryControls,
-  showNextSidebar,
+  openPlayDetails,
   tabBar,
   toPlaybooksPage,
 } from "./next-chrome";
@@ -187,11 +187,10 @@ for (const [label, viewport] of VIEWPORTS) {
       // Below the editor floor the Play is a page, not a dialog over the field.
       if (viewport.width < 668) return;
       await page.goto("/");
-      // The formation and the library are sidebar rows (ADR 0058); below
-      // the docked floor the sidebar is a drawer the rail brings out.
-      const openSidebar = () => showNextSidebar(page);
-      let sidebar = await openSidebar();
-      await sidebar.getByTitle("Browse formations — ⇧⌘F").click();
+      // The formation and the library are rows in Play details (ADR 0094),
+      // which the tab bar's button opens at every width.
+      const details = await openPlayDetails(page);
+      await details.getByTitle("Browse formations — ⇧⌘F").click();
       const formations = page.getByRole("dialog", { name: "Formations" });
       await expect(formations).toBeVisible();
       expect((await box(formations)).height).toBeGreaterThanOrEqual(
@@ -200,13 +199,12 @@ for (const [label, viewport] of VIEWPORTS) {
       await page.keyboard.press("Escape");
       await expect(formations).toHaveCount(0);
 
-      sidebar = await openSidebar();
       await openLibraryControls(page);
-      const library = sidebar.getByRole("button", { name: /^Library/ });
+      const library = details.getByRole("button", { name: /^Library/ });
       if ((await library.getAttribute("aria-expanded")) === "false") {
         await library.click();
       }
-      await sidebar.getByRole("button", { name: "Browse Playbook" }).click();
+      await details.getByRole("button", { name: "Browse Playbook" }).click();
       const playbook = page.getByRole("dialog", { name: "Playbook" });
       await expect(playbook).toBeVisible();
       expect((await box(playbook)).height).toBeGreaterThanOrEqual(

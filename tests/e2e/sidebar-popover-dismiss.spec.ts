@@ -1,31 +1,32 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
-import { sidebarRow } from "./next-chrome";
+import { openPlayDetails, settingRow } from "./next-chrome";
 
 /**
- * A popover the left sidebar opens goes away on a press anywhere past it:
- * the field, the rail of tools beside the sidebar, the tab bar, or another
- * part of the sidebar itself, such as a group's heading. A press inside it
- * keeps it, and its own row still toggles it. The sidebar after the last
+ * A popover the Play details card opens goes away on a press anywhere past
+ * it: the field, the rail of tools, the sidebar, the tab bar, or another
+ * part of the card itself, such as its heading. A press inside it keeps it,
+ * and its own row still toggles it. The card after the last
  * dismissal is the artifact.
  */
 
 const sidebar = (page: Page) =>
   page.getByRole("navigation", { name: "Sidebar" });
 const popover = (page: Page) => page.locator(".sidebar-popover");
-const row = (page: Page, id: string) => sidebarRow(page, id);
+const row = (page: Page, id: string) => settingRow(page, id);
 
 test.skip(
   ({ viewport }) => (viewport?.width ?? 0) < 1180,
-  "a docked sidebar's popovers need a desktop's width",
+  "the card and the docked sidebar need a desktop's width",
 );
 
-test("a sidebar popover closes on a press anywhere outside it", async ({
+test("a Play details popover closes on a press anywhere outside it", async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await openBlankEditor(page);
+  const card = await openPlayDetails(page);
 
   // The field.
   await row(page, "shadow").click();
@@ -47,7 +48,7 @@ test("a sidebar popover closes on a press anywhere outside it", async ({
   await row(page, "shadow").click();
   await expect(popover(page)).toHaveCount(0);
 
-  // The sidebar's own empty space, below its rows.
+  // The sidebar's own empty space, below its Plays.
   await row(page, "ball").click();
   await expect(popover(page)).toBeVisible();
   const nav = await sidebar(page).boundingBox();
@@ -55,11 +56,11 @@ test("a sidebar popover closes on a press anywhere outside it", async ({
   await page.mouse.click(nav.x + nav.width / 2, nav.y + nav.height - 120);
   await expect(popover(page)).toHaveCount(0);
 
-  // The sidebar's headings.
+  // The card's own heading.
   await row(page, "library").click();
   await expect(popover(page)).toBeVisible();
-  await sidebar(page)
-    .getByRole("heading", { name: "On the field", exact: true })
+  await card
+    .getByRole("heading", { name: "Play details", exact: true })
     .click();
   await expect(popover(page)).toHaveCount(0);
 
@@ -91,7 +92,7 @@ test("a sidebar popover closes on a press anywhere outside it", async ({
     .click({ position: { x: 700, y: 10 } });
   await expect(popover(page)).toHaveCount(0);
 
-  await sidebar(page).screenshot({
-    path: testInfo.outputPath("sidebar-dismissed.png"),
+  await card.screenshot({
+    path: testInfo.outputPath("details-dismissed.png"),
   });
 });

@@ -1,6 +1,12 @@
 import type { Page, ViewportSize } from "@playwright/test";
 
-import { expect, openSeededEditor, openSettings, test } from "./fixtures";
+import {
+  expect,
+  openSeededEditor,
+  openSettings,
+  pinClock,
+  test,
+} from "./fixtures";
 import { openSettingsDialog } from "./next-chrome";
 
 /**
@@ -117,6 +123,7 @@ const rootData = (page: Page, key: "theme" | "field") =>
 async function openDarkEditor(page: Page, viewport: ViewportSize) {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.setViewportSize(viewport);
+  await pinClock(page);
   await page.addInitScript(() => {
     if (window !== window.top) return;
     window.localStorage.clear();

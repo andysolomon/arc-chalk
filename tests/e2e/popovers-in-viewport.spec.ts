@@ -3,8 +3,8 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, openSeededEditor, test } from "./fixtures";
 import {
   openLibraryControls,
-  sidebarPopover,
-  sidebarRow,
+  settingPopover,
+  settingRow,
   tabBar,
 } from "./next-chrome";
 
@@ -13,14 +13,14 @@ import {
  * row, so on a short window the Library ran past the bottom of the glass
  * with its plays out of reach. Every floating panel is now nudged back
  * inside the window, and one taller than the window scrolls inside itself.
- * The test ends on a screenshot of the sidebar's Library on a short
+ * The test ends on a screenshot of the Library's popover on a short
  * 1280×560 window, dark.
  */
 test.use({ viewport: { width: 1280, height: 560 }, colorScheme: "dark" });
 
 test.skip(
   ({ viewport }) => (viewport?.width ?? 0) < 1180,
-  "a docked sidebar needs a desktop's width",
+  "a docked card needs a desktop's width",
 );
 
 /** Asserts the whole of a panel lies inside the window. */
@@ -35,16 +35,14 @@ async function expectInsideWindow(page: Page, panel: Locator) {
   expect(box.y + box.height).toBeLessThanOrEqual(height);
 }
 
-test("a sidebar popover low on a short window stays inside it", async ({
+test("a Play details popover low on a short window stays inside it", async ({
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  // The Library row heads the sidebar's Play page. Folded, the sidebar
-  // leaves the tools alone: no board draws icons for the sidebar's rows,
-  // so there is no folded Library or Help to check.
+  // The Library is a row in Play details (ADR 0094).
   await openLibraryControls(page);
-  await sidebarRow(page, "library").click();
-  const library = sidebarPopover(page, "library");
+  await settingRow(page, "library").click();
+  const library = settingPopover(page, "library");
   await expectInsideWindow(page, library);
   // The plays at the end of the Library can still be reached.
   const last = library.getByRole("button", { name: "Browse Playbook" });

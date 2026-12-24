@@ -743,28 +743,8 @@ button.play-type.open {
   background: var(--raised);
   color: var(--ink);
 }
-/* The Covers row (ADR 0060): whom a defender in man follows — the best
-   match, or a receiver the Coach picked from the list or on the field. */
-.inspector-stub {
-  width: 28px;
-  flex: none;
-  border: 0;
-  background: var(--canvas);
-  box-shadow: -1px 0 rgb(var(--shade) / 0.06);
-  color: var(--muted);
-  font-family: "Geist Mono", monospace;
-  font-size: 10px;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
-  writing-mode: vertical-rl;
-  cursor: pointer;
-}
-.inspector-stub:hover {
-  background: var(--wash);
-}
-/* The same affordance the inspector has on its right edge — a slim handle
-   the Coach can click to bring the tool rail back when it was hidden for
-   focus mode (issue: tool rail had no stub to come back from). */
+/* A slim handle the Coach can click to bring the tool rail back when it was
+   hidden for focus mode (issue: tool rail had no stub to come back from). */
 .rail-stub {
   width: 28px;
   flex: none;
@@ -2825,9 +2805,6 @@ button.library-dot.target.small {
   .tool-rail .rail-collapse {
     height: 32px;
   }
-  .inspector-stub {
-    width: 44px;
-  }
   .rail-stub {
     width: 44px;
   }
@@ -2874,7 +2851,7 @@ button.library-dot.target.small {
 
 /*
  * Below the docked inspector's floor the inspector is a drawer over the
- * field's right edge (issue #68): the same stub, ⌥1 and Layers controls open
+ * field's right edge (issue #68): its button in the tab bar and ⌥1 open
  * and close it, the rail stays put, and the field keeps the width. The
  * header gives up what the More menu and Help already carry.
  */
@@ -2892,13 +2869,6 @@ button.library-dot.target.small {
     box-shadow:
       -1px 0 rgb(var(--shade) / 0.08),
       -12px 0 28px -12px rgba(0, 0, 0, 0.22);
-  }
-  .inspector-stub {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 7;
   }
   .rail-stub {
     position: absolute;
@@ -3798,22 +3768,6 @@ button.library-dot.target.small {
    away. The layer switches it displaces fold into the sheet below. */
 .phone-workspace .inspector-bar {
   padding: 0;
-}
-/* The way to the inspector floats in the field's bottom corner: a fitted
-   field leaves that canvas empty on a phone in either orientation. */
-.phone-workspace .field-wrap > .inspector-stub {
-  position: absolute;
-  top: auto;
-  right: 10px;
-  bottom: 10px;
-  z-index: 3;
-  width: auto;
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
-  box-shadow: 0 0 0 1px var(--line);
-  font-size: 11px;
-  writing-mode: horizontal-tb;
 }
 .phone-workspace .minimap {
   bottom: 60px;

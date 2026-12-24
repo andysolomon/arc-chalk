@@ -96,7 +96,8 @@ function projectedFormationId(play: PlayDocument): string | undefined {
   return currentFormation(play, stockFormations)?.id;
 }
 
-function projectionFor(
+/** What the lists and the search read of a Play stored as `documentHash`. */
+export function projectionFor(
   play: PlayDocument,
   documentHash: string,
   updatedAtMs: number,

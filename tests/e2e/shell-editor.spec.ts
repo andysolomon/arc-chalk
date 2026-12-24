@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { closeNewPlayBrowser, expect, test } from "./fixtures";
+import { closeNewPlayBrowser, expect, pinClock, test } from "./fixtures";
+import { openPlayDetails, panelButton, settingRow } from "./next-chrome";
 import { coarsePointer, POINTER, TOUCH } from "./shell-controls";
 import { openFold } from "./next-inspector";
 
@@ -8,8 +9,9 @@ import { openFold } from "./next-inspector";
  * W-000014 (#288): the desktop editor in the new shell, with nothing
  * selected, drawn from boards 02, 13 and 28 of the Paper kit. The tab bar
  * holds the menu, Playbooks, Game Plans, a tab for each open Play and "+",
- * then the save state, Zoom, Share and the avatar. Zoom and Share show only
- * while a Play is open. ⇧. folds the sidebar to the rail and back. Closing
+ * then the save state, Zoom, Share, the three panels' buttons and the
+ * avatar. Zoom, Share and the panels' buttons show only while a Play is
+ * open. ⇧. folds the sidebar to the rail and back. Closing
  * every tab leaves board 28's empty state, and twelve tabs with long names
  * keep to one row.
  *
@@ -31,18 +33,22 @@ const openPlays = (page: Page) =>
 const sidebar = (page: Page) =>
   page.getByRole("navigation", { name: "Sidebar" });
 
-/** The four parts at the tab bar's right end, in order. */
+/** The parts at the tab bar's right end, in order. */
 function rightEnd(page: Page) {
   const bar = tabBar(page);
   return {
     save: bar.getByRole("status"),
     zoom: bar.getByRole("button", { name: /^Zoom, \d+%$/ }),
     share: bar.getByRole("button", { name: "Share", exact: true }),
+    details: panelButton(page, "Play details"),
+    playback: panelButton(page, "Playback bar"),
+    inspector: panelButton(page, "Inspector"),
     avatar: bar.getByRole("button", { name: "Account", exact: true }),
   };
 }
 
 async function openEditor(page: Page): Promise<void> {
+  await pinClock(page);
   // A clean device, in the dark theme the boards are drawn in, once per
   // test; a reload keeps its Plays.
   await page.addInitScript(() => {
@@ -93,13 +99,10 @@ test("draws the editor with nothing selected, as board 02 and board 13 at 1440 d
   ).toBeVisible();
   await expect(page.locator(".field-wrap")).toBeVisible();
   await expect(page.locator(".inspector")).toBeVisible();
-  // The "Play" page of the sidebar opens first.
+  // The sidebar lists the Plays, with the open one marked (ADR 0094).
   await expect(
-    sidebar(page).getByRole("radio", { name: "Play" }),
-  ).toBeChecked();
-  await expect(
-    sidebar(page).getByRole("button", { name: /^Formation/ }),
-  ).toBeVisible();
+    sidebar(page).locator("[data-play][aria-current=page]"),
+  ).toHaveAccessibleName(new RegExp(`^${PLAY}, `));
 
   await pinFonts(page);
   await expect(tabBar(page)).toHaveScreenshot("shell-editor-tab-bar.png", {
@@ -120,8 +123,9 @@ test("keeps the save state, Zoom, Share and the avatar at the tab bar's right en
   await openEditor(page);
   const end = rightEnd(page);
 
-  // On a Play: all four, in board 13's order, past the last tab.
-  const parts = [end.save, end.zoom, end.share, end.avatar];
+  // On a Play: every part, in board 13's order with the panels' buttons
+  // before the avatar, past the last tab.
+  const parts = Object.values(end);
   for (const part of parts) await expect(part).toBeVisible();
   const lefts = await Promise.all(
     parts.map(async (part) => (await part.boundingBox())?.x ?? 0),
@@ -138,12 +142,13 @@ test("keeps the save state, Zoom, Share and the avatar at the tab bar's right en
   await expect(end.avatar).toBeVisible();
   await expect(end.zoom).toHaveCount(0);
   await expect(end.share).toHaveCount(0);
+  await expect(end.details).toHaveCount(0);
   await tabBar(page).screenshot({
     path: testInfo.outputPath("tab-bar-on-playbooks.png"),
     animations: "disabled",
   });
 
-  // Back on the Play, by its tab: all four again.
+  // Back on the Play, by its tab: every part again.
   await openPlays(page)
     .getByRole("button", { name: PLAY, exact: true })
     .click();
@@ -210,17 +215,16 @@ test("shows board 28's empty state once every tab is closed", async ({
   await expect(openPlays(page).locator("[aria-current=page]")).toHaveCount(1);
 });
 
-test("sends theme and field ground from the Field page to Settings, under Appearance", async ({
+test("sends theme and field ground from Show on field to Settings, under Appearance", async ({
   page,
 }, testInfo) => {
   await openEditor(page);
-  await sidebar(page).getByRole("radio", { name: "Field" }).click();
+  const details = await openPlayDetails(page);
+  await settingRow(page, "show-on-field").click();
   await expect(
-    sidebar(page)
-      .getByRole("group", { name: "Show on field" })
-      .or(sidebar(page).getByRole("region", { name: "Show on field" })),
+    details.getByRole("region", { name: "Show on field" }),
   ).toBeVisible();
-  await sidebar(page)
+  await details
     .getByRole("button", { name: /^Theme and field ground/ })
     .click();
 
@@ -230,7 +234,7 @@ test("sends theme and field ground from the Field page to Settings, under Appear
     settings.getByRole("tab", { name: "Appearance" }),
   ).toHaveAttribute("aria-selected", "true");
   await page.screenshot({
-    path: testInfo.outputPath("field-page-appearance.png"),
+    path: testInfo.outputPath("show-on-field-appearance.png"),
     animations: "disabled",
   });
 });

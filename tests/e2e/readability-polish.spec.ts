@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { zoomMenu } from "./next-chrome";
+import { openFormations, zoomMenu } from "./next-chrome";
 
 /**
  * Issue #167: the smaller readability items a Coach comparing Chalk with his
@@ -16,7 +16,7 @@ test("a formation card draws the set in the middle of a card cut to its shape", 
   page,
 }, testInfo) => {
   await page.goto("/");
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   const book = page.getByRole("dialog", { name: "Formations" });
   const pictures = book.locator(".browser-shape svg");
   await expect(pictures.first()).toBeVisible();

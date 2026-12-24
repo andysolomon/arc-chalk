@@ -7,6 +7,7 @@ import {
   renamePlay,
 } from "./next-inspector";
 import { installPreview } from "./output-screen";
+import { openFormations } from "./next-chrome";
 
 /**
  * Issue #161: the install page is what a position group studies, so every
@@ -77,7 +78,7 @@ test("a quick route is named on the field and in the install table", async ({
   browserName,
 }, testInfo) => {
   await openBlankEditor(page);
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   await page
     .getByRole("dialog", { name: "Formations" })
     .getByText("Gun Doubles Right", { exact: true })

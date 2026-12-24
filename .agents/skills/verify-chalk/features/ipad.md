@@ -8,7 +8,7 @@ On an iPad the editor draws the Paper kit's boards 10, 14, 15 and 68. Upright, u
 - `next-ipad-panel-over-field` slides a man's panel, 320 px wide, over the field when he is tapped. The field's width does not change. A tap on the grass past the panel puts it away (board 10).
 - `next-ipad-sidebar-drawer` opens the sidebar as a drawer the whole height of the screen, over the tab bar and the field, from "Show the sidebar" at the top of the rail. Its close mark or a tap on the scrim puts it away (board 68).
 - `next-ipad-sideways` docks the 300 px sidebar, the 52 px rail and the 320 px panel beside the field (board 14).
-- `next-ipad-touch-targets` gives the open tab's close mark, the avatar, the eye toggles on the sidebar's Field page and the colour swatches 44 px each way. Under a finger only the open Play's tab shows a close mark.
+- `next-ipad-touch-targets` gives the open tab's close mark, the avatar, the panels' buttons, the sidebar's tools, the eye toggles under "Show on field" and the colour swatches 44 px each way. Under a finger only the open Play's tab shows a close mark.
 
 ## How to get to it (user POV)
 
@@ -16,6 +16,7 @@ On an iPad the editor draws the Paper kit's boards 10, 14, 15 and 68. Upright, u
 - Tap a man on the field to open his panel. Tap the grass to close it.
 - Upright, tap the rail's first tile to open the sidebar. Tap its × or the dimmed field to close it.
 - From the app menu, "Sidebar on / off" also opens and closes the drawer.
+- Tap "Play details", "Playback bar" or "Inspector" at the tab bar's right end to show or hide that panel. "Playback bar" keeps the bar open. Under 820 px that button is not there, and the round play button on the field opens the bar.
 
 ## Driving it with chalk-verify
 
@@ -31,7 +32,7 @@ Preconditions:
 - **Upright, a man's panel.** Tap the screen point of `[data-scene-player="y"]`. The panel holds the heading "Tight end". `.field-wrap` is as wide as before the tap, and the panel's right edge is the screen's.
 - **Upright, the drawer.** Tap "Show the sidebar". The Sidebar navigation starts at the screen's top-left corner, is 1194 px tall, and `document.elementFromPoint` 100 px into the field lands inside it. Tap its `getByRole("button", { name: "Close the sidebar" })` to close it.
 - **Sideways.** Tap Y. The Sidebar is 300 px wide, the panel 320 px, and the panel starts past the field's right edge.
-- **Targets.** Measure `getByRole("button", { name: "Close Stick — Thunder" })`, `getByRole("button", { name: "Account" })`, the `button[aria-pressed]` rows in the Sidebar's "Show on field" region, and the buttons in the panel's "Color" group.
+- **Targets.** Measure `getByRole("button", { name: "Close Stick — Thunder" })`, `getByRole("button", { name: "Account" })`, the `button[aria-pressed]` rows in the "Show on field" region of "Play details", and the buttons in the panel's "Color" group.
 - **Proof.** The spec keeps the baselines `shell-ipad-board-10.png`, `-14`, `-15` and `-68`, and saves `ipad-upright-panel.png`, `ipad-upright-drawer.png` and `ipad-touch-targets.png`, with the measured sizes in `targets.json`.
 
 ## Gotchas

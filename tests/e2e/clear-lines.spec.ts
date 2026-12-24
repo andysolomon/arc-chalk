@@ -7,6 +7,7 @@ import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, startNewPlay, test } from "./fixtures";
 import { putDownSet, runHistory, toast } from "./next-inspector";
+import { openFormations } from "./next-chrome";
 
 /**
  * Clearing every line takes the names the lines gave (issue #153). A concept
@@ -31,7 +32,7 @@ const rowNames = (page: Page) =>
     .evaluateAll((rows) => rows.map((row) => row.getAttribute("aria-label")));
 
 async function putOnFormation(page: Page, name: string): Promise<void> {
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   const browser = page.getByRole("dialog", { name: "Formations" });
   await browser.getByRole("textbox", { name: "Search formations" }).fill(name);
   await browser.getByText(name, { exact: true }).click();

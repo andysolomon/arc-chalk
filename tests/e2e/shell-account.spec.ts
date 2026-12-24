@@ -1,6 +1,6 @@
 import type { Page, Route, ViewportSize } from "@playwright/test";
 
-import { expect, openSettings, test } from "./fixtures";
+import { expect, openSettings, pinClock, test } from "./fixtures";
 
 /**
  * W-000023 (#297): sign-in is the Account page of the new shell's Settings,
@@ -98,6 +98,7 @@ async function openNextShell(
 ) {
   await page.emulateMedia({ colorScheme });
   await page.setViewportSize(viewport);
+  await pinClock(page);
   await page.addInitScript(() => {
     if (window !== window.top) return;
     window.localStorage.clear();

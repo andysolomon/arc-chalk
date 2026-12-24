@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, savedOnDevice, test } from "./fixtures";
 import { expectPlayName, openFold, renamePlay } from "./next-inspector";
+import { openPlayDetails } from "./next-chrome";
 
 /**
  * Issue #64: the idle inspector leads with the coach's next action and folds
@@ -41,7 +42,7 @@ for (const [label, viewport] of [
   test.describe(label, () => {
     test.use({ viewport });
 
-    test("keeps the play call and the first men in reach, with formation and the library in the sidebar", async ({
+    test("keeps the play call and the first men in reach, with formation and the library in Play details", async ({
       page,
     }) => {
       await longPlay(page);
@@ -57,16 +58,16 @@ for (const [label, viewport] of [
       await within(/^No line call yet/);
       // The roster follows: the first man's row is in reach.
       await within(/^X: /);
-      // Formation, the shadow and the library are sidebar rows (ADR 0058);
-      // the sidebar shows the library row on its Play page.
-      const sidebar = page.getByRole("navigation", { name: "Sidebar" });
+      // Formation, the shadow and the library are rows in Play details
+      // (ADR 0094).
+      const details = await openPlayDetails(page);
       await expect(
-        sidebar.getByRole("button", {
+        details.getByRole("button", {
           name: /Browse formations|Custom alignment|Formation/,
         }),
       ).toBeVisible();
       await expect(
-        sidebar.getByRole("button", { name: /^Library/ }),
+        details.getByRole("button", { name: /^Library/ }),
       ).toBeVisible();
       await expect(
         inspector.getByRole("button", { name: /^Library/ }),

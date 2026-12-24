@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { playDetails } from "./next-chrome";
 
 /**
  * W-000016 (#290): the menus, the Share panel, Zoom and the command palette
@@ -327,7 +328,9 @@ test('names a Variation from "Duplicate this Play" and from "Save as variant"', 
 }) => {
   await openEditor(page);
   const bar = tabBar(page);
-  const name = sidebar(page).getByRole("textbox", { name: "Variation name" });
+  const name = playDetails(page).getByRole("textbox", {
+    name: "Variation name",
+  });
 
   // The closing menu gives focus back to "+", and the name field keeps it.
   await bar.getByRole("button", { name: "New play", exact: true }).click();

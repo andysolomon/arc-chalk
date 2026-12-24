@@ -12,7 +12,12 @@ import {
   openFold,
   startLine,
 } from "./next-inspector";
-import { openPresent } from "./next-chrome";
+import {
+  openFormations,
+  openPlayDetails,
+  openPresent,
+  panelButton,
+} from "./next-chrome";
 
 /**
  * Drives real pointer gestures through the production field: the unified
@@ -96,10 +101,10 @@ async function drag(
  * so a test that reads the selected object's panel opens it first.
  */
 async function revealInspector(page: Page): Promise<void> {
-  const stub = page.getByRole("button", { name: "Inspector", exact: true });
-  if (!(await stub.isVisible())) return;
+  const button = panelButton(page, "Inspector");
+  if ((await button.getAttribute("aria-pressed")) === "true") return;
   // By key, so an open context menu's backdrop does not take the press.
-  await stub.focus();
+  await button.focus();
   await page.keyboard.press("Enter");
 }
 
@@ -124,13 +129,13 @@ const fieldToast = (page: Page) =>
   page.locator(".editor-stage").getByRole("status");
 
 /**
- * The defensive call on an offensive play is the sidebar's Shadow defense
- * row (issue #64, ADR 0058); its value says what is on the field.
+ * The defensive call on an offensive play is the Shadow defense row in Play
+ * details (issue #64, ADR 0094); its value says what is on the field.
  */
-const opponentLook = (page: import("@playwright/test").Page) =>
-  page
-    .getByRole("navigation", { name: "Sidebar" })
-    .getByRole("button", { name: /^Shadow defense/ });
+const opponentLook = async (page: import("@playwright/test").Page) =>
+  (await openPlayDetails(page)).getByRole("button", {
+    name: /^Shadow defense/,
+  });
 
 test("drags a Player and his route as one undoable step", async ({ page }) => {
   await openEditor(page);
@@ -1448,7 +1453,7 @@ test("puts the men in another set, carries their routes, and takes it all back a
   const before = await playerAt(page, "z");
   const routes = await page.locator("[data-scene-path]").count();
 
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   const browser = page.getByRole("dialog", { name: "Formations" });
   await expect(browser).toBeVisible();
 
@@ -1488,7 +1493,7 @@ test("puts a dragged man back in the set he picked, from under the picker (ADR 0
   page,
 }) => {
   await openEditor(page);
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   const browser = page.getByRole("dialog", { name: "Formations" });
   await browser
     .getByRole("textbox", { name: "Search formations" })
@@ -1496,11 +1501,11 @@ test("puts a dragged man back in the set he picked, from under the picker (ADR 0
   await browser.getByText("Gun Trips Right", { exact: true }).click();
   await expect(browser).toBeHidden();
 
-  // Once a set is picked the row is there to stay, under the sidebar's
-  // Formation row (ADR 0058), and says there is nothing to put back while
+  // Once a set is picked the row is there to stay, under the Formation row
+  // in Play details (ADR 0094), and says there is nothing to put back while
   // everyone stands where the set put him.
-  const sidebar = page.getByRole("navigation", { name: "Sidebar" });
-  const reset = sidebar.getByRole("button", {
+  const details = await openPlayDetails(page);
+  const reset = details.getByRole("button", {
     name: "Reset offense to Gun Trips Right",
   });
   await expect(reset).toBeDisabled();
@@ -1538,7 +1543,7 @@ test("keeps eleven on when a set wants a man the side has no room for", async ({
   // realigns the men it recognises, leaves Y where he stands, and brings
   // nobody on past the cap.
   const before = await playerAt(page, "z");
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   const browser = page.getByRole("dialog", { name: "Formations" });
   await browser.getByRole("button", { name: "10", exact: true }).click();
   await expect(browser.getByText("Gun Trips Right")).toBeHidden();
@@ -1580,7 +1585,7 @@ test("puts a lineman dragged into the backfield back on the line when another se
 
   // Let go of him, so the inspector is back on the Play and its set.
   await page.keyboard.press("Escape");
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   const browser = page.getByRole("dialog", { name: "Formations" });
   await browser.getByText("Gun Trips Right", { exact: true }).click();
   await expect(browser).toBeHidden();
@@ -1603,7 +1608,9 @@ test("names the set on the field, and shows where another one would put the men"
   page,
 }) => {
   await openEditor(page);
-  const picker = page.getByTitle("Browse formations — ⇧⌘F");
+  const picker = (await openPlayDetails(page)).getByTitle(
+    "Browse formations — ⇧⌘F",
+  );
 
   // The seeded Play was drawn out of its set — the X is in tight, the back is
   // split out — so it is nobody's stock alignment, and the panel says so
@@ -1660,7 +1667,7 @@ test("puts a call on the field as an alignment, then again with what each man ha
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
   await expect(page.locator("[data-scene-path]")).toHaveCount(routes);
   await expect(fieldToast(page)).toContainText("alignment only");
-  await expect(opponentLook(page)).toContainText("Nickel Cover 2");
+  await expect(await opponentLook(page)).toContainText("Nickel Cover 2");
 
   // Asked for again with the assignments on, the same call arrives drawing
   // itself — and replaces the alignment rather than standing beside it.
@@ -1709,7 +1716,7 @@ test("swaps one call for another without leaving the last one underneath", async
   // Eleven men, five rush paths and six coverage drops, replacing the old call.
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
   await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 11);
-  await expect(opponentLook(page)).toContainText("Fire Zone Blitz");
+  await expect(await opponentLook(page)).toContainText("Fire Zone Blitz");
 });
 
 test("draws a whole concept by position, and takes it off with the same button", async ({
@@ -1881,9 +1888,10 @@ test("spots the ball on a hash and takes the whole Play with it", async ({
   const before = await playerAt(page, "z");
   const routes = await page.locator("[data-scene-path]").count();
 
-  // The ball's spot is behind the sidebar's Ball on row (ADR 0058).
-  await page
-    .getByRole("navigation", { name: "Sidebar" })
+  // The ball's spot is behind the Ball on row in Play details (ADR 0094).
+  await (
+    await openPlayDetails(page)
+  )
     .getByRole("button", { name: /^Ball on/ })
     .click();
   const middle = page.getByRole("button", { name: "Middle", exact: true });
