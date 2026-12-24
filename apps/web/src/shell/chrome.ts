@@ -51,6 +51,8 @@ export interface TabBarParts {
   /** The open Playbook's Plays, which name the tabs. */
   readonly plays: readonly ChromePlay[];
   readonly openPlay: (playId: string) => void;
+  /** On a phone, back to its list of Plays (ADR 0096). */
+  readonly showPlays?: () => void;
   readonly actions: ActionMap;
   readonly undo: EditorUndoState & {
     readonly run: () => void;
@@ -171,7 +173,7 @@ export interface SidebarRowSpec {
 /**
  * The open Play's own settings: what it is filed as, its versions, what is on
  * the field and what the field shows. A desktop and an iPad draw them in the
- * Play details card, and an iPhone in its drawer.
+ * Play details card, and an iPhone in a drawer of that name.
  */
 export interface PlaySettingsParts {
   /** What the Play is filed as: its unit, and the type inside it. */
@@ -189,18 +191,16 @@ export interface PlaySettingsParts {
   readonly settings: (tab?: SettingsTab) => void;
 }
 
-/** The Play details card, over the field's top right corner (ADR 0094). */
+/**
+ * The Play details card, over the field's top right corner (ADR 0094). On an
+ * iPhone it is a drawer from the same side (ADR 0096).
+ */
 export interface PlayDetailsParts extends PlaySettingsParts {
   readonly close: () => void;
 }
 
-/**
- * The iPhone's drawer: the way to Playbooks and Game Plans, then the Plays
- * the sidebar lists or the open Play's settings (ADR 0095).
- */
-export interface PhoneDrawerParts extends PlaySettingsParts {
-  readonly sidebar: SidebarParts;
-}
+/** What a phone shows: the list of Plays, one Play, or its details over it (ADR 0096). */
+export type PhoneScreen = "plays" | "play" | "details";
 
 /** The left sidebar: the Plays on this device, the newest edit first (ADR 0094). */
 export interface SidebarParts {
@@ -223,10 +223,24 @@ export interface SidebarParts {
   /** Makes a Playbook, and returns its id. The open one stays open. */
   readonly createPlaybook: (name: string) => Promise<string>;
   readonly fold: () => void;
-  /** On an iPhone, and upright on an iPad: a drawer over the field, which closes in place of folding (W-000017). */
+  /** Upright on an iPad: a drawer over the field, which closes in place of folding (W-000017). */
   readonly drawer: boolean;
   readonly settings: (tab?: SettingsTab) => void;
   readonly actions: ActionMap;
+}
+
+/** The list of Plays, which is an iPhone's first screen (ADR 0096). */
+export interface PhonePlaysParts extends SidebarParts {
+  /** What Chalk or the device has to say, which the field shows elsewhere. */
+  readonly notices: ReactNode;
+}
+
+/** The iPhone's bar over an open Play. */
+export interface PhoneBarParts extends TabBarParts {
+  readonly showPlays: () => void;
+  readonly showDetails: () => void;
+  /** The list of Plays stands over the bar, which takes no press then. */
+  readonly covered: boolean;
 }
 
 /**
@@ -556,14 +570,14 @@ export interface NextChrome {
   /** The capsule over the field while a line is drawn (W-000015). */
   readonly drawingCapsule: (parts: DrawingCapsuleParts) => ReactNode;
   /**
-   * Under 668 px (W-000018): the bar with the menu, the Play's name, Undo,
-   * Redo and More, in place of the tab bar. The menu opens the drawer.
+   * Under 668 px (W-000018): the bar with the way back to the Plays, the
+   * Play's name, Undo, Redo and More, in place of the tab bar.
    */
-  readonly phoneBar: (
-    parts: TabBarParts & { readonly openDrawer: () => void },
-  ) => ReactNode;
-  /** Under 668 px, the drawer that the bar's menu opens. */
-  readonly phoneDrawer: (parts: PhoneDrawerParts) => ReactNode;
+  readonly phoneBar: (parts: PhoneBarParts) => ReactNode;
+  /** Under 668 px, the first screen: every Play, the newest edit first. */
+  readonly phonePlays: (parts: PhonePlaysParts) => ReactNode;
+  /** Under 668 px, the open Play's settings, from the bar's More menu. */
+  readonly phoneDetails: (parts: PlayDetailsParts) => ReactNode;
   /** Under 668 px, the one sheet in place of the inspector. */
   readonly phoneSheet: (
     parts: PhoneSheetParts & { readonly ref: Ref<HTMLElement> },

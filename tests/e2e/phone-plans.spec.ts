@@ -81,7 +81,7 @@ for (const viewport of VIEWPORTS) {
     test("creates, fills, prepares and renames a plan one column wide", async ({
       page,
     }) => {
-      // From the drawer: the New Game Plan dialog, the Add calls picker, each
+      // From the list of Plays: the New Game Plan dialog, the Add calls picker, each
       // call's number, a Section's menu, Prepare for game and the print
       // outputs, then the plan renamed from its "More" menu on the list of
       // plans (#329). Each is inside the glass and a finger's size, none over

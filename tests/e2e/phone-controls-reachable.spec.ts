@@ -2,8 +2,9 @@ import { type Locator, type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
-  newPlayFromDrawer,
-  openPhoneDrawer,
+  newPhonePlay,
+  backToPlays,
+  openPhoneDetails,
   openPhoneMore,
   openPhoneSettings,
   phonePlaybooks,
@@ -102,8 +103,8 @@ async function expectRowsReachable(page: Page): Promise<void> {
 }
 
 /**
- * The screens on a phone (W-000018): the bar, the drawer, More, the Share
- * sheet, one sheet at "All 11" and at a man's rows, the tool row's
+ * The screens on a phone (W-000018): the bar, the list of Plays, Play details,
+ * More, the Share sheet, one sheet at "All 11" and at a man's rows, the tool row's
  * browsers, the Arrange menu, the Text panel, the field zoomed in with its
  * shortcut, the Playbooks page and Settings.
  */
@@ -114,13 +115,14 @@ const SCREENS: readonly Screen[] = [
     atRest: true,
   },
   {
-    name: "the drawer",
-    open: openPhoneDrawer,
+    name: "the list of Plays",
+    open: backToPlays,
   },
+  { name: "Play details", open: openPhoneDetails },
   {
-    name: "the drawer's Library popover",
+    name: "Play details' Library popover",
     open: async (page) => {
-      const drawer = await openPhoneDrawer(page, "Play details");
+      const drawer = await openPhoneDetails(page);
       await drawer.getByRole("button", { name: /^Library,/ }).tap();
       const popover = drawer.getByRole("group", { name: "Library" });
       await expect(popover).toBeVisible();
@@ -189,7 +191,7 @@ const SCREENS: readonly Screen[] = [
   {
     name: "the Arrange menu",
     open: async (page) => {
-      const browser = await newPlayFromDrawer(page);
+      const browser = await newPhonePlay(page);
       await browser.getByText("Gun Doubles Right", { exact: true }).tap();
       await expect(browser).toBeHidden();
       await page.keyboard.press("ControlOrMeta+a");

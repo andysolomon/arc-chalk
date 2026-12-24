@@ -7,9 +7,9 @@ import { openFold } from "./next-inspector";
 
 /**
  * W-000018 (#292): the new shell's editor on an iPhone, from the Paper
- * kit's boards 11, 12, 16, 17, 44, 45 and 69. Under 668 px the tabs fold
- * into the drawer; the bar holds the menu, the Play's name, Undo, Redo and
- * More; one sheet moves between four heights; playback sits on the field;
+ * kit's boards 11, 12, 16, 17, 44, 45 and 69. Under 668 px a list of
+ * Plays stands in for the tabs (ADR 0096); an open Play's bar holds the way
+ * back to it, the Play's name, Undo, Redo and More; one sheet moves between four heights; playback sits on the field;
  * the field takes the rest of the glass, and nothing sits in the insets the
  * phone reports (ADR 0090).
  *
@@ -135,39 +135,35 @@ async function boardShot(page: Page, name: string): Promise<void> {
   });
 }
 
-test("folds the tabs into the drawer, over the list of Plays", async ({
+test("lists the Plays on a screen of its own, in place of the tabs", async ({
   page,
 }, testInfo) => {
   // A row says how long ago its Play was edited.
   await pinClock(page);
   await openEditor(page);
-  // The bar has no tabs: the menu, the name, Undo, Redo and More.
+  // The bar has no tabs: the way back, the name, Undo, Redo and More.
   await expect(bar(page).getByRole("navigation")).toHaveCount(0);
   await expect(bar(page).getByRole("heading", { name: PLAY })).toBeVisible();
-  for (const name of ["Menu", "Undo", "Redo", "More"]) {
+  for (const name of ["Back to plays", "Undo", "Redo", "More"]) {
     await expect(bar(page).getByRole("button", { name })).toBeVisible();
   }
 
-  await bar(page).getByRole("button", { name: "Menu" }).click();
-  const drawer = page.getByRole("navigation", { name: "Sidebar" });
-  await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole("button", { name: "Playbooks" })).toBeVisible();
-  await expect(
-    drawer.getByRole("button", { name: "Game Plans" }),
-  ).toBeVisible();
+  await bar(page).getByRole("button", { name: "Back to plays" }).click();
+  const plays = page.getByRole("main", { name: "Plays" });
+  await expect(plays).toBeVisible();
+  await expect(plays.getByRole("button", { name: "Playbooks" })).toBeVisible();
+  await expect(plays.getByRole("button", { name: "Game Plans" })).toBeVisible();
   // The Plays a wider screen lists in its sidebar, the open one marked
-  // (ADR 0095).
-  await expect(drawer.getByRole("radio", { name: "Plays" })).toBeChecked();
-  await expect(
-    drawer.locator("[data-play][aria-current=page]"),
-  ).toHaveAttribute("title", PLAY);
+  // (ADR 0096).
+  const open = plays.locator("[data-play][aria-current=page]");
+  await expect(open).toHaveAttribute("title", PLAY);
 
   await pinFonts(page);
   await boardShot(page, "phone-shell-board-16.png");
-  await page.screenshot({ path: testInfo.outputPath("phone-drawer.png") });
+  await page.screenshot({ path: testInfo.outputPath("phone-plays.png") });
 
-  await drawer.getByRole("button", { name: "Close the sidebar" }).click();
-  await expect(drawer).toHaveCount(0);
+  await open.click();
+  await expect(plays).toHaveCount(0);
 });
 
 test("moves the sheet between four heights as boards 17, 11, 44 and 12", async ({
@@ -553,12 +549,12 @@ test("keeps every control clear of the insets the phone reports", async ({
   await expect(sheet(page)).toHaveAttribute("data-height", "man");
   const rows = await check("his rows");
   await sheet(page).getByRole("button", { name: "Done" }).click();
-  await bar(page).getByRole("button", { name: "Menu" }).click();
-  const drawer = await check("the drawer");
+  await bar(page).getByRole("button", { name: "Back to plays" }).click();
+  const plays = await check("the list of Plays");
 
   await writeFile(
     testInfo.outputPath("insets.json"),
-    `${JSON.stringify({ idle, rows, drawer }, null, 2)}\n`,
+    `${JSON.stringify({ idle, rows, plays }, null, 2)}\n`,
   );
   await page.screenshot({ path: testInfo.outputPath("phone-insets.png") });
 });

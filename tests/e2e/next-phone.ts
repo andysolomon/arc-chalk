@@ -2,12 +2,13 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * The app on a phone (#280, W-000018), for the phone specs. Under 668 px
- * wide, or 450 px high, it draws a phone bar named "Tab bar", a drawer
- * named "Sidebar", and one sheet named "Play inspector" with four heights:
- * "peek", "all", "man" and "drawing".
+ * wide, or 450 px high, its first screen is a list named "Plays" (ADR 0096).
+ * An open Play has a phone bar named "Tab bar", a drawer named "Play
+ * details", and one sheet named "Play inspector" with four heights: "peek",
+ * "all", "man" and "drawing".
  */
 
-/** The phone bar: Menu, the Play's name, Undo, Redo and More. */
+/** The phone bar: Back to plays, the Play's name, Undo, Redo and More. */
 export const phoneBar = (page: Page): Locator =>
   page.getByRole("banner", { name: "Tab bar" });
 
@@ -15,9 +16,13 @@ export const phoneBar = (page: Page): Locator =>
 export const phoneSheet = (page: Page): Locator =>
   page.getByRole("complementary", { name: "Play inspector" });
 
-/** The drawer that the phone bar's Menu opens. */
-export const phoneDrawer = (page: Page): Locator =>
-  page.getByRole("navigation", { name: "Sidebar", exact: true });
+/** The first screen: every Play, the newest edit first (ADR 0096). */
+export const phonePlays = (page: Page): Locator =>
+  page.getByRole("main", { name: "Plays", exact: true });
+
+/** The open Play's settings, in the drawer that More opens. */
+export const phoneDetails = (page: Page): Locator =>
+  page.getByRole("complementary", { name: "Play details", exact: true });
 
 /** Checks the sheet's height: "peek", "all", "man" or "drawing". */
 export async function expectSheetHeight(
@@ -130,36 +135,34 @@ export async function sheetToPeek(page: Page): Promise<void> {
   await expectSheetHeight(page, "peek");
 }
 
-/**
- * Opens the drawer from the phone bar's Menu, on one of its two pages: the
- * list of Plays, or the open Play's settings (ADR 0095). The drawer opens
- * on the page it was closed on.
- */
-export async function openPhoneDrawer(
-  page: Page,
-  show: "Plays" | "Play details" = "Plays",
-): Promise<Locator> {
-  await phoneBar(page).getByRole("button", { name: "Menu", exact: true }).tap();
-  const drawer = phoneDrawer(page);
-  await expect(drawer).toBeVisible();
-  const tab = drawer.getByRole("radio", { name: show, exact: true });
-  if (!(await tab.isChecked())) {
-    await drawer
-      .getByRole("radiogroup", { name: "Sidebar page" })
-      .getByText(show, { exact: true })
+/** Goes back from a Play, or from Playbooks or Game Plans, to the list. */
+export async function backToPlays(page: Page): Promise<Locator> {
+  const plays = phonePlays(page);
+  if (!(await plays.isVisible())) {
+    await phoneBar(page)
+      .getByRole("button", { name: "Back to plays", exact: true })
       .tap();
   }
-  await expect(tab).toBeChecked();
-  return drawer;
+  await expect(plays).toBeVisible();
+  return plays;
+}
+
+/** The open Play's settings, from More. */
+export async function openPhoneDetails(page: Page): Promise<Locator> {
+  const more = await openPhoneMore(page);
+  await more.getByRole("menuitem", { name: "Play details" }).tap();
+  const details = phoneDetails(page);
+  await expect(details).toBeVisible();
+  return details;
 }
 
 /**
- * Settings from the drawer's foot. On a phone it opens on Appearance and
+ * Settings from the foot of the list of Plays. On a phone it opens on Appearance and
  * lists its other pages under "More settings".
  */
 export async function openPhoneSettings(page: Page): Promise<Locator> {
-  const drawer = await openPhoneDrawer(page);
-  await drawer.getByRole("button", { name: "Settings", exact: true }).tap();
+  const plays = await backToPlays(page);
+  await plays.getByRole("button", { name: "Settings", exact: true }).tap();
   const settings = page.getByRole("dialog", { name: "Settings" });
   await expect(settings).toBeVisible();
   return settings;
@@ -174,12 +177,12 @@ export async function openPhoneMore(page: Page): Promise<Locator> {
 }
 
 /**
- * A new offensive Play from the drawer's "New play". It opens on the Formations
+ * A new offensive Play from the list's "New play". It opens on the Formations
  * browser, which this returns.
  */
-export async function newPlayFromDrawer(page: Page): Promise<Locator> {
-  const drawer = await openPhoneDrawer(page);
-  await drawer.getByRole("button", { name: "New play", exact: true }).tap();
+export async function newPhonePlay(page: Page): Promise<Locator> {
+  const plays = await backToPlays(page);
+  await plays.getByRole("button", { name: "New play", exact: true }).tap();
   await page
     .getByRole("menu", { name: "New play" })
     .getByRole("menuitem", { name: "Offensive Play" })
@@ -190,21 +193,21 @@ export async function newPlayFromDrawer(page: Page): Promise<Locator> {
 }
 
 /**
- * The Playbooks page from the drawer. Off the editor the phone draws the
+ * The Playbooks page from the list of Plays. Off the editor the phone draws the
  * narrow tab bar, whose Menu is the app menu.
  */
 export async function phonePlaybooks(page: Page): Promise<Locator> {
-  const drawer = await openPhoneDrawer(page);
-  await drawer.getByRole("button", { name: "Playbooks", exact: true }).tap();
+  const plays = await backToPlays(page);
+  await plays.getByRole("button", { name: "Playbooks", exact: true }).tap();
   const main = page.getByRole("main", { name: "Playbooks" });
   await expect(main).toBeVisible({ timeout: 30_000 });
   return main;
 }
 
-/** The Game Plans page from the drawer. */
+/** The Game Plans page from the list of Plays. */
 export async function phoneGamePlans(page: Page): Promise<Locator> {
-  const drawer = await openPhoneDrawer(page);
-  await drawer.getByRole("button", { name: "Game Plans", exact: true }).tap();
+  const plays = await backToPlays(page);
+  await plays.getByRole("button", { name: "Game Plans", exact: true }).tap();
   const main = page.getByRole("main", { name: "Game Plans" });
   await expect(main).toBeVisible({ timeout: 30_000 });
   return main;

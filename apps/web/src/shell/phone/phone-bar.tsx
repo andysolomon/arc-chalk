@@ -6,7 +6,7 @@ import type { Connectivity } from "../../app/app-lifecycle";
 import type { ChalkRuntime } from "../../app/editor-runtime";
 import type { HeardSync } from "../../state/cloud-atoms";
 import type { EditorAtoms } from "../../state/editor-atoms";
-import type { TabBarParts } from "../chrome";
+import type { PhoneBarParts } from "../chrome";
 import { Icon } from "../kit/icons";
 import { KeepKeys, MenuRow, MenuRule } from "../menus/menu-parts";
 import { ShareSheet } from "../menus/share-panel";
@@ -25,9 +25,9 @@ import "./phone.css";
 const run = (action: (() => void) | undefined) => () => action?.();
 
 /**
- * More, at the right of an iPhone's bar (board 45): what the tab bar's
- * right end holds on a wider screen, and Present. Share opens the Share
- * panel as a sheet.
+ * More, at the right of an iPhone's bar (board 45): the Play's details, what
+ * the tab bar's right end holds on a wider screen, and Present. Share opens
+ * the Share panel as a sheet.
  */
 function MoreMenu({
   atoms,
@@ -38,7 +38,7 @@ function MoreMenu({
 }: {
   atoms: EditorAtoms;
   connectivity: Atom.Atom<Connectivity>;
-  parts: TabBarParts;
+  parts: PhoneBarParts;
   runtime: ChalkRuntime;
   sync: Atom.Atom<HeardSync | undefined>;
 }) {
@@ -58,6 +58,12 @@ function MoreMenu({
         >
           <KeepKeys>
             <Menu aria-label="More" className="kit-list nm-menu">
+              <MenuRow
+                icon="formation"
+                label="Play details"
+                onAction={parts.showDetails}
+              />
+              <MenuRule />
               <MenuRow
                 icon="link"
                 label="Share…"
@@ -111,10 +117,10 @@ function MoreMenu({
 }
 
 /**
- * An iPhone's bar (W-000018, board 11): the menu that opens the drawer,
- * the Play's name with its save state after it, then Undo, Redo and More.
- * Under 668 px the tabs fold into the drawer, so this bar keeps the open
- * Plays' tabs in its place.
+ * An iPhone's bar (W-000018, board 11): the way back to the list of Plays
+ * (ADR 0096), the Play's name with its save state after it, then Undo, Redo
+ * and More. Under 668 px the list stands in for the tabs, so this bar keeps
+ * the open Plays' tabs in their place.
  */
 export function NextPhoneBar({
   atoms,
@@ -127,7 +133,7 @@ export function NextPhoneBar({
   atoms: EditorAtoms;
   connectivity: Atom.Atom<Connectivity>;
   onOpenConflicts: () => void;
-  parts: TabBarParts & { readonly openDrawer: () => void };
+  parts: PhoneBarParts;
   runtime: ChalkRuntime;
   sync: Atom.Atom<HeardSync | undefined>;
 }) {
@@ -135,13 +141,17 @@ export function NextPhoneBar({
   const { undo, play } = parts;
   const [renaming, setRenaming] = useState(false);
   return (
-    <header aria-label="Tab bar" className="next-phone-bar">
+    <header
+      aria-label="Tab bar"
+      className="next-phone-bar"
+      inert={parts.covered}
+    >
       <Button
-        aria-label="Menu"
+        aria-label="Back to plays"
         className="kit-tile next-phone-tile"
-        onPress={parts.openDrawer}
+        onPress={parts.showPlays}
       >
-        <Icon name="menu" />
+        <Icon name="back" />
       </Button>
       <div className="next-phone-name">
         <span
