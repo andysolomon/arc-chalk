@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0094-the-sidebar-lists-the-plays
+amended_by: 0096-a-phone-opens-on-the-list-of-plays
 ---
 
 # The phone lists the Plays, and Playbooks leaves the tab bar (amends ADR 0094)
@@ -9,7 +10,7 @@ ADR 0094 put every Play in the left sidebar and left the iPhone's drawer alone. 
 
 ## Decision
 
-**The drawer has two pages.** "Plays" is the sidebar's list, with its search, its filter and its "New play". "Play details" holds what the card of that name holds on a wider screen. The drawer opens on "Plays" first, and after that on the page it was closed on. Opening or starting a Play puts the drawer away.
+**The drawer has two pages.** "Plays" is the sidebar's list, with its search, its filter and its "New play". "Play details" holds what the card of that name holds on a wider screen. The drawer opens on "Plays" first, and after that on the page it was closed on. Opening or starting a Play puts the drawer away. (Since [ADR 0096](0096-a-phone-opens-on-the-list-of-plays.md), the list is a screen of its own and "Play details" is in More.)
 
 **"Open Plays" leaves the drawer.** Every open Play is in the list, and the current one is marked. A wider screen still has a tab with a close mark for each.
 

@@ -2,7 +2,7 @@ import { expect, openSeededEditor, test } from "./fixtures";
 import { openPhoneSettings } from "./next-phone";
 
 /**
- * Dark on a phone (ADR 0061, ADR 0083): the drawer opens Settings straight
+ * Dark on a phone (ADR 0061, ADR 0083): the list of Plays opens Settings straight
  * on Appearance, Dark is picked from its Chrome theme radios, and the phone
  * bar and the field turn dark. The test ends with screenshots of the
  * Settings page and of the editor in the dark.

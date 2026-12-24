@@ -6,10 +6,21 @@ import { choosePlaybooks } from "./next-chrome";
  * is blank; these fixtures opt into the starter seed before the runtime opens,
  * and pin the season off.
  */
-export const test = base.extend({
-  page: async ({ page }, use) => {
-    await page.addInitScript(() => {
+export const test = base.extend<{
+  /**
+   * A phone opens on its list of Plays (ADR 0096), and a tab that was on a
+   * Play loads again on it. Most phone specs are about a Play, so their tab
+   * starts as one that was. A spec about the list turns this off.
+   */
+  phoneStartsInPlay: boolean;
+}>({
+  phoneStartsInPlay: [true, { option: true }],
+  page: async ({ page, phoneStartsInPlay }, use) => {
+    await page.addInitScript((inPlay) => {
       try {
+        if (inPlay && sessionStorage.getItem("chalk.phoneScreen") === null) {
+          sessionStorage.setItem("chalk.phoneScreen", "play");
+        }
         sessionStorage.setItem("chalk.seedStarter", "1");
         // Thanksgiving week tints the shell (ADR 0082); pin it off so a run
         // in late November checks the same colours as any other day.
@@ -17,7 +28,7 @@ export const test = base.extend({
       } catch {
         // Without session storage the seeded URL below still works.
       }
-    });
+    }, phoneStartsInPlay);
     await use(page);
   },
 });

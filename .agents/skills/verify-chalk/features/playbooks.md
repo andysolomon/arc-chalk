@@ -16,7 +16,7 @@ Playbooks is a grid of Play cards drawn from the Paper kit's boards 07, 19 and 1
 
 ## How to get to it (user POV)
 
-- Press the "Menu" button at the left of the tab bar, then "Playbooks". In a phone's editor the same button opens the drawer, which has "Playbooks" at its top.
+- Press the "Menu" button at the left of the tab bar, then "Playbooks". On a phone "Playbooks" is above the list of Plays that Chalk opens on.
 - From the editor, open the command palette with Control+K and run "Playbooks".
 - Open Chalk with `?page=playbooks`.
 
@@ -40,5 +40,5 @@ Preconditions:
 
 - A card's "116 days ago" reads the clock, so a screenshot masks `.pb-card-when`.
 - The baselines need the dark theme and Liberation fonts, which the specs set before the picture.
-- The tab bar has no "Playbooks" button (ADR 0095). In a phone's editor open it from the drawer's "Playbooks", or with `?page=playbooks`.
+- The tab bar has no "Playbooks" button (ADR 0095). On a phone open it from "Playbooks" on the list of Plays, or with `?page=playbooks`.
 - WebKit may lack system libraries on this machine. The baselines are taken on Chromium only.

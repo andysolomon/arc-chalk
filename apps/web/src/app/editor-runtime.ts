@@ -57,6 +57,7 @@ import {
   type OutputPreset,
   type WristbandConfig,
 } from "@chalk/exports";
+import { readPhonePlay } from "../shell/phone/phone-screen";
 import { createShareCloud, type ShareCloudPort } from "../share/convex-share";
 
 const DATABASE_NAME = "chalk-production-beta";
@@ -485,6 +486,21 @@ async function mostRecentStoredPlay(
   return best ? repository.getPlay(best.playId) : undefined;
 }
 
+/** The Play a phone's tab had open, unless it has left its Playbook since. */
+async function storedPhonePlay(
+  repository: ChalkLocalRepository,
+): Promise<StoredPlay | undefined> {
+  const playId = readPhonePlay();
+  const stored = playId ? await repository.getPlay(playId) : undefined;
+  if (!stored) return undefined;
+  const members = await repository.listPlaySummaries(
+    stored.document.playbookId,
+  );
+  return members.some((member) => member.playId === stored.id)
+    ? stored
+    : undefined;
+}
+
 /** Where the device notes which release built its search projections. */
 const SEARCH_PROJECTION_VERSION_KEY = "searchProjections.version.v1";
 
@@ -559,14 +575,17 @@ async function resolveInitialEditorDocument(
     };
   }
 
-  // The book the Coach opened last wins; otherwise the Play he last changed
-  // says which book he was in.
+  // A phone that was in a Play goes back to it (ADR 0096). After that, the
+  // book the Coach opened last wins; otherwise the Play he last changed says
+  // which book he was in.
   const chosen = (await repository.getPreference(OPEN_PLAYBOOK_KEY))?.value;
   const chosenId =
     typeof chosen === "string" && playbooks.some(({ id }) => id === chosen)
       ? chosen
       : undefined;
-  const storedPlay = await mostRecentStoredPlay(repository, chosenId);
+  const storedPlay =
+    (await storedPhonePlay(repository)) ??
+    (await mostRecentStoredPlay(repository, chosenId));
   if (storedPlay) {
     return {
       document: storedPlay.document,

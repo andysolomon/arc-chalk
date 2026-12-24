@@ -258,12 +258,18 @@ import {
 import { installQuiet, type AppLifecycle } from "../app/app-lifecycle";
 import type {
   NextChrome,
+  PhoneScreen,
   RouteCoachingField,
   PlaySettingsParts,
   SidebarParts,
   SidebarRowSpec,
   TabBarParts,
 } from "../shell/chrome";
+import {
+  forgetPhonePlay,
+  keepPhoneScreen,
+  readPhoneScreen,
+} from "../shell/phone/phone-screen";
 import {
   defaultChromeState,
   SHELF_SORT_KEY,
@@ -1889,8 +1895,14 @@ export function ChalkApp({
   // mode"; it does not carry a third piece of state for focus.
   const [railOpen, setRailOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(true);
-  /** The left sidebar (ADR 0058): docked on a desktop, a drawer on a phone. */
+  /** The left sidebar (ADR 0058): docked on a desktop, a drawer on an upright iPad. */
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  /**
+   * What a phone shows (ADR 0096): the list of Plays, the open Play, or that
+   * Play with its details over it. A load opens on the list, and a reload on
+   * what the tab last showed.
+   */
+  const [phoneScreen, setPhoneScreen] = useState<PhoneScreen>(readPhoneScreen);
   /**
    * The open Play's settings, on a card over the field (ADR 0094). It starts
    * closed, because on most screens it stands over the right receiver's route.
@@ -2203,6 +2215,13 @@ export function ChalkApp({
   const inspectorFloats = compact || phoneWorkspace;
   /** The sidebar is a drawer over the field's left edge on the same screens. */
   const sidebarFloats = compact || phoneWorkspace;
+  /** The list of Plays is up, over the editor (ADR 0096). */
+  const phoneListsPlays = phoneWorkspace && phoneScreen === "plays";
+  /** An errand taken from a drawer is done: the drawer goes, the Play stays. */
+  const putSidebarAway = () => {
+    if (sidebarFloats) setSidebarOpen(false);
+    setPhoneScreen((screen) => (screen === "details" ? "play" : screen));
+  };
   /**
    * Under 1024 px, on an upright iPad, the panel slides over the field and
    * the sidebar is a drawer (W-000017). Under 668 px a phone has its own
@@ -2237,6 +2256,14 @@ export function ChalkApp({
     if (activeView !== "Playbooks") return;
     void refreshLibrary();
   }, [activeView, refreshLibrary]);
+  // A phone's list is where the Coach looks for what he drew on another
+  // device, so it is read again when it comes up and after each sync.
+  const listSync = syncSnapshot.status;
+  const listConflicts = syncSnapshot.conflictCount;
+  useEffect(() => {
+    if (!phoneListsPlays || listSync === "syncing") return;
+    void refreshLibrary();
+  }, [listConflicts, listSync, phoneListsPlays, refreshLibrary]);
   // What the shelf last did is said once, then goes, as a toast does.
   useEffect(() => {
     if (!libraryNotice) return;
@@ -4060,7 +4087,7 @@ export function ChalkApp({
     setOverlay(null);
     setPreviewFormationId(undefined);
     setSidebarPopover(null);
-    if (sidebarFloats) setSidebarOpen(false);
+    putSidebarAway();
     if (inspectorFloats && !phoneWorkspace) setInspectorOpen(false);
     // On an offensive play the call is the shadow: a hidden shadow he just
     // chose a look for comes back, or the pick would land unseen.
@@ -4287,7 +4314,7 @@ export function ChalkApp({
     setPreviewFormationId(undefined);
     // The set was the errand; the drawer that reached it has done its job.
     setSidebarPopover(null);
-    if (sidebarFloats) setSidebarOpen(false);
+    putSidebarAway();
     if (inspectorFloats && !phoneWorkspace) setInspectorOpen(false);
     // On a defensive play the formation is the shadow (ADR 0053).
     if (editor.document.unit === "defense") showShadow();
@@ -4446,6 +4473,7 @@ export function ChalkApp({
       });
       void editorStore.adoptPlay(play).then(() => {
         setInteraction(idleFieldInteraction);
+        setPhoneScreen("play");
         goToView("Editor");
       });
     },
@@ -4667,6 +4695,7 @@ export function ChalkApp({
       current.hideShadow ? { ...current, hideShadow: false } : current,
     );
     setOpenMenu(null);
+    setPhoneScreen("play");
     goToView("Editor");
   };
 
@@ -4709,7 +4738,8 @@ export function ChalkApp({
     showPanels: () => setPanels(true),
     toggleInspector: () => setInspectorOpen((shown) => !shown),
     toggleRail: () => setRailOpen((shown) => !shown),
-    toggleSidebar: () => setSidebarOpen((shown) => !shown),
+    toggleSidebar: () =>
+      phoneWorkspace ? showPhonePlays() : setSidebarOpen((shown) => !shown),
     togglePlayDetails: toggleDetails,
     togglePlaybackBar: () => setPlaybackOpen((shown) => !shown),
     account: () => {
@@ -4950,12 +4980,21 @@ export function ChalkApp({
       if (tooSmall) {
         setCamera(fitCamera(cameraFrameRef.current));
         setSidebarOpen(false);
+      } else {
+        // Made as small as a phone, this window keeps the Play it shows.
+        setPhoneScreen("play");
       }
     };
     read();
     query.addEventListener("change", read);
     return () => query.removeEventListener("change", read);
   }, []);
+
+  // A tab the browser dropped and loads again comes back as it was.
+  useEffect(() => {
+    if (phoneWorkspace) keepPhoneScreen(phoneScreen, editor.document.id);
+    else forgetPhonePlay();
+  }, [editor.document.id, phoneScreen, phoneWorkspace]);
 
   // On a phone the Playbooks pages scroll the document, so the browser can
   // fold its toolbar away. Each page opens at its top rather
@@ -5078,7 +5117,11 @@ export function ChalkApp({
         // Arrows and space belong to the tour; editor shortcuts stay off.
         return;
       }
-      if (activeView === "Playbooks" || activeView === "Tips") {
+      if (
+        activeView === "Playbooks" ||
+        activeView === "Tips" ||
+        phoneListsPlays
+      ) {
         // The destinations carry their own keys; the field's shortcuts would
         // draw on a Play nobody is looking at. Escape comes back to it, and
         // the palette still opens.
@@ -5360,6 +5403,7 @@ export function ChalkApp({
       if (
         activeView === "Editor" &&
         !spacePannedRef.current &&
+        !phoneListsPlays &&
         animationPlan.items.length > 0
       ) {
         togglePlayRef.current();
@@ -5380,17 +5424,20 @@ export function ChalkApp({
     goToView,
     openMenu,
     overlay,
+    phoneListsPlays,
     playbook,
     showSelectionOnKey,
   ]);
 
   // A drawer or sheet over the field goes away on a press past it: the field,
-  // the tools, the top bar. While the sidebar's drawer is out, every press
-  // lands on that drawer or its scrim, and neither is past this one.
+  // the tools, the top bar. While the sidebar's drawer is out, or a phone's
+  // list or details, every press lands on that or its scrim, and neither is
+  // past this one.
   useDismissOnPressOutside(
     inspectorFloats &&
-      !sidebarOpen &&
-      (phoneWorkspace ? sheetSnap !== "peek" : inspectorOpen),
+      (phoneWorkspace
+        ? phoneScreen === "play" && sheetSnap !== "peek"
+        : !sidebarOpen && inspectorOpen),
     [inspectorRef, quickTrayRef, inspectorToggleRef],
     () => {
       // A phone's sheet never leaves: it goes back to its peek.
@@ -6009,6 +6056,18 @@ export function ChalkApp({
     } else if (playId !== editorStore.getSnapshot().document.id) {
       void playbook.loadPlay(playId);
     }
+    setPhoneScreen("play");
+    goToView("Editor");
+  };
+
+  /** Back to the list of Plays on a phone, which stops a Play that is running. */
+  const showPhonePlays = () => {
+    if (interactionRef.current.drawing) {
+      dispatchFieldRef.current({ type: "escape" });
+    }
+    if (playbackRef.current.playing) togglePlay();
+    setSidebarPopover(null);
+    setPhoneScreen("plays");
     goToView("Editor");
   };
 
@@ -6024,6 +6083,7 @@ export function ChalkApp({
     if (interactionRef.current.drawing) {
       dispatchFieldRef.current({ type: "escape" });
     }
+    setPhoneScreen("play");
     const opened = await openBook(playbookId, async () => {
       await createUntitledPlay(
         runtime.library,
@@ -6060,6 +6120,7 @@ export function ChalkApp({
       ({ playId, name, unit }) => ({ id: playId, name, unit }),
     ),
     openPlay,
+    ...(phoneWorkspace ? { showPlays: showPhonePlays } : {}),
     actions,
     undo: { ...editor.undo, run: undo, runRedo: redo },
     rename: {
@@ -6350,12 +6411,12 @@ export function ChalkApp({
   const formationName = onFieldFormation?.name ?? "Custom alignment";
   const openFormations = () => {
     setSidebarPopover(null);
-    if (sidebarFloats) setSidebarOpen(false);
+    putSidebarAway();
     setOverlay("formations");
   };
   const openDefenses = () => {
     setSidebarPopover(null);
-    if (sidebarFloats) setSidebarOpen(false);
+    putSidebarAway();
     setOverlay("defenses");
   };
   const formationPicker = (
@@ -6846,6 +6907,7 @@ export function ChalkApp({
         });
       }
       void playbook.refresh();
+      setPhoneScreen("play");
       goToView("Editor");
     };
     const inOpenBook = (member: PlaySearchProjection) =>
@@ -6997,6 +7059,7 @@ export function ChalkApp({
         },
         { pick: { kind: "items", items: [] }, drawing: undefined },
       );
+      setPhoneScreen("play");
       goToView("Editor");
       setToast({
         name: tip.title,
@@ -7016,6 +7079,7 @@ export function ChalkApp({
           onOpenAdjustments={() => {
             // The adjustments are the whole defense's with nobody picked.
             dispatchField({ type: "escape" });
+            setPhoneScreen("play");
             goToView("Editor");
             showAdjustments();
           }}
@@ -7142,13 +7206,25 @@ export function ChalkApp({
     settings: openSettings,
     actions,
   };
-  const sidebarSlot = !sidebarOpen ? null : phoneWorkspace ? (
-    <ChromeSlot
-      draw={nextChrome.phoneDrawer}
-      parts={{ ...playSettings, sidebar: sidebarParts }}
-    />
-  ) : (
-    <ChromeSlot draw={nextChrome.sidebar} parts={sidebarParts} />
+  const sidebarSlot =
+    sidebarOpen && !phoneWorkspace ? (
+      <ChromeSlot draw={nextChrome.sidebar} parts={sidebarParts} />
+    ) : null;
+  const notices = (
+    <>
+      {lifecycle ? (
+        <LifecycleNotices
+          lifecycle={lifecycle}
+          saving={editor.localSave.phase === "saving"}
+        />
+      ) : null}
+      <DeviceNotices
+        onDismissRecovery={() => setRecoveryDismissed(true)}
+        onReleaseStorage={releaseStorage}
+        recovery={recoveryDismissed ? undefined : runtime.recovery}
+        storage={storage}
+      />
+    </>
   );
   const railTools = (
     <>
@@ -7747,10 +7823,21 @@ export function ChalkApp({
     <div
       className={`chalk-shell next-shell${phoneWorkspace ? " phone-workspace next-phone" : " next-desktop"}`}
     >
+      {phoneListsPlays ? (
+        <ChromeSlot
+          draw={nextChrome.phonePlays}
+          parts={{ ...sidebarParts, notices }}
+        />
+      ) : null}
       {phoneWorkspace ? (
         <ChromeSlot
           draw={nextChrome.phoneBar}
-          parts={{ ...tabBarParts, openDrawer: () => setSidebarOpen(true) }}
+          parts={{
+            ...tabBarParts,
+            showPlays: showPhonePlays,
+            showDetails: () => setPhoneScreen("details"),
+            covered: phoneListsPlays,
+          }}
         />
       ) : (
         header
@@ -7762,7 +7849,7 @@ export function ChalkApp({
           <ChromeSlot draw={nextChrome.empty} parts={tabBarParts} />
         </div>
       ) : (
-        <div className="workspace">
+        <div className="workspace" inert={phoneListsPlays}>
           {!phoneWorkspace ? (
             <>
               {sidebarSlot && tablet ? (
@@ -7791,15 +7878,20 @@ export function ChalkApp({
             </>
           ) : (
             <>
-              {sidebarOpen ? (
-                <button
-                  aria-label="Close the sidebar"
-                  className="sidebar-scrim"
-                  onClick={() => setSidebarOpen(false)}
-                  type="button"
-                />
+              {phoneScreen === "details" ? (
+                <>
+                  <button
+                    aria-label="Close Play details"
+                    className="sidebar-scrim"
+                    onClick={putSidebarAway}
+                    type="button"
+                  />
+                  <ChromeSlot
+                    draw={nextChrome.phoneDetails}
+                    parts={{ ...playSettings, close: putSidebarAway }}
+                  />
+                </>
               ) : null}
-              {sidebarSlot}
               {railOpen ? (
                 <nav className="tool-rail" aria-label="Drawing tools">
                   {railTools}
@@ -7826,18 +7918,8 @@ export function ChalkApp({
             </>
           )}
           <main className="editor-stage">
-            {lifecycle ? (
-              <LifecycleNotices
-                lifecycle={lifecycle}
-                saving={editor.localSave.phase === "saving"}
-              />
-            ) : null}
-            <DeviceNotices
-              onDismissRecovery={() => setRecoveryDismissed(true)}
-              onReleaseStorage={releaseStorage}
-              recovery={recoveryDismissed ? undefined : runtime.recovery}
-              storage={storage}
-            />
+            {/* The list of Plays covers the stage, so it shows them then. */}
+            {phoneListsPlays ? null : notices}
             <div
               className="field-wrap"
               data-busy={playbook.busy ? "true" : undefined}

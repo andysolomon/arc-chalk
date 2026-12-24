@@ -9,6 +9,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import {
   Autocomplete,
@@ -39,7 +40,7 @@ import { MenuIcon, type MenuIconName } from "./menus/menu-icons";
 import { KeepKeys, MenuHead, MenuRow } from "./menus/menu-parts";
 import { allTabsClosedAtom, openBeside, openTabsAtom } from "./open-tabs";
 
-/** Chalk's mark, at the head of the sidebar and of the iPhone's drawer. */
+/** Chalk's mark, at the head of the sidebar and of the iPhone's Plays. */
 function ChalkMark() {
   return (
     <span aria-hidden="true" className="next-sidebar-mark">
@@ -553,8 +554,17 @@ function usePlayShelf(parts: SidebarParts) {
   return { shelf, books, filter, filtered };
 }
 
-/** Chalk's mark, what the list shows, and the button that puts it away. */
-export function SidebarTop({ parts }: { parts: SidebarParts }) {
+/**
+ * Chalk's mark, what the list shows, and the button that puts it away. The
+ * iPhone's list is a screen of its own, so it ends the line another way.
+ */
+export function SidebarTop({
+  parts,
+  end,
+}: {
+  parts: SidebarParts;
+  end?: ReactNode;
+}) {
   const { shelf, filtered } = usePlayShelf(parts);
   return (
     <div className="next-sidebar-top">
@@ -563,21 +573,25 @@ export function SidebarTop({ parts }: { parts: SidebarParts }) {
         {filtered?.name ??
           (shelf.length === 1 ? shelf[0]?.name : "All playbooks")}
       </span>
-      <Button
-        aria-label={parts.drawer ? "Close the sidebar" : "Fold the sidebar"}
-        className="kit-tile next-sidebar-fold"
-        onPress={parts.fold}
-      >
-        <ChromeIcon name={parts.drawer ? "close" : "sidebar"} />
-      </Button>
+      {end === undefined ? (
+        <Button
+          aria-label={parts.drawer ? "Close the sidebar" : "Fold the sidebar"}
+          className="kit-tile next-sidebar-fold"
+          onPress={parts.fold}
+        >
+          <ChromeIcon name={parts.drawer ? "close" : "sidebar"} />
+        </Button>
+      ) : (
+        end
+      )}
     </div>
   );
 }
 
 /**
  * Every Play on this device, the newest edit first, under a search, a filter
- * by Playbook and unit, and "New play". The iPhone's drawer has it too
- * (ADR 0095).
+ * by Playbook and unit, and "New play". It is the iPhone's first screen too
+ * (ADR 0096).
  */
 export function SidebarPlays({ parts }: { parts: SidebarParts }) {
   const { current, openPlaybookId, plays } = parts;

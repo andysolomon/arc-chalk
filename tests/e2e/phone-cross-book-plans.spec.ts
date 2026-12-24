@@ -9,7 +9,7 @@ import { phoneGamePlans, phonePlaybooks } from "./next-phone";
  * A Game Plan calls a Play from another book on a phone (ADR 0067, issue
  * #157): the same picker as the desk, reached through the phone's own
  * doors. The shelf opens from the Playbooks page's drawer, a Play from its
- * "+ New", and the Game Plans page from the bar's drawer, where "+ Add
+ * "+ New", and the Game Plans page from the list of Plays, where "+ Add
  * calls" looks in this Playbook or all of them. The scope choices are a
  * finger's size and stay inside the glass, a row from the other book is
  * labelled with it, and the call prepares, which the packet's line says.
@@ -83,7 +83,7 @@ test.describe(`cross-book game plans on a phone at ${VIEWPORT.width}×${VIEWPORT
       .getByRole("button", { name: "Open Chalk Starter Playbook" })
       .tap();
     await expect(nextTitle(page)).toHaveText("Chalk Starter Playbook");
-    // On a phone Game Plans is in the editor's drawer, so a Play opens first.
+    // On a phone Game Plans is on the list of Plays, behind the open Play.
     await page
       .getByRole("main", { name: "Playbooks" })
       .locator(".pb-card .pb-card-open")

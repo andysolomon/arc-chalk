@@ -61,6 +61,11 @@ async function connect(context: BrowserContext, cloud: CloudReplica) {
     try {
       // Thanksgiving week tints the shell (ADR 0082); pin it off.
       sessionStorage.setItem("chalk.season", "none");
+      // Both devices work on the starter Play, so a phone starts in it
+      // rather than on its list of Plays (ADR 0096).
+      if (sessionStorage.getItem("chalk.phoneScreen") === null) {
+        sessionStorage.setItem("chalk.phoneScreen", "play");
+      }
     } catch {
       // Without session storage the season may tint the chrome.
     }

@@ -1,9 +1,9 @@
 /*
  * The new shell's editor on an iPhone (W-000018), drawn from the Paper
- * kit's boards 11, 12, 16, 17, 44, 45 and 69. Under 668 px the bar keeps
- * the menu, the Play's name, Undo, Redo and More; the tabs fold into the
- * drawer; one sheet moves between four heights; playback sits on the
- * field. The field takes every pixel the bar, the sheet's one row and the
+ * kit's boards 11, 12, 16, 17, 44, 45 and 69. Under 668 px the first
+ * screen lists the Plays (ADR 0096). An open Play's bar keeps the way back,
+ * its name, Undo, Redo and More; one sheet moves between four heights;
+ * playback sits on the field. The field takes every pixel the bar, the sheet's one row and the
  * tools leave it (ADR 0090).
  */
 
@@ -335,13 +335,34 @@
   }
 }
 
-/* The drawer (board 16, ADR 0095): Playbooks and Game Plans, then the Plays
-   or the open Play's settings, inside the safe areas. */
+/* The first screen (ADR 0096): the list of Plays over the whole glass, with
+   its controls inside the safe areas. The editor stands ready under it. */
+.next-phone .next-phone-plays {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  width: auto;
+  padding: var(--next-phone-top) env(safe-area-inset-right, 0px)
+    var(--next-phone-bottom) env(safe-area-inset-left, 0px);
+  border-right: 0;
+}
+.next-phone .next-phone-plays > .lifecycle-notices,
+.next-phone .next-phone-plays > .device-notices {
+  flex: none;
+  margin: 0 8px 8px;
+}
+
+/* The open Play's settings (board 16, ADR 0096), from the side its More menu
+   is on, inside the safe areas. */
+.next-phone-details-title {
+  margin: 0;
+}
 .next-phone .next-sidebar[data-drawer] {
   position: fixed;
   top: var(--next-phone-top);
+  right: 0;
   bottom: var(--next-phone-bottom);
-  left: 0;
+  left: auto;
   z-index: 15;
   width: var(--dim-sidebar);
   max-width: 88vw;
@@ -352,9 +373,6 @@
    is squeezed under the next. */
 .next-phone .next-sidebar[data-drawer] > * {
   flex-shrink: 0;
-}
-.next-phone .next-sidebar[data-drawer] > .next-plays {
-  flex: 1 1 0;
 }
 .next-phone .next-sidebar[data-drawer] > .next-sidebar-body {
   flex: 1 1 0;
@@ -937,14 +955,10 @@
   .next-phone .editor-stage .toast {
     bottom: 14px;
   }
-  /* The head and the foot take most of the glass, so the whole drawer
-     scrolls. The settings keep their height, and the list two rows. */
+  /* The settings scroll with their head, and the list keeps two rows. */
   .next-phone .next-sidebar[data-drawer] {
     overflow-y: auto;
     overscroll-behavior: contain;
-  }
-  .next-phone .next-sidebar[data-drawer] > .next-plays {
-    flex: 1 0 168px;
   }
   .next-phone .next-sidebar[data-drawer] > .next-sidebar-body {
     flex: 1 0 auto;

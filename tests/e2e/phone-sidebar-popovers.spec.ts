@@ -1,8 +1,8 @@
 import { expect, openSeededEditor, test } from "./fixtures";
-import { openPhoneDrawer } from "./next-phone";
+import { openPhoneDetails } from "./next-phone";
 
 /**
- * On a phone the drawer opens a sidebar row's popover in its own column.
+ * On a phone Play details opens a row's popover in its own column.
  * The Library's + Variation stands beside its name, a finger tall, and the
  * rows under the popover move down rather than sit under it. Ball on's ?
  * opens its words under the head, above the hashes, and the head does not
@@ -14,7 +14,7 @@ test("a drawer page carries its action and ? in the head beside its name", async
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  const drawer = await openPhoneDrawer(page, "Play details");
+  const drawer = await openPhoneDetails(page);
   const libraryRow = drawer.getByRole("button", { name: /^Library,/ });
   await libraryRow.tap();
   const library = drawer.getByRole("group", { name: "Library" });
