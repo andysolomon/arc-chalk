@@ -22,9 +22,13 @@
   height: var(--dim-icon);
 }
 
+/* A phone held sideways is shorter than the app menu, so the panel scrolls
+   its rows and the page under it stays put. */
 .kit-popover.nm-popover {
   width: 240px;
   min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .nm-popover,
 .nm-popover:focus-visible,

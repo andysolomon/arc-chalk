@@ -73,6 +73,14 @@ test.describe("held sideways", () => {
       await last.scrollIntoViewIfNeeded();
       const box = (await last.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(390);
+      // The panel behind the rows holds the last one and keeps its own top
+      // on the glass: the menu scrolled, and the page under it did not.
+      const panel = (await page
+        .locator(".kit-popover")
+        .filter({ has: menu })
+        .boundingBox())!;
+      expect(panel.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(panel.y + panel.height);
     };
     const more = await openPhoneMore(page);
     await onGlass(more);
