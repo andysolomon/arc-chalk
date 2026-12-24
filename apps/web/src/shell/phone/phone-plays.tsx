@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
 import type { PhonePlaysParts } from "../chrome";
-import { MenuIcon } from "../menus/menu-icons";
 import { SidebarPlays, SidebarTop } from "../next-sidebar";
 
 /**
@@ -21,25 +20,30 @@ export function PhonePlays({
   const { actions } = parts;
   return (
     <main aria-label="Plays" className="next-sidebar next-phone-plays">
-      <SidebarTop end={conflicts} parts={parts} />
-      <div className="next-phone-places">
-        <button
-          className="next-phone-nav"
-          onClick={actions.playbooks}
-          type="button"
-        >
-          <MenuIcon name="book" />
-          Playbooks
-        </button>
-        <button
-          className="next-phone-nav"
-          onClick={actions.gamePlans}
-          type="button"
-        >
-          <MenuIcon name="present" />
-          Game Plans
-        </button>
-      </div>
+      <SidebarTop
+        end={
+          // The two other pages end the title's line (ADR 0097), so the
+          // list starts a row higher.
+          <>
+            <button
+              className="next-phone-nav"
+              onClick={actions.playbooks}
+              type="button"
+            >
+              Playbooks
+            </button>
+            <button
+              className="next-phone-nav"
+              onClick={actions.gamePlans}
+              type="button"
+            >
+              Game Plans
+            </button>
+            {conflicts}
+          </>
+        }
+        parts={parts}
+      />
       {parts.notices}
       <SidebarPlays parts={parts} />
       <div className="next-sidebar-foot next-sidebar-foot-words">

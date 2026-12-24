@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0095-the-phone-lists-the-plays
+amended_by: 0097-a-play-is-a-row-of-two-lines
 ---
 
 # A phone opens on the list of Plays (amends ADR 0095)
@@ -9,7 +10,7 @@ ADR 0095 put every Play in the phone's drawer. A Coach who opened Chalk on a pho
 
 ## Decision
 
-**The list is the first screen.** Under 668 px Chalk opens on every Play, the newest edit first. It has the search, the filter and "New play" of the sidebar. Above the rows are "Playbooks" and "Game Plans", and at the foot are "Settings", "Shortcuts" and "Demo".
+**The list is the first screen.** Under 668 px Chalk opens on every Play, the newest edit first. It has the search, the filter and "New play" of the sidebar. On the title's line are "Playbooks" and "Game Plans" ([ADR 0097](0097-a-play-is-a-row-of-two-lines.md)), and at the foot are "Settings", "Shortcuts" and "Demo".
 
 **A tap opens a Play over the whole screen.** The Play's bar starts with "Back to plays" in place of "Menu". Playbooks and Game Plans have the same arrow. The way back stops playback.
 

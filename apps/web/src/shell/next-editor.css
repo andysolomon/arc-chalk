@@ -249,7 +249,9 @@
 .next-sidebar {
   position: relative;
   z-index: 4;
-  width: var(--dim-sidebar);
+  /* Wide enough for a Variation's name beside its badge, or as wide as the
+     Coach dragged it (ADR 0097), and never most of the window. */
+  width: min(var(--next-sidebar-width, max(var(--dim-sidebar), 300px)), 45vw);
   flex: none;
   display: flex;
   flex-direction: column;
@@ -292,6 +294,41 @@
 }
 .next-sidebar-fold {
   color: var(--color-muted);
+}
+/* The edge a mouse drags to size the sidebar. It shows only under the
+   pointer or the keys. */
+.next-sidebar-edge {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  z-index: 1;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.next-sidebar-edge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: transparent;
+  transition: background-color 120ms;
+}
+.next-sidebar-edge:hover::after,
+.next-sidebar-edge:active::after,
+.next-sidebar-edge:focus-visible::after {
+  background: var(--color-accent-text);
+}
+.next-sidebar-edge:focus-visible {
+  outline: none;
+}
+@media (pointer: coarse) {
+  .next-sidebar-edge {
+    display: none;
+  }
 }
 /* Upright on an iPad the sidebar is a drawer the whole height of the glass,
    over the tab bar, the rail and the field, with the scrim behind it
@@ -463,8 +500,8 @@
 }
 
 /* The Plays in the sidebar, laid out as T3 Code lays out its threads (ADR
-   0094): the search and its two tools, then a row of three lines for each
-   Play. */
+   0094): the search and its two tools, then a row of two lines for each
+   Play (ADR 0097). */
 .next-plays-tools {
   flex: none;
   display: flex;
@@ -562,10 +599,13 @@
 .next-play-row {
   width: 100%;
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
+  /* The badge and the unit's letter share a column, so the name and what is
+     under it start on one edge. */
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 2px 8px;
   margin: 0;
   padding: 0 9px;
   border: 1px solid transparent;
@@ -590,8 +630,8 @@
   border-color: var(--color-accent-ring);
   background: var(--color-accent-fill);
 }
-.next-play-book,
 .next-play-about {
+  grid-column: 2;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -600,7 +640,6 @@
   font-size: var(--dim-small);
   line-height: 15px;
 }
-.next-play-book-name,
 .next-play-about-words {
   min-width: 0;
   flex: 1;
@@ -614,6 +653,7 @@
   font-variant-numeric: tabular-nums;
 }
 .next-play-name {
+  grid-column: 2;
   min-width: 0;
   display: flex;
   color: var(--color-ink);
@@ -635,8 +675,9 @@
   max-width: 78%;
   flex: none;
 }
-.next-play-about .unit-letter {
-  flex: none;
+.next-play-row > .unit-letter {
+  grid-column: 1;
+  justify-self: center;
 }
 /* A Playbook's square: two letters on a colour of its own. One lightness for
    every hue keeps the white letters readable on all of them. */

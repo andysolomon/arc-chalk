@@ -7188,6 +7188,8 @@ export function ChalkApp({
         .name,
     filter: chrome.playList ?? {},
     onFilter: (playList) => rememberChrome({ playList }),
+    width: chrome.sidebarWidth,
+    onWidth: (sidebarWidth) => rememberChrome({ sidebarWidth }),
     openPlay: (playId) => {
       if (sidebarFloats) setSidebarOpen(false);
       openPlay(playId);
