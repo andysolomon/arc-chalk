@@ -138,11 +138,14 @@ export async function sheetToPeek(page: Page): Promise<void> {
 /** Goes back from a Play, or from Playbooks or Game Plans, to the list. */
 export async function backToPlays(page: Page): Promise<Locator> {
   const plays = phonePlays(page);
-  if (!(await plays.isVisible())) {
-    await phoneBar(page)
-      .getByRole("button", { name: "Back to plays", exact: true })
-      .tap();
-  }
+  const back = phoneBar(page).getByRole("button", {
+    name: "Back to plays",
+    exact: true,
+  });
+  // Straight after a load neither is drawn yet. The list and the bar come
+  // up together, so once one shows, the list is there or it is not.
+  await expect(plays.or(back).first()).toBeVisible({ timeout: 30_000 });
+  if (!(await plays.isVisible())) await back.tap();
   await expect(plays).toBeVisible();
   return plays;
 }
