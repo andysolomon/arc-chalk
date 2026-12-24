@@ -734,6 +734,19 @@
 .next-sheet-call:disabled {
   opacity: 0.5;
 }
+/* A zone the coverage plays that nobody is in (ADR 0093): said, not picked. */
+.next-sheet-open {
+  margin: 0;
+}
+.next-sheet-open,
+.next-sheet-open .next-sheet-row-mark,
+.next-sheet-open .next-sheet-row-role {
+  border-color: var(--color-border);
+  color: var(--warn);
+}
+.next-sheet-open .next-sheet-row-mark {
+  border-color: var(--warn);
+}
 .next-sheet-row-go {
   display: grid;
   color: var(--color-muted);

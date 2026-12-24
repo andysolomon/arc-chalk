@@ -125,11 +125,11 @@ One call given to a whole group of the defense that sets the job of every man in
 _Avoid_: Group assignment, defensive concept, Line call (that is the offense's)
 
 **Coverage**:
-The Unit call that is in charge of the defense, such as Cover 3 or Cover 4. It names the zones it plays and who is in man, gives those jobs to every man who drops, linebackers included, and refills an Open zone.
+The Unit call that is in charge of the defense, such as Cover 3 or Cover 4. It names the zones it plays and who is in man, gives those jobs to every man who drops, linebackers included, and refills the zones left by the men the Linebackers' Unit call sends.
 _Avoid_: Coverage template, shell preset
 
 **Own call**:
-A job the Coach gives one man after his group has a Unit call. Unit calls and refills work around it and never change it.
+A job the Coach gives one man himself. Unit calls and refills work around it and never change it, except that the first Coverage on a defense gives every man who drops his job. It changes no other man's job. The zone he leaves is an Open zone.
 _Avoid_: Override, hot route
 
 **Zone shell**:
@@ -137,11 +137,11 @@ A defense's zone drops taken together rather than one defender at a time. Each z
 _Avoid_: Coverage template, zone preset
 
 **Open zone**:
-A zone the Coverage plays that nobody is left to drop into.
+A zone the Coverage plays that nobody is in. The roster names it, and the Coach closes it by giving a man that zone.
 _Avoid_: Hole (the Cover 1 hole is a zone someone plays), gap (a gap is in the offensive line)
 
 **Man match**:
-The receiver a defender in man covers. By default the defense matches its men in man to the receivers it makes most sense for each to take, and lines each up on his man. Corners take the wide receivers, the nickel the slot, the safety the tight end, and a linebacker the back. The Coach can pick a different man, which is kept while that man is on the field. The defense matches again whenever the offense changes.
+The receiver a defender in man covers. By default the defense matches its men in man to the receivers it makes most sense for each to take, and lines each up on his man. Corners take the wide receivers, the nickel the slot, the safety the tight end, and a linebacker the back. The Coach can pick a different man, which is kept while that man is on the field. The defense matches again whenever the offense or a Unit call changes. An adjustment to one man under a Coverage leaves the others the receivers they have.
 _Avoid_: Man assignment target, coverage pairing
 
 **Defensive adjustment**:

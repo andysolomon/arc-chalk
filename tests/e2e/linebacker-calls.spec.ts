@@ -6,10 +6,11 @@ import { assignmentButton } from "./defense-helpers";
 /**
  * The linebackers' call and the refills it sets off (ADR 0075, issue #190),
  * called the way a defensive coordinator calls pressure: 4-3 Cover 3 put on
- * with its lines over Gun Doubles Right, then the backers sent — or one man
- * given his own call — and the coverage dropping the nearest man into each
- * zone left open. Every man's job is read off the roster, and the field is
- * saved at each stage as the run's artifact.
+ * with its lines over Gun Doubles Right, then the backers sent and the
+ * coverage dropping the nearest man into each zone they leave. One man given
+ * his own call moves nobody else: the zone he leaves is named open (ADR
+ * 0093). Every man's job is read off the roster, and the field is saved at
+ * each stage as the run's artifact.
  */
 
 async function newDefensivePlay(page: Page): Promise<void> {
@@ -276,58 +277,117 @@ test("Fire is a zone blitz: three backers sent, three men off the front, one und
   await saveField(page, testInfo, "fire-taken-off");
 });
 
-test("drops the right end into the strong safety's curl/flat when he plays the middle third", async ({
+test("leaves everyone else alone when the strong safety is given the middle third, until the Coach fills his zone", async ({
   page,
 }, testInfo) => {
   await openCover3(page);
   await ownCall(page, "$", 0, "Middle 1/3");
-  expect(await jobs(page)).toEqual({
-    ...COVER_3,
-    $: "Middle 1/3",
-    E2: "Curl / flat",
-  });
+  // His curl/flat is open, and the end on his side keeps contain.
+  expect(await jobs(page)).toEqual({ ...COVER_3, $: "Middle 1/3" });
+  expect(await openZones(page)).toEqual(["Open: Curl / flat right"]);
   // He and the free safety split the middle third, each in his own bubble
   // side by side, the free safety on the left where he stands (ADR 0087).
   const [free] = await centersOf(page, '[aria-label="F deep zone"]');
   const [strong] = await centersOf(page, '[aria-label="$ deep zone"]');
   expect(free).toBeLessThan(strong!);
-  expect(await openZones(page)).toEqual([]);
   await saveField(page, testInfo, "ss-middle-third");
 
-  // Pressing his own call again hands him back, and the end goes back to
-  // contain.
+  // The Coach drops the end himself, and nothing is open.
+  await ownCall(page, "E", 1, "Curl / flat");
+  expect(await jobs(page)).toEqual({
+    ...COVER_3,
+    $: "Middle 1/3",
+    E2: "Curl / flat",
+  });
+  expect(await openZones(page)).toEqual([]);
+  await saveField(page, testInfo, "ss-middle-third-end-dropped");
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => openZones(page)).toEqual(["Open: Curl / flat right"]);
+
+  // Pressing his own call again hands him back to the coverage.
   await ownCall(page, "$", 0, "Middle 1/3");
   await expect.poll(() => jobs(page)).toEqual(COVER_3);
+  expect(await openZones(page)).toEqual([]);
 });
 
-test("rotates the strong safety into the third a corner leaves on a blitz", async ({
+test("leaves the safeties where they are when a corner is given a blitz", async ({
   page,
 }, testInfo) => {
   await openCover3(page);
-  // The left third of the field, read off the sidelines it is drawn between.
-  const sidelines = await page
-    .locator("svg.field-diagram")
-    .first()
-    .locator("[data-field-sideline]")
-    .evaluateAll((lines) =>
-      lines.map((line) => Number(line.getAttribute("x1"))),
-    );
-  const left = Math.min(...sidelines);
-  const leftThird = left + (Math.max(...sidelines) - left) / 6;
-
   await ownCall(page, "C", 0, "D gap");
+  expect(await jobs(page)).toEqual({ ...COVER_3, C1: "D gap" });
+  expect(await openZones(page)).toEqual(["Open: Deep 1/3 left"]);
+  await saveField(page, testInfo, "corner-fire");
+});
+
+test("rotates a corner into the middle third the Mike leaves when the linebackers' call sends him", async ({
+  page,
+}, testInfo) => {
+  await openCover3(page);
+  await callUnit(page, "coverage", "Tampa 2");
+  const tampa2 = await jobs(page);
+  expect(tampa2.M).toBe("Middle 1/3");
+  const [middle] = await centersOf(page, '[aria-label="M deep zone"]');
+
+  await callUnit(page, "linebackers", "Mike");
+  expect(await jobs(page)).toEqual({
+    ...tampa2,
+    M: "A gap",
+    C1: "Middle 1/3",
+    E1: "Curl / flat",
+  });
+  // The corner plays the third the Mike left, across the field from him.
+  const rotated = await centersOf(page, '[aria-label="C deep zone"]');
+  expect(rotated).toHaveLength(1);
+  expect(rotated[0]).toBeCloseTo(middle!, 0);
+  expect(await openZones(page)).toEqual([]);
+  await saveField(page, testInfo, "tampa-2-mike-sent");
+});
+
+test("keeps the Will's own blitz through the first linebackers' call", async ({
+  page,
+}, testInfo) => {
+  await openCover3(page);
+  await ownCall(page, "W", 0, "B gap");
+  expect(await jobs(page)).toEqual({ ...COVER_3, W: "B gap" });
+
+  // The Mike is sent and his hook refilled. The Will keeps the gap the Coach
+  // gave him, and the zone he left is still open.
+  await callUnit(page, "linebackers", "Mike");
+  await expect(unitRow(page, "linebackers")).toContainText("Mike");
   expect(await jobs(page)).toEqual({
     ...COVER_3,
-    C1: "D gap",
-    $: "Deep 1/3",
-    E2: "Curl / flat",
+    W: "B gap",
+    M: "A gap",
+    T1: "Hook",
   });
-  // The safety plays the third the corner left, across the field from him.
-  const rotated = await centersOf(page, '[aria-label="$ deep zone"]');
-  expect(rotated).toHaveLength(1);
-  expect(rotated[0]).toBeCloseTo(leftThird, 0);
+  expect(await openZones(page)).toEqual(["Open: Curl / flat left"]);
+  await saveField(page, testInfo, "will-keeps-his-own-blitz");
+});
+
+test("moves nobody else when a man is adjusted after a zone blitz", async ({
+  page,
+}, testInfo) => {
+  await openCover3(page);
+  await callUnit(page, "linebackers", "Fire");
+  const fire = await jobs(page);
+  expect(fire.E1).toBe("Curl / flat");
+
+  // The end who dropped for the Will is sent after all: the zone he had is
+  // open, and neither tackle is moved to take it.
+  await ownCall(page, "E", 0, "Rush");
+  expect(await jobs(page)).toEqual({ ...fire, E1: "Rush" });
+  expect(await openZones(page)).toEqual(["Open: Curl / flat left"]);
+
+  // The Will put back in it by hand closes it, and nobody else moves.
+  await ownCall(page, "W", 0, "Curl / flat");
+  expect(await jobs(page)).toEqual({
+    ...fire,
+    E1: "Rush",
+    W: "Curl / flat",
+  });
   expect(await openZones(page)).toEqual([]);
-  await saveField(page, testInfo, "corner-fire");
+  await saveField(page, testInfo, "fire-adjusted-by-hand");
 });
 
 test("never moves a man with his own call to fill, and names the zones nobody can take", async ({

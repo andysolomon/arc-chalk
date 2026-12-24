@@ -8,6 +8,7 @@ import {
 } from "./formations";
 import { classifyZoneCoverage, holdInsideSidelines } from "./geometry";
 import { linePresetByKey } from "./route-catalogue";
+import { sameUnitCalls } from "./same-unit-calls";
 import type { Coordinate, MovementPath, PlayDocument, Player } from "./schema";
 
 /**
@@ -666,26 +667,48 @@ function manLinesOf(play: PlayDocument): readonly ManLine[] {
   });
 }
 
-/**
- * What decides who covers whom: every man on offense as he stands and is
- * lettered, and every man call and who it is on. When none of that is
- * different between two versions of a Play there is nothing to match again.
- */
-function matchingSignature(play: PlayDocument): string {
-  const offense = play.players
+/** Every man on offense, as he stands and is lettered. */
+function offenseSignature(play: PlayDocument): string {
+  return play.players
     .filter(({ unit }) => unit !== "defense")
     .map(
       ({ id, label, role, symbol, position }) =>
         `${id}:${label}:${role ?? ""}:${symbol}:${position.lateralYards},${position.depthYards}`,
     )
-    .sort();
+    .sort()
+    .join("\n");
+}
+
+/**
+ * What decides who covers whom: every man on offense, and every man call and
+ * who it is on. When none of that is different between two versions of a Play
+ * there is nothing to match again.
+ */
+function matchingSignature(play: PlayDocument): string {
   const calls = manLinesOf(play)
     .map(
       ({ path, defender }) =>
         `${path.id}:${defender.id}:${defender.label}:${path.covers?.playerId ?? ""}:${path.covers?.chosen ? 1 : 0}`,
     )
     .sort();
-  return [...offense, "|", ...calls].join("\n");
+  return [offenseSignature(play), "|", ...calls].join("\n");
+}
+
+/**
+ * Whether the edit only adjusts men under a coverage that is on (ADR 0093).
+ * Then every man in man keeps the receiver he has, and only a man with nobody
+ * is matched, to a receiver nobody has. A new offense, a unit call, or a man
+ * the Coach hands back to the best match has the whole defense matched again.
+ */
+function onlyAdjusts(before: PlayDocument, after: PlayDocument): boolean {
+  if (after.unitCalls?.coverage === undefined) return false;
+  if (!sameUnitCalls(before, after)) return false;
+  if (offenseSignature(before) !== offenseSignature(after)) return false;
+  const now = new Map(after.paths.map((path) => [path.id, path]));
+  return !before.paths.some((path) => {
+    const line = path.covers?.chosen ? now.get(path.id) : undefined;
+    return line !== undefined && line.covers === undefined;
+  });
 }
 
 /** Where the men in man stand, which is all their lines are drawn from. */
@@ -705,10 +728,12 @@ function stanceSignature(play: PlayDocument): string {
  * stored with man lines is otherwise left exactly as it was drawn.
  *
  * When the offense or the man calls changed, every man call the Coach did
- * not pick is matched again. In Cover 0 a defender given a different man —
- * or every man in man, the moment the call becomes Cover 0 — lines up on
- * him, and a defender whose man moved without him goes with him, keeping his
- * cushion and leverage; one the Coach moved himself stays where he was put.
+ * not pick is matched again, except that under a coverage an adjustment to
+ * one man leaves the others the receivers they have (`onlyAdjusts`). In
+ * Cover 0 a defender given a different man, or every man in man the moment
+ * the call becomes Cover 0, lines up on him, and a defender whose man moved
+ * without him goes with him, keeping his cushion and leverage; one the Coach
+ * moved himself stays where he was put.
  * With deep help behind them nobody in man is moved at all (ADR 0061).
  * Every line that follows a man is drawn from its defender's stance to him.
  */
@@ -737,7 +762,7 @@ export function settleManCoverage(
   const covering = new Map<string, MovementPath["covers"]>();
   if (rematch) {
     const taken = new Set<string>();
-    const open: ManLine[] = [];
+    let open: ManLine[] = [];
     for (const line of lines) {
       const covers = line.path.covers;
       if (covers?.chosen && receiverById.has(covers.playerId)) {
@@ -746,6 +771,16 @@ export function settleManCoverage(
       } else {
         open.push(line);
       }
+    }
+    if (before !== undefined && onlyAdjusts(before, after)) {
+      open = open.filter(({ path }) => {
+        const covers = path.covers;
+        if (!covers || !receiverById.has(covers.playerId)) return true;
+        if (taken.has(covers.playerId)) return true;
+        covering.set(path.id, covers);
+        taken.add(covers.playerId);
+        return false;
+      });
     }
     const pool = receivers.filter(({ player }) => !taken.has(player.id));
     const matched = bestMatch(

@@ -423,6 +423,29 @@ test("keeps an end's own call through a change of front call, and hands him back
   await saveField(page, testInfo, "front-call-off");
 });
 
+test("keeps an end's own call through the first front call", async ({
+  page,
+}, testInfo) => {
+  await openDefense(page);
+  const [, rightEnd] = await lettered(page, "E");
+  await callOn(page, rightEnd!, "Contain");
+  await expect.poll(async () => (await fourMan(page)).E2).toBe("Contain");
+
+  await callFront(page, "Pinch");
+  await expect(frontRow(page)).toContainText("Pinch");
+  expect(await fourMan(page)).toEqual({
+    E1: "Slant in",
+    T1: "Slant in",
+    T2: "Slant in",
+    E2: "Contain",
+  });
+  await saveField(page, testInfo, "front-first-call-keeps-own");
+
+  // Pressing his own call again hands him back to the front's call.
+  await callOn(page, rightEnd!, "Contain");
+  await expect.poll(async () => (await fourMan(page)).E2).toBe("Slant in");
+});
+
 test("leaves a defensive call's front as drawn, and has no front call to give an empty field", async ({
   page,
 }) => {

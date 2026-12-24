@@ -403,6 +403,20 @@ export function PhoneSheet({
                 {parts.adjustments ? (
                   <div role="listitem">{parts.adjustments}</div>
                 ) : null}
+                {parts.openZones?.map((zone) => (
+                  <p
+                    aria-label={`Open: ${zone}`}
+                    className="next-sheet-row next-sheet-open"
+                    key={zone}
+                    role="listitem"
+                  >
+                    <span aria-hidden="true" className="next-sheet-row-mark">
+                      !
+                    </span>
+                    <span className="next-sheet-row-job">{zone}</span>
+                    <span className="next-sheet-row-role">Open</span>
+                  </p>
+                ))}
                 {parts.rows.map((row) => (
                   <div key={row.id} role="listitem">
                     <button

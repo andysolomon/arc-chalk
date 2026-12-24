@@ -26,6 +26,7 @@ import {
   defensiveLineKinds,
   deletePathsCommand,
   diffPlayDocuments,
+  drawnByStoredCall,
   frontCallByKey,
   frontCallOf,
   frontJobsOf,
@@ -2691,9 +2692,9 @@ function withUnitCalls(
 /**
  * The front's call put on the line (ADR 0075, issue #189): every man on the
  * front is given the job it asks of him, drawn as the quick assignment it is
- * and marked as the front's. On a front with no call yet it is every man's
- * job, whatever he had; changing the call redraws only the lines it drew, so
- * an end's own call stays. Pressing the call that is on takes it off: its
+ * and marked as the front's. It redraws the lines a call drew, whichever call
+ * that was, so an end's own call stays, through the first front call too
+ * (ADR 0093). Pressing the call that is on takes it off: its
  * lines go and the men's own calls stay. A man the coverage has dropped off
  * the front into a zone is the coverage's, and the front call leaves him
  * there. The zone shell settles in the same step, since a call can take an
@@ -2732,12 +2733,15 @@ export function applyFrontCallCommand(
     return command.commands.length > 0 ? command : undefined;
   }
 
+  const storedArt = current === undefined && drawnByStoredCall(document, men);
   const replaced = (path: MovementPath) =>
     ids.has(path.playerId) &&
     defensiveLineKinds.has(path.kind) &&
     path.trigger !== "scramble" &&
     path.unitCall !== "coverage" &&
-    (current === undefined || path.unitCall === "front");
+    (path.unitCall === undefined
+      ? storedArt
+      : current === undefined || path.unitCall === "front");
   const cleared = removing(document.paths.filter(replaced));
   // A man keeps what the call does not take from him: his own call, or a
   // zone the coverage dropped him into.
@@ -2888,9 +2892,9 @@ export function applyCoverageCallCommand(
  * The linebackers' call (ADR 0075, issue #190): the backers it names are sent
  * through the gap their alignment owns, or put on the quarterback, and marked
  * as the call's; every other backer plays the coverage — his coverage job
- * when a coverage is on, and what he has when there is none. On a defense
- * with no linebacker call yet, that is every backer's job, whatever he had;
- * changing the call redraws only what it drew, so a backer's own call stays.
+ * when a coverage is on, and what he has when there is none. It redraws the
+ * lines a call drew, so a backer's own call stays, through the first
+ * linebackers' call too (ADR 0093).
  * Pressing the call that is on takes it off, and the men it sent go back to
  * the coverage. The zones the men sent leave are refilled as every edit
  * settles (`settleRefills`), in the same step.
@@ -2923,11 +2927,13 @@ export function applyLinebackerCallCommand(
         defensiveLineKinds.has(path.kind) &&
         path.trigger !== "scramble",
     );
+  const storedArt =
+    current === undefined && drawnByStoredCall(document, backers);
   const redrawn = new Map<string, MovementPath | null>();
   for (const backer of backers) {
     const lines = linesOf(backer.id);
     const own = lines.some(({ unitCall }) => unitCall === undefined);
-    if (own && current !== undefined) continue;
+    if (own && !storedArt) continue;
     const sent = sends.get(backer.id);
     if (sent) {
       redrawn.set(

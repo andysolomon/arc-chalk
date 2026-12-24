@@ -7563,6 +7563,7 @@ export function ChalkApp({
             disabled: row.disabled ?? false,
             onOpen: () => openPresets(row.group),
           })),
+          openZones,
         }
       : editor.document.unit !== "defense" && linemen.length > 0
         ? {

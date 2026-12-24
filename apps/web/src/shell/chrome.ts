@@ -453,6 +453,8 @@ export interface PhoneSheetParts {
   readonly unitCalls?: readonly PhoneUnitCall[];
   /** Defensive adjustments, under the calls. */
   readonly adjustments?: ReactNode;
+  /** The zones the coverage plays that nobody is in, named under the calls. */
+  readonly openZones?: readonly string[];
 }
 
 /** One of the Play's calls in the phone's sheet. */
