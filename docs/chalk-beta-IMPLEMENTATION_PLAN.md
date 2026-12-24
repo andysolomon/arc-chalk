@@ -219,6 +219,7 @@ Deliverables:
 - Original Concept tree, variation creation/naming, collapse state, edit scopes, propagation/skip feedback, detach, rename, delete, save/update, and guarded transitions.
 - The original library panel remains available; any dedicated Playbook browser is additive rather than a replacement.
 - A list of every Play in the editor's sidebar and a phone's drawer, with a search and a filter by Playbook and unit.
+- Play groups in that list: Plays of one Playbook under a heading the Coach names, kept on the Playbook's record (ADR 0098).
 
 Dependencies: Phases 2–4.
 

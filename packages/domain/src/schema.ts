@@ -699,6 +699,13 @@ export const coverageDepthsSchema = z.object({
   safetyYards: z.optional(z.number().check(z.positive())),
 });
 
+/** Plays of one book that the list of Plays shows together (ADR 0098). */
+export const playGroupSchema = z.object({
+  id: entityIdSchema,
+  name: nameSchema,
+  playIds: z.array(entityIdSchema),
+});
+
 const playbookStructureSchema = z.object({
   schemaVersion: z.literal(1),
   id: entityIdSchema,
@@ -729,6 +736,11 @@ const playbookStructureSchema = z.object({
    * A Play left out comes after the ones listed (issue #166).
    */
   playOrder: z.optional(z.array(entityIdSchema)),
+  /**
+   * The Coach's Play groups (ADR 0098): Plays of this book the list of Plays
+   * shows together under a name. A Play is in one group at most.
+   */
+  playGroups: z.optional(z.array(playGroupSchema)),
   /** Put away on the shelf; nothing is removed from the book (issue #166). */
   archivedAtMs: z.optional(z.number().check(z.int(), z.nonnegative())),
   createdAtMs: z.number().check(z.int(), z.nonnegative()),
@@ -1057,6 +1069,7 @@ export type PlayDocument = z.infer<typeof playDocumentSchema>;
 export type FormationSlot = z.infer<typeof formationSlotSchema>;
 export type Formation = z.infer<typeof formationSchema>;
 export type Concept = z.infer<typeof conceptSchema>;
+export type PlayGroup = z.infer<typeof playGroupSchema>;
 export type Playbook = z.infer<typeof playbookSchema>;
 export type PlayRevision = z.infer<typeof playRevisionSchema>;
 export type PlayEnvelopeV1 = z.infer<typeof playEnvelopeV1Schema>;

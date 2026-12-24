@@ -84,6 +84,10 @@ _Avoid_: Motion route, kind of route, pre-snap route
 Players, lines and notes a Coach ties together so that one click picks them all and they move as one. A Group stays tied until he ungroups it.
 _Avoid_: Selection (a selection is not kept), position group, Unit
 
+**Play group**:
+Plays of one Playbook that the list of Plays shows together under a name the Coach gave them. A Play is in one Play group at most, and a Play group with no Play left is gone. The list's menus call it a "group".
+_Avoid_: Package (a Personnel Label names the package a Play uses), folder, Section, Group
+
 ### Routes and blocks
 
 **Alternate route**:

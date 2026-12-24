@@ -7,6 +7,7 @@ The left sidebar lists every Play on the device, the newest edit first, on two l
 - `plays-list` shows a row of two lines for each Play and marks the open one.
 - `plays-badge` gives each Playbook a badge of its own colour.
 - `plays-width` sets the sidebar's width from a drag on its edge, and keeps it over a reload.
+- `plays-groups` keeps Plays of one Playbook together under a heading the Coach names (ADR 0098).
 - `plays-open` opens a Play from any Playbook beside the tabs already open.
 - `plays-search` narrows the list by what a Play is called and what is on it.
 - `plays-filter` narrows the list to one Playbook, one unit, or both, and is there after a reload.
@@ -32,6 +33,7 @@ Preconditions:
 
 - **A row.** `getByRole("navigation", { name: "Sidebar" }).locator("[data-play]")` counts 8. The open one has `aria-current="page"`. A row's name reads `Four Verticals, Chalk Starter Playbook, edited 14 days ago`.
 - **Width.** `getByRole("separator", { name: "Sidebar width" })` is the edge. The sidebar starts 300 px wide. ArrowRight and ArrowLeft move it 16 px between 220 and 480 px, and a double click goes back to 300 px. An iPad has no edge.
+- **Groups.** `tests/e2e/play-groups.spec.ts` drives these. Hover a row, then `getByRole("button", { name: "More for Four Verticals" })` opens a menu headed "Add to group" with "New group…". `getByRole("form", { name: "New group" })` takes the name. The heading is `.next-group-head`, and its name reads `Red zone, group of 2 plays`. A press folds it, and `aria-expanded` says which way it is. A Play under it has `data-member="true"`. `getByRole("button", { name: "More for the group Red zone" })` has "Rename group…" and "Ungroup plays". The spec saves `play-groups.png` and `play-groups-folded.png`.
 - **Open.** Click a row. `getByRole("img", { name: "Four Verticals football play" })` appears, and the tab bar keeps the first Play's tab.
 - **Keys.** With a row focused, ArrowDown and ArrowUp move along the list and Enter opens a Play.
 - **Search.** Fill `getByRole("searchbox", { name: "Search plays" })`. "zzqx" leaves `No play matches "zzqx"`.
@@ -47,4 +49,6 @@ Preconditions:
 - The list says how long ago each Play was edited. Call `pinClock(page)` before you take a picture to compare.
 - The starter Plays' names are in the list, so `getByText("Gun Doubles Left")` matches several places. Scope it.
 - "Playback bar" is disabled on a Play with no lines, because there is nothing to run.
+- A row's "⋯" has no opacity under a mouse until the row is hovered. Hover the row first.
+- The device writes a folded group a moment after the press. Wait for it in the `chrome.v1` preference before a reload, as the spec's `storedFolds` does.
 - A phone opens on the same list, on a screen of its own (ADR 0096). `tests/e2e/phone-plays-list.spec.ts` drives it.

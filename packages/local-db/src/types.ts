@@ -7,6 +7,7 @@ import type {
   GamePlanRevisionSummary,
   MovementPath,
   PlayDocument,
+  PlayGroup,
   PlayRevision,
   PlayUnit,
   Playbook,
@@ -177,6 +178,8 @@ export interface PlaybookSummary {
   readonly defaultFieldProfileId: string;
   /** Set when the Coach put the book away on the shelf (issue #166). */
   readonly archivedAtMs?: number;
+  /** The book's Play groups, when it has any (ADR 0098). */
+  readonly playGroups?: readonly PlayGroup[];
 }
 
 export interface PlayListPage {
