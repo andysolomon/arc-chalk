@@ -96,6 +96,28 @@ export async function duplicateLibraryPlay(input: {
   return copy;
 }
 
+/**
+ * Takes back a copy that was just made. It goes to the Trash, and the Play
+ * it was made from comes back if the copy is still the one on screen. False
+ * when the copy could not be left, and then nothing has changed.
+ */
+export async function undoDuplicatePlay(input: {
+  readonly library: ChalkLibrary;
+  readonly editorStore: EditorStore;
+  readonly copyId: string;
+  readonly originalId: string;
+}): Promise<boolean> {
+  const { library, editorStore, copyId, originalId } = input;
+  if (
+    editorStore.getSnapshot().document.id === copyId &&
+    !(await openLibraryPlay(library, editorStore, originalId))
+  ) {
+    return false;
+  }
+  await library.trashPlay(copyId);
+  return true;
+}
+
 export async function createLibraryVariation(input: {
   readonly library: ChalkLibrary;
   readonly editorStore: EditorStore;

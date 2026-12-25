@@ -1392,6 +1392,25 @@ function settleFieldWords(
   });
 
   const labelDrafts = labels.map((label) => ({ ...label }));
+  /**
+   * A label's backing, cut back to where the words of the labels stacked on
+   * it end. Players' type is large enough that a whole one covers them.
+   */
+  const betweenLabels = (
+    label: (typeof labelDrafts)[number],
+    box: WordsBox,
+  ): WordsBox => {
+    const own = textBox(label.text);
+    let { y0, y1 } = box;
+    for (const other of labelDrafts) {
+      const words = textBox(other.text);
+      if (other === label || words.x0 >= box.x1 || words.x1 <= box.x0) continue;
+      if (other.text.y < label.text.y) y0 = Math.max(y0, words.y1 + 1);
+      if (other.text.y > label.text.y) y1 = Math.min(y1, words.y0 - 1);
+    }
+    // Its own words always have paper behind them.
+    return { ...box, y0: Math.min(y0, own.y0), y1: Math.max(y1, own.y1) };
+  };
   for (const label of labelDrafts) {
     const size = label.text.fontSize;
     const width = Math.max(20, label.text.text.length * size * 0.6) + 14;
@@ -1405,7 +1424,9 @@ function settleFieldWords(
       priority: 1,
       box,
       settle: (_dx, _dy, backed) => {
-        if (backed && label.box === undefined) label.box = whiteCard(box, 0);
+        if (backed && label.box === undefined) {
+          label.box = whiteCard(betweenLabels(label, box), 0);
+        }
       },
     });
   }
