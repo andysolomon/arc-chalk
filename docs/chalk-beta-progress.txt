@@ -155,8 +155,8 @@ On completion, move this file and the plan to docs/archive/.
     [ ] 13.1 - Complete final verification, release notes, and deferred-work record
     [ ] 13.2 - On merge: move docs/chalk-beta-IMPLEMENTATION_PLAN.md + docs/chalk-beta-progress.txt to docs/archive/
 [ ] 14.0 - Phase 14 - Move to Cloudflare (ADR 0099)
-    [ ] 14.1 - Serve the web app's build from a Worker that an Alchemy stack describes
-        Partial: alchemy.run.ts is the stack "ArcChalk" with one Worker over apps/web/dist, the app fallback for an address that is no file, the share page's headers and "/s/:id" served by the share page. Cloudflare's local runtime served the build with those rules on 2026-12-24: "/", a deep address and "/s/<id>" each opened the right page and "/s/<id>" carried the share headers. Not deployed yet. A deploy needs a machine with a Cloudflare sign-in and an Infisical sign-in, and the Infisical folder /arc-chalk.
+    [x] 14.1 - Serve the web app's build from a Worker that an Alchemy stack describes
+        Evidence: alchemy.run.ts is the stack "ArcChalk" with one Worker over apps/web/dist, the app fallback for an address that is no file, the share page's headers and "/s/:id" served by the share page. Cloudflare's local runtime served the build with those rules on 2026-12-24: "/", a deep address and "/s/<id>" each opened the right page and "/s/<id>" carried the share headers. The prod stage runs at https://arc-chalk.andrewsolomon-edu.workers.dev since 2026-12-25.
     [ ] 14.2 - Run sync in one Durable Object per Coach behind the CloudReplica port
         Partial: apps/cloud is the Worker. CoachReplica runs the sync engine over SqlReplicaStore in one Durable Object per Coach, D1 holds the table of Coaches, and the Worker checks each call's session and each body's shape (ADRs 0100 and 0101). tests/cloud/cloud-worker.test.ts runs its failure cases against the Worker in workerd, and tests/e2e/cloud-worker-sync.spec.ts takes two devices through a conflict over it. The app reaches the Worker through createWorkerCloud in apps/web/src/app/worker-cloud.ts, and asks for the head every 15 seconds while it is on screen. tests/e2e/google-sign-in.spec.ts saves a Play on one device and finds it on another. A device sends the newest change to each Play, and a restored backup syncs (ADR 0107). tests/e2e/restored-backup-sync.spec.ts and tests/sync/restored-backup.test.ts cover it. Still open: a Concept made in the app is not sent, so a Playbook with a Play that uses it does not open on the Coach's other device, and the head is not pushed to a device.
     [ ] 14.8 - Sign a Coach in with Google and keep his session in the Worker (ADR 0101)
@@ -166,4 +166,6 @@ On completion, move this file and the plan to docs/archive/.
     [ ] 14.4 - Move Share Links to D1 and images to an R2 binding
     [ ] 14.5 - Deploy the stack from the Release workflow with a Cloudflare token scoped to Chalk
     [ ] 14.6 - Decide and build how a Coach carries his device's data to the new address
+        Partial: ADR 0104 decides on a backup file, saved at the old address and restored at the new one. Restored Plays sync (ADR 0107). Still open: a backup holds no image files.
     [ ] 14.7 - Switch the address and retire Convex and Vercel
+        Partial: vercel.json and the Release workflow's Vercel job are removed, and production is https://arc-chalk.andrewsolomon-edu.workers.dev (ADR 0104). A person deploys it until 14.5. Still open: Plays at the old address have to be backed up before the Vercel project is deleted, and Convex stays until 14.4.

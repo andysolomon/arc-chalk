@@ -58,7 +58,7 @@ feat!: replace an incompatible document contract
 
 `fix` releases a patch, `feat` releases a minor, and a `BREAKING CHANGE` or `!` releases a major version. semantic-release analyzes commits on `main`, creates the authoritative Git tag and GitHub Release notes, and does not publish this private workspace to npm or write release commits back to protected `main`.
 
-When that publish creates a version, the release workflow deploys the same commit to Vercel production at `https://arc-chalk.vercel.app`. Vercel's Git production branch stays `production`, and this workflow is the production promotion.
+A release does not deploy. A person deploys production to `https://arc-chalk.andrewsolomon-edu.workers.dev` with the commands under [Cloudflare](#cloudflare).
 
 Validate release calculation without publishing:
 
@@ -68,7 +68,7 @@ GH_TOKEN=$(gh auth token) bun run release:dry-run
 
 ## Cloudflare
 
-Chalk is moving to Cloudflare in four steps (ADR 0099). `alchemy.run.ts` is an Alchemy stack with one Worker. It serves the web app's build, and it answers `/api/*` with Chalk's cloud from `apps/cloud`, where each Coach's cloud copy is a Durable Object (ADR 0100). A build with a Google client ID signs a Coach in and syncs with that Worker (ADR 0101). The Vercel build has no client ID, so it has no cloud. Vercel stays the production address until the last step.
+Chalk is moving to Cloudflare in four steps (ADR 0099). `alchemy.run.ts` is an Alchemy stack with one Worker. It serves the web app's build, and it answers `/api/*` with Chalk's cloud from `apps/cloud`, where each Coach's cloud copy is a Durable Object (ADR 0100). A build with a Google client ID signs a Coach in and syncs with that Worker (ADR 0101). The Worker's address, `https://arc-chalk.andrewsolomon-edu.workers.dev`, is production. Vercel no longer serves Chalk (ADR 0104).
 
 The stack keeps its state in the Cloudflare account's shared state store and reads the Infisical project `platform`, folder `/arc-chalk`. Sign this machine in to both first, as `profiles.md` in `andysolomon/platform` describes:
 
