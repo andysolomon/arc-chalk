@@ -31,7 +31,10 @@ function bearer(request: Request): string {
 
 /**
  * Checks the request's Clerk token: signed by the issuer's key, issued by
- * that issuer, for this audience, and not expired. Anything else is 401.
+ * that issuer and not expired. A session token names the address it was
+ * made for as `azp`, and that must be the address this request came to, so
+ * a token made for another site is refused here. When the Worker is given
+ * an audience, the token must name it too. Anything else is 401.
  */
 export async function authenticate(
   request: Request,
@@ -49,10 +52,16 @@ export async function authenticate(
   try {
     const { payload } = await jwtVerify(token, keysOf(issuer), {
       issuer,
-      audience: env.CLERK_JWT_AUDIENCE || "convex",
+      ...(env.CLERK_JWT_AUDIENCE ? { audience: env.CLERK_JWT_AUDIENCE } : {}),
       algorithms: ["RS256"],
     });
     if (typeof payload.sub !== "string" || payload.sub === "") {
+      throw new HttpError(401, "Not authenticated");
+    }
+    if (
+      payload.azp !== undefined &&
+      payload.azp !== new URL(request.url).origin
+    ) {
       throw new HttpError(401, "Not authenticated");
     }
     return {

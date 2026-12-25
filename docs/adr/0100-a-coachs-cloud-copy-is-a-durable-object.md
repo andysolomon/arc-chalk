@@ -17,7 +17,7 @@ ADR 0099 moves sync from Convex to Cloudflare as its second step. The sync engin
 
 **D1 holds the table of Coaches.** A row ties a Clerk identity to a Coach id. The id is the table's key, so two sign-ins cannot share a Coach. A device that remembers its Coach id keeps it when no one else holds it.
 
-**The Worker checks a Coach's Clerk token itself.** The token must be signed by the issuer's key, name that issuer, name the audience "convex" and not be expired. The audience is the one Clerk's existing template sets, so nothing changes in Clerk while both clouds run.
+**The Worker checks a Coach's Clerk token itself.** The token must be signed by the issuer's key, name that issuer and not be expired. Clerk's own session token names the site it was made for as `azp`, and the Worker refuses one made for another site. So Chalk needs no token template in Clerk. A Worker given `CLERK_JWT_AUDIENCE` also asks each token to name that audience.
 
 **A test signs in without Clerk only on a Worker started for tests.** With the binding `CHALK_TEST_AUTH` set to "on", the token `test.<subject>` is a Coach. The stack never sets that binding.
 

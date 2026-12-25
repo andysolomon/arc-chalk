@@ -12,6 +12,8 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
  * to Cloudflare. The specs and tests talk to it over HTTP.
  */
 export interface LocalCloud {
+  /** The address the Worker answers at, as a token's `azp` names it. */
+  readonly origin: string;
   /** POSTs a call. `token` is a Coach's bearer token, or null for none. */
   call(
     path: string,
@@ -28,6 +30,8 @@ export interface LocalCloudOptions {
   /** Clerk's issuer, and the key set the Worker finds at its address. */
   readonly issuer?: string;
   readonly keys?: unknown;
+  /** An audience every token must name. */
+  readonly audience?: string;
   /** A folder to keep storage in, so a second cloud can open the first's. */
   readonly persistTo?: string;
 }
@@ -81,6 +85,9 @@ export async function startLocalCloud(
       bindings: {
         ...(options.testAuth === false ? {} : { CHALK_TEST_AUTH: "on" }),
         ...(issuer === undefined ? {} : { CLERK_JWT_ISSUER_DOMAIN: issuer }),
+        ...(options.audience === undefined
+          ? {}
+          : { CLERK_JWT_AUDIENCE: options.audience }),
       },
       ...(persistTo === undefined
         ? {}
@@ -106,6 +113,7 @@ export async function startLocalCloud(
   const send = (path: string, init?: RequestInit) =>
     fetch(new URL(path, base), init);
   return {
+    origin: new URL(base).origin,
     fetch: send,
     async call(path, body, token = "test.coach_a") {
       const response = await send(path, {

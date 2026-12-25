@@ -10,7 +10,7 @@ export interface Env {
   readonly ASSETS?: Fetcher;
   /** Clerk's issuer, such as https://verb-noun-00.clerk.accounts.dev. */
   readonly CLERK_JWT_ISSUER_DOMAIN?: string;
-  /** The audience a Coach's token must name. Clerk's template sets it. */
+  /** An audience a Coach's token must name. Unset, no audience is asked for. */
   readonly CLERK_JWT_AUDIENCE?: string;
   /**
    * "on" lets a spec sign in as `Bearer test.<subject>` with no Clerk. The

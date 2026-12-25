@@ -34,6 +34,8 @@ import { startLocalCloud, type LocalCloud } from "./local-cloud";
  *  2. Two devices that push at once both win, and one edit is lost.
  *  3. One Coach's call reads or writes another Coach's cloud copy.
  *  4. A request with no token, or a forged or stale one, is served.
+ *  4a. A token Clerk made for another site is served here.
+ *  4b. A Worker told to ask for an audience serves a token without it.
  *  5. A mutation sent twice is applied twice.
  *  6. A device that pulls in pages skips a change or sees one out of order.
  *  7. A Durable Object that restarts has lost the Coach's cloud copy.
@@ -206,27 +208,34 @@ describe("Chalk's cloud Worker", () => {
     const issuer = "https://clerk.chalk.test";
     const { publicKey, privateKey } = await generateKeyPair("RS256");
     const stranger = await generateKeyPair("RS256");
-    const started = await cloud({
-      testAuth: false,
-      issuer,
-      keys: {
-        keys: [{ ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256" }],
-      },
-    });
+    const keys = {
+      keys: [{ ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256" }],
+    };
+    const started = await cloud({ testAuth: false, issuer, keys });
     const token = (
-      claims: { iss?: string; aud?: string; exp?: string },
+      claims: {
+        iss?: string;
+        aud?: string;
+        azp?: string | null;
+        exp?: string;
+      },
       key = privateKey,
-    ) =>
-      new SignJWT({ email: "coach@example.com" })
+    ) => {
+      const azp = claims.azp === undefined ? started.origin : claims.azp;
+      const jwt = new SignJWT({
+        email: "coach@example.com",
+        ...(azp === null ? {} : { azp }),
+      })
         .setProtectedHeader({ alg: "RS256", kid: "k1" })
         .setSubject("user_2abc")
         .setIssuer(claims.iss ?? issuer)
-        .setAudience(claims.aud ?? "convex")
         .setIssuedAt()
-        .setExpirationTime(claims.exp ?? "2m")
-        .sign(key);
-    const status = async (bearer: string | null) =>
-      (await started.call("/api/coach", {}, bearer)).status;
+        .setExpirationTime(claims.exp ?? "2m");
+      if (claims.aud !== undefined) jwt.setAudience(claims.aud);
+      return jwt.sign(key);
+    };
+    const status = async (bearer: string | null, on = started) =>
+      (await on.call("/api/coach", {}, bearer)).status;
 
     expect(await status(null)).toBe(401);
     expect(await status("not-a-token")).toBe(401);
@@ -234,14 +243,32 @@ describe("Chalk's cloud Worker", () => {
     expect(await status(await token({ iss: "https://elsewhere.test" }))).toBe(
       401,
     );
-    expect(await status(await token({ aud: "another-app" }))).toBe(401);
     expect(await status(await token({ exp: "-1m" }))).toBe(401);
+    // 4a: Clerk's session token names the site it was made for.
+    expect(await status(await token({ azp: "https://elsewhere.test" }))).toBe(
+      401,
+    );
 
     const good = await started.call("/api/coach", {}, await token({}));
     expect(good).toEqual({
       status: 200,
       body: { coachId: "coach_user2abc", email: "coach@example.com" },
     });
+    // A token from a Clerk template names no site, and is served.
+    expect(await status(await token({ azp: null }))).toBe(200);
+
+    // 4b: a Worker told to ask for an audience refuses a token without it.
+    const strict = await cloud({
+      testAuth: false,
+      issuer,
+      keys,
+      audience: "chalk",
+    });
+    const forStrict = (aud?: string) =>
+      token({ azp: strict.origin, ...(aud === undefined ? {} : { aud }) });
+    expect(await status(await forStrict(), strict)).toBe(401);
+    expect(await status(await forStrict("another-app"), strict)).toBe(401);
+    expect(await status(await forStrict("chalk"), strict)).toBe(200);
   });
 
   it("refuses a test sign-in on a Worker that was not started for tests", async () => {
