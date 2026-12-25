@@ -1,8 +1,8 @@
 /**
- * The pieces the new shell's inspector panels share (W-000015), drawn from
- * `panels.ts` in the Paper kit: the head that names who is picked, the three
- * dots that hold what he seldom needs, wells that hold text, a grid of quick
- * calls and colour swatches.
+ * The pieces the new shell's inspector panels share (W-000015, ADR 0108): the
+ * head that names who is picked, the three dots that hold what he seldom
+ * needs, wells that hold text, a grid of quick calls, colour swatches, and
+ * the foot that goes on to the next man.
  */
 import type { Color } from "@chalk/domain";
 import {
@@ -29,23 +29,41 @@ import {
 } from "react-aria-components";
 
 import { sceneColors } from "../../components/field-marks";
+import type { PanelStep, PickedActions } from "../chrome";
 import { ScrubNumber } from "../kit/controls";
 import { Icon } from "../kit/icons";
 import { KitSheet } from "../menus/kit-sheet";
 import { KeepKeys } from "../menus/menu-parts";
 import { SheetHeadEnd } from "./sheet-head";
 
-/** The panel: a column the inspector scrolls. */
+/**
+ * The panel: what is picked at the head, a body that scrolls, and the way on
+ * to the next man at the foot.
+ */
 export function NextPanel({
   label,
+  head,
+  foot,
+  of,
   children,
 }: {
   readonly label: string;
+  readonly head?: ReactNode;
+  readonly foot?: ReactNode;
+  /**
+   * The one thing the body is about. Its scroll and the rows left open start
+   * over with it, and the foot stays, so its button keeps the focus.
+   */
+  readonly of?: string | undefined;
   readonly children: ReactNode;
 }) {
   return (
     <div aria-label={label} className="next-panel" role="region">
-      <div className="next-panel-body">{children}</div>
+      {head}
+      <div className="next-panel-body" key={of}>
+        {children}
+      </div>
+      {foot}
     </div>
   );
 }
@@ -96,10 +114,11 @@ export function BackArrow({
 
 /**
  * What is picked: the back arrow, a man's letter in his unit's colour, and
- * what he plays or what the line or note is. The three dots, when the panel
- * has them, stand at the right.
+ * what he plays or what the note is. The three dots, when the panel has
+ * them, stand at the right.
  */
 export function PanelHead({
+  aside,
   backLabel,
   children,
   letter,
@@ -107,34 +126,124 @@ export function PanelHead({
   unit,
   onBack,
 }: {
+  /** The piece the panel is narrowed to, such as "Segment 2". */
+  readonly aside?: string | undefined;
   readonly backLabel?: string | undefined;
   /** What stands at the head's right end. */
   readonly children?: ReactNode;
-  readonly letter?: string;
+  readonly letter?: string | undefined;
   readonly name: string;
-  readonly unit?: "offense" | "defense";
-  readonly onBack: () => void;
+  readonly unit?: "offense" | "defense" | undefined;
+  /** Left out while there is nothing to go back to, such as a line in hand. */
+  readonly onBack?: (() => void) | undefined;
 }) {
   return (
     <div className="next-head">
-      <BackArrow label={backLabel} onBack={onBack} />
-      {letter === undefined ? null : (
-        <span aria-hidden="true" className="next-token" data-unit={unit}>
+      {onBack ? <BackArrow label={backLabel} onBack={onBack} /> : null}
+      {letter ? (
+        <span
+          aria-hidden="true"
+          className="next-token"
+          data-long={letter.length > 1 ? "true" : undefined}
+          data-unit={unit}
+        >
           {letter}
         </span>
-      )}
+      ) : null}
       <Heading className="next-head-name" level={2}>
         {name}
       </Heading>
+      {aside ? <span className="next-head-aside">{aside}</span> : null}
       {children}
     </div>
   );
 }
 
+/** On to the next man, without going back to the play for him. */
+export function NextMan({
+  onStep,
+  step: { before, after, place, total },
+}: {
+  readonly onStep: (playerId: string) => void;
+  readonly step: PanelStep;
+}) {
+  return (
+    <div aria-label="Next man" className="next-foot" role="group">
+      <Button
+        aria-label={before ? `Previous, ${before.mark}` : "Previous"}
+        className="next-foot-step"
+        isDisabled={!before}
+        onPress={() => before && onStep(before.id)}
+      >
+        <Icon name="back" />
+        {before?.mark}
+      </Button>
+      <span className="next-foot-place">
+        {place} of {total}
+      </span>
+      <Button
+        aria-label={after ? `Next, ${after.mark}` : "Next"}
+        className="next-foot-step"
+        isDisabled={!after}
+        onPress={() => after && onStep(after.id)}
+      >
+        {after?.mark}
+        <Icon name="next" />
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * What a button of the panel opens: a popover under it, or a sheet of its own
+ * on a phone, whose panel leaves no room for a popover. The things in it
+ * change the Play at once. One that is done with after a press closes it.
+ */
+export function Opened({
+  children,
+  className,
+  label,
+  trigger,
+}: {
+  readonly children: (close: () => void) => ReactNode;
+  /** Told apart in the popover and in the sheet, such as "next-more". */
+  readonly className: string;
+  readonly label: string;
+  readonly trigger: ReactNode;
+}) {
+  const isPhone = use(SheetHeadEnd) !== undefined;
+  return (
+    <DialogTrigger>
+      {trigger}
+      {isPhone ? (
+        <KitSheet
+          className={`next-opened ${className}`}
+          label={label}
+          shortcuts
+        >
+          {(close) => <div className="next-opened-body">{children(close)}</div>}
+        </KitSheet>
+      ) : (
+        <Popover
+          className={`kit-popover next-opened ${className}`}
+          offset={4}
+          placement="bottom end"
+        >
+          <KeepKeys shortcuts>
+            <Dialog aria-label={label} className="next-opened-body">
+              {({ close }) => children(close)}
+            </Dialog>
+          </KeepKeys>
+        </Popover>
+      )}
+    </DialogTrigger>
+  );
+}
+
 /**
  * The three dots at a panel's head: what a Coach reaches for once in a while,
- * such as a man's shape or Clear his lines. The things in it change the Play
- * at once. One that is done with after a press closes it with `close`.
+ * such as a man's shape or Clear his lines. On a phone they stand in the head
+ * of the sheet.
  */
 export function More({
   name,
@@ -146,39 +255,55 @@ export function More({
 }) {
   const sheetHead = use(SheetHeadEnd);
   const label = `More for ${name}`;
-  const dots = (
-    <Button aria-label={label} className="kit-tile next-more">
-      <Icon name="more" />
-    </Button>
-  );
   if (sheetHead === null) return null;
-  // A phone's own sheet leaves no room under its head for a popover, so the
-  // dots open a sheet of their own.
-  if (sheetHead)
-    return createPortal(
-      <DialogTrigger>
-        {dots}
-        <KitSheet className="next-more-sheet" label={label} shortcuts>
-          {(close) => <div className="next-more-body">{children(close)}</div>}
-        </KitSheet>
-      </DialogTrigger>,
-      sheetHead,
-    );
+  const dots = (
+    <Opened
+      className="next-more-opened"
+      label={label}
+      trigger={
+        <Button aria-label={label} className="kit-tile next-more">
+          <Icon name="more" />
+        </Button>
+      }
+    >
+      {children}
+    </Opened>
+  );
+  return sheetHead ? createPortal(dots, sheetHead) : dots;
+}
+
+/** Things done once from the three dots, each a row that closes them. */
+export function MoreActs({ children }: { readonly children: ReactNode }) {
+  return <div className="next-more-acts">{children}</div>;
+}
+
+/** What the right-click menu does to a pick, for a hand that has no right click. */
+export function PickedActs({
+  close,
+  picked,
+}: {
+  readonly close: () => void;
+  readonly picked: PickedActions;
+}) {
+  const run = (act: () => void) => () => {
+    close();
+    act();
+  };
   return (
-    <DialogTrigger>
-      {dots}
-      <Popover
-        className="kit-popover next-more-popover"
-        offset={4}
-        placement="bottom end"
-      >
-        <KeepKeys shortcuts>
-          <Dialog aria-label={label} className="next-more-body">
-            {({ close }) => children(close)}
-          </Dialog>
-        </KeepKeys>
-      </Popover>
-    </DialogTrigger>
+    <MoreActs>
+      <ActionRow keys="⌘D" onPress={run(picked.duplicate)}>
+        Duplicate
+      </ActionRow>
+      <ActionRow keys="⌘]" onPress={run(picked.bringForward)}>
+        Bring forward
+      </ActionRow>
+      <ActionRow keys="⌘[" onPress={run(picked.sendBack)}>
+        Send back
+      </ActionRow>
+      <ActionRow keys="⌫" onPress={run(picked.remove)} tone="danger">
+        Delete
+      </ActionRow>
+    </MoreActs>
   );
 }
 
@@ -295,7 +420,7 @@ export function ActionRow({
   readonly isSelected?: boolean;
   readonly isDisabled?: boolean;
   readonly onPress: () => void;
-  readonly tone?: "danger";
+  readonly tone?: "danger" | "primary";
 }) {
   const id = useId();
   return (
@@ -404,11 +529,14 @@ export function CallGrid({
  */
 export function OptionalSegments({
   label,
+  prefix,
   options,
   value,
   onChange,
 }: {
   readonly label: string;
+  /** What the choices are, said in the well. */
+  readonly prefix?: string;
   readonly options: readonly { readonly id: string; readonly name: string }[];
   readonly value: string | undefined;
   readonly onChange: (value: string | undefined) => void;
@@ -424,12 +552,43 @@ export function OptionalSegments({
       selectedKeys={value === undefined ? [] : [value]}
       selectionMode="single"
     >
+      {prefix === undefined ? null : (
+        <span aria-hidden="true" className="next-segments-prefix">
+          {prefix}
+        </span>
+      )}
       {options.map((option) => (
         <ToggleButton className="kit-segment" id={option.id} key={option.id}>
           {option.name}
         </ToggleButton>
       ))}
     </ToggleButtonGroup>
+  );
+}
+
+/** The quarterback's reads. A read past the fourth shows while a route has it. */
+const READS = ["1", "2", "3", "4"];
+
+/** Where a route comes in the quarterback's order. Pressing his read clears it. */
+export function ReadOrder({
+  value,
+  onChange,
+}: {
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}) {
+  const reads =
+    value === "" || READS.includes(value) ? READS : [...READS, value];
+  return (
+    <div className="next-reads">
+      <OptionalSegments
+        label="Read"
+        onChange={(read) => onChange(read ?? "")}
+        options={reads.map((read) => ({ id: read, name: read }))}
+        prefix="Read"
+        value={value === "" ? undefined : value}
+      />
+    </div>
   );
 }
 
@@ -462,6 +621,26 @@ export function Swatches({
           style={{ backgroundColor: swatchColor(color) }}
         />
       ))}
+    </div>
+  );
+}
+
+/**
+ * A scrub well the Play follows as it moves. The changes join into one undo
+ * step, which ends with the drag, the key press or the typing.
+ */
+export function FollowedScrub({
+  onEnd,
+  ...well
+}: ComponentProps<typeof ScrubNumber> & { readonly onEnd: () => void }) {
+  return (
+    <div
+      className="next-scrub"
+      onBlur={onEnd}
+      onKeyUp={onEnd}
+      onPointerUp={onEnd}
+    >
+      <ScrubNumber {...well} />
     </div>
   );
 }

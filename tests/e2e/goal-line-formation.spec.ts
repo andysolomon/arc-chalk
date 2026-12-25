@@ -1,5 +1,6 @@
 import { type Page } from "@playwright/test";
 import { expect, openBlankEditor, test } from "./fixtures";
+import { jobsLeft, positionsInPanel } from "./next-inspector";
 
 /**
  * A goal-line set, the way a Coach reaches for one inside the five: the
@@ -12,26 +13,6 @@ import { expect, openBlankEditor, test } from "./fixtures";
 test.use({ viewport: { width: 1440, height: 960 } });
 
 const status = (page: Page) => page.locator("[data-formation-status]");
-
-/** The roster group's rows, in the order the inspector lists them. */
-async function groupRows(page: Page, name: string): Promise<string[]> {
-  return page
-    .locator(".roster-group")
-    .evaluateAll(
-      (sections, name) =>
-        sections
-          .filter(
-            (section) =>
-              section.querySelector(".roster-heading")?.textContent === name,
-          )
-          .flatMap((section) =>
-            [...section.querySelectorAll("button.roster-row")].map(
-              (row) => row.getAttribute("aria-label") ?? "",
-            ),
-          ),
-      name,
-    );
-}
 
 test("Goal Line is a 22-personnel set in the Formations browser, with its own group and a left-handed twin", async ({
   page,
@@ -61,20 +42,17 @@ test("Goal Line is a 22-personnel set in the Formations browser, with its own gr
   await page.keyboard.press("Escape");
 
   await expect(status(page)).toHaveText("GOAL LINE RIGHT · 22");
+  await expect(jobsLeft(page)).toHaveText("11 of 11 need a job");
   await expect
-    .poll(() => groupRows(page, "Backs"))
-    .toEqual([
-      "Q: No assignment yet — Quarterback",
-      "F: No route yet — Fullback",
-      "H: No route yet — Tailback",
-    ]);
-  await expect
-    .poll(() => groupRows(page, "Skill"))
-    .toEqual([
-      "U: No route yet — Tight end",
-      "Y: No route yet — Tight end",
-      "Z: No route yet — Receiver",
-    ]);
+    .poll(() => positionsInPanel(page))
+    .toMatchObject({
+      Q: "Quarterback",
+      F: "Fullback",
+      H: "Tailback",
+      U: "Tight end",
+      Y: "Tight end",
+      Z: "Receiver",
+    });
   await page.screenshot({
     path: testInfo.outputPath("goal-line-right.png"),
   });

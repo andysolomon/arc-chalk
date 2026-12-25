@@ -1,7 +1,7 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect, savedOnDevice, test } from "./fixtures";
-import { expectPlayName, openFold, renamePlay } from "./next-inspector";
+import { expectPlayName, renamePlay, unitCallRow } from "./next-inspector";
 import { openPlayDetails } from "./next-chrome";
 
 /**
@@ -42,22 +42,23 @@ for (const [label, viewport] of [
   test.describe(label, () => {
     test.use({ viewport });
 
-    test("keeps the play call and the first men in reach, with formation and the library in Play details", async ({
+    test("keeps the unit's calls and the first men in reach, with formation and the library in Play details", async ({
       page,
     }) => {
       await longPlay(page);
       const inspector = await inspectorFits(page);
       const box = (await inspector.boundingBox())!;
-      const within = async (name: RegExp) => {
-        const target = inspector.getByRole("button", { name });
+      const within = async (target: Locator) => {
         const rect = (await target.boundingBox())!;
         expect(rect.y).toBeGreaterThanOrEqual(box.y);
         expect(rect.y + rect.height).toBeLessThanOrEqual(box.y + box.height);
       };
-      await within(/^No concept yet/);
-      await within(/^No line call yet/);
-      // The roster follows: the first man's row is in reach.
-      await within(/^X: /);
+      await within(unitCallRow(page, "concept"));
+      await within(unitCallRow(page, "line"));
+      // The men who need a job follow, and all six are in reach.
+      const men = inspector.getByRole("button", { name: /: No \w+ yet — / });
+      await expect(men).toHaveCount(6);
+      for (const man of await men.all()) await within(man);
       // Formation, the shadow and the library are rows in Play details
       // (ADR 0094).
       const details = await openPlayDetails(page);
@@ -96,7 +97,7 @@ for (const [label, viewport] of [
       await page.screenshot({ path: test.info().outputPath("idle.png") });
     });
 
-    test("puts the assignment first on a selected route and takes a dense note", async ({
+    test("shows what a Coach writes on a selected route with nothing to open, and takes a dense note", async ({
       page,
     }) => {
       await longPlay(page);
@@ -105,15 +106,17 @@ for (const [label, viewport] of [
         .getByRole("button", { name: "X route" })
         .press("Enter");
       const inspector = await inspectorFits(page);
-      // The Assignment and the note sit under Coaching note, below the
-      // depth and the read, as board 04 draws them.
-      await openFold(inspector, "Coaching note");
       const box = (await inspector.boundingBox())!;
-      const assignment = inspector.getByRole("textbox", { name: "Assignment" });
-      const rect = (await assignment.boundingBox())!;
-      expect(rect.y + rect.height).toBeLessThanOrEqual(box.y + box.height);
-
       const note = inspector.getByRole("textbox", { name: "Coaching note" });
+      for (const words of [
+        inspector.getByRole("textbox", { name: "Assignment" }),
+        inspector.getByRole("textbox", { name: "Conversion" }),
+        note,
+      ]) {
+        const rect = (await words.boundingBox())!;
+        expect(rect.y + rect.height).toBeLessThanOrEqual(box.y + box.height);
+      }
+
       await note.fill(DENSE_NOTE);
       await note.press("Tab");
       // The route panel keeps a note to 90 characters, as it always did.
@@ -122,7 +125,7 @@ for (const [label, viewport] of [
       // and what it ends in are at the top. A closed row keeps its controls
       // on the page, hidden until found, which WebKit and Chromium report
       // differently, so the row's own button says it is folded.
-      for (const name of ["Timing", "Line style and ending"]) {
+      for (const name of ["Timing", "Line"]) {
         await expect(
           inspector.getByRole("button", { name, exact: true }),
         ).toHaveAttribute("aria-expanded", "false");

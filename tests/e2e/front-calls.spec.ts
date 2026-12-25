@@ -1,15 +1,15 @@
 import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
-import { manPanel, putDownSet } from "./next-inspector";
-import { assignmentButton } from "./defense-helpers";
+import { manPanel, playPanel, putDownSet, unitCallRow } from "./next-inspector";
+import { assignmentButton, defenderJobs } from "./defense-helpers";
 import { closePlayDetails, openPlayDetails } from "./next-chrome";
 
 /**
  * The front's call (ADR 0075, issue #189), called the way a defensive line
  * coach calls it: a front lined up over a set, then one call for the whole
- * line from the defensive play's own Play call. Each man's job is read off
- * the roster as the Coach reads it, each line off the field as drawn, and
- * the field is saved at every stage as the run's artifact. The men are 4-3
+ * line from the panel with nobody picked. Each man's job is read off that
+ * panel as the Coach reads it, each line off the field as drawn, and the
+ * field is saved at every stage as the run's artifact. The men are 4-3
  * Cover 3's (or 3-4 Cover 3's) over Gun Doubles Right throughout, at
  * 1440 × 960, so the jobs and the field are the same on every run.
  */
@@ -60,10 +60,7 @@ async function openDefense(page: Page, call = "4-3 Cover 3"): Promise<void> {
   await putOnOffense(page, "Gun Doubles Right");
 }
 
-const frontRow = (page: Page) =>
-  page
-    .getByRole("complementary", { name: "Play inspector" })
-    .locator('.play-call [data-unit-call="front"]');
+const frontRow = (page: Page) => unitCallRow(page, "front");
 
 /** Opens the Front row's catalogue and presses one call in it. */
 async function callFront(page: Page, name: string): Promise<void> {
@@ -81,46 +78,9 @@ async function callFront(page: Page, name: string): Promise<void> {
   await expect(picker).toBeHidden();
 }
 
-/**
- * Each defender's job as the roster says it, keyed by his letter — and, for
- * a letter two men share, by the letter and his place counting from the left
- * of the field (E1 the left end, E2 the right).
- */
-async function jobs(page: Page): Promise<Record<string, string>> {
-  const rows = await page
-    .locator(".roster-row[data-roster-player]")
-    .evaluateAll((elements) =>
-      elements.map((row) => {
-        const id = row.getAttribute("data-roster-player") ?? "";
-        const man = document.querySelector(`[data-scene-player="${id}"]`);
-        const x = Number(
-          /translate\(([-\d.]+)/.exec(
-            man?.getAttribute("transform") ?? "",
-          )?.[1],
-        );
-        return {
-          mark: row.querySelector(".roster-symbol")?.textContent?.trim() ?? "",
-          job: row.querySelector(".roster-summary")?.textContent?.trim() ?? "",
-          x,
-        };
-      }),
-    );
-  const counts = new Map<string, number>();
-  for (const { mark } of rows) counts.set(mark, (counts.get(mark) ?? 0) + 1);
-  const seen = new Map<string, number>();
-  const entries = [...rows]
-    .sort((left, right) => left.x - right.x)
-    .map(({ mark, job }) => {
-      const nth = (seen.get(mark) ?? 0) + 1;
-      seen.set(mark, nth);
-      return [counts.get(mark)! > 1 ? `${mark}${nth}` : mark, job] as const;
-    });
-  return Object.fromEntries(entries);
-}
-
 /** The jobs of the men on a four-man front, left to right. */
 async function fourMan(page: Page): Promise<Record<string, string>> {
-  const all = await jobs(page);
+  const all = await defenderJobs(page);
   return Object.fromEntries(
     ["E1", "T1", "T2", "E2"].map((mark) => [mark, all[mark]!]),
   );
@@ -226,7 +186,7 @@ test("gives the whole front Rush or Contain, each man past the line of scrimmage
   page,
 }, testInfo) => {
   await openDefense(page);
-  await expect(frontRow(page)).toContainText("No front call yet");
+  await expect(frontRow(page)).toContainText("None yet");
 
   // The catalogue offers the front's six calls and nothing else.
   await frontRow(page).click();
@@ -254,7 +214,7 @@ test("gives the whole front Rush or Contain, each man past the line of scrimmage
   expect(rush).toHaveLength(4);
   for (const { end } of rush) expect(end.y).toBeGreaterThan(los);
   // The coverage is not the front's to call.
-  const all = await jobs(page);
+  const all = await defenderJobs(page);
   for (const mark of ["C1", "C2", "F", "$", "W", "M", "S"]) {
     expect(all[mark]).toBe("No assignment yet");
   }
@@ -262,7 +222,7 @@ test("gives the whole front Rush or Contain, each man past the line of scrimmage
 
   // One undo takes the whole call back.
   await page.keyboard.press("Control+z");
-  await expect(frontRow(page)).toContainText("No front call yet");
+  await expect(frontRow(page)).toContainText("None yet");
   expect(Object.values(await fourMan(page))).toEqual(
     Array(4).fill("No assignment yet"),
   );
@@ -339,7 +299,7 @@ test("twists each end with the tackle beside him, and rushes a three-man front",
   await putOnDefense(page, "3-4 Cover 3", false);
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
   await callFront(page, "Twist");
-  const threeMan = await jobs(page);
+  const threeMan = await defenderJobs(page);
   expect(threeMan.N).toBe("Rush");
   expect(threeMan.E1).toBe("Rush");
   expect(threeMan.E2).toBe("Rush");
@@ -419,7 +379,7 @@ test("keeps an end's own call through a change of front call, and hands him back
 
   // Pressing the call that is on takes it off.
   await callFront(page, "Pinch");
-  await expect(frontRow(page)).toContainText("No front call yet");
+  await expect(frontRow(page)).toContainText("None yet");
   expect(Object.values(await fourMan(page))).toEqual(
     Array(4).fill("No assignment yet"),
   );
@@ -454,9 +414,13 @@ test("leaves a defensive call's front as drawn, and has no front call to give an
 }) => {
   await openSeededEditor(page);
   await newDefensivePlay(page);
-  await expect(frontRow(page)).toBeDisabled();
+  // With nobody on the field there is a defense to pick, and no front to call.
+  await expect(
+    playPanel(page).getByRole("button", { name: "Pick a defense" }),
+  ).toBeVisible();
+  await expect(frontRow(page)).toHaveCount(0);
 
   await putOnDefense(page, "4-3 Cover 3", true);
   await expect(frontRow(page)).toBeEnabled();
-  await expect(frontRow(page)).toContainText("No front call yet");
+  await expect(frontRow(page)).toContainText("None yet");
 });

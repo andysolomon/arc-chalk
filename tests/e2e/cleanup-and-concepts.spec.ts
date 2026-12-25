@@ -22,7 +22,7 @@ import {
   inspector,
   linePanel,
   manPanel,
-  openFold,
+  playPanel,
   startLine,
   storedPlay,
 } from "./next-inspector";
@@ -160,7 +160,7 @@ test("placing a Formation opens Assignments, and Selection panel keeps Group and
   await formations.getByText("Gun Doubles Right", { exact: true }).click();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
   await expect(page.locator("[data-scene-player].selected")).toHaveCount(0);
-  await expect(inspector(page)).toContainText("Assignments");
+  await expect(playPanel(page)).toBeVisible();
 
   const receivers = (await storedPlay(page)).players
     .filter(({ label }) => label === "X" || label === "Z")
@@ -233,7 +233,6 @@ test("Draw route replaces the player's existing route with Undo, while Add alter
 
   // Add alternate route still adds a dotted alternate beside his route.
   await selectPlayers(page, ["z"]);
-  await openFold(manPanel(page, "Z"), "Route");
   await manPanel(page, "Z")
     .getByRole("button", { name: "Add alternate route" })
     .click();

@@ -77,7 +77,7 @@ test("Arrange looks like a menu and only offers legal rearrangements", async ({
     "y",
     "z",
   ]);
-  await expect(toolbar(page)).toContainText("11 players selected");
+  await expect(toolbar(page)).toContainText("11 players");
   await openArrange(page);
   const menu = arrangeMenu(page);
   const alignDepth = move(page, "Same depth");

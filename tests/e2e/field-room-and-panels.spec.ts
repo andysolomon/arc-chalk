@@ -90,7 +90,6 @@ test("a man's panel names his called route and lights the matching quick route",
     panel.getByRole("region", { name: "Assignment", exact: true }),
   ).toContainText("Dig");
 
-  await openFold(panel, "Route");
   await expect(
     panel
       .getByRole("group", { name: "Quick routes" })
@@ -102,7 +101,7 @@ test("a man's panel names his called route and lights the matching quick route",
   });
 });
 
-test("a defender's panel puts Assignment in one section with Alignment folded, and Defensive adjustments stays folded on offensive Plays", async ({
+test("a defender's panel puts his lines in one section with his reads folded, and Defensive adjustments stays folded on offensive Plays", async ({
   page,
 }, testInfo) => {
   await openSeededEditor(page);
@@ -121,16 +120,19 @@ test("a defender's panel puts Assignment in one section with Alignment folded, a
     inspector(page).getByRole("button", { name: "Shift left" }),
   ).toBeVisible();
 
-  // Pick a defender: one Assignment section, Alignment and depth folded by default.
-  const defensePlay = await storedPlay(page);
-  const defender = defensePlay.players.find(({ unit }) => unit === "defense")!;
+  // Pick a defender with a line: one Assignment section, and his reads folded.
+  const { paths, players } = await storedPlay(page);
+  const defender = players.find(
+    ({ id, unit }) =>
+      unit === "defense" && paths.some(({ playerId }) => playerId === id),
+  )!;
   await selectPlayers(page, [defender.id]);
   const defenderPanel = manPanel(page);
   await expect(
     defenderPanel.getByRole("region", { name: "Assignment", exact: true }),
   ).toBeVisible();
   await expect(
-    defenderPanel.getByRole("button", { name: /^Alignment and depth/ }),
+    defenderPanel.getByRole("button", { name: "Reads", exact: true }),
   ).toHaveAttribute("aria-expanded", "false");
   await defenderPanel.screenshot({
     path: testInfo.outputPath("defender-panel-short.png"),

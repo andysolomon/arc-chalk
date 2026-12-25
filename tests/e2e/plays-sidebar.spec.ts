@@ -6,6 +6,7 @@ import {
   panelButton,
   playDetails,
   showNextSidebar,
+  storedChrome,
 } from "./next-chrome";
 import { pillSettled, playbackBar } from "./playback-dock";
 
@@ -52,31 +53,6 @@ const names = (page: Page) =>
       }))
       .sort((left, right) => left.top - right.top)
       .map(({ name }) => name),
-  );
-
-/** What this device has stored about its panels and its list. */
-const storedChrome = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<unknown>((resolve, reject) => {
-        const open = indexedDB.open("chalk-production-beta");
-        open.onerror = () => reject(open.error ?? new Error("No database"));
-        open.onsuccess = () => {
-          const db = open.result;
-          const read = db
-            .transaction("preferences", "readonly")
-            .objectStore("preferences")
-            .get("chrome.v1");
-          read.onsuccess = () => {
-            db.close();
-            resolve((read.result as { value: unknown } | undefined)?.value);
-          };
-          read.onerror = () => {
-            db.close();
-            reject(read.error ?? new Error("No preference"));
-          };
-        };
-      }),
   );
 
 async function openEditor(page: Page): Promise<void> {

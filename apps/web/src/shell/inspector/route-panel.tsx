@@ -1,63 +1,66 @@
 /**
- * A line's panel in the new shell (W-000015), drawn from board 04 and from
- * boards 50 and 51 for its Motion and Block tabs. The Route tab holds the
- * line itself: its depth, what it ends in, a choice, flip and straighten,
- * then rows that fold for the read, the note, its timing and how it is drawn
- * (ADR 0106). The Motion and Block tabs hold what the same man does before
- * the snap and whom he blocks, so a Coach shaping a route can give him both
- * without going back to his own panel.
+ * A line's panel (ADR 0108): whose it is at the head, the call it is, and the
+ * line itself drawn to scale with its numbers on it. Under the picture is what
+ * a Coach writes on a route, all in view: the read, the call, the cue and the
+ * note. How it is timed and how it is drawn fold, and say what is set. A
+ * motion has a type and what he is doing at the snap in place of the picture.
  */
 import {
+  handednessOf,
   isLineman,
   isQuarterback,
   lineKindNames,
   lineKindWord,
+  manCallName,
   motionAtSnap,
-  motionCalls,
+  motionCallByKey,
+  quickCallName,
   resolvePathTiming,
   routePresetNames,
+  snapSpotOf,
   type MovementPath,
   type Player,
 } from "@chalk/domain";
 import {
   canAddRouteChoice,
   MAX_ROUTE_CHOICES_PER_BREAK,
-  applyLinePresetCommand,
-  applyMotionCallCommand,
-  buildDeleteCommand,
   ROUTE_COACHING_LIMITS,
-  setMotionAtSnapCommand,
   setRouteTimingCommand,
 } from "@chalk/editor";
-import { useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
 
 import {
   endingChoices,
   lineStyleChoices,
-  quickBackBlockCalls,
+  quarterbackPassCalls,
+  quarterbackRunCalls,
   routeColorChoices,
 } from "../../components/inspector-choices";
 import type { RoutePanelProps } from "../chrome";
-import { AddRow, ScrubNumber, SegmentedControl } from "../kit/controls";
+import { AddRow, SegmentedControl } from "../kit/controls";
 import { Icon, type IconName } from "../kit/icons";
 import { Slider } from "../kit/slider";
-import { lineDepth, setLineDepthCommand, toHalfYard } from "./panel-edits";
+import { BlockTiles } from "./block-tiles";
+import { DefenderMap } from "./defender-map";
+import { LineProfile } from "./line-profile";
 import {
   ActionRow,
   ButtonRow,
   CallGrid,
+  FollowedScrub,
+  More,
+  MoreActs,
+  NextMan,
   NextPanel,
-  OptionalSegments,
+  Opened,
   PanelHead,
   PlainButton,
-  Section,
+  ReadOrder,
+  ReadWell,
   Swatches,
   TextWell,
 } from "./panel-parts";
-
-type Tab = "Route" | "Motion" | "Block";
-const TABS: readonly Tab[] = ["Route", "Motion", "Block"];
+import { RouteTree } from "./route-tree";
 
 /** A delay is kept in beats of 400 ms; the well says it in seconds. */
 const SECONDS_PER_BEAT = 0.4;
@@ -77,50 +80,33 @@ const otherEndings = endingChoices.filter(({ ending }) =>
 );
 
 /**
- * The timing a Coach gave a line, for its folded row. A line that still runs
- * on the timing its kind has says nothing.
+ * The timing of a line, for its folded row: what a Coach set, or when a line
+ * that runs on its kind's own timing leaves.
  */
 function timingWords(path: MovementPath, owner: Player | undefined): string {
   const { timing, ...untimed } = path;
-  if (timing === undefined) return "";
   const now = resolvePathTiming(path, owner);
   const own = resolvePathTiming(untimed, owner);
   const seconds = (ms: number) => `${Number((ms / 1000).toFixed(1))} s`;
-  return [
+  const set = [
     now.delayMs !== own.delayMs && `${seconds(now.delayMs)} delay`,
     now.speedMultiplier !== own.speedMultiplier &&
       `${now.speedMultiplier.toFixed(1)}×`,
     now.holdMs !== own.holdMs && `${seconds(now.holdMs)} hold`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ].filter(Boolean);
+  if (timing !== undefined && set.length > 0) return set.join(" · ");
+  return now.delayMs === 0 ? "On the snap" : `${seconds(now.delayMs)} delay`;
 }
 
+const nameOfEnding = (ending: Ending) =>
+  endingChoices.find((each) => each.ending === ending)?.name ?? "None";
+const nameOfLine = (line: MovementPath["style"]["line"]) =>
+  lineStyleChoices.find((each) => each.line === line)?.name ?? "Solid";
+
 export function RoutePanel(props: RoutePanelProps) {
-  const { path, next } = props;
-  const owner = next.owner;
-  // A receiver or back runs, moves and blocks, so his line's panel has a
-  // tab for each. A lineman, the quarterback or a defender has one kind.
-  const runner =
-    owner !== undefined &&
-    owner.unit !== "defense" &&
-    !isLineman(owner) &&
-    !isQuarterback(next.document, owner);
-  const own: Tab | undefined =
-    path.kind === "route"
-      ? "Route"
-      : path.kind === "block"
-        ? "Block"
-        : undefined;
-  const tabbed = runner && own !== undefined;
-  const [picked, setPicked] = useState<{ readonly pathId: string; tab: Tab }>();
-  const tab: Tab | undefined = tabbed
-    ? picked?.pathId === path.id
-      ? picked.tab
-      : own
-    : undefined;
-  const presetName = routePresetNames.find(
-    ({ key }) => key === path.preset,
+  const { backLabel, lineTitle, next, onDeselect, ownerLetter, path } = props;
+  const called = routePresetNames.find(
+    ({ key }) => key === props.quickCalls?.running,
   )?.name;
   const scope =
     props.segmentIndex !== undefined
@@ -128,516 +114,525 @@ export function RoutePanel(props: RoutePanelProps) {
       : props.branchIndex !== undefined
         ? `Branch ${props.branchIndex + 1}`
         : undefined;
+  const kind = lineTitle ?? lineKindWord(path);
+  // "X · Slant", and "X · Alternate 1 · Curl" for another he could run.
   const title = [
-    props.ownerLetter,
-    presetName ?? props.lineTitle ?? lineKindWord(path),
+    ownerLetter,
+    called === undefined || kind !== lineKindWord(path) ? kind : undefined,
+    called,
     scope,
   ]
     .filter(Boolean)
     .join(" · ");
-
   return (
-    <NextPanel label={`${title} panel`}>
-      <Section label="Line">
+    <NextPanel
+      foot={
+        next.step ? (
+          <NextMan onStep={next.onStep} step={next.step} />
+        ) : undefined
+      }
+      head={
         <PanelHead
-          backLabel={props.backLabel}
-          name={title}
-          onBack={props.onDeselect}
-        />
-        {tabbed && tab ? (
-          <SegmentedControl
-            label="Line tabs"
-            onChange={(value) =>
-              setPicked({ pathId: path.id, tab: value as Tab })
-            }
-            options={TABS}
-            value={tab}
-          />
-        ) : null}
-      </Section>
-      {!tabbed || tab === own ? (
-        <LineDetails {...props} />
-      ) : tab === "Motion" ? (
-        <MotionTab {...props} />
-      ) : tab === "Block" ? (
-        <BlockTab {...props} />
+          aside={scope}
+          backLabel={backLabel}
+          letter={ownerLetter}
+          name={next.role || "Player"}
+          onBack={onDeselect}
+          unit={next.owner?.unit}
+        >
+          <LineDots {...props} title={title} />
+        </PanelHead>
+      }
+      label={`${title} panel`}
+      of={path.id}
+    >
+      {path.kind === "motion" ? (
+        <MotionDetails {...props} />
       ) : (
-        <RouteTab {...props} />
+        <LineDetails {...props} />
       )}
     </NextPanel>
   );
 }
 
-/** The line picked out: board 04's Route tab. */
+/** What is done to a line once, behind the three dots. */
+function LineDots({
+  branchIndex,
+  onDelete,
+  onFlip,
+  onRemoveChoice,
+  onStraighten,
+  path,
+  title,
+}: RoutePanelProps & { readonly title: string }) {
+  const line =
+    branchIndex === undefined
+      ? path.points
+      : (path.branches[branchIndex]?.points ?? path.points);
+  const kind =
+    path.kind === "route" || path.kind === "motion" || path.kind === "block"
+      ? path.kind
+      : "line";
+  return (
+    <More name={title}>
+      {(close) => {
+        const run = (act: () => void) => () => {
+          close();
+          act();
+        };
+        return (
+          <MoreActs>
+            <ActionRow onPress={run(onFlip)}>Flip</ActionRow>
+            <ActionRow
+              isDisabled={line.every(({ control }) => control === undefined)}
+              onPress={run(onStraighten)}
+            >
+              Straighten
+            </ActionRow>
+            {branchIndex === undefined ? null : (
+              <ActionRow onPress={run(onRemoveChoice)} tone="danger">
+                Remove this choice
+              </ActionRow>
+            )}
+            <ActionRow keys="⌫" onPress={run(onDelete)} tone="danger">
+              {`Remove ${kind}`}
+            </ActionRow>
+          </MoreActs>
+        );
+      }}
+    </More>
+  );
+}
+
+/**
+ * The call the line is, which opens the picture his own panel has. A line
+ * nobody calls by name, such as the ball's flight, only says what it is.
+ */
+function LineCall({ lineTitle, next, path, quickCalls }: RoutePanelProps) {
+  const { document, owner } = next;
+  const kind = lineTitle ?? lineKindWord(path);
+  if (!quickCalls || !owner) return <ReadWell prefix="Line" value={kind} />;
+  const running = new Set(quickCalls.running ? [quickCalls.running] : []);
+  const called =
+    manCallName(document, path) ??
+    quickCalls.calls.find(({ key }) => running.has(key))?.name ??
+    // A block drawn before its key was kept is still known by its shape.
+    quickCallName(path);
+  // "Dig" and "Man on Z" say what kind of line they are.
+  const isPlain =
+    called !== undefined && (kind === "Route" || called.startsWith(kind));
+  return (
+    <Opened
+      className="next-call-opened"
+      label={`Change ${kind.toLowerCase()}`}
+      trigger={
+        <Button
+          aria-label={`${kind}: ${called ?? "Drawn by hand"}`}
+          className="next-line-call-picker"
+        >
+          {isPlain ? null : <span className="next-well-prefix">{kind}</span>}
+          <span className="next-well-value">{called ?? "Drawn by hand"}</span>
+          <Icon name="chevronDown" />
+        </Button>
+      }
+    >
+      {(close) => {
+        const onApply = (key: string) => {
+          close();
+          quickCalls.onApply(key);
+        };
+        if (path.kind === "block") {
+          return (
+            <BlockTiles
+              document={document}
+              onApply={onApply}
+              player={owner}
+              running={running}
+            />
+          );
+        }
+        if (path.kind !== "route") {
+          return (
+            <DefenderMap
+              calls={quickCalls.calls}
+              onApply={onApply}
+              running={running}
+              side={owner.position.lateralYards < 0 ? "left" : "right"}
+            />
+          );
+        }
+        if (isQuarterback(document, owner)) {
+          return (
+            <>
+              <span aria-hidden="true" className="next-field-label">
+                Pass
+              </span>
+              <CallGrid
+                calls={quarterbackPassCalls}
+                label="Quick pass calls"
+                onApply={onApply}
+                running={running}
+              />
+              <span aria-hidden="true" className="next-field-label">
+                Run
+              </span>
+              <CallGrid
+                calls={quarterbackRunCalls}
+                label="Quick run calls"
+                onApply={onApply}
+                running={running}
+              />
+            </>
+          );
+        }
+        return (
+          <RouteTree
+            calls={quickCalls.calls}
+            onApply={onApply}
+            outward={handednessOf(snapSpotOf(document, owner.id)).outward}
+            running={running}
+          />
+        );
+      }}
+    </Opened>
+  );
+}
+
+/** What a Coach writes on a line: what it is called, and a note on it. */
+function Words({
+  field,
+  label,
+  placeholder,
+  prefix,
+  coaching,
+  onCoaching,
+  onCoachingCommitted,
+}: RoutePanelProps & {
+  readonly field: "assignment" | "conversion" | "coachingNote";
+  readonly label: string;
+  readonly placeholder?: string;
+  readonly prefix: string;
+}) {
+  return (
+    <TextWell
+      label={label}
+      maxLength={ROUTE_COACHING_LIMITS[field]}
+      onChange={(value) => onCoaching(field, value)}
+      onCommit={() => onCoachingCommitted(field)}
+      prefix={prefix}
+      value={coaching[field]}
+      {...(placeholder ? { placeholder } : {})}
+    />
+  );
+}
+
+/** A route, a block or a defender's line. */
 function LineDetails(props: RoutePanelProps) {
   const {
     branchIndex,
     coaching,
     forks = true,
-    kinds,
     next,
     nodeIndex,
     onAddChoice,
     onCoaching,
     onCoachingCommitted,
-    onFlip,
-    onKind,
-    onRemoveChoice,
-    onStraighten,
     onStyle,
     onToggle,
     open,
     path,
-    quickCalls,
     segmentIndex,
   } = props;
-  const timing = resolvePathTiming(path, next.owner);
   const lastNode = path.points.length - 1;
   const forkAt = Math.max(0, Math.min(lastNode, nodeIndex ?? lastNode));
+  const canFork = canAddRouteChoice(path, forkAt);
+  const isRoute = path.kind === "route";
+  const isRunner =
+    next.owner !== undefined &&
+    next.owner.unit !== "defense" &&
+    !isLineman(next.owner);
   const line =
     branchIndex === undefined
       ? path.points
-      : (path.branches[branchIndex]?.points ?? path.points);
+      : path.branches[branchIndex]?.points;
   const style =
-    branchIndex === undefined
-      ? path.style
-      : (path.branches[branchIndex]?.style ?? path.style);
-  const shownLine =
-    segmentIndex !== undefined
-      ? (line[segmentIndex]?.segmentStyle?.line ?? style.line)
-      : style.line;
-  const shownEnding =
-    segmentIndex !== undefined
-      ? (line[segmentIndex]?.segmentStyle?.ending ?? style.ending)
-      : style.ending;
-  const isRoute = path.kind === "route";
-  const forkable = isRoute && forks;
-  const showRead = isRoute || coaching.readOrder !== "";
-  const showConversion = isRoute || coaching.conversion !== "";
-  const bent = line.some(({ control }) => control !== undefined);
-  const depth = toHalfYard(lineDepth(path));
-  const reads = ["1", "2", "3", "4"];
-  if (coaching.readOrder !== "" && !reads.includes(coaching.readOrder)) {
-    reads.push(coaching.readOrder);
-  }
-  const fold = (id: string, openFirst = false) => {
-    const key = openFirst ? `${id}-closed` : id;
-    return {
-      isExpanded: openFirst ? !open[key] : (open[key] ?? false),
-      onExpandedChange: () => onToggle(key),
-    };
+    (branchIndex === undefined
+      ? undefined
+      : path.branches[branchIndex]?.style) ?? path.style;
+  const legStyle =
+    segmentIndex === undefined ? undefined : line?.[segmentIndex]?.segmentStyle;
+  const shown = {
+    line: legStyle?.line ?? style.line,
+    ending: legStyle?.ending ?? style.ending,
   };
-  // A man call is a zone line to the model, and Man to a Coach (issue #154).
-  const kindName = (kind: (typeof kinds)[number]) =>
-    kind === path.kind ? lineKindWord(path) : lineKindNames[kind];
-  const timingEdit = (field: "delay" | "speed" | "hold", value: number) =>
-    next.edit(
-      (document) => setRouteTimingCommand(document, path.id, field, value),
-      { coalesce: true },
-    );
-
+  const fold = (id: string) => ({
+    isExpanded: open[id] ?? false,
+    onExpandedChange: () => onToggle(id),
+  });
   return (
     <>
-      <Section label={isRoute ? "Depth and ending" : "Depth"}>
-        <div className="next-well-row" onBlur={next.endGesture}>
-          <Scrub onEnd={next.endGesture}>
-            <ScrubNumber
-              fractionDigits={1}
-              label="Depth"
-              maxValue={40}
-              minValue={0.5}
-              onChange={(yards) =>
-                next.edit(
-                  (document) => setLineDepthCommand(document, path.id, yards),
-                  { coalesce: true },
-                )
-              }
-              prefix="Depth"
-              step={0.5}
-              unit="yd"
-              value={depth}
-            />
-          </Scrub>
+      <LineCall {...props} />
+      <LineProfile
+        branchIndex={branchIndex}
+        document={next.document}
+        edit={next.edit}
+        endGesture={next.endGesture}
+        nodeIndex={nodeIndex}
+        owner={next.owner}
+        path={path}
+        segmentIndex={segmentIndex}
+      />
+      {isRoute ? (
+        <div aria-label="Ending" className="next-calls" role="group">
+          {ROUTE_ENDINGS.map(({ ending, icon }) => (
+            <Button
+              aria-pressed={shown.ending === ending}
+              className="next-call next-ending"
+              key={ending}
+              onPress={() => onStyle({ ending })}
+            >
+              <Icon name={icon} />
+              {nameOfEnding(ending)}
+            </Button>
+          ))}
         </div>
-        {isRoute ? (
-          <div aria-label="Ending" className="next-calls" role="group">
-            {ROUTE_ENDINGS.map(({ ending, icon }) => (
-              <Button
-                aria-pressed={shownEnding === ending}
-                className="next-call next-ending"
-                key={ending}
-                onPress={() => onStyle({ ending })}
-              >
-                <Icon name={icon} />
-                {endingChoices.find((each) => each.ending === ending)?.name}
-              </Button>
-            ))}
-          </div>
-        ) : null}
-        {forkable ? (
-          <ActionRow
-            isDisabled={!canAddRouteChoice(path, forkAt)}
-            onPress={onAddChoice}
-          >
-            {canAddRouteChoice(path, forkAt)
-              ? "Add choice branch"
-              : `${MAX_ROUTE_CHOICES_PER_BREAK} choices is the most one break takes`}
-          </ActionRow>
-        ) : null}
-        <ButtonRow>
-          <PlainButton onPress={onFlip}>Flip</PlainButton>
-          <PlainButton isDisabled={!bent} onPress={onStraighten}>
-            Straighten
-          </PlainButton>
-        </ButtonRow>
-        {branchIndex === undefined ? null : (
-          <PlainButton onPress={onRemoveChoice} tone="danger">
-            Remove this choice
-          </PlainButton>
-        )}
-      </Section>
-      {showRead || showConversion ? (
-        <AddRow {...fold("next-route-read", true)} title="Read progression">
-          {showRead ? (
-            <OptionalSegments
-              label="Read"
-              onChange={(value) => {
-                onCoaching("readOrder", value ?? "");
-                onCoachingCommitted("readOrder");
-              }}
-              options={reads.map((read) => ({ id: read, name: `#${read}` }))}
-              value={coaching.readOrder === "" ? undefined : coaching.readOrder}
-            />
-          ) : null}
-          {showConversion ? (
-            <div className="next-well-row">
-              <TextWell
-                label="Conversion"
-                maxLength={ROUTE_COACHING_LIMITS.conversion}
-                onChange={(value) => onCoaching("conversion", value)}
-                onCommit={() => onCoachingCommitted("conversion")}
-                placeholder="vs man / vs zone"
-                prefix="Cue"
-                value={coaching.conversion}
-              />
-            </div>
-          ) : null}
-        </AddRow>
       ) : null}
-      <AddRow {...fold("next-route-note")} title="Coaching note">
-        <div className="next-well-row">
-          <TextWell
-            label="Assignment"
-            maxLength={ROUTE_COACHING_LIMITS.assignment}
-            onChange={(value) => onCoaching("assignment", value)}
-            onCommit={() => onCoachingCommitted("assignment")}
-            placeholder="STICK"
-            prefix="Call"
-            value={coaching.assignment}
-          />
-        </div>
-        <div className="next-well-row">
-          <TextWell
-            label="Coaching note"
-            maxLength={ROUTE_COACHING_LIMITS.coachingNote}
-            onChange={(value) => onCoaching("coachingNote", value)}
-            onCommit={() => onCoachingCommitted("coachingNote")}
-            prefix="Note"
-            value={coaching.coachingNote}
-          />
-        </div>
-      </AddRow>
+      {isRoute || coaching.readOrder !== "" ? (
+        <ReadOrder
+          onChange={(read) => {
+            onCoaching("readOrder", read);
+            onCoachingCommitted("readOrder");
+          }}
+          value={coaching.readOrder}
+        />
+      ) : null}
+      <Words {...props} field="assignment" label="Assignment" prefix="Call" />
+      {isRoute || coaching.conversion !== "" ? (
+        <Words
+          {...props}
+          field="conversion"
+          label="Conversion"
+          placeholder="vs man / vs zone"
+          prefix="Cue"
+        />
+      ) : null}
+      <Words
+        {...props}
+        field="coachingNote"
+        label="Coaching note"
+        prefix="Note"
+      />
       <AddRow
         {...fold("next-route-timing")}
         summary={timingWords(path, next.owner)}
         title="Timing"
       >
-        <div className="next-well-row" onBlur={next.endGesture}>
-          <Scrub onEnd={next.endGesture}>
-            <ScrubNumber
-              fractionDigits={1}
-              label="Delay"
-              maxValue={8 * SECONDS_PER_BEAT}
-              minValue={0}
-              onChange={(seconds) =>
-                timingEdit("delay", seconds / SECONDS_PER_BEAT)
-              }
-              prefix="Delay"
-              step={0.1}
-              unit="s"
-              value={Number((timing.delayMs / 1000).toFixed(1))}
-            />
-          </Scrub>
-          <Scrub onEnd={next.endGesture}>
-            <ScrubNumber
-              fractionDigits={1}
-              label="Hold"
-              maxValue={8}
-              minValue={0}
-              onChange={(seconds) => timingEdit("hold", seconds)}
-              prefix="Hold"
-              step={0.1}
-              unit="s"
-              value={Number((timing.holdMs / 1000).toFixed(1))}
-            />
-          </Scrub>
-        </div>
-        <div className="next-slider-row">
-          <span className="next-slider-label">Speed</span>
-          <Slider
-            formatOptions={{ maximumFractionDigits: 1 }}
-            label="Speed"
-            maxValue={SPEED.max}
-            minValue={SPEED.min}
-            onChange={(speed) => timingEdit("speed", speed)}
-            onChangeEnd={next.endGesture}
-            step={0.1}
-            value={Math.min(
-              SPEED.max,
-              Math.max(SPEED.min, timing.speedMultiplier),
-            )}
-          />
-          <output className="next-slider-value">
-            {timing.speedMultiplier.toFixed(1)}×
-          </output>
-        </div>
+        <Timing {...props} />
       </AddRow>
-      <AddRow {...fold("next-route-style")} title="Line style and ending">
-        <div aria-label="Line" className="next-symbols" role="group">
-          {lineStyleChoices.map((choice) => (
-            <Button
-              aria-label={choice.name}
-              aria-pressed={shownLine === choice.line}
-              className="next-symbol"
-              key={choice.line}
-              onPress={() => onStyle({ line: choice.line })}
-            >
-              <span aria-hidden="true">{choice.glyph}</span>
-            </Button>
-          ))}
-        </div>
-        <div
-          aria-label={isRoute ? "Other endings" : "Ending"}
-          className="next-calls"
-          role="group"
-        >
-          {(isRoute ? otherEndings : endingChoices).map((choice) => (
-            <Button
-              aria-pressed={shownEnding === choice.ending}
-              className="next-call"
-              key={choice.ending}
-              onPress={() => onStyle({ ending: choice.ending })}
-            >
-              {choice.name}
-            </Button>
-          ))}
-        </div>
-        <Swatches
-          colors={routeColorChoices}
-          label="Color"
-          onPick={(color) => onStyle({ color })}
-          value={style.color}
-        />
+      <AddRow
+        {...fold("next-route-style")}
+        summary={`${nameOfLine(shown.line)}, ${nameOfEnding(shown.ending).toLowerCase()}`}
+        title="Line"
+      >
+        <LineStyle {...props} color={style.color} shown={shown} />
       </AddRow>
-      {quickCalls && branchIndex === undefined
-        ? quickCalls.groups.map((group) => (
-            <AddRow
-              {...fold(`next-route-calls-${group.heading}`)}
-              key={group.heading}
-              title={group.heading}
-            >
-              <CallGrid
-                calls={group.calls}
-                label={group.heading}
-                onApply={quickCalls.onApply}
-                running={
-                  new Set(path.preset === undefined ? [] : [path.preset])
-                }
-              />
-            </AddRow>
-          ))
-        : null}
-      {kinds.length > 1 ? (
-        <AddRow {...fold("next-route-kind")} title="Kind of line">
-          <SegmentedControl
-            label="Kind of line"
-            onChange={(name) => {
-              const kind = kinds.find((each) => kindName(each) === name);
-              if (kind) onKind(kind);
-            }}
-            options={kinds.map(kindName)}
-            value={kindName(path.kind)}
-          />
-        </AddRow>
+      {isRoute && forks && isRunner ? (
+        <>
+          <ButtonRow>
+            <PlainButton isDisabled={!canFork} onPress={onAddChoice}>
+              Add choice branch
+            </PlainButton>
+            <PlainButton onPress={next.onAddAlternate}>
+              Add alternate route
+            </PlainButton>
+          </ButtonRow>
+          {canFork ? null : (
+            <p className="next-note">
+              {`${MAX_ROUTE_CHOICES_PER_BREAK} choices is the most one break takes.`}
+            </p>
+          )}
+        </>
       ) : null}
     </>
   );
 }
 
-/** A scrub well that says when a drag or a run of keys on it ends. */
-function Scrub({
-  children,
-  onEnd,
-}: {
-  readonly children: ReactNode;
-  readonly onEnd: () => void;
-}) {
+/** When he leaves, how fast he runs it and how long he holds at the end. */
+function Timing({ next, path }: RoutePanelProps) {
+  const timing = resolvePathTiming(path, next.owner);
+  const set = (field: "delay" | "speed" | "hold", value: number) =>
+    next.edit(
+      (document) => setRouteTimingCommand(document, path.id, field, value),
+      { coalesce: true },
+    );
   return (
-    <div className="next-scrub" onKeyUp={onEnd} onPointerUp={onEnd}>
-      {children}
-    </div>
+    <>
+      <div className="next-well-row">
+        <FollowedScrub
+          fractionDigits={1}
+          label="Delay"
+          maxValue={8 * SECONDS_PER_BEAT}
+          minValue={0}
+          onChange={(seconds) => set("delay", seconds / SECONDS_PER_BEAT)}
+          onEnd={next.endGesture}
+          prefix="Delay"
+          step={0.1}
+          unit="s"
+          value={Number((timing.delayMs / 1000).toFixed(1))}
+        />
+        <FollowedScrub
+          fractionDigits={1}
+          label="Hold"
+          maxValue={8}
+          minValue={0}
+          onChange={(seconds) => set("hold", seconds)}
+          onEnd={next.endGesture}
+          prefix="Hold"
+          step={0.1}
+          unit="s"
+          value={Number((timing.holdMs / 1000).toFixed(1))}
+        />
+      </div>
+      <div className="next-slider-row">
+        <span className="next-slider-label">Speed</span>
+        <Slider
+          formatOptions={{ maximumFractionDigits: 1 }}
+          label="Speed"
+          maxValue={SPEED.max}
+          minValue={SPEED.min}
+          onChange={(speed) => set("speed", speed)}
+          onChangeEnd={next.endGesture}
+          step={0.1}
+          value={Math.min(
+            SPEED.max,
+            Math.max(SPEED.min, timing.speedMultiplier),
+          )}
+        />
+        <output className="next-slider-value">
+          {timing.speedMultiplier.toFixed(1)}×
+        </output>
+      </div>
+    </>
   );
 }
 
-/** His lines of one kind, each opening its own panel. */
-function Lines({
-  lines,
-  onSelectLine,
-}: {
-  readonly lines: RoutePanelProps["next"]["lines"];
-  readonly onSelectLine: (pathId: string) => void;
+/** How it is drawn, and the other kinds of line it could be. */
+function LineStyle({
+  color,
+  kinds,
+  onKind,
+  onStyle,
+  path,
+  shown,
+}: RoutePanelProps & {
+  readonly color: MovementPath["style"]["color"];
+  readonly shown: Pick<MovementPath["style"], "line" | "ending">;
 }) {
+  const isRoute = path.kind === "route";
+  // A man call is a zone line to the model, and Man to a Coach (issue #154).
+  const kindName = (kind: (typeof kinds)[number]) =>
+    kind === path.kind ? lineKindWord(path) : lineKindNames[kind];
   return (
-    <ul className="next-lines">
-      {lines.map((line) => (
-        <li className="next-line" key={line.id}>
+    <>
+      <div aria-label="Line" className="next-symbols" role="group">
+        {lineStyleChoices.map((choice) => (
           <Button
-            aria-label={`Edit ${line.name}`}
-            className="next-line-open"
-            onPress={() => onSelectLine(line.id)}
+            aria-label={choice.name}
+            aria-pressed={shown.line === choice.line}
+            className="next-symbol"
+            key={choice.line}
+            onPress={() => onStyle({ line: choice.line })}
           >
-            {line.name}
+            <span aria-hidden="true">{choice.glyph}</span>
           </Button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Board 50: what he does before the snap. */
-function MotionTab({ next }: RoutePanelProps) {
-  const owner = next.owner;
-  if (!owner) return null;
-  const motions = next.lines.filter(({ kind }) => kind === "motion");
-  const motion = next.document.paths.find(({ id }) => id === motions[0]?.id);
-  const add = (key: string) =>
-    next.edit((document, createId) =>
-      applyMotionCallCommand(document, owner.id, key, () => createId("path")),
-    );
-  if (!motion) {
-    return (
-      <Section aside="None yet" title="Motion">
-        <p className="next-note">
-          He is set at the snap. Give him a motion, or draw one from his stance.
-        </p>
-        <CallGrid
-          calls={motionCalls}
-          label="Add a pre-snap motion"
-          onApply={add}
-          running={new Set()}
-        />
-        <ActionRow keys="M" onPress={() => next.onDraw("motion")}>
-          Draw motion
-        </ActionRow>
-      </Section>
-    );
-  }
-  return (
-    <>
-      <Section title="Motion">
-        <Lines lines={motions} onSelectLine={next.onSelectLine} />
+        ))}
+      </div>
+      <div
+        aria-label={isRoute ? "Other endings" : "Ending"}
+        className="next-calls"
+        role="group"
+      >
+        {(isRoute ? otherEndings : endingChoices).map((choice) => (
+          <Button
+            aria-pressed={shown.ending === choice.ending}
+            className="next-call"
+            key={choice.ending}
+            onPress={() => onStyle({ ending: choice.ending })}
+          >
+            {choice.name}
+          </Button>
+        ))}
+      </div>
+      <Swatches
+        colors={routeColorChoices}
+        label="Color"
+        onPick={(picked) => onStyle({ color: picked })}
+        value={color}
+      />
+      {kinds.length > 1 ? (
         <SegmentedControl
-          label="At the snap"
-          onChange={(value) =>
-            next.edit((document) =>
-              setMotionAtSnapCommand(
-                document,
-                motion.id,
-                value === "Moving" ? "moving" : "set",
-              ),
-            )
-          }
-          options={["Moving", "Set"]}
-          value={motionAtSnap(motion) === "moving" ? "Moving" : "Set"}
+          label="Kind of line"
+          onChange={(name) => {
+            const kind = kinds.find((each) => kindName(each) === name);
+            if (kind) onKind(kind);
+          }}
+          options={kinds.map(kindName)}
+          value={kindName(path.kind)}
         />
-      </Section>
-      <Section title="Motion type">
-        <CallGrid
-          calls={motionCalls}
-          label="Motion type"
-          onApply={add}
-          running={new Set(motion.preset === undefined ? [] : [motion.preset])}
-        />
-        <PlainButton
-          onPress={() =>
-            next.edit((document) =>
-              buildDeleteCommand(document, [{ kind: "path", id: motion.id }]),
-            )
-          }
-          tone="danger"
-        >
-          Take the motion off him
-        </PlainButton>
-      </Section>
+      ) : null}
     </>
   );
 }
 
-/** Board 51: whom he blocks, beside his route. */
-function BlockTab({ next }: RoutePanelProps) {
-  const owner = next.owner;
-  if (!owner) return null;
-  const blocks = next.lines.filter(({ kind }) => kind === "block");
-  const running = new Set(
-    next.document.paths.flatMap(({ playerId, kind, preset }) =>
-      playerId === owner.id && kind === "block" && preset !== undefined
-        ? [preset]
-        : [],
-    ),
-  );
+/**
+ * A man in motion (ADR 0080): which motion it is, whether he is still moving
+ * at the snap, and a note. Where he goes is dragged on the field.
+ */
+function MotionDetails(props: RoutePanelProps) {
+  const { coaching, next, path, quickCalls } = props;
+  const drawnAs = motionCallByKey(path.preset);
   return (
     <>
-      <Section aside={blocks.length > 0 ? undefined : "None yet"} title="Block">
-        {blocks.length > 0 ? (
-          <Lines lines={blocks} onSelectLine={next.onSelectLine} />
-        ) : (
-          <p className="next-note">
-            A block sits beside his route rather than replacing it.
-          </p>
-        )}
-        <ActionRow keys="B" onPress={() => next.onDraw("block")}>
-          Draw block
-        </ActionRow>
-      </Section>
-      <Section title="Quick blocks">
-        <CallGrid
-          calls={quickBackBlockCalls}
-          label="Quick blocks"
-          onApply={(key) =>
-            next.edit((document, createId) =>
-              applyLinePresetCommand(document, [owner.id], key, createId),
-            )
-          }
-          running={running}
-        />
-      </Section>
-    </>
-  );
-}
-
-/** His route, from his block's panel. */
-function RouteTab({ next }: RoutePanelProps) {
-  const routes = next.lines.filter(({ kind }) => kind === "route");
-  return (
-    <Section aside={routes.length > 0 ? undefined : "None yet"} title="Route">
-      {routes.length > 0 ? (
-        <Lines lines={routes} onSelectLine={next.onSelectLine} />
-      ) : (
-        <p className="next-note">No route yet.</p>
+      {quickCalls ? (
+        <>
+          <span aria-hidden="true" className="next-field-label">
+            Type of motion
+          </span>
+          <CallGrid
+            calls={quickCalls.calls}
+            label="Type of motion"
+            onApply={quickCalls.onApply}
+            running={new Set(drawnAs ? [drawnAs.key] : [])}
+          />
+        </>
+      ) : null}
+      <p className="next-note">
+        {drawnAs
+          ? `${drawnAs.about}. Drag its breaks on the field to adjust it.`
+          : "Drawn by hand. Pick a type to redraw it, or drag its breaks on the field."}
+      </p>
+      <span aria-hidden="true" className="next-field-label">
+        At the snap
+      </span>
+      <SegmentedControl
+        label="At the snap"
+        onChange={(value) =>
+          next.onAtSnap(value === "Moving" ? "moving" : "set")
+        }
+        options={["Moving", "Set"]}
+        value={motionAtSnap(path) === "moving" ? "Moving" : "Set"}
+      />
+      {/* Words written on it before a motion had a panel of its own still
+          print on the field, so they stay in view to be cleared. */}
+      {coaching.assignment === "" ? null : (
+        <Words {...props} field="assignment" label="Assignment" prefix="Call" />
       )}
-      <ActionRow keys="R" onPress={() => next.onDraw("route")}>
-        Draw route
-      </ActionRow>
-    </Section>
+      <Words
+        {...props}
+        field="coachingNote"
+        label="Coaching note"
+        prefix="Note"
+      />
+    </>
   );
 }

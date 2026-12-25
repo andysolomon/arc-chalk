@@ -3,9 +3,11 @@ import { expect, openBlankEditor, test } from "./fixtures";
 import {
   addChoiceButton,
   drawLine,
+  giveHim,
   manPanel,
-  openFold,
+  openLineCall,
   runPanelMore,
+  showMenWithJobs,
 } from "./next-inspector";
 import { openFormations } from "./next-chrome";
 
@@ -186,15 +188,15 @@ test("a quarterback under center is offered drops, fakes and runs, not routes", 
 
   // His line's own panel offers his calls too.
   await openHisLine(panel);
-  await openFold(panel, "Quick pass calls");
-  await expect(callButton(panel, "Boot right")).toHaveCount(1);
-  await expect(callButton(panel, "Slant")).toHaveCount(0);
+  const calls = await openLineCall(page);
+  await expect(callButton(calls, "Boot right")).toHaveCount(1);
+  await expect(callButton(calls, "Slant")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(calls).toBeHidden();
   await pick(page, SPOT.qUnder);
 
   // A boot right fakes left first, then gets outside the tight end, still
-  // behind the line, so he can throw on the move. His calls are folded now
-  // that he has one.
-  await openFold(panel, "Call");
+  // behind the line, so he can throw on the move.
   await callButton(panel, "Boot right").click();
   const boot = await lineFrom(page, SPOT.qUnder);
   expect(boot[1]!.x).toBeLessThan(SPOT.qUnder.x);
@@ -223,6 +225,7 @@ test("a quarterback under center is offered drops, fakes and runs, not routes", 
 
   // The roster says what he is doing.
   await page.keyboard.press("Escape");
+  await showMenWithJobs(page);
   await expect(
     page.getByRole("button", { name: "Q: Boot right — Quarterback" }),
   ).toBeVisible();
@@ -259,14 +262,11 @@ test("a call's own name turns over with it, and the Coach's words stay his", asy
     page.getByRole("img", { name: `Q route: ${words}` });
   const nameHisLine = async (words: string) => {
     await openHisLine(panel);
-    await openFold(panel, "Coaching note");
     const assignment = panel.getByRole("textbox", { name: "Assignment" });
     await assignment.fill(words);
     await assignment.blur();
     await expect(named(words)).toHaveCount(1);
     await pick(page, SPOT.qUnder);
-    // Picked again with a call on him, his rows are folded.
-    await openFold(panel, "Call");
   };
 
   // His boot, named for its call the way a concept names its routes.
@@ -362,11 +362,9 @@ test("a quarterback has one call: no alternates, no second line by hand, no fork
   await formation(page, "I-Form Right");
   await pick(page, SPOT.qUnder);
   const panel = inspector(page);
-  // A receiver's alternates are added from his Route row, which a
-  // quarterback is not given at all.
-  const alternate = panel.getByRole("button", {
-    name: /^(Add alternate route|Route)$/,
-  });
+  // A receiver adds alternates beside his route. A quarterback has no button
+  // to add one.
+  const alternate = panel.getByRole("button", { name: "Add alternate route" });
   const choice = addChoiceButton(page);
   const drawRoute = drawLine(page, "route");
   const dot = page.locator("[data-route-dot]");
@@ -391,28 +389,21 @@ test("a quarterback has one call: no alternates, no second line by hand, no fork
   await page.keyboard.press("r");
   await expect(preview).toHaveCount(0);
   // Motion is still his to draw.
-  await openFold(panel, "Motion");
+  await giveHim(panel, "Motion");
   await expect(drawLine(page, "motion")).toBeEnabled();
 
   // … and his line is his whole call, so it has no stem to fork.
   await openHisLine(panel);
-  await openFold(panel, "Coaching note");
   await expect(
     panel.getByRole("textbox", { name: "Assignment" }),
   ).toBeVisible();
   await expect(choice).toHaveCount(0);
-  await expect(
-    panel.getByRole("button", { name: "About choices" }),
-  ).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Flip" })).toBeVisible();
+  await expect(alternate).toHaveCount(0);
 
   // A receiver still has both.
   await pick(page, SPOT.xIForm);
   await callButton(panel, "Slant").click();
-  await openFold(panel, "Route");
-  await expect(
-    panel.getByRole("button", { name: "Add alternate route" }),
-  ).toBeVisible();
+  await expect(alternate).toBeVisible();
   await openHisLine(panel);
   await expect(choice).toBeVisible();
 

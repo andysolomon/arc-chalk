@@ -18,7 +18,14 @@ import {
   seedGamePlans,
   toNextGamePlans,
 } from "./next-game-plans";
-import { storedPlay, toast } from "./next-inspector";
+import {
+  jobsLeft,
+  playPanel,
+  putDownSet,
+  storedPlay,
+  toast,
+  unitCallRow,
+} from "./next-inspector";
 import {
   nextPlayNames,
   nextTitle,
@@ -236,7 +243,7 @@ test('"Duplicate this Play" makes a copy at once and opens it', async ({
   });
 });
 
-test("the first screen opens Formations, and Concept and Line call wait for men", async ({
+test("the first screen opens Formations, and the unit's calls wait for men", async ({
   page,
 }, testInfo) => {
   // A new device: nothing seeded, nothing stored.
@@ -247,25 +254,26 @@ test("the first screen opens Formations, and Concept and Line call wait for men"
     path: testInfo.outputPath("first-screen-formations.png"),
   });
 
-  // With nobody on the field the two rows used to open dialogs that said to
-  // add men first.
+  // Closed with nobody on the field, the panel has one thing to do in place of
+  // calls that need men.
   await page.keyboard.press("Escape");
   await expect(formations).toBeHidden();
-  const concept = page.getByRole("button", { name: /Concept ›/ });
-  const line = page.getByRole("button", { name: /Line call ›/ });
-  await expect(concept).toBeDisabled();
-  await expect(line).toBeDisabled();
-
-  await (
-    await openFormations(page)
-  )
-    .getByText("Gun Doubles Right", { exact: true })
-    .click();
-  await expect(page.locator("[data-scene-player]")).toHaveCount(11);
-  await expect(concept).toBeEnabled();
-  await expect(line).toBeEnabled();
+  await expect(jobsLeft(page)).toHaveText("Nobody on the field yet");
+  await expect(unitCallRow(page, "concept")).toHaveCount(0);
   await page.screenshot({
-    path: testInfo.outputPath("rows-ready-once-men-are-on.png"),
+    path: testInfo.outputPath("nobody-on-the-field-yet.png"),
+  });
+
+  await playPanel(page)
+    .getByRole("button", { name: "Pick a formation" })
+    .click();
+  await formations.getByText("Gun Doubles Right", { exact: true }).click();
+  await expect(page.locator("[data-scene-player]")).toHaveCount(11);
+  await putDownSet(page);
+  await expect(unitCallRow(page, "concept")).toBeEnabled();
+  await expect(unitCallRow(page, "line")).toBeEnabled();
+  await page.screenshot({
+    path: testInfo.outputPath("calls-ready-once-men-are-on.png"),
   });
 });
 

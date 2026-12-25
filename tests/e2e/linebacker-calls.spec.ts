@@ -1,7 +1,7 @@
 import { type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
-import { manPanel, putDownSet } from "./next-inspector";
-import { assignmentButton } from "./defense-helpers";
+import { manPanel, playPanel, putDownSet, unitCallRow } from "./next-inspector";
+import { assignmentButton, defenderJobs, openZones } from "./defense-helpers";
 
 /**
  * The linebackers' call and the refills it sets off (ADR 0075, issue #190),
@@ -9,8 +9,8 @@ import { assignmentButton } from "./defense-helpers";
  * with its lines over Gun Doubles Right, then the backers sent and the
  * coverage dropping the nearest man into each zone they leave. One man given
  * his own call moves nobody else: the zone he leaves is named open (ADR
- * 0093). Every man's job is read off the roster, and the field is saved at
- * each stage as the run's artifact.
+ * 0093). Every man's job is read off the panel with nobody picked, and the
+ * field is saved at each stage as the run's artifact.
  */
 
 async function newDefensivePlay(page: Page): Promise<void> {
@@ -49,17 +49,16 @@ async function openCover3(page: Page): Promise<void> {
   await newDefensivePlay(page);
   await putOnDefense(page, "4-3 Cover 3");
   await putOnOffense(page, "Gun Doubles Right");
-  await expect(unitRow(page, "coverage")).toContainText("Cover 3");
+  await expect(unitCallRow(page, "coverage")).toContainText("Cover 3");
 }
 
-const unitRow = (page: Page, group: string) =>
-  page
-    .getByRole("complementary", { name: "Play inspector" })
-    .locator(`.play-call [data-unit-call="${group}"]`);
-
 /** Opens a unit call's row and presses one call in its catalogue. */
-async function callUnit(page: Page, group: string, name: string) {
-  await unitRow(page, group).click();
+async function callUnit(
+  page: Page,
+  group: "coverage" | "linebackers",
+  name: string,
+) {
+  await unitCallRow(page, group).click();
   const picker = page.getByRole("dialog", {
     name: group === "linebackers" ? "Linebacker calls" : "Coverages",
   });
@@ -75,11 +74,7 @@ async function callUnit(page: Page, group: string, name: string) {
   await expect(picker).toBeHidden();
 }
 
-/**
- * Gives one man his own call — from his Quick assignments, or from Other
- * assignments when his position does not play it — and goes back to the
- * roster.
- */
+/** Gives one man his own call, then picks nobody. */
 async function ownCall(page: Page, label: string, nth: number, call: string) {
   const men = page.locator(`[aria-label="${label} defense player"]`);
   const placed = await Promise.all(
@@ -97,53 +92,8 @@ async function ownCall(page: Page, label: string, nth: number, call: string) {
   await expect(manPanel(page)).toBeVisible();
   await (await assignmentButton(page, call)).click();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".roster")).toBeVisible();
+  await expect(playPanel(page)).toBeVisible();
 }
-
-/**
- * Each defender's job as the roster says it, keyed by his letter — and, for
- * a letter two men share, by the letter and his place counting from the left
- * of the field (E1 the left end, E2 the right).
- */
-async function jobs(page: Page): Promise<Record<string, string>> {
-  const rows = await page
-    .locator(".roster-row[data-roster-player]")
-    .evaluateAll((elements) =>
-      elements.map((row) => {
-        const id = row.getAttribute("data-roster-player") ?? "";
-        const man = document.querySelector(`[data-scene-player="${id}"]`);
-        const x = Number(
-          /translate\(([-\d.]+)/.exec(
-            man?.getAttribute("transform") ?? "",
-          )?.[1],
-        );
-        return {
-          mark: row.querySelector(".roster-symbol")?.textContent?.trim() ?? "",
-          job: row.querySelector(".roster-summary")?.textContent?.trim() ?? "",
-          x,
-        };
-      }),
-    );
-  const counts = new Map<string, number>();
-  for (const { mark } of rows) counts.set(mark, (counts.get(mark) ?? 0) + 1);
-  const seen = new Map<string, number>();
-  return Object.fromEntries(
-    [...rows]
-      .sort((left, right) => left.x - right.x)
-      .map(({ mark, job }) => {
-        const nth = (seen.get(mark) ?? 0) + 1;
-        seen.set(mark, nth);
-        return [counts.get(mark)! > 1 ? `${mark}${nth}` : mark, job] as const;
-      }),
-  );
-}
-
-const openZones = (page: Page) =>
-  page
-    .locator(".roster-open")
-    .evaluateAll((rows) =>
-      rows.map((row) => row.getAttribute("aria-label") ?? ""),
-    );
 
 /** The words a rusher's line is called: the front's calls and the gaps. */
 const RUSHES: ReadonlySet<string> = new Set([
@@ -198,12 +148,10 @@ test("offers the linebacker calls and sends the backers each one names", async (
   page,
 }, testInfo) => {
   await openCover3(page);
-  expect(await jobs(page)).toEqual(COVER_3);
-  await expect(unitRow(page, "linebackers")).toContainText(
-    "No linebacker call yet",
-  );
+  expect(await defenderJobs(page)).toEqual(COVER_3);
+  await expect(unitCallRow(page, "linebackers")).toContainText("None yet");
 
-  await unitRow(page, "linebackers").click();
+  await unitCallRow(page, "linebackers").click();
   await expect(
     page
       .getByRole("dialog", { name: "Linebacker calls" })
@@ -214,13 +162,17 @@ test("offers the linebacker calls and sends the backers each one names", async (
   // The Mike through the A gap he stands over; the left tackle, nearest his
   // hook, drops into it.
   await callUnit(page, "linebackers", "Mike");
-  await expect(unitRow(page, "linebackers")).toContainText("Mike");
-  expect(await jobs(page)).toEqual({ ...COVER_3, M: "A gap", T1: "Hook" });
+  await expect(unitCallRow(page, "linebackers")).toContainText("Mike");
+  expect(await defenderJobs(page)).toEqual({
+    ...COVER_3,
+    M: "A gap",
+    T1: "Hook",
+  });
   await saveField(page, testInfo, "mike");
 
   // The Will through his C gap; the left end drops into his curl/flat.
   await callUnit(page, "linebackers", "Will");
-  expect(await jobs(page)).toEqual({
+  expect(await defenderJobs(page)).toEqual({
     ...COVER_3,
     W: "C gap",
     E1: "Curl / flat",
@@ -228,17 +180,25 @@ test("offers the linebacker calls and sends the backers each one names", async (
 
   // The Sam through his C gap; the right end, nearest his hook, drops.
   await callUnit(page, "linebackers", "Sam");
-  expect(await jobs(page)).toEqual({ ...COVER_3, S: "C gap", E2: "Hook" });
+  expect(await defenderJobs(page)).toEqual({
+    ...COVER_3,
+    S: "C gap",
+    E2: "Hook",
+  });
 
   // The Mike on the quarterback; his hook is the left tackle's.
   await callUnit(page, "linebackers", "Spy");
-  expect(await jobs(page)).toEqual({ ...COVER_3, M: "QB spy", T1: "Hook" });
+  expect(await defenderJobs(page)).toEqual({
+    ...COVER_3,
+    M: "QB spy",
+    T1: "Hook",
+  });
   await saveField(page, testInfo, "spy");
 
   // Base sends nobody, and everyone is back where the call put him.
   await callUnit(page, "linebackers", "Base");
-  await expect(unitRow(page, "linebackers")).toContainText("Base");
-  expect(await jobs(page)).toEqual(COVER_3);
+  await expect(unitCallRow(page, "linebackers")).toContainText("Base");
+  expect(await defenderJobs(page)).toEqual(COVER_3);
   expect(await openZones(page)).toEqual([]);
 });
 
@@ -246,10 +206,10 @@ test("Fire is a zone blitz: three backers sent, three men off the front, one und
   page,
 }, testInfo) => {
   await openCover3(page);
-  expect(shares(await jobs(page))).toEqual({ rush: 4, cover: 7 });
+  expect(shares(await defenderJobs(page))).toEqual({ rush: 4, cover: 7 });
 
   await callUnit(page, "linebackers", "Fire");
-  const fire = await jobs(page);
+  const fire = await defenderJobs(page);
   expect(fire).toEqual({
     ...COVER_3,
     W: "C gap",
@@ -266,14 +226,14 @@ test("Fire is a zone blitz: three backers sent, three men off the front, one und
 
   // The send and the refills it set off are one step.
   await page.keyboard.press("Control+z");
-  await expect.poll(() => jobs(page)).toEqual(COVER_3);
+  await expect.poll(() => defenderJobs(page)).toEqual(COVER_3);
   await callUnit(page, "linebackers", "Fire");
-  await expect.poll(() => jobs(page)).toEqual(fire);
+  await expect.poll(() => defenderJobs(page)).toEqual(fire);
 
   // Taking the pressure off puts the backers back in their zones and the men
   // who filled them back on the front.
   await callUnit(page, "linebackers", "Base");
-  await expect.poll(() => jobs(page)).toEqual(COVER_3);
+  await expect.poll(() => defenderJobs(page)).toEqual(COVER_3);
   await saveField(page, testInfo, "fire-taken-off");
 });
 
@@ -283,7 +243,7 @@ test("leaves everyone else alone when the strong safety is given the middle thir
   await openCover3(page);
   await ownCall(page, "$", 0, "Middle 1/3");
   // His curl/flat is open, and the end on his side keeps contain.
-  expect(await jobs(page)).toEqual({ ...COVER_3, $: "Middle 1/3" });
+  expect(await defenderJobs(page)).toEqual({ ...COVER_3, $: "Middle 1/3" });
   expect(await openZones(page)).toEqual(["Open: Curl / flat right"]);
   // He and the free safety split the middle third, each in his own bubble
   // side by side, the free safety on the left where he stands (ADR 0087).
@@ -294,7 +254,7 @@ test("leaves everyone else alone when the strong safety is given the middle thir
 
   // The Coach drops the end himself, and nothing is open.
   await ownCall(page, "E", 1, "Curl / flat");
-  expect(await jobs(page)).toEqual({
+  expect(await defenderJobs(page)).toEqual({
     ...COVER_3,
     $: "Middle 1/3",
     E2: "Curl / flat",
@@ -306,7 +266,7 @@ test("leaves everyone else alone when the strong safety is given the middle thir
 
   // Pressing his own call again hands him back to the coverage.
   await ownCall(page, "$", 0, "Middle 1/3");
-  await expect.poll(() => jobs(page)).toEqual(COVER_3);
+  await expect.poll(() => defenderJobs(page)).toEqual(COVER_3);
   expect(await openZones(page)).toEqual([]);
 });
 
@@ -315,7 +275,7 @@ test("leaves the safeties where they are when a corner is given a blitz", async 
 }, testInfo) => {
   await openCover3(page);
   await ownCall(page, "C", 0, "D gap");
-  expect(await jobs(page)).toEqual({ ...COVER_3, C1: "D gap" });
+  expect(await defenderJobs(page)).toEqual({ ...COVER_3, C1: "D gap" });
   expect(await openZones(page)).toEqual(["Open: Deep 1/3 left"]);
   await saveField(page, testInfo, "corner-fire");
 });
@@ -325,12 +285,12 @@ test("rotates a corner into the middle third the Mike leaves when the linebacker
 }, testInfo) => {
   await openCover3(page);
   await callUnit(page, "coverage", "Tampa 2");
-  const tampa2 = await jobs(page);
+  const tampa2 = await defenderJobs(page);
   expect(tampa2.M).toBe("Middle 1/3");
   const [middle] = await centersOf(page, '[aria-label="M deep zone"]');
 
   await callUnit(page, "linebackers", "Mike");
-  expect(await jobs(page)).toEqual({
+  expect(await defenderJobs(page)).toEqual({
     ...tampa2,
     M: "A gap",
     C1: "Middle 1/3",
@@ -349,13 +309,13 @@ test("keeps the Will's own blitz through the first linebackers' call", async ({
 }, testInfo) => {
   await openCover3(page);
   await ownCall(page, "W", 0, "B gap");
-  expect(await jobs(page)).toEqual({ ...COVER_3, W: "B gap" });
+  expect(await defenderJobs(page)).toEqual({ ...COVER_3, W: "B gap" });
 
   // The Mike is sent and his hook refilled. The Will keeps the gap the Coach
   // gave him, and the zone he left is still open.
   await callUnit(page, "linebackers", "Mike");
-  await expect(unitRow(page, "linebackers")).toContainText("Mike");
-  expect(await jobs(page)).toEqual({
+  await expect(unitCallRow(page, "linebackers")).toContainText("Mike");
+  expect(await defenderJobs(page)).toEqual({
     ...COVER_3,
     W: "B gap",
     M: "A gap",
@@ -370,18 +330,18 @@ test("moves nobody else when a man is adjusted after a zone blitz", async ({
 }, testInfo) => {
   await openCover3(page);
   await callUnit(page, "linebackers", "Fire");
-  const fire = await jobs(page);
+  const fire = await defenderJobs(page);
   expect(fire.E1).toBe("Curl / flat");
 
   // The end who dropped for the Will is sent after all: the zone he had is
   // open, and neither tackle is moved to take it.
   await ownCall(page, "E", 0, "Rush");
-  expect(await jobs(page)).toEqual({ ...fire, E1: "Rush" });
+  expect(await defenderJobs(page)).toEqual({ ...fire, E1: "Rush" });
   expect(await openZones(page)).toEqual(["Open: Curl / flat left"]);
 
   // The Will put back in it by hand closes it, and nobody else moves.
   await ownCall(page, "W", 0, "Curl / flat");
-  expect(await jobs(page)).toEqual({
+  expect(await defenderJobs(page)).toEqual({
     ...fire,
     E1: "Rush",
     W: "Curl / flat",
@@ -399,7 +359,7 @@ test("never moves a man with his own call to fill, and names the zones nobody ca
   await callUnit(page, "linebackers", "Fire");
   // The ends keep their own rush; the tackles take the hooks, and nobody is
   // left for the Will's curl/flat.
-  expect(await jobs(page)).toEqual({
+  expect(await defenderJobs(page)).toEqual({
     ...COVER_3,
     W: "C gap",
     M: "A gap",
@@ -419,6 +379,6 @@ test("never moves a man with his own call to fill, and names the zones nobody ca
     "Open: Hook middle",
     "Open: Hook right",
   ]);
-  expect(shares(await jobs(page))).toEqual({ rush: 7, cover: 4 });
+  expect(shares(await defenderJobs(page))).toEqual({ rush: 7, cover: 4 });
   await saveField(page, testInfo, "nobody-left-to-fill");
 });

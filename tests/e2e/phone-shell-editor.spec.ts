@@ -3,7 +3,6 @@ import { writeFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, pinClock, test } from "./fixtures";
-import { openFold } from "./next-inspector";
 
 /**
  * W-000018 (#292): the new shell's editor on an iPhone, from the Paper
@@ -173,11 +172,10 @@ test("moves the sheet between four heights as boards 17, 11, 44 and 12", async (
   await pinFonts(page);
   await expect(sheet(page)).toHaveAttribute("data-height", "peek");
 
-  // Y's chip opens his rows, and Draw route puts a line in his hand: the
+  // Y's chip opens his panel, and Draw route puts a line in his hand: the
   // sheet keeps one row while it is drawn (board 17).
   await sheet(page).getByRole("button", { name: /^Y, / }).click();
   await expect(sheet(page)).toHaveAttribute("data-height", "man");
-  await openFold(sheet(page), "Route");
   await sheet(page)
     .getByRole("button", { name: /^Draw route/ })
     .click();

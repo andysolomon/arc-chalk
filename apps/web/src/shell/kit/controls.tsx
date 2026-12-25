@@ -193,7 +193,8 @@ const SCRUB_PX_PER_STEP = 4;
 /**
  * A number in a well, such as Depth "D 6 yd". Arrow keys step it, a drag
  * across its letter scrubs it, and a typed value outside its range is
- * refused: the field keeps the value it had.
+ * refused: the field keeps the value it had. With no letter, as in "11.0 yd
+ * deep", the drag is across the unit.
  */
 export function ScrubNumber({
   label,
@@ -207,7 +208,7 @@ export function ScrubNumber({
   fractionDigits = 0,
 }: {
   readonly label: string;
-  readonly prefix: string;
+  readonly prefix?: string;
   readonly unit?: string;
   readonly value: number;
   readonly onChange: (value: number) => void;
@@ -239,6 +240,13 @@ export function ScrubNumber({
   const endScrub = () => {
     scrub.current = null;
   };
+  const handle = {
+    onLostPointerCapture: endScrub,
+    onPointerCancel: endScrub,
+    onPointerDown: startScrub,
+    onPointerMove: moveScrub,
+    onPointerUp: endScrub,
+  };
 
   return (
     <NumberField
@@ -259,17 +267,11 @@ export function ScrubNumber({
       value={value}
     >
       <Group className="kit-scrub">
-        <span
-          aria-hidden="true"
-          className="kit-scrub-prefix"
-          onLostPointerCapture={endScrub}
-          onPointerCancel={endScrub}
-          onPointerDown={startScrub}
-          onPointerMove={moveScrub}
-          onPointerUp={endScrub}
-        >
-          {prefix}
-        </span>
+        {prefix === undefined ? null : (
+          <span aria-hidden="true" className="kit-scrub-prefix" {...handle}>
+            {prefix}
+          </span>
+        )}
         <Input
           aria-valuemax={maxValue}
           aria-valuemin={minValue}
@@ -279,7 +281,13 @@ export function ScrubNumber({
           role="spinbutton"
         />
         {unit ? (
-          <span aria-hidden="true" className="kit-scrub-unit">
+          <span
+            aria-hidden="true"
+            className="kit-scrub-unit"
+            {...(prefix === undefined
+              ? { ...handle, "data-handle": true }
+              : {})}
+          >
             {unit}
           </span>
         ) : null}

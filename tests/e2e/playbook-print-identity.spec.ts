@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import type { FrameLocator } from "@playwright/test";
 
 import { expect, openBlankEditor, savedOnDevice, test } from "./fixtures";
-import { renamePlay } from "./next-inspector";
+import { renamePlay, unitCallRow } from "./next-inspector";
 import {
   chooseInLibrary,
   nextPick,
@@ -96,11 +96,11 @@ test("prints the book under its name, in its page's order, with every line call 
     else await openFormations(page);
     await formations.getByText("Gun Doubles Right", { exact: true }).click();
     await expect(page.locator("[data-scene-player]")).toHaveCount(11);
-    // A set put on picks every man in it; Escape puts the pick down, and
-    // the inspector shows the Play's call.
+    // A set put on picks every man in it. Escape puts the pick down, and the
+    // inspector shows the unit's calls.
     await page.keyboard.press("Escape");
     await renamePlay(page, play.name);
-    await page.getByRole("button", { name: /Line call ›/ }).click();
+    await unitCallRow(page, "line").click();
     const picker = page.getByRole("dialog", {
       name: "Line calls",
     });

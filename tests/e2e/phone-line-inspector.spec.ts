@@ -1,7 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { addChoiceButton, openFold } from "./next-inspector";
+import { addChoiceButton, giveHim, openFold } from "./next-inspector";
 import {
   expectSheetHeight,
   phoneSheet,
@@ -12,14 +12,14 @@ import {
 } from "./next-phone";
 
 /**
- * A picked line's inspector offers only what that line can be: a receiver's
- * route is a route and nothing else — a motion is given to the man, not made
- * out of his route (ADR 0080) — a back's line can carry the ball, and a
- * lineman's block has no kind to change and no read, conversion or choice.
- * A motion's sheet is its three choices: the type, moving or set, and a
- * note. The sheet (W-000018) raises to the picked line's panel, folds a
- * back's kinds under Kind of line and draws the read as radios. The sheets
- * on X's route and on his motion are the run's artifacts.
+ * A picked line's sheet offers only what that line can be. A receiver's route
+ * is a route and nothing else, since a motion is given to the man and not made
+ * out of his route (ADR 0080). A back's line can carry the ball. A lineman's
+ * block has no kind to change and no read, conversion or choice. A motion's
+ * sheet is its three choices: the type, moving or set, and a note. The sheet
+ * (W-000018) raises to the picked line's panel, folds a back's kinds under
+ * Line and draws the read as radios. The sheets on X's route and on his motion
+ * are the run's artifacts.
  */
 
 /** A point part way along a drawn line, on the glass. */
@@ -49,7 +49,6 @@ test("offers only the options that fit the picked line", async ({
   });
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
   const sheet = phoneSheet(page);
-  const kindRow = sheet.getByRole("button", { name: "Kind of line" });
   const kinds = sheet.getByRole("radiogroup", { name: "Kind of line" });
   const read = sheet.getByRole("radiogroup", { name: "Read" });
   const conversion = sheet.getByRole("textbox", { name: "Conversion" });
@@ -66,7 +65,7 @@ test("offers only the options that fit the picked line", async ({
 
   // A back's line can be the ball's flight, a pitch or a halfback pass.
   await pickLine("rf");
-  await openFold(sheet, "Kind of line");
+  await openFold(sheet, "Line");
   await expect(kinds.getByRole("radio")).toHaveText(["Route", "Ball"]);
   await putDown();
 
@@ -82,11 +81,11 @@ test("offers only the options that fit the picked line", async ({
   await expectSheetHeight(page, "peek");
   await sheetToRows(page);
   await sheet.getByRole("button", { name: /^Edit / }).tap();
-  await openFold(sheet, "Coaching note");
   await expect(
     sheet.getByRole("textbox", { name: "Assignment" }),
   ).toBeVisible();
-  await expect(kindRow).toHaveCount(0);
+  await openFold(sheet, "Line");
+  await expect(kinds).toHaveCount(0);
   await expect(read).toHaveCount(0);
   await expect(conversion).toHaveCount(0);
   await expect(choice).toHaveCount(0);
@@ -95,14 +94,14 @@ test("offers only the options that fit the picked line", async ({
   // X's route, the screenshot in the report: a route and nothing else, so
   // no kind to pick, with the read, the conversion and the choice it runs on.
   await pickLine("rx");
-  await expect(kindRow).toHaveCount(0);
-  await openFold(sheet, "Read progression");
+  await openFold(sheet, "Line");
+  await expect(kinds).toHaveCount(0);
   await expect(read).toBeVisible();
   await expect(conversion).toBeVisible();
   await expect(choice).toBeVisible();
   await sheet.screenshot({ path: testInfo.outputPath("route-inspector.png") });
 
-  // His motion is given from his own rows, by type. He is picked from "All
+  // His motion is given from his own panel, by type. He is picked from "All
   // 11": on the field his route's first break sits on him.
   await sheet.getByRole("button", { name: "All 11" }).tap();
   await expectSheetHeight(page, "all");
@@ -111,7 +110,7 @@ test("offers only the options that fit the picked line", async ({
     .getByRole("button", { name: /^Flat / })
     .tap();
   await expectSheetHeight(page, "man");
-  await openFold(sheet, "Motion");
+  await giveHim(sheet, "Motion");
   const add = sheet.getByRole("group", { name: "Add a pre-snap motion" });
   await expect(add.getByRole("button")).toHaveText([
     "Jet",
@@ -136,23 +135,21 @@ test("offers only the options that fit the picked line", async ({
     .getByRole("button", { name: "Edit Across · set at the snap" })
     .tap();
   const types = sheet.getByRole("group", { name: "Type of motion" });
-  const snap = sheet.getByRole("group", { name: "At the snap" });
+  const snap = sheet.getByRole("radiogroup", { name: "At the snap" });
   await expect(types.getByRole("button", { name: "Across" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expect(snap.getByRole("button", { name: "Set" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(snap.getByRole("radio", { name: "Set" })).toBeChecked();
   await expect(
     sheet.getByRole("textbox", { name: "Coaching note" }),
   ).toBeVisible();
-  await expect(kindRow).toHaveCount(0);
-  await expect(sheet.getByRole("button", { name: "Appearance" })).toHaveCount(
-    0,
-  );
-  await expect(sheet.getByRole("button", { name: "Advanced" })).toHaveCount(0);
+  for (const row of ["Timing", "Line"]) {
+    await expect(
+      sheet.getByRole("button", { name: row, exact: true }),
+    ).toHaveCount(0);
+  }
   await expect(read).toHaveCount(0);
+  await expect(conversion).toHaveCount(0);
   await sheet.screenshot({ path: testInfo.outputPath("motion-inspector.png") });
 });

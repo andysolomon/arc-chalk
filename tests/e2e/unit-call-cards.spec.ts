@@ -1,7 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { newPlayInBrowser } from "./next-inspector";
+import { newPlayInBrowser, unitCallRow } from "./next-inspector";
 
 /**
  * The defense's unit calls as pictures (ADR 0075). The Coverage, Front and
@@ -40,11 +40,6 @@ const LISTS = [
   },
 ] as const;
 
-const unitRow = (page: Page, row: string) =>
-  page
-    .getByRole("complementary", { name: "Play inspector" })
-    .locator(`.play-call [data-unit-call="${row}"]`);
-
 /** The drawing on each card, as the SVG text it was given. */
 const pictures = (page: Page) =>
   page
@@ -70,7 +65,7 @@ test("shows each unit's calls alone, drawn differently, and marks the one that i
   await page.keyboard.press("Escape");
 
   for (const { calls, row, title } of LISTS) {
-    await unitRow(page, row).click();
+    await unitCallRow(page, row).click();
     const list = page.getByRole("dialog", { name: title });
     await expect(list.locator(".call-card-name")).toHaveText([...calls]);
     await expect(list.getByRole("textbox")).toHaveCount(0);
@@ -82,10 +77,10 @@ test("shows each unit's calls alone, drawn differently, and marks the one that i
     // The second call goes on, whatever was on before it.
     await list.getByRole("button", { name: calls[1], exact: true }).click();
     await expect(list).toBeHidden();
-    await expect(unitRow(page, row)).toContainText(calls[1]);
+    await expect(unitCallRow(page, row)).toContainText(calls[1]);
 
     // It is marked and drawn as it was, and pressing it takes it off.
-    await unitRow(page, row).click();
+    await unitCallRow(page, row).click();
     const on = list.locator('[aria-pressed="true"]');
     await expect(on).toHaveCount(1);
     await expect(on).toHaveText(`${calls[1]}Take off`);
@@ -93,6 +88,6 @@ test("shows each unit's calls alone, drawn differently, and marks the one that i
     await list.screenshot({ path: testInfo.outputPath(`${row}-calls.png`) });
     await on.click();
     await expect(list).toBeHidden();
-    await expect(unitRow(page, row)).toContainText(/No .* yet/);
+    await expect(unitCallRow(page, row)).toContainText("None yet");
   }
 });

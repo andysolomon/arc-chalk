@@ -1,37 +1,94 @@
 import type { PlayDocument } from "@chalk/domain";
 import type { Locator, Page } from "@playwright/test";
 import { closePlayName, expect, playNameField } from "./fixtures";
-import { openFold } from "./next-inspector";
+import { menInPanel, openFold, quickCallButton } from "./next-inspector";
 
-/**
- * The button for one of the picked defender's calls: among his Quick
- * assignments when his position plays it, and otherwise under Other
- * assignments, whose "+" row is opened to reach it. Each grid is a group
- * in his panel.
- */
+/** The button for one of the picked defender's calls, on the map in his panel. */
 export async function assignmentButton(
   page: Page,
   name: string,
 ): Promise<Locator> {
-  const inspector = page.getByRole("complementary", { name: "Play inspector" });
-  const quick = inspector.getByRole("group", {
-    name: "Quick assignments",
-    exact: true,
-  });
-  await expect(quick).toBeVisible();
-  const own = quick.getByRole("button", { name, exact: true });
-  if ((await own.count()) > 0) return own;
-  const toggle = inspector.getByRole("button", {
-    name: "Other assignments",
-    exact: true,
-  });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
-    await toggle.click();
-  }
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  return inspector
-    .getByRole("group", { name: "Other assignments", exact: true })
-    .getByRole("button", { name, exact: true });
+  const button = quickCallButton(page, "Quick assignments", name);
+  await expect(button).toBeVisible();
+  return button;
+}
+
+/**
+ * Every call on the picked defender's map by its whole name, in its order. Its
+ * button says less, such as "1/3" in the row of deep zones.
+ */
+export async function callsOnMap(page: Page): Promise<string[]> {
+  return page
+    .getByRole("group", { name: "Quick assignments", exact: true })
+    .getByRole("button")
+    .evaluateAll((calls) =>
+      calls.map((call) => call.getAttribute("aria-label") ?? ""),
+    );
+}
+
+/**
+ * Each defender's job as the panel with nobody picked says it, by his letter.
+ * Men who share a letter are told apart by their place from the left of the
+ * field, so C1 is the left corner and C2 the right.
+ */
+export async function defenderJobs(
+  page: Page,
+): Promise<Record<string, string>> {
+  const left = new Map(
+    await page
+      .locator("[data-scene-player]")
+      .evaluateAll((men) =>
+        men.map(
+          (man) =>
+            [
+              man.getAttribute("data-scene-player") ?? "",
+              Number(
+                /translate\(([-\d.]+)/.exec(
+                  man.getAttribute("transform") ?? "",
+                )?.[1],
+              ),
+            ] as const,
+        ),
+      ),
+  );
+  const men = [...(await menInPanel(page))].sort(
+    (one, other) => left.get(one.id)! - left.get(other.id)!,
+  );
+  return Object.fromEntries(
+    men.map(({ id, job, mark }) => {
+      const same = men.filter((each) => each.mark === mark);
+      const nth = same.findIndex((each) => each.id === id) + 1;
+      return [same.length > 1 ? `${mark}${nth}` : mark, job];
+    }),
+  );
+}
+
+/**
+ * One part of the defense's picture, left to right as the field is drawn: each
+ * man as his button says him, such as "W: Hook — Will", and each zone nobody
+ * is in, such as "Open: Hook left".
+ */
+export async function menInBand(
+  page: Page,
+  band: "Deep" | "Under" | "Man" | "Rush",
+): Promise<string[]> {
+  return page
+    .getByRole("complementary", { name: "Play inspector" })
+    .getByRole("group", { name: band, exact: true })
+    .locator("[aria-label]")
+    .evaluateAll((spots) =>
+      spots.map((spot) => spot.getAttribute("aria-label") ?? ""),
+    );
+}
+
+/** The zones the panel says nobody is in, such as "Open: Hook left". */
+export async function openZones(page: Page): Promise<string[]> {
+  return page
+    .getByRole("complementary", { name: "Play inspector" })
+    .locator('[aria-label^="Open: "]')
+    .evaluateAll((zones) =>
+      zones.map((zone) => zone.getAttribute("aria-label") ?? ""),
+    );
 }
 
 export async function selectPlayers(page: Page, ids: readonly string[]) {

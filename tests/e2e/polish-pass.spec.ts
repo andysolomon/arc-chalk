@@ -205,7 +205,7 @@ test("the Print source keeps its label beside a long Play name", async ({
 });
 
 for (const theme of ["dark", "light"] as const) {
-  test(`"No block yet" and its arrow can be read in the ${theme} theme`, async ({
+  test(`what a man with no job plays and his arrow can be read in the ${theme} theme`, async ({
     page,
   }, testInfo) => {
     await openNextEditor(page);
@@ -216,14 +216,18 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
 
     // These were 2.4 to 1 against the panel. Text needs 4.5 to 1.
-    const empty = inspector(page).locator(".roster-summary.empty").first();
-    await expect(empty).toHaveText(/^No (assignment|block|route) yet$/);
-    expect(await contrast(empty)).toBeGreaterThanOrEqual(4.5);
-    expect(
-      await contrast(inspector(page).locator(".roster-chevron").first()),
-    ).toBeGreaterThanOrEqual(4.5);
+    const row = inspector(page).locator(".next-man-row").first();
+    await expect(row).toHaveAccessibleName(
+      /: No (assignment|block|route) yet — /,
+    );
+    for (const part of [".next-mark", ".next-man-job", "svg"]) {
+      expect(
+        await contrast(row.locator(part).first()),
+        part,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
     await page.screenshot({
-      path: testInfo.outputPath(`roster-${theme}.png`),
+      path: testInfo.outputPath(`men-${theme}.png`),
     });
   });
 }
@@ -275,7 +279,6 @@ test("a note's panel is laid out in the rows the other panels use", async ({
     "MAX SPLIT +4",
   );
   // Its words, then what it means, then one row that folds how it looks.
-  await expect(panel.getByRole("region")).toHaveCount(2);
   await expect(
     panel.getByRole("button", { name: "Size, box and color", exact: true }),
   ).toHaveAttribute("aria-expanded", "false");

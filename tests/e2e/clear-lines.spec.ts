@@ -6,30 +6,34 @@ import {
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, startNewPlay, test } from "./fixtures";
-import { putDownSet, runHistory, toast } from "./next-inspector";
+import {
+  jobsLeft,
+  menInPanel,
+  putDownSet,
+  runHistory,
+  showMenWithJobs,
+  toast,
+  unitCallRow,
+} from "./next-inspector";
 import { openFormations } from "./next-chrome";
 
 /**
  * Clearing every line takes the names the lines gave (issue #153). A concept
  * names each man's route; Clear every line takes the routes and their names
- * together, the count drops to nobody, and the toast says what went. A line
+ * together, all eleven need a job again, and the toast says what went. A line
  * call then counts only the five it drew, and undo brings the routes and
  * their names back one step at a time. Words a man carries with no line
  * under them read as text only, and a call's name a release before ADR 0064
- * left standing over an empty field goes with the next Clear. The roster
- * after each is the run's artifact.
+ * left standing over an empty field goes with the next Clear. The panel after
+ * each is the run's artifact.
  */
 
 const inspector = (page: Page) =>
   page.getByRole("complementary", { name: "Play inspector" });
-const count = (page: Page) => inspector(page).locator(".assignments-count");
 const lines = (page: Page) => page.locator("[data-scene-path-group]");
 
-/** Every roster row as the screen reader says it, top to bottom. */
-const rowNames = (page: Page) =>
-  inspector(page)
-    .locator(".roster-row")
-    .evaluateAll((rows) => rows.map((row) => row.getAttribute("aria-label")));
+/** What a man's button says while he has nothing to do. */
+const NOTHING_YET = /^No (route|block|assignment) yet$/;
 
 async function putOnFormation(page: Page, name: string): Promise<void> {
   await openFormations(page);
@@ -41,15 +45,13 @@ async function putOnFormation(page: Page, name: string): Promise<void> {
   await putDownSet(page);
 }
 
-/** Picks a concept or a line call from the inspector's play call. */
+/** Picks a concept or a line call from its row in the inspector. */
 async function call(
   page: Page,
   group: "Concept" | "Line call",
   name: string,
 ): Promise<void> {
-  await inspector(page)
-    .getByRole("button", { name: new RegExp(`${group} ›`) })
-    .click();
+  await unitCallRow(page, group === "Concept" ? "concept" : "line").click();
   const picker = page.getByRole("dialog", { name: `${group}s` });
   await picker.getByRole("button", { name, exact: true }).click();
   await expect(picker).toBeHidden();
@@ -64,9 +66,9 @@ test("takes a concept's names off with its routes, and says so", async ({
   await openBlankEditor(page);
   await putOnFormation(page, "I-Form Right");
   await call(page, "Concept", "Dagger");
-  await expect(count(page)).toHaveText("5 of 11");
-  const named = await rowNames(page);
-  expect(named.filter((row) => !/: No \w+ yet/.test(row!))).toHaveLength(5);
+  await expect(jobsLeft(page)).toHaveText("6 of 11 need a job");
+  const named = await menInPanel(page);
+  expect(named.filter(({ job }) => !NOTHING_YET.test(job))).toHaveLength(5);
 
   // The routes and their names go together; the toast counts both.
   await clearEveryLine(page);
@@ -74,32 +76,27 @@ test("takes a concept's names off with its routes, and says so", async ({
   await expect(toast(page)).toContainText(
     "Clear every line — 5 lines, 5 names off",
   );
-  await expect(count(page)).toHaveText("0 of 11");
-  const cleared = await rowNames(page);
-  expect(cleared.filter((row) => /: No \w+ yet — /.test(row!))).toHaveLength(
-    11,
-  );
-  for (const word of ["DIG", "SEAM", "FLAT", "GO", "CHECK"]) {
-    expect(cleared.join("\n")).not.toContain(`: ${word}`);
-  }
+  await expect(jobsLeft(page)).toHaveText("11 of 11 need a job");
+  const cleared = await menInPanel(page);
+  expect(cleared.filter(({ job }) => NOTHING_YET.test(job))).toHaveLength(11);
 
   // The line call counts the five it drew and nobody else.
   await call(page, "Line call", "Drive");
-  await expect(count(page)).toHaveText("5 of 11");
-  const blocked = await rowNames(page);
-  expect(blocked.filter((row) => /: Drive — /.test(row!))).toHaveLength(5);
-  // The quarterback has no route to run, so his row says no assignment.
+  await expect(jobsLeft(page)).toHaveText("6 of 11 need a job");
+  const blocked = await menInPanel(page);
+  expect(blocked.filter(({ job }) => job === "Drive")).toHaveLength(5);
+  // The quarterback has no route to run, so his button says no assignment.
   expect(
-    blocked.filter((row) => /: No (route|assignment) yet — /.test(row!)),
+    blocked.filter(({ job }) => /^No (route|assignment) yet$/.test(job)),
   ).toHaveLength(6);
 
   // Undo the call, then the clear: each one step, names back with the lines.
   await runHistory(page, "Undo Applied Drive");
-  await expect(count(page)).toHaveText("0 of 11");
+  await expect(jobsLeft(page)).toHaveText("11 of 11 need a job");
   await runHistory(page, "Undo Clear every line");
-  await expect(count(page)).toHaveText("5 of 11");
+  await expect(jobsLeft(page)).toHaveText("6 of 11 need a job");
   await expect(lines(page)).toHaveCount(5);
-  expect(await rowNames(page)).toEqual(named);
+  expect(await menInPanel(page)).toEqual(named);
 
   // The toast times out, so the artifact is the same on every run.
   await expect(page.locator(".toast")).toHaveCount(0, { timeout: 8_000 });
@@ -125,22 +122,22 @@ test("takes a defense's drops and blitzes the same way", async ({
   await expect(browser).toBeHidden();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
   await putDownSet(page);
-  await expect(count(page)).toHaveText("11 of 11");
-  const called = await rowNames(page);
+  await expect(jobsLeft(page)).toHaveText("All 11 have a job");
+  const called = await menInPanel(page);
 
   // A defender's call is his line, with no name apart from it to take.
   await clearEveryLine(page);
   await expect(lines(page)).toHaveCount(0);
   await expect(toast(page)).toContainText("Clear every line — 11 lines off");
   await expect(toast(page)).not.toContainText("names");
-  await expect(count(page)).toHaveText("0 of 11");
+  await expect(jobsLeft(page)).toHaveText("11 of 11 need a job");
   expect(
-    (await rowNames(page)).filter((row) => /: No assignment yet — /.test(row!)),
+    (await menInPanel(page)).filter(({ job }) => job === "No assignment yet"),
   ).toHaveLength(11);
 
   await runHistory(page, "Undo Clear every line");
-  await expect(count(page)).toHaveText("11 of 11");
-  expect(await rowNames(page)).toEqual(called);
+  await expect(jobsLeft(page)).toHaveText("All 11 have a job");
+  expect(await menInPanel(page)).toEqual(called);
 
   await expect(page.locator(".toast")).toHaveCount(0, { timeout: 8_000 });
   await page.screenshot({ path: testInfo.outputPath("cover-3-restored.png") });
@@ -250,17 +247,19 @@ test("keeps a man's own words as text only, and takes a call's name a cleared ro
     };
   });
 
-  // Both read as words with no line, and the bar counts them apart.
-  const roster = inspector(page);
+  // Both have words, which are a job of their own, and both say no line is
+  // drawn under them.
+  const panel = inspector(page);
+  await expect(jobsLeft(page)).toHaveText("5 of 11 need a job");
+  await showMenWithJobs(page);
   await expect(
-    roster.getByRole("button", { name: "X: DIG · text only — Receiver" }),
+    panel.getByRole("button", { name: "X: DIG · text only — Receiver" }),
   ).toBeVisible();
   await expect(
-    roster.getByRole("button", {
+    panel.getByRole("button", {
       name: "Q: Check the Mike first · text only — Quarterback",
     }),
   ).toBeVisible();
-  await expect(count(page)).toHaveText("6 of 11 · 2 text only");
 
   // The call's name goes with the lines, as it would have; the Coach's
   // words stay his.
@@ -269,20 +268,20 @@ test("keeps a man's own words as text only, and takes a call's name a cleared ro
   await expect(toast(page)).toContainText(
     "Clear every line — 4 lines, 1 name off",
   );
+  await expect(jobsLeft(page)).toHaveText("10 of 11 need a job");
   await expect(
-    roster.getByRole("button", { name: "X: No route yet — Receiver" }),
+    panel.getByRole("button", { name: "X: No route yet — Receiver" }),
   ).toBeVisible();
   await expect(
-    roster.getByRole("button", {
+    panel.getByRole("button", {
       name: "Q: Check the Mike first · text only — Quarterback",
     }),
   ).toBeVisible();
-  await expect(count(page)).toHaveText("1 of 11 · 1 text only");
   await expect(page.locator(".toast")).toHaveCount(0, { timeout: 8_000 });
   await page.screenshot({ path: testInfo.outputPath("text-only-words.png") });
 
   // One undo brings the lines back, and the name that went with them.
   await runHistory(page, "Undo Clear every line");
   await expect(lines(page)).toHaveCount(4);
-  await expect(count(page)).toHaveText("6 of 11 · 2 text only");
+  await expect(jobsLeft(page)).toHaveText("5 of 11 need a job");
 });

@@ -233,7 +233,8 @@
   font-size: var(--dim-small);
   user-select: none;
 }
-.kit-scrub-prefix {
+.kit-scrub-prefix,
+.kit-scrub-unit[data-handle] {
   cursor: ew-resize;
   touch-action: none;
 }

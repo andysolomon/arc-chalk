@@ -4,7 +4,6 @@ import { expect, openSeededEditor, test } from "./fixtures";
 import {
   linePanel,
   manPanel,
-  openFold,
   openPanelMore,
   storedPlay,
 } from "./next-inspector";
@@ -18,11 +17,12 @@ import {
 } from "./next-phone";
 
 /**
- * The sidebar's panels in a phone's sheet (ADR 0106): the three dots stand
- * beside "Done" in the sheet's head, a man on offense starts with his tag, a
- * route shows its three common endings, and no call's name is cut off. The
- * desktop's panels are sidebar-controls.spec. Each test ends on pictures of
- * the sheet, from the Stick starter Playbook.
+ * The sidebar's panels in a phone's sheet (ADR 0106, ADR 0108): the three dots
+ * stand beside "Done" in the sheet's head, a man on offense starts with his
+ * tag, a route shows its three common endings, and no call's name is cut off.
+ * The desktop's panels are sidebar-controls.spec, and the pictures themselves
+ * are phone-chalkboard.spec. Each test ends on pictures of the sheet, from the
+ * Stick starter Playbook.
  */
 
 const shot = async (page: Page, path: string) => {
@@ -113,16 +113,17 @@ test("shows every call's name whole in the sheet", async ({
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  for (const [id, row] of [
+  for (const [id, job] of [
     ["y", "Route"],
-    ["ol1", "Block"],
+    ["y", "Block"],
+    ["ol1", "Just him"],
     ["q", "Call"],
   ] as const) {
     await tapManOnPhone(page, id);
     const sheet = await sheetToRows(page);
-    await openFold(sheet, row);
+    await sheet.getByRole("radio", { name: job, exact: true }).tap();
     const calls = await sheet
-      .locator(".next-call, .next-action")
+      .locator(".next-call, .next-action, .next-tree-name, .next-block-tile")
       .evaluateAll((buttons) =>
         buttons
           .filter((button) => button.getClientRects().length > 0)
@@ -142,12 +143,17 @@ test("shows every call's name whole in the sheet", async ({
             };
           }),
       );
-    expect(calls.length, id).toBeGreaterThan(3);
+    expect(calls.length, `${id}, ${job}`).toBeGreaterThan(3);
     expect(
       calls.filter(({ cutOff, short }) => cutOff || short),
-      id,
+      `${id}, ${job}`,
     ).toEqual([]);
-    await shot(page, testInfo.outputPath(`phone-calls-${id}.png`));
+    await shot(
+      page,
+      testInfo.outputPath(
+        `phone-calls-${id}-${job.toLowerCase().replace(" ", "-")}.png`,
+      ),
+    );
     await sheetToPeek(page);
     await page.keyboard.press("Escape");
   }
