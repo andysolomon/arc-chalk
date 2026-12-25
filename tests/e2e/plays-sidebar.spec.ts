@@ -301,7 +301,9 @@ test("shows the Play's details, keeps the playback bar open and hides the inspec
   await expect(scrubber).toBeVisible();
   await expect(inspector).toHaveCount(0);
 
-  // ⌥4, ⌥5 and ⌥1 are the buttons' keys.
+  // ⌥4, ⌥5 and ⌥1 are the buttons' keys. Play details docks in the right
+  // panel in place of the inspector, so opening Play details replaces it
+  // and ⌥1 switches back.
   await page.keyboard.press("Alt+Digit4");
   await expect(details).toHaveCount(0);
   await page.keyboard.press("Alt+Digit5");
@@ -309,12 +311,11 @@ test("shows the Play's details, keeps the playback bar open and hides the inspec
   await expect(scrubber).toHaveCount(0);
   await page.keyboard.press("Alt+Digit4");
   await page.keyboard.press("Alt+Digit5");
-  await page.keyboard.press("Alt+Digit1");
   await expect(details).toBeVisible();
   await expect(scrubber).toBeVisible();
-  await expect(inspector).toBeVisible();
+  await expect(inspector).toHaveCount(0);
 
-  // The card says what the Play is, and its own mark puts it away.
+  // The panel says what the Play is, and its own mark puts it away.
   for (const name of [
     /^Library/,
     /^Formation/,
@@ -330,6 +331,8 @@ test("shows the Play's details, keeps the playback bar open and hides the inspec
   await details.getByRole("button", { name: "Hide Play details" }).click();
   await expect(details).toHaveCount(0);
   await expect(buttons.details).toBeFocused();
+  await page.keyboard.press("Alt+Digit1");
+  await expect(inspector).toBeVisible();
 
   // Print & export has none of these panels, so it has no buttons for them.
   const share = await openSharePanel(page);

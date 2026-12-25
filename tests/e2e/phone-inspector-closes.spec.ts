@@ -45,7 +45,7 @@ test.describe("phone", () => {
 
     // His route's own panel: a line style is an option too.
     await sheetToRows(page);
-    await sheet.getByRole("button", { name: /^Edit Route/ }).tap();
+    await sheet.getByRole("button", { name: /^Edit 3-step drop/ }).tap();
     await expectSheetHeight(page, "man");
     await openFold(sheet, "Line style and ending");
     await sheet.getByRole("button", { name: "Dashed" }).tap();

@@ -27,7 +27,7 @@ test("lights the hovered line on the field", async ({ page }, testInfo) => {
 
   const lit = page.locator("[data-highlighted-path]");
   const dig = page.getByRole("img", { name: "H route: DIG" });
-  const row = inspector(page).getByRole("button", { name: "Edit Route" });
+  const row = inspector(page).getByRole("button", { name: "Edit Dig" });
   await expect(lit).toHaveCount(0);
 
   // Over the row, his Dig and nothing else is lit.

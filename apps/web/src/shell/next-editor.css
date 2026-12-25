@@ -804,24 +804,20 @@
   outline-offset: 2px;
 }
 
-/* The Play details card, over the field's top right corner. Its popovers
-   open to its left, so it stands above what the field floats. */
+/* Play details, docked in the right panel column where Assignments sits when
+   nobody is picked, so it never covers the field or notices. */
 .next-details {
-  position: absolute;
-  top: 30px;
-  right: 30px;
-  z-index: 4;
-  width: 236px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 4px 6px 6px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-panel);
-  background: var(--color-popover);
+  padding: 6px 8px 12px;
+  background: var(--color-surface);
   color: var(--color-ink);
-  box-shadow: var(--shadow-popover);
   box-sizing: border-box;
+  overflow: visible;
+}
+.next-desktop .inspector.next-details {
+  overflow: visible;
 }
 .next-details-top {
   height: var(--dim-ctl);

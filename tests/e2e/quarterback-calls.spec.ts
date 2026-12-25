@@ -126,7 +126,11 @@ async function mirror(page: Page): Promise<void> {
 
 /** Opens his line's own panel from the row that names it. */
 async function openHisLine(panel: Locator): Promise<void> {
-  await panel.getByRole("button", { name: /^Edit Route/ }).click();
+  await panel
+    .getByRole("region", { name: "Assignment", exact: true })
+    .getByRole("button", { name: /^Edit / })
+    .first()
+    .click();
 }
 
 async function formation(page: Page, name: string): Promise<void> {

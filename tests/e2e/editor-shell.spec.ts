@@ -358,7 +358,7 @@ async function cameraFromZoomMenu(
   await expect(page.locator("[data-formation-status]")).toHaveText(
     "CUSTOM ALIGNMENT",
   );
-  await expect(zoom).toHaveAccessibleName("Zoom, 100%");
+  await expect(zoom).toHaveAccessibleName("Zoom, 105%");
 
   await page.keyboard.press("s");
   await expect(await snapRow()).toContainText("Off · S");
@@ -384,7 +384,7 @@ async function cameraFromZoomMenu(
   await expect
     .poll(async () => (await cameraOf(page)).width)
     .toBeGreaterThan(fit.width!);
-  await expect(zoom).toHaveAccessibleName("Zoom, 80%");
+  await expect(zoom).toHaveAccessibleName("Zoom, 84%");
   await zoomMenu(page, "Zoom to fit");
   await expect.poll(async () => (await cameraOf(page)).width).toBe(fit.width!);
 
@@ -392,7 +392,7 @@ async function cameraFromZoomMenu(
   await expect
     .poll(async () => (await cameraOf(page)).width)
     .toBeLessThan(fit.width!);
-  await expect(zoom).toHaveAccessibleName("Zoom, 125%");
+  await expect(zoom).toHaveAccessibleName("Zoom, 132%");
   await expect(page.locator(".next-field-note")).toContainText(
     "drag the grass to move the view",
   );

@@ -119,8 +119,8 @@ import {
   centreCamera,
   clampCamera,
   fitCamera,
-  isAtFit,
   panCamera,
+  playCamera,
   zoomCamera,
   type Camera,
   type CameraFrame,
@@ -522,6 +522,53 @@ function selectionFrameBounds(
         }
       }
     }
+  }
+  if (points.length === 0) return undefined;
+  return {
+    minX: Math.min(...points.map(({ x }) => x)),
+    minY: Math.min(...points.map(({ y }) => y)),
+    maxX: Math.max(...points.map(({ x }) => x)),
+    maxY: Math.max(...points.map(({ y }) => y)),
+  };
+}
+
+/**
+ * Every visible player, route and note on a Play as a rectangle of the drawn
+ * frame, so the default camera can crop the empty grass around the Play.
+ */
+function playFrameBounds(
+  document: PlayDocument,
+  projection: SvgProjection,
+  showShadow: boolean,
+): FrameBounds | undefined {
+  const points: SvgPoint[] = [];
+  const visiblePlayers = showShadow
+    ? document.players
+    : document.players.filter(({ unit }) => unit === document.unit);
+  const visibleIds = new Set(visiblePlayers.map(({ id }) => id));
+  for (const player of visiblePlayers) {
+    const at = projectCoordinate(player.position, projection);
+    points.push(
+      { x: at.x - 18, y: at.y - 18 },
+      { x: at.x + 18, y: at.y + (player.sublabel ? 36 : 18) },
+    );
+  }
+  const visiblePathIds = new Set<string>();
+  for (const path of document.paths) {
+    if (!visibleIds.has(path.playerId)) continue;
+    visiblePathIds.add(path.id);
+    for (const point of path.points) {
+      points.push(projectCoordinate(point, projection));
+    }
+    for (const branch of path.branches) {
+      for (const point of branch.points) {
+        points.push(projectCoordinate(point, projection));
+      }
+    }
+  }
+  for (const label of document.labels) {
+    if (label.binding && !visiblePathIds.has(label.binding.pathId)) continue;
+    points.push(projectCoordinate(label.position, projection));
   }
   if (points.length === 0) return undefined;
   return {
@@ -1296,6 +1343,16 @@ function LabelInspector({
  * says how many ways it forks; the call it was drawn as is in the picker
  * beside it. A motion says its type and what he is doing at the snap.
  */
+/** Formats an all-caps concept assignment like "SHALLOW" into "Shallow". */
+function readableCallName(words: string): string {
+  const trimmed = words.trim();
+  if (!trimmed) return "";
+  if (trimmed === trimmed.toUpperCase() && /[A-Z]/.test(trimmed)) {
+    return trimmed.charAt(0) + trimmed.slice(1).toLowerCase();
+  }
+  return trimmed;
+}
+
 function lineName(
   path: MovementPath,
   index: number,
@@ -1312,7 +1369,15 @@ function lineName(
     return `${motionCallOf(path)?.name ?? "Motion"} · ${motionAtSnap(path)} at the snap`;
   }
   if (path.kind === "ball") return lineKindNames.ball;
-  const stem = lineTitle(path, index);
+  const called =
+    quickCallName(path) ??
+    (assignment?.trim() ? readableCallName(assignment) : undefined);
+  const stem =
+    index > 0
+      ? called
+        ? `Alternate ${index} · ${called}`
+        : `Alternate ${index}`
+      : (called ?? lineTitle(path, index));
   const forks = path.branches.length;
   return forks > 0
     ? `${stem} · ${forks} ${forks === 1 ? "choice" : "choices"}`
@@ -1902,6 +1967,11 @@ export function ChalkApp({
    */
   const [detailsOpen, setDetailsOpen] = useState(false);
   /**
+   * On an offensive Play, Defensive adjustments starts folded so it never
+   * pushes the offense's 11 assignments off the screen.
+   */
+  const [shadowAdjustOpen, setShadowAdjustOpen] = useState(false);
+  /**
    * The playback bar kept open (ADR 0094). Otherwise it folds into its play
    * button and opens as the Play runs.
    */
@@ -2062,9 +2132,13 @@ export function ChalkApp({
    * an edit and none of it is undoable — so it lives beside the interaction
    * model rather than in the document.
    */
-  const [camera, setCameraState] = useState<Camera>(() =>
-    fitCamera(EDITOR_FRAME),
-  );
+  const [camera, setCameraState] = useState<Camera>(() => {
+    const doc = editorStore.getSnapshot().document;
+    return playCamera(
+      playFrameBounds(doc, createSvgProjection(doc.fieldProfile), true),
+      EDITOR_FRAME,
+    );
+  });
   const cameraRef = useRef(camera);
   const setCamera = (next: Camera | ((current: Camera) => Camera)) => {
     setCameraState((current) => {
@@ -2295,6 +2369,55 @@ export function ChalkApp({
   useEffect(() => {
     if (openPlaySaved && !openPlayListed) void refreshLibrary();
   }, [openPlayListed, openPlaySaved, refreshLibrary]);
+  // Crop the default camera to the Play's own men and routes rather than
+  // empty grass. Re-frames when opening another Play, when men first land on
+  // a blank field, or when the stage changes shape on a phone while at fit.
+  const defaultCamera = useMemo(
+    () =>
+      playCamera(
+        playFrameBounds(
+          editor.document,
+          createSvgProjection(editor.document.fieldProfile),
+          shadowShown(presentation),
+        ),
+        cameraFrame,
+      ),
+    [cameraFrame, editor.document, presentation],
+  );
+  const defaultCameraRef = useRef(defaultCamera);
+  useLayoutEffect(() => {
+    defaultCameraRef.current = defaultCamera;
+  });
+  const framedPlayRef = useRef<{
+    id: string;
+    hasMen: boolean;
+    aspect: number | undefined;
+  }>({
+    id: editor.document.id,
+    hasMen: editor.document.players.length > 0,
+    aspect: cameraFrame.viewAspect,
+  });
+  useLayoutEffect(() => {
+    const prev = framedPlayRef.current;
+    const hasMen = editor.document.players.length > 0;
+    const switched = prev.id !== editor.document.id;
+    const populated = !prev.hasMen && hasMen;
+    const stageChanged = prev.aspect !== cameraFrame.viewAspect;
+    framedPlayRef.current = {
+      id: editor.document.id,
+      hasMen,
+      aspect: cameraFrame.viewAspect,
+    };
+    if (switched) setShadowAdjustOpen(false);
+    if (switched || populated || stageChanged) {
+      setCamera(defaultCamera);
+    }
+  }, [
+    cameraFrame.viewAspect,
+    defaultCamera,
+    editor.document.id,
+    editor.document.players.length,
+  ]);
   const animationPlan = useMemo(
     () => planPlay(editor.document),
     [editor.document],
@@ -2742,33 +2865,42 @@ export function ChalkApp({
     const his = editor.document.paths.filter(
       ({ playerId }) => playerId === player.id,
     );
-    return his.map((path, index) => ({
-      id: path.id,
-      kind: path.kind,
-      // A route is his base stem or an alternate to it, counted among his
-      // routes: a motion or a block before it is not a route he could run
-      // instead (issue #164).
-      name: lineName(
-        path,
-        his.slice(0, index).filter(({ kind }) => kind === path.kind).length,
-        assignmentForPath(editor.document, path.id)?.text,
-      ),
-      // Each kind of line is offered the calls that belong to it: a route
-      // gets the tree — the quarterback's, his own calls — a block gets the
-      // blocking calls, and a defender's
-      // line gets the drops, the man calls and the rushes. A motion and a
-      // ball flight have no catalogue of their own, so they are offered
-      // none rather than somebody else's.
-      presets:
-        path.kind === "route"
-          ? routeCallsFor(editor.document, player)
-          : path.kind === "block"
-            ? blockPresets.map(({ key, name }) => ({ key, name }))
-            : defensiveLineKinds.has(path.kind)
-              ? assignmentCallsFor(editor.document, player)
-              : [],
-      ...(path.preset === undefined ? {} : { preset: path.preset }),
-    }));
+    return his.map((path, index) => {
+      const sameKindBefore = his
+        .slice(0, index)
+        .filter(({ kind }) => kind === path.kind).length;
+      const routeSublabel =
+        path.kind === "route" && sameKindBefore === 0
+          ? player.sublabel
+          : undefined;
+      return {
+        id: path.id,
+        kind: path.kind,
+        // A route is his base stem or an alternate to it, counted among his
+        // routes: a motion or a block before it is not a route he could run
+        // instead (issue #164).
+        name: lineName(
+          path,
+          sameKindBefore,
+          assignmentForPath(editor.document, path.id)?.text ?? routeSublabel,
+        ),
+        // Each kind of line is offered the calls that belong to it: a route
+        // gets the tree — the quarterback's, his own calls — a block gets the
+        // blocking calls, and a defender's
+        // line gets the drops, the man calls and the rushes. A motion and a
+        // ball flight have no catalogue of their own, so they are offered
+        // none rather than somebody else's.
+        presets:
+          path.kind === "route"
+            ? routeCallsFor(editor.document, player)
+            : path.kind === "block"
+              ? blockPresets.map(({ key, name }) => ({ key, name }))
+              : defensiveLineKinds.has(path.kind)
+                ? assignmentCallsFor(editor.document, player)
+                : [],
+        ...(path.preset === undefined ? {} : { preset: path.preset }),
+      };
+    });
   };
   /**
    * The line panel redraws a block or a defender's line as one of the calls
@@ -2804,12 +2936,33 @@ export function ChalkApp({
     };
   };
   /** Every call off a catalogue he is already running, by its key. */
-  const playerPresets = (player: Player): ReadonlySet<string> =>
-    new Set(
-      editor.document.paths.flatMap(({ playerId, preset }) =>
-        playerId === player.id && preset !== undefined ? [preset] : [],
-      ),
+  const playerPresets = (player: Player): ReadonlySet<string> => {
+    const keys = new Set<string>();
+    const hisRoutes = editor.document.paths.filter(
+      ({ playerId, kind }) => playerId === player.id && kind === "route",
     );
+    for (const path of editor.document.paths) {
+      if (path.playerId !== player.id) continue;
+      if (path.preset !== undefined) {
+        keys.add(path.preset);
+        continue;
+      }
+      if (path.kind !== "route") continue;
+      const text = (
+        assignmentForPath(editor.document, path.id)?.text ||
+        (hisRoutes.length === 1 ? player.sublabel : "")
+      )
+        .trim()
+        .toLowerCase();
+      if (!text) continue;
+      const matched = routePresetNames.find(
+        ({ key, name }) =>
+          key.toLowerCase() === text || name.toLowerCase() === text,
+      );
+      if (matched) keys.add(matched.key);
+    }
+    return keys;
+  };
   const playerText = (
     player: Player,
   ): Readonly<Record<"label" | "sublabel", string>> => {
@@ -3068,13 +3221,17 @@ export function ChalkApp({
     const { kind } = selection[0]!;
     if (kind === "label") {
       if (phoneWorkspace) setSheetSnap("full");
-      else setInspectorOpen(true);
+      else {
+        setDetailsOpen(false);
+        setInspectorOpen(true);
+      }
     } else if (
       (kind === "player" || kind === "path") &&
       // The panel slides over an upright iPad's field for the man or line
       // picked (board 10), and goes when the Coach taps past it.
       !phoneWorkspace
     ) {
+      setDetailsOpen(false);
       setInspectorOpen(true);
     } else {
       return;
@@ -3938,7 +4095,7 @@ export function ChalkApp({
     setCamera(
       bounds
         ? cameraForBounds(bounds, cameraFrameRef.current)
-        : fitCamera(cameraFrameRef.current),
+        : defaultCameraRef.current,
     );
   };
   const showTheBall = (): void => {
@@ -4737,13 +4894,26 @@ export function ChalkApp({
     setSidebarPopover(null);
     setDetailsOpen((shown) => !shown);
   };
+  const toggleInspector = () => {
+    if (detailsOpen) {
+      setSidebarPopover(null);
+      setDetailsOpen(false);
+      setInspectorOpen(true);
+      return;
+    }
+    setInspectorOpen((shown) => !shown);
+  };
+  const toggleInspectorRef = useRef(toggleInspector);
+  useEffect(() => {
+    toggleInspectorRef.current = toggleInspector;
+  });
   const startVariation = () => {
     askToType("variation-name");
     playbook.startVariation();
     if (!phoneWorkspace) {
-      // A Variation is named in the Library popover of the Play's settings,
-      // so "Duplicate this Play" and "Save as variant" open it (W-000016).
-      // Focus mode puts that card away, so it ends here.
+      // A Variation is named in the Library popover of Play details, docked
+      // in the right panel, so "Duplicate this Play" and "Save as variation"
+      // open it.
       if (focused) setPanels(true);
       setDetailsOpen(true);
       setSidebarPopover("library");
@@ -4760,7 +4930,7 @@ export function ChalkApp({
     freeDraw: () => setFreeDrawing(!freeDraw),
     focus: () => setPanels(false),
     showPanels: () => setPanels(true),
-    toggleInspector: () => setInspectorOpen((shown) => !shown),
+    toggleInspector,
     toggleRail: () => setRailOpen((shown) => !shown),
     toggleSidebar: () => setSidebarOpen((shown) => !shown),
     togglePlayDetails: toggleDetails,
@@ -4910,7 +5080,7 @@ export function ChalkApp({
     ungroup: ungroupAction,
     reverseRoute: reverseAction,
     addDepthLabel: depthLabelAction,
-    fitField: () => setCamera(fitCamera(cameraFrameRef.current)),
+    fitField: () => setCamera(defaultCameraRef.current),
     fitToSelection: showSelection,
     zoomToSelection: showSelection,
     centerBall: showTheBall,
@@ -5001,7 +5171,7 @@ export function ChalkApp({
       // screen, a phone shows the Play whole to begin with. He can still go
       // in for a closer look; he should not have to come back out first.
       if (tooSmall) {
-        setCamera(fitCamera(cameraFrameRef.current));
+        setCamera(defaultCameraRef.current);
         setSidebarOpen(false);
       }
     };
@@ -5067,7 +5237,7 @@ export function ChalkApp({
     setCamera(
       bounds
         ? cameraForBounds(bounds, cameraFrameRef.current)
-        : fitCamera(cameraFrameRef.current),
+        : defaultCameraRef.current,
     );
   }, [editorStore]);
 
@@ -5199,7 +5369,7 @@ export function ChalkApp({
       }
       if (meta && (key === "0" || key === "2")) {
         event.preventDefault();
-        if (key === "0") setCamera(fitCamera(cameraFrameRef.current));
+        if (key === "0") setCamera(defaultCameraRef.current);
         else showSelectionOnKey();
         return;
       }
@@ -5308,7 +5478,7 @@ export function ChalkApp({
         // ⌥1 to ⌥5 fold the inspector, the tools, the sidebar, the Play's
         // details and the playback bar, as their titles say.
         event.preventDefault();
-        if (event.code === "Digit1") setInspectorOpen((shown) => !shown);
+        if (event.code === "Digit1") toggleInspectorRef.current();
         else if (event.code === "Digit2") setRailOpen((shown) => !shown);
         else if (event.code === "Digit3") setSidebarOpen((shown) => !shown);
         else if (event.code === "Digit4") {
@@ -6136,7 +6306,7 @@ export function ChalkApp({
         setCamera((current) =>
           zoomCamera(current, 1.25, cameraFrameRef.current),
         ),
-      fit: () => setCamera(fitCamera(cameraFrameRef.current)),
+      fit: () => setCamera(defaultCameraRef.current),
       fitSelection: showSelection,
       centerBall: showTheBall,
       snapping: snapEnabled,
@@ -6160,8 +6330,8 @@ export function ChalkApp({
               disabled: animationPlan.items.length === 0,
             },
             inspector: {
-              shown: inspectorOpen,
-              toggle: () => setInspectorOpen((shown) => !shown),
+              shown: inspectorOpen && !detailsOpen,
+              toggle: toggleInspector,
               control: inspectorToggleRef,
             },
           },
@@ -6250,10 +6420,16 @@ export function ChalkApp({
     : [];
   /** Brings out the inspector, or raises a phone's sheet, on the adjustments. */
   const showAdjustments = (): void => {
-    if (!chromeRef.current.open[ADJUSTMENTS_FOLD])
+    if (editor.document.unit !== "defense") {
+      setShadowAdjustOpen(true);
+    } else if (!chromeRef.current.open[ADJUSTMENTS_FOLD]) {
       toggleDisclosure(ADJUSTMENTS_FOLD);
+    }
     if (phoneWorkspace) setSheetSnap("all");
-    else setInspectorOpen(true);
+    else {
+      setDetailsOpen(false);
+      setInspectorOpen(true);
+    }
   };
   const selectedRosterRow = inspectedPlayer
     ? roster.rows.find(({ player }) => player.id === inspectedPlayer.id)
@@ -6647,11 +6823,12 @@ export function ChalkApp({
   );
   const labelsTooSmall =
     labelDensity * (fieldWidthPx / camera.width) < SMALL_LABEL_PX;
+  const atRestZoom = camera.width >= defaultCamera.width - 0.5;
   const cameraNote = fieldCameraNote({
     tool: activeTool,
-    zoom: !isAtFit(camera, cameraFrame)
+    zoom: !atRestZoom
       ? "in"
-      : camera.width > cameraFrame.width * 1.005
+      : camera.width > defaultCamera.width * 1.005
         ? "out"
         : "fit",
     labelsTooSmall,
@@ -6670,7 +6847,7 @@ export function ChalkApp({
               ? "demo"
               : "editor",
         tool: activeTool,
-        atFit: isAtFit(camera, cameraFrame),
+        atFit: atRestZoom,
         selectionCount: selection.length,
         playerSelected:
           selection.length === 1 && selection[0]!.kind === "player",
@@ -7153,37 +7330,35 @@ export function ChalkApp({
       <UnitLetter unit={playUnit} />
     </button>
   );
-  // Play details has the Shadow row, the shadow's one control while the card
-  // is open. With the card away, and on a phone, whose row is in a drawer,
-  // no row is in view, so the tools have a button. The card also steps aside
-  // while a line is drawn, and the rail holds still for that.
-  const shadowRowInView = detailsOpen && !phoneWorkspace && !focused;
-  const railShadowButton = shadowRowInView ? null : shadowCount === 0 ? (
-    // Nobody to show yet: the button puts the other unit on, in the
-    // browser for its side, and is a toggle once it is there.
-    <button
-      aria-label={railShadowAddName}
-      className="rail-shadow rail-shadow-add"
-      onClick={defensePlay ? openFormations : openDefenses}
-      title={railShadowAddName}
-      type="button"
-    >
-      <UnitLetter off shadow unit={shadowUnit} />
-    </button>
-  ) : (
-    <button
-      // The other unit under the play, shown or hidden (ADR 0053).
-      // Pressed means it is on the field; it stays in the play either way.
-      aria-label={`${shadowName} — H`}
-      aria-pressed={shadowOnField}
-      className="rail-shadow"
-      onClick={toggleShadow}
-      title={`${shadowName} on / off — H`}
-      type="button"
-    >
-      <UnitLetter off={!shadowOnField} shadow unit={shadowUnit} />
-    </button>
-  );
+  // Keep the shadow tool in the rail even while Play details is open so the
+  // rail tools never jump when the Coach toggles Play details.
+  const railShadowButton =
+    shadowCount === 0 ? (
+      // Nobody to show yet: the button puts the other unit on, in the
+      // browser for its side, and is a toggle once it is there.
+      <button
+        aria-label={railShadowAddName}
+        className="rail-shadow rail-shadow-add"
+        onClick={defensePlay ? openFormations : openDefenses}
+        title={railShadowAddName}
+        type="button"
+      >
+        <UnitLetter off shadow unit={shadowUnit} />
+      </button>
+    ) : (
+      <button
+        // The other unit under the play, shown or hidden (ADR 0053).
+        // Pressed means it is on the field; it stays in the play either way.
+        aria-label={`${shadowName} — H`}
+        aria-pressed={shadowOnField}
+        className="rail-shadow"
+        onClick={toggleShadow}
+        title={`${shadowName} on / off — H`}
+        type="button"
+      >
+        <UnitLetter off={!shadowOnField} shadow unit={shadowUnit} />
+      </button>
+    );
   const [formationRow, ballRow, shadowRow] = sidebarThisPlay;
   const openSettings = (tab?: SettingsTab) => {
     setSidebarPopover(null);
@@ -7366,6 +7541,7 @@ export function ChalkApp({
    * Defensive adjustments (ADR 0092), while there is a defense to see: for the
    * defenders picked, or for all of them with nobody picked.
    */
+  const isShadowDefense = editor.document.unit !== "defense";
   const defenseAdjustments =
     (editor.document.unit === "defense" || shadowOnField) &&
     editor.document.players.some((man) => man.unit === "defense") ? (
@@ -7377,8 +7553,15 @@ export function ChalkApp({
           )
         }
         document={editor.document}
-        isExpanded={chrome.open[ADJUSTMENTS_FOLD] ?? false}
-        onExpandedChange={() => toggleDisclosure(ADJUSTMENTS_FOLD)}
+        isExpanded={
+          isShadowDefense
+            ? shadowAdjustOpen
+            : (chrome.open[ADJUSTMENTS_FOLD] ?? false)
+        }
+        onExpandedChange={() => {
+          if (isShadowDefense) setShadowAdjustOpen((open) => !open);
+          else toggleDisclosure(ADJUSTMENTS_FOLD);
+        }}
         {...(pickedDefenders.length > 0
           ? { playerIds: pickedDefenders }
           : { onTips: () => goToView("Tips") })}
@@ -8174,6 +8357,7 @@ export function ChalkApp({
                 frame={cameraFrame}
                 onCamera={setCamera}
                 players={editor.document.players}
+                restWidth={defaultCamera.width}
               />
               <LineCountChip
                 document={editor.document}
@@ -8194,25 +8378,6 @@ export function ChalkApp({
                 </div>
               ) : null}
             </div>
-            {/* The card steps aside while a line is drawn, so the line can
-                run under where it stood. */}
-            {!phoneWorkspace &&
-            detailsOpen &&
-            !focused &&
-            !interaction.drawing ? (
-              <ChromeSlot
-                draw={nextChrome.playDetails}
-                parts={{
-                  ...playSettings,
-                  close: () => {
-                    toggleDetails();
-                    // The mark goes with the card, so the keys go to the
-                    // button that brings the card back.
-                    detailsToggleRef.current?.focus();
-                  },
-                }}
-              />
-            ) : null}
             {phoneWorkspace ? null : playbackDock}
             {phoneWorkspace &&
             animationPlan.items.length > 0 &&
@@ -8231,6 +8396,17 @@ export function ChalkApp({
           </main>
           {phoneWorkspace ? (
             <ChromeSlot draw={nextChrome.phoneSheet} parts={phoneSheetParts} />
+          ) : detailsOpen && !focused ? (
+            <ChromeSlot
+              draw={nextChrome.playDetails}
+              parts={{
+                ...playSettings,
+                close: () => {
+                  toggleDetails();
+                  detailsToggleRef.current?.focus();
+                },
+              }}
+            />
           ) : inspectorOpen ? (
             <Inspector
               ref={inspectorRef}

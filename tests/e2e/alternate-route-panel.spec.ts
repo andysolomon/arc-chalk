@@ -86,10 +86,10 @@ test("a new alternate route offers the quick routes in its own panel", async ({
   // It lists his lines under Assignment, and marks both calls he runs in his
   // Route row.
   await expect(
-    panel.getByRole("button", { name: "Edit Route", exact: true }),
+    panel.getByRole("button", { name: "Edit Slant", exact: true }),
   ).toBeVisible();
   await expect(
-    panel.getByRole("button", { name: "Edit Alternate 1", exact: true }),
+    panel.getByRole("button", { name: "Edit Alternate 1 · Curl", exact: true }),
   ).toBeVisible();
   await openFold(panel, "Route");
   const quick = panel.getByRole("group", { name: "Quick routes" });

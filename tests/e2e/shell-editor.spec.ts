@@ -138,7 +138,7 @@ test("keeps the save state, Zoom, Share and the avatar at the tab bar's right en
   expect([...lefts].sort((a, b) => a - b)).toEqual(lefts);
   const tabs = await openPlays(page).boundingBox();
   expect(lefts[0]).toBeGreaterThan((tabs?.x ?? 0) + (tabs?.width ?? 0));
-  await expect(end.zoom).toHaveAccessibleName("Zoom, 100%");
+  await expect(end.zoom).toHaveAccessibleName("Zoom, 105%");
 
   // On Playbooks: the save state and the avatar, and no Zoom or Share.
   await choosePlaybooks(page);
@@ -411,7 +411,7 @@ async function boardShot(page: Page, name: string): Promise<void> {
 async function openYRoute(page: Page): Promise<void> {
   await pickMen(page, ["y"]);
   const panel = inspector(page);
-  await panel.getByRole("button", { name: "Edit Route", exact: true }).click();
+  await panel.getByRole("button", { name: "Edit Over", exact: true }).click();
   await expect(
     panel.getByRole("heading", { name: "Y · Route", exact: true }),
   ).toBeVisible();
@@ -431,7 +431,7 @@ test("draws a man's panel as board 03", async ({ page }, testInfo) => {
   // He has a route, so his panel opens on it and what else he can be given
   // is folded.
   await expect(
-    panel.getByRole("button", { name: "Edit Route", exact: true }),
+    panel.getByRole("button", { name: "Edit Over", exact: true }),
   ).toBeVisible();
   for (const name of ["Route", "Motion", "Block"]) {
     await expect(
@@ -541,7 +541,9 @@ test("draws a defender's panel as board 27", async ({ page }, testInfo) => {
       .getByRole("group", { name: "Quick assignments" })
       .getByRole("button", { name: "Hook", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.getByRole("spinbutton", { name: "Depth" })).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Alignment and depth", exact: true }),
+  ).toHaveAttribute("aria-expanded", "false");
   await pinFonts(page);
   await boardShot(page, "shell-editor-board-27.png");
 });

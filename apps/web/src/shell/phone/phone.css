@@ -452,8 +452,6 @@
   }
 }
 .next-sheet[data-height="man"] {
-  border-top: 0;
-  border-radius: 0;
   background: var(--color-chrome);
 }
 .next-sheet-grabber {

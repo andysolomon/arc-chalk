@@ -58,7 +58,7 @@ test("a receiver with a route opens on that route, with the rest folded", async 
     exact: true,
   });
   await expect(
-    assignment.getByRole("button", { name: /^Edit Route/ }),
+    assignment.getByRole("button", { name: /^Edit Thunder/ }),
   ).toBeVisible();
   const folded = ["Route", "Motion", "Block", "Appearance"];
   expect(await foldsOf(page)).toEqual([...folded, "Flip, move or clear"]);

@@ -350,12 +350,15 @@ export function otherAssignmentsToggle(page: Page): Locator {
 }
 
 /**
- * The list of the picked defender's lines, under his Assignment row,
- * which is opened to show them.
+ * The list of the picked defender's lines, under his Assignment section.
  */
 export async function hisAssignments(page: Page): Promise<Locator> {
-  await openFold(inspector(page), "Assignment");
-  return inspector(page)
+  const section = inspector(page).getByRole("region", {
+    name: "Assignment",
+    exact: true,
+  });
+  await expect(section).toBeVisible();
+  return section
     .getByRole("list")
     .filter({ has: page.getByRole("button", { name: /^Edit / }) })
     .first();

@@ -225,20 +225,36 @@ export function PlayerPanel(props: PlayerPanelProps) {
         />
       </Section>
       {defense ? (
-        <Section title="Assign">
-          {choices.map((choice) => (
-            <ActionRow
-              isSelected={lit.has(choice.kind)}
-              key={choice.kind}
-              keys={choice.shortcut}
-              onPress={() => onDraw(choice.kind)}
-            >
-              {choice.label}
+        <Section title="Assignment">
+          {lines.length > 0 ? (
+            <LineList
+              lines={lines}
+              onHoverLine={onHoverLine}
+              onRemoveLine={onRemoveLine}
+              onSelectLine={onSelectLine}
+            />
+          ) : null}
+          <CallGrid
+            calls={assignmentCalls}
+            label="Quick assignments"
+            onApply={(key) => onQuickCall(key, "line")}
+            running={activePresets}
+          />
+          <div aria-label="Assign" className="next-assign-group" role="region">
+            {choices.map((choice) => (
+              <ActionRow
+                isSelected={lit.has(choice.kind)}
+                key={choice.kind}
+                keys={choice.shortcut}
+                onPress={() => onDraw(choice.kind)}
+              >
+                {choice.label}
+              </ActionRow>
+            ))}
+            <ActionRow isSelected={lit.has("man")} onPress={onPickCover}>
+              Man coverage
             </ActionRow>
-          ))}
-          <ActionRow isSelected={lit.has("man")} onPress={onPickCover}>
-            Man coverage
-          </ActionRow>
+          </div>
         </Section>
       ) : (
         <Section title="Assignment">
@@ -347,26 +363,6 @@ export function PlayerPanel(props: PlayerPanelProps) {
         </AddRow>
       )}
       {defense ? (
-        <Section title="Quick assignments">
-          <CallGrid
-            calls={assignmentCalls}
-            label="Quick assignments"
-            onApply={(key) => onQuickCall(key, "line")}
-            running={activePresets}
-          />
-        </Section>
-      ) : null}
-      {defense && lines.length > 0 ? (
-        <AddRow {...fold("next-player-lines")} title="Assignment">
-          <LineList
-            lines={lines}
-            onHoverLine={onHoverLine}
-            onRemoveLine={onRemoveLine}
-            onSelectLine={onSelectLine}
-          />
-        </AddRow>
-      ) : null}
-      {defense ? (
         <AddRow {...fold("next-player-cover")} title="Picking his man">
           {coverage ? (
             <label className="next-select">
@@ -412,10 +408,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
         </AddRow>
       ) : null}
       {defense ? (
-        <AddRow
-          {...fold("next-player-alignment", true)}
-          title="Alignment and depth"
-        >
+        <AddRow {...fold("next-player-alignment")} title="Alignment and depth">
           <div className="next-well-row">
             <SettledScrub
               fractionDigits={1}

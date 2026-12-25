@@ -286,7 +286,7 @@ test("draws a route from the selected man's inspector and commits it once", asyn
   await page.mouse.move(start.x, start.y - 60);
   // Snap constrains the break to a 10 degree step — here straight
   // downfield, so the preview keeps the Quarterback's lateral position.
-  await expect(preview).toHaveAttribute("d", /^M 500 478 L 500 \d/);
+  await expect(preview).toHaveAttribute("d", /^M 500 478 L 500(\.000\d+)? \d/);
   await page.mouse.click(start.x, start.y - 60);
   await page.mouse.click(start.x + 70, start.y - 60);
   await page.keyboard.press("Enter");
@@ -374,7 +374,7 @@ test("brings the folded inspector back on the man clicked, not the man dragged",
     inspector.getByRole("textbox", { name: "Tag under" }),
   ).toHaveValue(/^flat$/i);
   await expect(
-    inspector.getByRole("button", { name: /^Edit Route/ }),
+    inspector.getByRole("button", { name: /^Edit Flat/ }),
   ).toBeVisible();
 
   await page.screenshot({
@@ -463,7 +463,8 @@ test("draws a route by hand off the blue dot with Free draw off, and keeps it in
   await bar.getByRole("button", { name: "Finish the route — ⏎" }).click();
 
   await expect(preview).toHaveCount(0);
-  await expect(page.locator("[data-scene-path]")).toHaveCount(7);
+  // Replacing Z's route and choice branch with the drawn wheel leaves 5 paths.
+  await expect(page.locator("[data-scene-path]")).toHaveCount(5);
   // The wheel arrives as a curve, not a single straight stem.
   await expect(page.locator("[data-scene-path]").last()).toHaveAttribute(
     "d",
@@ -553,7 +554,7 @@ test("puts the blue dot away when a click on the grass clears the field", async 
   );
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
-  await expect(page.locator("[data-scene-path]")).toHaveCount(7);
+  await expect(page.locator("[data-scene-path]")).toHaveCount(5);
 
   // The dot left under the pointer as the route began, so its man never
   // heard the pointer leave him. The grass still puts everything down.
@@ -587,7 +588,7 @@ test("ends a route from Done over the field, without Enter or a double click (AD
 
   await expect(bar).toHaveCount(0);
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
-  await expect(page.locator("[data-scene-path]")).toHaveCount(7);
+  await expect(page.locator("[data-scene-path]")).toHaveCount(5);
   const undo = undoCommand(page);
   await undo.expectTitle("Undo Draw route");
 
@@ -604,7 +605,7 @@ test("ends a route from Done over the field, without Enter or a double click (AD
     .getByRole("button", { name: "Cancel the route — esc" })
     .click();
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
-  await expect(page.locator("[data-scene-path]")).toHaveCount(7);
+  await expect(page.locator("[data-scene-path]")).toHaveCount(5);
   await undo.expectTitle("Undo Draw route");
 });
 
@@ -1030,7 +1031,7 @@ test("gives a man a second line off his stance and keeps the first", async ({
   await expect(manPanel(page)).toBeVisible();
   const names = hisRouteNames(page);
   await expect(names).toHaveCount(1);
-  await expect(names.first()).toHaveText("Route");
+  await expect(names.first()).toHaveText("Flat");
 
   await addAlternateRoute(page);
 
@@ -1938,7 +1939,7 @@ test("pushes the field in and out with the wheel, holding the point under the po
   test.skip(browserName === "webkit", "no wheel on mobile WebKit");
   await openEditor(page);
   const fit = await cameraOf(page);
-  expect(fit).toMatchObject({ x: 0, y: 0 });
+  expect(fit.width).toBeLessThanOrEqual(VIEWBOX_WIDTH);
 
   const at = await fieldPoint(page, 800, 300);
   await page.mouse.move(at.x, at.y);
@@ -1951,7 +1952,10 @@ test("pushes the field in and out with the wheel, holding the point under the po
   // The frame keeps its proportion, so the picture is not stretched.
   expect(zoomed.width / zoomed.height).toBeCloseTo(fit.width / fit.height, 3);
   // And the point under the pointer stayed where it was.
-  expect((800 - zoomed.x) / zoomed.width).toBeCloseTo(800 / fit.width, 2);
+  expect((800 - zoomed.x) / zoomed.width).toBeCloseTo(
+    (800 - fit.x) / fit.width,
+    2,
+  );
 
   // Zooming back out goes on past the whole frame — the Coach can stand off
   // the field — and stops at the far end of the range, which is the frame's
@@ -1959,7 +1963,7 @@ test("pushes the field in and out with the wheel, holding the point under the po
   for (let step = 0; step < 10; step += 1) await page.mouse.wheel(0, 120);
   await expect
     .poll(async () => (await cameraOf(page)).width)
-    .toBeCloseTo(fit.width * 2.5, 3);
+    .toBeCloseTo(VIEWBOX_WIDTH * 2.5, 3);
   const back = await cameraOf(page);
   // The whole field is still in view out there, with room around it.
   expect(back.x).toBeLessThan(0);
@@ -2335,8 +2339,8 @@ test("does not draw with the hand holding the Pencil", async ({ page }) => {
   await next.move({ x: grass.x - 60, y: grass.y });
   await next.up({ x: grass.x - 60, y: grass.y });
   const moved = await cameraOf(page);
-  expect(moved.width).toBeCloseTo(VIEWBOX_WIDTH, 3);
-  expect(moved.x).toBeGreaterThan(0);
+  expect(moved.width).toBeCloseTo(looking.width, 3);
+  expect(moved.x).toBeGreaterThan(looking.x);
 });
 
 test("does not let the resting hand carry a part-drawn route", async ({

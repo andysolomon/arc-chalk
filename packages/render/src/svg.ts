@@ -595,7 +595,7 @@ export interface SvgRenderScene {
  * library's small pictures size their men from it, so men who stand clear of
  * each other on the field stand clear on a card (`play-thumbnail.ts`).
  */
-export const PLAYER_RADIUS = 13;
+export const PLAYER_RADIUS = 15;
 
 function buildSvgPlayer(
   player: RenderScene["players"][number],
@@ -615,19 +615,19 @@ function buildSvgPlayer(
         r: PLAYER_RADIUS,
         fill: base,
         stroke: color,
-        strokeWidth: 1.6,
+        strokeWidth: 1.7,
       });
       break;
     case "square":
       shapes.push({
         kind: "rect",
-        x: -12,
-        y: -12,
-        width: 24,
-        height: 24,
+        x: -14,
+        y: -14,
+        width: 28,
+        height: 28,
         fill: base,
         stroke: color,
-        strokeWidth: 1.6,
+        strokeWidth: 1.7,
       });
       break;
     case "oval":
@@ -635,32 +635,32 @@ function buildSvgPlayer(
         kind: "ellipse",
         cx: 0,
         cy: 0,
-        rx: 16,
-        ry: 11,
+        rx: 18,
+        ry: 12.5,
         fill: base,
         stroke: color,
-        strokeWidth: 1.6,
+        strokeWidth: 1.7,
       });
       break;
     case "triangle":
       shapes.push({
         kind: "path",
-        d: "M0 -14 L14 11 L-14 11 Z",
+        d: "M0 -16 L16 12.5 L-16 12.5 Z",
         fill: base,
         stroke: color,
-        strokeWidth: 1.6,
+        strokeWidth: 1.7,
         strokeLinejoin: "round",
       });
       break;
     case "x":
       shapes.push(
-        { kind: "circle", cx: 0, cy: 0, r: 12, fill: "#FFFFFF" },
+        { kind: "circle", cx: 0, cy: 0, r: 14, fill: "#FFFFFF" },
         {
           kind: "path",
-          d: "M-9 -9 L9 9 M-9 9 L9 -9",
+          d: "M-10.5 -10.5 L10.5 10.5 M-10.5 10.5 L10.5 -10.5",
           fill: "none",
           stroke: color,
-          strokeWidth: 2.2,
+          strokeWidth: 2.4,
           strokeLinecap: "round",
         },
       );
@@ -678,8 +678,8 @@ function buildSvgPlayer(
       kind: "path",
       d:
         player.symbol === "square"
-          ? "M0 -12 L12 -12 L12 12 L0 12 Z"
-          : "M0 -13 A13 13 0 0 1 0 13 Z",
+          ? "M0 -14 L14 -14 L14 14 L0 14 Z"
+          : "M0 -15 A15 15 0 0 1 0 15 Z",
       fill: color,
     });
   }
@@ -690,15 +690,15 @@ function buildSvgPlayer(
     texts.push({
       text: player.label,
       x: 0,
-      y: isBare ? 6 : player.symbol === "triangle" ? 7 : 4.5,
+      y: isBare ? 6.5 : player.symbol === "triangle" ? 8.5 : 5.2,
       fill: isBare
         ? color
         : player.fill === "solid"
           ? "#FFFFFF"
           : svgColors.ink,
       fontFamily: "Geist, sans-serif",
-      fontSize: isBare ? 17 : 12.5,
-      fontWeight: isBare ? 600 : 500,
+      fontSize: isBare ? 19 : 15,
+      fontWeight: 600,
       letterSpacing: 0,
     });
   }
@@ -706,12 +706,12 @@ function buildSvgPlayer(
     texts.push({
       text: player.sublabel.toUpperCase(),
       x: 0,
-      y: 30,
+      y: 33,
       fill: paint("#4D4D4D", flat),
       fontFamily: "Geist Mono, monospace",
-      fontSize: 9,
-      fontWeight: 400,
-      letterSpacing: 0.8,
+      fontSize: 10.5,
+      fontWeight: 500,
+      letterSpacing: 0.7,
     });
   }
 
@@ -722,10 +722,10 @@ function buildSvgPlayer(
           ? `TRIPS #${player.groupDesignation.order}`
           : player.groupDesignation.name.toUpperCase(),
       x: 0,
-      y: player.sublabel ? 43 : 30,
+      y: player.sublabel ? 46 : 33,
       fill: paint("#4D4D4D", flat),
       fontFamily: "Geist Mono, monospace",
-      fontSize: 8,
+      fontSize: 8.5,
       fontWeight: 500,
       letterSpacing: 0,
     });
@@ -736,12 +736,12 @@ function buildSvgPlayer(
       text: mark,
       x: 0,
       y:
-        (player.sublabel ? 43 : 30) +
+        (player.sublabel ? 46 : 33) +
         (player.groupDesignation ? 12 : 0) +
         index * 10,
       fill: paint("#3267A8", flat),
       fontFamily: "Geist Mono, monospace",
-      fontSize: 7,
+      fontSize: 7.5,
       fontWeight: 500,
       letterSpacing: 0,
     });

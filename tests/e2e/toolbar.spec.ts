@@ -1,5 +1,6 @@
 import { type Page } from "@playwright/test";
 
+import { selectPlayers } from "./defense-helpers";
 import { expect, openBlankEditor, test } from "./fixtures";
 import {
   closePlayDetails,
@@ -98,9 +99,9 @@ test("an offensive play starts on its set, and the rail puts men on and takes th
   await expect(men(page)).toHaveCount(11);
   await expect(clearPlayers).toBeEnabled();
 
-  // With Play details open the rail has no shadow button; with no defense
-  // yet the card's Shadow row adds one…
-  await expect(tools.getByRole("button", { name: /shadow/i })).toHaveCount(0);
+  // With Play details open the rail still keeps its shadow button steady,
+  // and the panel's Shadow row also adds a defense…
+  await expect(tools.getByRole("button", { name: /shadow/i })).toHaveCount(1);
   await expect(shadowRow(page)).toHaveAccessibleName(
     "Shadow defense, No defense yet",
   );
@@ -208,7 +209,7 @@ test("a defensive play starts on its call, and Play details adds its shadow offe
   await expect(
     tools.getByRole("button", { name: "Add or change the formation — ⇧⌘F" }),
   ).toHaveCount(0);
-  await expect(tools.getByRole("button", { name: /shadow/i })).toHaveCount(0);
+  await expect(tools.getByRole("button", { name: /shadow/i })).toHaveCount(1);
   await expect(shadowRow(page)).toHaveAccessibleName(/^Shadow offense, /);
   await shadowRow(page).click();
   await shadowPopover(page).locator(".wide-picker").click();
@@ -243,10 +244,10 @@ test("with Play details closed, the rail adds, hides and shows the shadow offens
   await newPlay(page, "defensive");
   await pick(page, "Defenses", "4-3 Cover 3");
   await expect(men(page)).toHaveCount(11);
-  await expect(add).toHaveCount(0);
+  await expect(add).toHaveCount(1);
 
-  // Closing Play details takes its Shadow row away, and the rail offers to
-  // put the offense on.
+  // Closing Play details keeps the rail's button in the same spot, and it
+  // puts the offense on.
   await closePlayDetails(page);
   await add.click();
   await pick(page, "Formations", "Gun Doubles Left");
@@ -270,11 +271,11 @@ test("with Play details closed, the rail adds, hides and shows the shadow offens
     path: testInfo.outputPath("rail-shadow-hidden.png"),
   });
 
-  // With the card open again the row has the control, still hidden, and the
-  // rail's button is gone.
+  // With Play details open again the row reflects the hidden state, and the
+  // rail's button stays put.
   await openPlayDetails(page);
   await expect(shadowRow(page)).toHaveAccessibleName("Shadow offense, hidden");
-  await expect(tools.getByRole("button", { name: /shadow/i })).toHaveCount(0);
+  await expect(tools.getByRole("button", { name: /shadow/i })).toHaveCount(1);
 
   // Closed once more, the button puts all eleven back.
   await closePlayDetails(page);
@@ -313,8 +314,16 @@ test("hiding the shadow offense lets go of its men, so an edit cannot reach them
   expect(offense).toHaveLength(11);
   expect(offense).not.toContain(null);
 
-  // The formation leaves the eleven it added picked. Hiding them lets them
-  // go and takes them off the list of what can be picked.
+  // Select the eleven offensive shadow men; hiding them lets them go and
+  // takes them off the list of what can be picked.
+  const offenseIds = await page
+    .getByRole("img", { name: / offense player$/ })
+    .evaluateAll((group) =>
+      group
+        .map((man) => man.getAttribute("data-scene-player"))
+        .filter((id): id is string => id !== null),
+    );
+  await selectPlayers(page, offenseIds);
   await expect(picked).toHaveText("11 players selected");
   await expect(listed).toHaveCount(22);
   await page.keyboard.press("h");

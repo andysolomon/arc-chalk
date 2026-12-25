@@ -42,6 +42,10 @@ const FLING_REST_MS = 50;
 
 type Shown = PhoneSheetHeight | "drawing";
 
+/** Half-height cap for one man's rows on a phone, keeping the field visible above it. */
+const MAN_SHARE = 0.54;
+const MAN_MIN_FIELD = 220;
+
 function heightPx(shown: Shown, room: number): number {
   switch (shown) {
     case "drawing":
@@ -50,7 +54,10 @@ function heightPx(shown: Shown, room: number): number {
     case "all":
       return Math.min(ALL_HEIGHT, Math.round(room * ALL_SHARE));
     case "man":
-      return room;
+      return Math.max(
+        ROW_HEIGHT,
+        Math.min(Math.round(room * MAN_SHARE), room - MAN_MIN_FIELD),
+      );
   }
 }
 
@@ -125,10 +132,7 @@ export function PhoneSheet({
     if (!room) return;
     place(rest, true);
     const workspace = frame.current?.closest<HTMLElement>(".workspace");
-    workspace?.style.setProperty(
-      "--next-sheet-rest",
-      `${shown === "man" ? ROW_HEIGHT : room - rest}px`,
-    );
+    workspace?.style.setProperty("--next-sheet-rest", `${room - rest}px`);
     sheet.current?.style.setProperty("--next-sheet-hidden", `${rest}px`);
   }, [place, rest, room, shown]);
   useEffect(() => {
