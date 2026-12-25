@@ -286,6 +286,10 @@ export interface ChalkLocalRepository {
   destroy(): Promise<void>;
 
   savePlaybook(envelope: PlaybookEnvelope): Promise<void>;
+  /**
+   * A Playbook with everything in it. A Play that names a Concept, a set or a
+   * Play Type this device lacks comes without that link (ADR 0109).
+   */
   loadPlaybook(playbookId: string): Promise<PlaybookEnvelope | undefined>;
   listPlaybooks(): Promise<readonly PlaybookSummary[]>;
   savePlaybookRecord(playbook: Playbook): Promise<void>;
@@ -336,8 +340,9 @@ export interface ChalkLocalRepository {
   purgeExpiredTrash(): Promise<readonly string[]>;
 
   /**
-   * The next changes to send, oldest first, with only the newest of the ones
-   * waiting for each record.
+   * The next changes to send, with only the newest of the ones waiting for
+   * each record. Plays go last, behind the records they name. Within that, the
+   * oldest goes first.
    */
   readSyncMutationBatch(limit: number): Promise<readonly SyncMutation[]>;
   /**
@@ -383,7 +388,12 @@ export interface ChalkLocalRepository {
   }): Promise<void>;
   forkPlay(document: PlayDocument, newPlayId: string): Promise<StoredPlay>;
   savePlaybookFromRemote(playbook: Playbook): Promise<void>;
-  saveConcept(concept: Concept): Promise<void>;
+  /**
+   * Stores another device's copy of a Concept and says whether it did. The
+   * higher revision is the one every device keeps. When this device holds it,
+   * it is queued again instead.
+   */
+  applyRemoteConcept(concept: Concept): Promise<boolean>;
   putConflict(conflict: LocalConflict): Promise<void>;
   listUnresolvedConflicts(): Promise<readonly LocalConflict[]>;
 
@@ -392,7 +402,8 @@ export interface ChalkLocalRepository {
   listFormations(playbookId: string): Promise<readonly Formation[]>;
   deleteFormation(formationId: string): Promise<void>;
 
-  saveConcept(concept: Concept): Promise<void>;
+  /** Stores a Concept and queues it for the Coach's other devices at once. */
+  commitConcept(concept: Concept, mutationId: string): Promise<void>;
   listConcepts(playbookId: string): Promise<readonly Concept[]>;
   deleteConcept(conceptId: string): Promise<void>;
 

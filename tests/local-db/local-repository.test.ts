@@ -44,7 +44,7 @@ describe("ChalkLocalRepository", () => {
     return repository;
   }
 
-  it("still rejects missing, future, and invalid-slot formation references", async () => {
+  it("saves a Play that names a missing or future set, or a slot the set lacks", async () => {
     const repository = track(createRepository("formation-integrity"));
     const starter = starterPlaybookEnvelope();
     await repository.savePlaybook(starter);
@@ -63,9 +63,12 @@ describe("ChalkLocalRepository", () => {
         ],
       },
     ]) {
-      await expect(
-        repository.commitPlay({ play: { ...play, formationSource: source } }),
-      ).rejects.toThrow();
+      // Refusing it would lose the Coach's change (ADR 0109).
+      await repository.commitPlay({
+        play: { ...play, formationSource: source },
+      });
+      const stored = await repository.getPlay(play.id);
+      expect(stored?.document.formationSource).toEqual(source);
     }
   });
 

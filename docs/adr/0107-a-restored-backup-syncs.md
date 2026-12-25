@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0102-a-playbooks-record-follows-the-coach
+amended_by: 0109-a-playbook-opens-whatever-its-plays-name
 ---
 
 # A restored backup syncs (amends ADR 0102)

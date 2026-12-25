@@ -400,6 +400,7 @@ Deliverables:
 - A database on the device for each account that signs in there (ADR 0103).
 - A Playbook's record sent to the Coach's other devices, with its name, install order and Play groups (ADR 0102).
 - Plays restored from a backup sent to the Coach's other devices (ADR 0107).
+- Concepts sent to the Coach's other devices, and a Playbook that opens and saves when a Play names a record the device lacks (ADR 0109).
 - Share Links in D1 and images through an R2 binding.
 - A Release workflow that deploys the stack with a Cloudflare token scoped to Chalk. Until then a person deploys it.
 - A way for a Coach to carry his device's data to the new address. A backup file does it (ADR 0104), and the Plays it restores sync (ADR 0107).
