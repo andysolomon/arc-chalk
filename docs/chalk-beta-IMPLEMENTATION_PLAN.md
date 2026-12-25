@@ -388,6 +388,30 @@ Acceptance criteria:
 
 - Every tracker item is checked, production acceptance evidence is linked, and both files are archived in one change.
 
+### Phase 14 — Move to Cloudflare
+
+Goal: run Chalk's web app, sync, Share Links and images on Cloudflare from one Alchemy stack, then switch Vercel and Convex off (ADR 0099).
+
+Deliverables:
+
+- `alchemy.run.ts`, a stack with a Worker that serves the web app's build, the share page's security headers and the `/s/<id>` address.
+- Sync in one Durable Object per Coach: a `ReplicaStore` over the object's SQLite, a Worker that checks the Coach's Clerk token, and a `CloudReplica` adapter in the app.
+- Play groups as a synced record of their Playbook.
+- Share Links in D1 and images through an R2 binding.
+- A Release workflow that deploys the stack with a Cloudflare token scoped to Chalk.
+- A way for a Coach to carry his device's data to the new address, then a copy of every cloud record from Convex.
+
+Dependencies: a Cloudflare sign-in and an Infisical sign-in on the machine that deploys; the Infisical folder `/arc-chalk`; an entry for Chalk in `andysolomon/platform`.
+
+Risks: a Coach's Plays are stored under the address he opened Chalk at, so a new address starts empty on his device. The Convex copy and the Cloudflare copy can differ while both run.
+
+Acceptance criteria:
+
+- The two-device specs pass against the Worker running on this machine.
+- `bun run check:models` passes with the sync model covering the Durable Object's store.
+- A Coach who opens the new address after the switch finds every Play, Playbook name, Play group and Game Plan he had.
+- Convex and Vercel hold no Chalk deployment.
+
 ## 5. Out of scope and deferred
 
 - Teams, organizations, roles beyond the owning Coach, collaboration, comments, approval workflows, and live multi-user editing.
@@ -399,7 +423,7 @@ Acceptance criteria:
 - Automated play recommendations. Original quiz and presentation-slide outputs remain in scope.
 - Any unapproved redesign, feature reduction, workflow consolidation, or removal of an original mode, control, or output.
 - Native iOS/Android apps; the installable web app is the beta client.
-- SQL/PostgreSQL, Supabase, Dexie Cloud, CRDTs, and an external search service.
+- PostgreSQL, Supabase, Dexie Cloud, CRDTs, and an external search service. Phase 14 uses the SQLite inside a Durable Object and D1.
 
 ## 6. Immediate next steps
 

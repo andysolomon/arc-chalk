@@ -63,3 +63,30 @@ Validate release calculation without publishing:
 ```sh
 GH_TOKEN=$(gh auth token) bun run release:dry-run
 ```
+
+## Cloudflare
+
+Chalk is moving to Cloudflare in four steps (ADR 0099). The first step is in: `alchemy.run.ts` is an Alchemy stack with one Worker that serves the web app's build. Vercel stays the production address until the last step.
+
+The stack keeps its state in the Cloudflare account's shared state store and reads the Infisical project `platform`, folder `/arc-chalk`. Sign this machine in to both first, as `profiles.md` in `andysolomon/platform` describes:
+
+```sh
+bunx alchemy profile edit --add Cloudflare
+bunx alchemy profile edit --add Infisical
+```
+
+Then read a plan before you deploy it:
+
+```sh
+bun run cf:plan      # what would change in the prod stage
+bun run cf:deploy    # build, then deploy the prod stage
+```
+
+Any other stage gets its own Worker with a generated name, for a trial that leaves `prod` alone: `bunx alchemy deploy alchemy.run.ts --stage <name>`, and `bunx alchemy destroy alchemy.run.ts --stage <name>` to take it down.
+
+| Infisical key                     | Passed to the build as       | Notes                                                         |
+| --------------------------------- | ---------------------------- | ------------------------------------------------------------- |
+| `ARC_CHALK_CONVEX_URL`            | `VITE_CONVEX_URL`            | Public. Leave it out and the build edits on this device only. |
+| `ARC_CHALK_CLERK_PUBLISHABLE_KEY` | `VITE_CLERK_PUBLISHABLE_KEY` | Public. Sign-in needs both keys.                              |
+
+The names carry the app's prefix because `andysolomon/platform` reads every folder as one list of names.
