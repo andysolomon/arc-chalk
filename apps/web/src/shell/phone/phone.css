@@ -2,9 +2,14 @@
  * The new shell's editor on an iPhone (W-000018), drawn from the Paper
  * kit's boards 11, 12, 16, 17, 44, 45 and 69. Under 668 px the first
  * screen lists the Plays (ADR 0096). An open Play's bar keeps the way back,
- * its name, Undo, Redo and More; one sheet moves between four heights;
- * playback sits on the field. The field takes every pixel the bar, the sheet's one row and the
- * tools leave it (ADR 0090).
+ * its name, Undo, Redo and More. The field takes every pixel the bar, the
+ * sheet's one row and the tools leave it (ADR 0090), and playback sits on
+ * it. A panel never shares the glass with the field: the sheet opened and
+ * Play details each float over it, and it is dimmed under them (ADR 0110).
+ *
+ * What stands over what: the bar 10, the sheet at its row 11, the tools 12,
+ * playback beside them on a phone held sideways 13, the sheet opened 14, and
+ * the list of Plays and Play details 15.
  */
 
 .chalk-shell.next-phone {
@@ -14,6 +19,33 @@
   --next-phone-top: env(safe-area-inset-top, 0px);
   --next-phone-bottom: env(safe-area-inset-bottom, 0px);
   --next-phone-tray: 52px;
+  /* The sheet's one row: its edge, the grabber and a finger's height. */
+  --next-sheet-row: 59px;
+  /* A panel over the field stands this far in from the edges of the glass. */
+  --next-sheet-gap: 8px;
+  --next-sheet-left: max(var(--next-sheet-gap), env(safe-area-inset-left, 0px));
+  --next-sheet-right: max(
+    var(--next-sheet-gap),
+    env(safe-area-inset-right, 0px)
+  );
+  --next-sheet-round: 36px;
+  --next-sheet-card: 14px;
+  --next-sheet-on-card: color-mix(
+    in srgb,
+    var(--color-ink) 7%,
+    var(--color-well)
+  );
+  /* About three quarters of a tall phone, and all a short one has. It is in
+     whole pixels, or WebKit blurs the words in it. */
+  --next-sheet-tall: min(
+    100% - var(--next-phone-top) - 2 * var(--next-sheet-gap),
+    max(100% - 228px, 600px)
+  );
+  /* Its last row clears the round corners and the home indicator. */
+  --next-sheet-foot: max(
+    12px,
+    var(--next-phone-bottom) - var(--next-sheet-gap)
+  );
   box-sizing: border-box;
   padding-top: var(--next-phone-top);
   padding-bottom: var(--next-phone-bottom);
@@ -113,7 +145,7 @@
 }
 .next-phone .editor-stage {
   position: relative;
-  padding: 0 0 calc(var(--next-sheet-rest, 59px) - var(--radius-panel));
+  padding: 0 0 calc(var(--next-sheet-row) - var(--radius-panel));
   background: var(--color-field);
   box-shadow: none;
 }
@@ -172,7 +204,7 @@
 
 /* The tools, in a row above the home indicator, over the sheet's foot. */
 .next-phone .tool-rail {
-  z-index: 9;
+  z-index: 12;
   height: var(--next-phone-tray);
   border-top: 1px solid var(--color-border);
   background: var(--color-chrome-alt);
@@ -209,7 +241,7 @@
 .next-phone-playback {
   position: absolute;
   right: 12px;
-  bottom: calc(12px + var(--next-sheet-rest, 59px));
+  bottom: calc(12px + var(--next-sheet-row));
   z-index: 3;
   width: 44px;
   height: 44px;
@@ -335,8 +367,8 @@
   }
 }
 
-/* The first screen (ADR 0096): the list of Plays over the whole glass, with
-   its controls inside the safe areas. The editor stands ready under it. */
+/* The first screen, the list of Plays (ADR 0096). It takes the whole glass,
+   with its controls inside the safe areas. The editor stands ready under it. */
 .next-phone .next-phone-plays {
   position: fixed;
   inset: 0;
@@ -352,40 +384,136 @@
   margin: 0 8px 8px;
 }
 
-/* The open Play's settings (board 16, ADR 0096), from the side its More menu
-   is on, inside the safe areas. */
+/* What a panel floats over is dimmed, and a tap there puts the panel away. */
+.next-sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--color-scrim);
+  opacity: 0;
+  transition: opacity 240ms ease-out;
+}
+.next-sheet-frame[data-open] > .next-sheet-scrim,
+.next-phone-over > .next-sheet-scrim {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The open Play's settings (board 16), on a panel of the sheet's own shape. */
+.next-phone-over {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  overflow: clip;
+}
+.next-phone .next-phone-settings {
+  position: absolute;
+  right: var(--next-sheet-right);
+  bottom: var(--next-sheet-gap);
+  left: var(--next-sheet-left);
+  width: auto;
+  height: var(--next-sheet-tall);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--next-sheet-round);
+  background: var(--color-chrome);
+  animation: next-sheet-rise 420ms var(--next-sheet-spring);
+}
+.next-phone-over > .next-sheet-scrim {
+  animation: next-sheet-dim 240ms ease-out;
+}
+@keyframes next-sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes next-sheet-dim {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .next-sheet-scrim,
+  .next-phone .next-phone-settings {
+    animation: none !important;
+    transition: none;
+  }
+}
+/* The settings scroll under their head, which holds the way out. */
+.next-phone-settings-head {
+  flex: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.next-phone-settings-head > .next-sidebar-top {
+  padding: 0 10px 0 20px;
+}
 .next-phone-details-title {
   margin: 0;
 }
-.next-phone .next-sidebar[data-drawer] {
-  position: fixed;
-  top: var(--next-phone-top);
-  right: 0;
-  bottom: var(--next-phone-bottom);
-  left: auto;
-  z-index: 15;
-  width: var(--dim-sidebar);
-  max-width: 88vw;
-  box-shadow: var(--shadow-popover);
-}
-/* A drawer taller than the glass, held sideways or with a popover open,
-   scrolls its body. The head and the foot keep their height, so nothing
-   is squeezed under the next. */
-.next-phone .next-sidebar[data-drawer] > * {
-  flex-shrink: 0;
-}
-.next-phone .next-sidebar[data-drawer] > .next-sidebar-body {
+.next-phone .next-phone-settings > .next-sidebar-body {
   flex: 1 1 0;
   min-height: 0;
+  padding: 0 12px var(--next-sheet-foot);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-/* A row's popover opens in the drawer's column and pushes the rows under
+/* Each group is a card under its name. */
+.next-phone .next-phone-settings .next-sidebar-group {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.next-phone .next-phone-settings .next-sidebar-head {
+  padding: 0 8px;
+}
+.next-phone-settings .next-sidebar-head ~ *,
+.next-phone-settings .next-sidebar-body > .next-sidebar-row-wrap {
+  border-radius: 0;
+  background: var(--color-well);
+}
+.next-phone-settings .next-sidebar-head + *,
+.next-phone-settings .next-sidebar-body > .next-sidebar-row-wrap {
+  border-top-left-radius: var(--next-sheet-card);
+  border-top-right-radius: var(--next-sheet-card);
+}
+.next-phone-settings .next-sidebar-group > :last-child,
+.next-phone-settings .next-sidebar-body > .next-sidebar-row-wrap {
+  border-bottom-right-radius: var(--next-sheet-card);
+  border-bottom-left-radius: var(--next-sheet-card);
+}
+.next-phone .next-phone-settings .next-sidebar-row {
+  padding: 0 14px;
+}
+/* What the field shows is a switch, on or off. */
+.next-phone-settings .next-sidebar-layer .kit-icon {
+  display: none;
+}
+.next-phone-settings .next-sidebar-layer[aria-pressed="false"] {
+  color: var(--color-ink-soft);
+}
+.next-phone-settings .next-sidebar-layer::after {
+  content: "";
+  width: 48px;
+  height: 28px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: radial-gradient(circle closest-side, #fff 88%, transparent 94%) 0
+    0 / 28px 28px no-repeat var(--color-edge);
+  transition: background-position 160ms ease-out;
+}
+.next-phone-settings .next-sidebar-layer[aria-pressed="true"]::after {
+  background-color: var(--color-accent);
+  background-position: 100% 0;
+}
+/* A row's popover opens in the settings' card and pushes the rows under
    it down; its action is a finger tall. */
-.next-phone .next-sidebar[data-drawer] .next-sidebar-popover {
+.next-phone .next-phone-settings .next-sidebar-popover {
   position: static;
   width: auto;
-  margin: 4px 0 8px;
+  margin: 0;
 }
 .next-phone .next-sidebar-popover .sidebar-popover-action {
   min-height: var(--dim-ctl);
@@ -394,10 +522,6 @@
    stays where it was. */
 .next-phone .next-sidebar-popover .sidebar-popover-head {
   align-content: flex-start;
-}
-.next-phone .sidebar-scrim {
-  z-index: 14;
-  background: var(--color-scrim);
 }
 /* Playbooks and Game Plans end the title's line (ADR 0097), so the list
    keeps the height. */
@@ -427,17 +551,16 @@
 }
 
 /*
- * The sheet. Its frame spans from the status bar to the tools; the sheet
- * inside it is as tall as the frame and slides down to show only its
- * height, so a drag moves it without laying anything out.
+ * The sheet. At rest it is slid down to one row over the tools, as wide as
+ * the glass. Open, it is a panel that floats over the dimmed field, in from
+ * the edges and round at every corner. The sheet is laid out once at its open
+ * size. What moves is where it stands and how much of it is cut away, so a
+ * drag lays nothing out.
  */
 .next-sheet-frame {
   position: fixed;
-  top: var(--next-phone-top);
-  right: 0;
-  bottom: calc(var(--next-phone-bottom) + var(--next-phone-tray));
-  left: 0;
-  z-index: 8;
+  inset: 0;
+  z-index: 11;
   /* Clip, not hidden: a hidden box can still be scrolled, and WebKit
      scrolled it after a drag down the sheet's list, which left the sheet
      drawn near the top while it read peek. */
@@ -445,36 +568,64 @@
   overflow: clip;
   pointer-events: none;
 }
+.next-sheet-frame[data-open] {
+  z-index: 14;
+}
 .next-sheet {
-  height: 100%;
+  position: absolute;
+  right: 0;
+  bottom: var(--next-sheet-gap);
+  left: 0;
+  height: var(--next-sheet-tall);
   display: flex;
   flex-direction: column;
+  padding: 0 var(--next-sheet-right) 0 var(--next-sheet-left);
   border-top: 1px solid var(--color-border-strong);
   border-radius: var(--radius-panel) var(--radius-panel) 0 0;
   background: var(--color-chrome);
   box-sizing: border-box;
   pointer-events: auto;
   touch-action: none;
-  transition: transform 420ms var(--next-sheet-spring);
+  /* Its corners are the border's. Cut here too, their edge would fade. */
+  clip-path: inset(0 0 calc(100% - var(--next-sheet-row)) 0 round 0);
+  transform: translateY(
+    calc(
+      100% + var(--next-sheet-gap) - var(--next-sheet-row) -
+        var(--next-phone-tray) - var(--next-phone-bottom)
+    )
+  );
+  transition:
+    transform 420ms var(--next-sheet-spring),
+    clip-path 240ms ease-out;
   will-change: transform;
 }
+.next-sheet-frame[data-open] > .next-sheet {
+  border-top-color: transparent;
+  clip-path: inset(
+    0 var(--next-sheet-right) 0 var(--next-sheet-left) round
+      var(--next-sheet-round) var(--next-sheet-round) var(--next-sheet-round)
+      var(--next-sheet-round)
+  );
+}
+.next-sheet-frame[data-open] > .next-sheet:not([data-moving]) {
+  transform: none;
+}
+/* The panel's edge, over everything in it. */
+.next-sheet-frame[data-open] > .next-sheet::after {
+  content: "";
+  position: absolute;
+  inset: -1px var(--next-sheet-right) 0 var(--next-sheet-left);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--next-sheet-round);
+  pointer-events: none;
+}
 .next-sheet[data-moving] {
-  transition: none;
+  transition: clip-path 160ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   .next-sheet {
     transition: none;
   }
-}
-.next-sheet[data-height="man"] {
-  background: var(--color-chrome);
-}
-/* A man's rows end at the foot of the glass, so the last one scrolls into
-   view and a key that moves to it brings it there. */
-.next-sheet[data-height="man"] .next-sheet-body {
-  margin-bottom: var(--next-sheet-hidden, 0px);
-  padding-bottom: 0;
-  scroll-padding-bottom: 0;
 }
 .next-sheet-grabber {
   height: 14px;
@@ -529,6 +680,13 @@
 .next-sheet-caret .kit-icon,
 .next-sheet-toggle:not([data-down]) .kit-icon {
   transform: rotate(180deg);
+}
+
+/* The one row runs to the edges of the glass, past the panel's own. */
+.next-sheet:is([data-height="peek"], [data-height="drawing"])
+  > .next-sheet-head {
+  margin: 0 calc(env(safe-area-inset-right, 0px) - var(--next-sheet-right)) 0
+    calc(env(safe-area-inset-left, 0px) - var(--next-sheet-left));
 }
 
 /* The peek: one row. A chip for each man with a job, then the count and the
@@ -637,18 +795,27 @@
   color: var(--color-ink-soft);
 }
 
-/* "All 11" and one man's rows scroll inside the sheet. The padding at the
-   foot is the part of the sheet below the tools, so the last row comes up
-   into view. The scroll padding keeps a row brought into view, by focus or
-   by a search, out of that hidden part. */
+/* "All 11" and one man's rows scroll inside the sheet. */
 .next-sheet-body {
   min-height: 0;
   flex: 1;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  padding-bottom: var(--next-sheet-hidden, 0px);
-  scroll-padding-bottom: var(--next-sheet-hidden, 0px);
+  padding-bottom: var(--next-sheet-foot);
   box-sizing: border-box;
+}
+/* The controls in a panel are rounder, as its corners are. */
+.next-sheet-body,
+.next-phone-settings {
+  --radius-control: 12px;
+  --radius-panel: 14px;
+}
+.next-sheet-list {
+  padding-right: 8px;
+  padding-left: 8px;
+}
+.next-sheet[data-height="all"] > .next-sheet-head {
+  padding: 0 8px 0 20px;
 }
 .next-sheet-row {
   width: 100%;
@@ -656,9 +823,9 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 0;
-  border-top: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-ink-soft);
   font: inherit;
@@ -689,12 +856,12 @@
   color: var(--color-ink);
 }
 .next-sheet-row[aria-current="true"] .next-sheet-row-mark,
-.next-sheet-man .next-sheet-row-mark {
+.next-sheet-man-head .next-sheet-row-mark {
   border: 0;
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
-.next-sheet-man .next-sheet-row-mark[data-unit="defense"] {
+.next-sheet-man-head .next-sheet-row-mark[data-unit="defense"] {
   background: var(--color-unit-defense);
   color: var(--color-chrome);
 }
@@ -709,13 +876,27 @@
   color: var(--color-muted);
   font-size: var(--dim-small);
 }
-/* A unit call: its kind at the left, as wide as a man's mark, then the call. */
+/* The Play's calls and the defense's adjustments are cards over the men: what
+   each is at the left, what it is set to at the right. */
+.next-sheet-calls {
+  margin: 0 4px 10px;
+  overflow: hidden;
+  border-radius: var(--next-sheet-card);
+  background: var(--color-well);
+}
+/* What fills a control on the panel would not show on a card. */
+.next-sheet-calls > *,
+.next-phone-settings .next-sidebar-popover {
+  --color-well: var(--next-sheet-on-card);
+}
 .next-sheet-call .next-sheet-row-role {
-  width: 72px;
   flex: none;
+  color: var(--color-ink);
+  font-size: var(--dim-body);
 }
 .next-sheet-call .next-sheet-row-job {
-  color: var(--color-ink);
+  color: var(--color-muted);
+  text-align: right;
 }
 .next-sheet-call:disabled {
   opacity: 0.5;
@@ -743,49 +924,75 @@
   transform: rotate(180deg);
 }
 
-/* One man's rows (board 12): back to "All 11", who he is, and Done. */
-.next-sheet-man-head {
-  justify-content: space-between;
-  padding: 0 4px;
-  border-bottom: 1px solid var(--color-border);
-}
-.next-sheet-back,
-.next-sheet-done {
-  height: var(--dim-ctl);
+/* One man's rows (board 12), beside the rail of all the men. */
+.next-sheet-columns {
+  min-height: 0;
+  flex: 1;
   display: flex;
+}
+.next-sheet-column {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.next-sheet-rail {
+  width: 56px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 0 10px;
+  padding: 0 0 var(--next-sheet-foot);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid var(--color-border);
+  scrollbar-width: none;
+  box-sizing: border-box;
+}
+.next-sheet-rail::-webkit-scrollbar {
+  display: none;
+}
+.next-sheet-rail-tile {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
   border: 0;
+  border-radius: 12px;
   background: transparent;
-  color: var(--color-ink-soft);
+  color: var(--color-muted);
   font: inherit;
   font-size: var(--dim-body);
-}
-.next-sheet-back .kit-icon {
-  width: 14px;
-  height: 14px;
-}
-.next-sheet-done {
-  color: var(--color-accent-text);
   font-weight: 600;
 }
-.next-sheet-man {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.next-sheet-rail-tile[data-job] {
+  color: var(--color-ink);
 }
-.next-sheet-man .next-sheet-title {
+.next-sheet-rail-tile[aria-current="true"] {
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.next-sheet-man-head {
+  padding: 0 6px 0 14px;
+}
+.next-sheet-man-head > .next-sheet-title {
   min-width: 0;
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The panel's three dots, then the way out. */
-.next-sheet-ends {
-  flex: none;
-  display: flex;
-  align-items: center;
+.next-sheet-done {
+  height: var(--dim-ctl);
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 600;
 }
 .next-sheet-dots {
   display: flex;
@@ -793,53 +1000,14 @@
 .next-sheet-dots .kit-tile.next-more {
   margin: 0;
 }
-.next-sheet[data-height="man"] .next-sheet-body > .inspector-section,
 .next-sheet[data-height="man"] .next-sheet-body > * {
   border-radius: 0;
-}
-.next-sheet-root {
-  display: contents;
-}
-.next-sheet-pager {
-  position: fixed;
-  right: 0;
-  bottom: var(--next-phone-bottom);
-  left: 0;
-  z-index: 10;
-  height: var(--next-phone-tray);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 4px;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-chrome-alt);
-  box-sizing: border-box;
-}
-.next-sheet-page {
-  min-width: 0;
-  height: var(--dim-ctl);
-  padding: 0 12px;
-  border: 0;
-  background: transparent;
-  color: var(--color-ink-soft);
-  font: inherit;
-  font-size: var(--dim-body);
-  white-space: nowrap;
-}
-.next-sheet-page:disabled {
-  visibility: hidden;
-}
-.next-sheet-count {
-  color: var(--color-muted);
-  font-family: var(--font-mono);
-  font-size: var(--dim-small);
 }
 .next-sheet-chip:focus-visible,
 .next-sheet-more:focus-visible,
 .next-sheet-row:focus-visible,
-.next-sheet-back:focus-visible,
-.next-sheet-done:focus-visible,
-.next-sheet-page:focus-visible {
+.next-sheet-rail-tile:focus-visible,
+.next-sheet-done:focus-visible {
   outline: 2px solid var(--color-accent-text);
   outline-offset: -2px;
 }
@@ -913,12 +1081,8 @@
   outline: none;
 }
 
-/* One man's rows cover the bar from the status bar down (board 12), and
-   the sheet's own head names him, so the panel's head stands down. */
-.next-sheet-frame:has(> .next-sheet[data-height="man"]) {
-  z-index: 11;
-}
-.next-sheet[data-height="man"] .next-sheet-body .next-head {
+/* The sheet's own head names the man, so the panel's head stands down. */
+.next-sheet-body .next-head {
   display: none;
 }
 
@@ -957,11 +1121,11 @@
  */
 @media (max-height: 540px) {
   .next-phone .editor-stage {
-    padding-bottom: calc(62px + var(--next-sheet-rest, 59px));
+    padding-bottom: calc(62px + var(--next-sheet-row));
     background: var(--color-chrome);
   }
   .next-phone-playback {
-    bottom: calc(8px + var(--next-sheet-rest, 59px));
+    bottom: calc(8px + var(--next-sheet-row));
   }
 }
 
@@ -976,23 +1140,14 @@
     padding-left: env(safe-area-inset-left);
   }
   .next-phone .editor-stage {
-    padding-bottom: var(--next-sheet-rest, 59px);
+    padding-bottom: var(--next-sheet-row);
   }
   .next-phone-playback {
     right: 56px;
     bottom: calc((var(--next-phone-tray) - 44px) / 2 - var(--next-phone-tray));
-    z-index: 10;
+    z-index: 13;
   }
   .next-phone .editor-stage .toast {
     bottom: 14px;
-  }
-  /* The settings scroll with their head, and the list keeps two rows. */
-  .next-phone .next-sidebar[data-drawer] {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .next-phone .next-sidebar[data-drawer] > .next-sidebar-body {
-    flex: 1 0 auto;
-    overflow-y: visible;
   }
 }

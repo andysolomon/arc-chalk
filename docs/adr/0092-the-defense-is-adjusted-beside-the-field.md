@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0079-select-and-hand
+amended_by: 0110-a-phones-panel-floats-over-the-field
 ---
 
 # The defense is adjusted beside the field, not in a dialog

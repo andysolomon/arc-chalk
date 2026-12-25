@@ -1651,8 +1651,8 @@ export function ChalkApp({
   /** Which of those settings has its control open: a popover, or a page in the drawer. */
   const [sidebarPopover, setSidebarPopover] = useState<string | null>(null);
   /**
-   * The phone's sheet: its peek, "All 11" at half the height, or full
-   * (W-000018).
+   * The phone's sheet (W-000018): one row at its peek, or open over the field,
+   * on "All 11" or on the rows of what is picked (ADR 0110).
    */
   const [sheetSnap, setSheetSnap] = useState<"peek" | "all" | "full">("peek");
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(
@@ -1961,6 +1961,8 @@ export function ChalkApp({
   const sidebarFloats = compact || phoneWorkspace;
   /** The list of Plays is up, over the editor (ADR 0096). */
   const phoneListsPlays = phoneWorkspace && phoneScreen === "plays";
+  /** The list or Play details is up. Either takes every tap on a phone. */
+  const phoneLeavesPlay = phoneWorkspace && phoneScreen !== "play";
   /** An errand taken from a drawer is done: the drawer goes, the Play stays. */
   const putSidebarAway = () => {
     if (sidebarFloats) setSidebarOpen(false);
@@ -2109,7 +2111,12 @@ export function ChalkApp({
       hasMen,
       aspect: cameraFrame.viewAspect,
     };
-    if (switched) setShadowAdjustOpen(false);
+    if (switched) {
+      setShadowAdjustOpen(false);
+      // A phone's sheet covers most of the field, so the Coach could miss
+      // that Back or Forward opened another Play.
+      setSheetSnap("peek");
+    }
     if (switched || populated || stageChanged) {
       setCamera(defaultCamera);
     }
@@ -2932,35 +2939,23 @@ export function ChalkApp({
     };
   };
   /**
-   * On a desktop, a man picked out on his own brings back the inspector the
-   * Coach folded: his assignments are what he picked him for. So does a line
-   * (ADR 0080) — its panel is where its type, its coaching and its look are
-   * set, and a click on it is how the Coach asks for that. A tablet's drawer
-   * and a phone's sheet keep their own rules for both.
+   * A man picked out on his own brings out his panel, since his assignments
+   * are what the Coach picked him for. A desktop's folded inspector comes
+   * back, an upright iPad's slides over the field (board 10), and a phone
+   * goes straight to his rows (ADR 0110). A note does the same everywhere:
+   * what it says is only written in its panel.
    *
-   * A note picked out on its own brings out its Text panel everywhere — the
-   * folded inspector, the tablet's drawer, the phone's sheet full — since
-   * what it says is only written there.
+   * So does a line (ADR 0080), except on a phone. Its breaks are dragged on
+   * the field, and there the panel would cover them.
    */
   const revealPick = (selection: readonly FieldItemRef[]): void => {
     if (selection.length !== 1) return;
-    const { kind } = selection[0]!;
-    if (kind === "label") {
-      if (phoneWorkspace) setSheetSnap("full");
-      else {
-        setDetailsOpen(false);
-        setInspectorOpen(true);
-      }
-    } else if (
-      (kind === "player" || kind === "path") &&
-      // The panel slides over an upright iPad's field for the man or line
-      // picked (board 10), and goes when the Coach taps past it.
-      !phoneWorkspace
-    ) {
+    if (phoneWorkspace) {
+      if (selection[0]!.kind === "path") return;
+      setSheetSnap("full");
+    } else {
       setDetailsOpen(false);
       setInspectorOpen(true);
-    } else {
-      return;
     }
     swallowRestOfPress(inspectorRef);
   };
@@ -5535,21 +5530,14 @@ export function ChalkApp({
     showSelectionOnKey,
   ]);
 
-  // A drawer or sheet over the field goes away on a press past it: the field,
-  // the tools, the top bar. While the sidebar's drawer is out, or a phone's
-  // list or details, every press lands on that or its scrim, and neither is
-  // past this one.
+  // A tablet's drawer over the field goes away on a press past it: the field,
+  // the tools, the top bar. While the sidebar's drawer is out, every press
+  // lands on that or its scrim, and neither is past this one. A phone's sheet
+  // dims the screen round it and takes that press itself.
   useDismissOnPressOutside(
-    inspectorFloats &&
-      (phoneWorkspace
-        ? phoneScreen === "play" && sheetSnap !== "peek"
-        : !sidebarOpen && inspectorOpen),
+    tablet && !sidebarOpen && inspectorOpen,
     [inspectorRef, quickTrayRef, inspectorToggleRef],
-    () => {
-      // A phone's sheet never leaves: it goes back to its peek.
-      if (phoneWorkspace) setSheetSnap("peek");
-      else setInspectorOpen(false);
-    },
+    () => setInspectorOpen(false),
   );
 
   useEffect(() => {
@@ -6347,12 +6335,22 @@ export function ChalkApp({
   /**
    * One defensive adjustment (ADR 0092), to these defenders or to all of
    * them. A Coach makes several in a row and watches the field as he does, so
-   * unlike a pick it leaves a phone's sheet and a tablet's drawer out.
+   * unlike a pick it leaves a tablet's drawer out. A phone's sheet covers the
+   * field. It stays for a technique, which the panel shows as pressed, and
+   * goes for a button that moves men, which only the field shows (ADR 0110).
    */
   const adjustDefense = (
     action: DefensiveAdjustment,
     playerIds?: readonly string[],
   ): void => {
+    if (
+      phoneWorkspace &&
+      (action.kind === "front-shift" ||
+        action.kind === "front-spacing" ||
+        action.kind === "cushion")
+    ) {
+      setSheetSnap("peek");
+    }
     runPanelEdit(
       (document, createId) =>
         defensiveAdjustmentCommand(document, playerIds, action, createId),
@@ -7925,6 +7923,9 @@ export function ChalkApp({
     : undefined;
   /** A phone's sheet (W-000018, boards 11, 12, 17 and 44). */
   const phoneSheetBody = pickedThing ? inspectorLabelEditor : undefined;
+  /** It is open over the dimmed field. A line in hand keeps it at one row. */
+  const phoneSheetUp =
+    phoneWorkspace && sheetSnap !== "peek" && !interaction.drawing;
   const phoneSheetParts: Parameters<NextChrome["phoneSheet"]>[0] = {
     ref: inspectorRef,
     height: sheetSnap === "full" ? (phoneSheetBody ? "man" : "all") : sheetSnap,
@@ -8005,6 +8006,12 @@ export function ChalkApp({
           parts={{ ...sidebarParts, notices }}
         />
       ) : null}
+      {phoneWorkspace && phoneScreen === "details" ? (
+        <ChromeSlot
+          draw={nextChrome.phoneDetails}
+          parts={{ ...playSettings, close: putSidebarAway }}
+        />
+      ) : null}
       {phoneWorkspace ? (
         <ChromeSlot
           draw={nextChrome.phoneBar}
@@ -8012,7 +8019,7 @@ export function ChalkApp({
             ...tabBarParts,
             showPlays: showPhonePlays,
             showDetails: () => setPhoneScreen("details"),
-            covered: phoneListsPlays,
+            covered: phoneLeavesPlay || phoneSheetUp,
           }}
         />
       ) : (
@@ -8025,7 +8032,7 @@ export function ChalkApp({
           <ChromeSlot draw={nextChrome.empty} parts={tabBarParts} />
         </div>
       ) : (
-        <div className="workspace" inert={phoneListsPlays}>
+        <div className="workspace" inert={phoneLeavesPlay}>
           {!phoneWorkspace ? (
             <>
               {sidebarSlot && tablet ? (
@@ -8054,22 +8061,12 @@ export function ChalkApp({
             </>
           ) : (
             <>
-              {phoneScreen === "details" ? (
-                <>
-                  <button
-                    aria-label="Close Play details"
-                    className="sidebar-scrim"
-                    onClick={putSidebarAway}
-                    type="button"
-                  />
-                  <ChromeSlot
-                    draw={nextChrome.phoneDetails}
-                    parts={{ ...playSettings, close: putSidebarAway }}
-                  />
-                </>
-              ) : null}
               {railOpen ? (
-                <nav className="tool-rail" aria-label="Drawing tools">
+                <nav
+                  aria-label="Drawing tools"
+                  className="tool-rail"
+                  inert={phoneSheetUp}
+                >
                   {railTools}
                   <button
                     aria-label="Hide the tools"
@@ -8084,6 +8081,7 @@ export function ChalkApp({
               ) : (
                 <button
                   className="rail-stub"
+                  inert={phoneSheetUp}
                   onClick={() => setRailOpen(true)}
                   title="Show the tools — ⌥2"
                   type="button"
@@ -8093,7 +8091,7 @@ export function ChalkApp({
               )}
             </>
           )}
-          <main className="editor-stage">
+          <main className="editor-stage" inert={phoneSheetUp}>
             {/* The list of Plays covers the stage, so it shows them then. */}
             {phoneListsPlays ? null : notices}
             <div
@@ -8354,8 +8352,7 @@ export function ChalkApp({
             {phoneWorkspace ? null : playbackDock}
             {phoneWorkspace &&
             animationPlan.items.length > 0 &&
-            !interaction.drawing &&
-            sheetSnap === "peek" ? (
+            !interaction.drawing ? (
               <ChromeSlot
                 draw={nextChrome.phonePlayback}
                 parts={{

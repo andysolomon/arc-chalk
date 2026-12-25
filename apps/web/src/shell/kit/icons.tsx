@@ -49,6 +49,7 @@ const PATHS = {
   plus: <path d="M8 3.2v9.6M3.2 8h9.6" />,
   minus: <path d="M3.5 8h9" />,
   chevronDown: <path d="M4.5 6.5L8 10l3.5-3.5" />,
+  upDown: <path d="M5.5 6.2L8 3.7l2.5 2.5M5.5 9.8L8 12.3l2.5-2.5" />,
   check: <path d="M3.5 8.5l3 3 6-6.5" />,
   close: <path d="M4 4l8 8M12 4l-8 8" />,
   cloud: (

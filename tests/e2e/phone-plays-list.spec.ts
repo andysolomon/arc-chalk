@@ -215,9 +215,9 @@ test("keeps the open Play's settings behind More", async ({
   await details.getByRole("button", { name: "Close Play details" }).tap();
   await expect(phoneDetails(page)).toHaveCount(0);
 
-  // A tap past the drawer closes it too, and the Play stays.
+  // A tap past the panel closes it too, and the Play stays.
   await openPhoneDetails(page);
-  await page.touchscreen.tap(20, 400);
+  await page.touchscreen.tap(195, 120);
   await expect(phoneDetails(page)).toHaveCount(0);
   await expect(title(page, PLAY)).toBeVisible();
 });

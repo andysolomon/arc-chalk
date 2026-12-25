@@ -65,10 +65,9 @@ const dialog = (
 };
 
 /**
- * The sheet's "All 11" list scrolls inside a box taller than the part
- * of the sheet on the glass, so reachable.ts takes its lower rows for out
- * of view. A drag scrolls the list as far as its last row, and this does
- * the same: each row is scrolled up to the sheet's foot if it needs it,
+ * The sheet's "All 11" list scrolls, so reachable.ts takes its lower rows
+ * for out of view. A drag scrolls the list as far as its last row, and this
+ * does the same: each row is scrolled up to the sheet's foot if it needs it,
  * and the point at its middle must be the row.
  */
 async function expectRowsReachable(page: Page): Promise<void> {

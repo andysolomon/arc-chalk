@@ -1,7 +1,7 @@
 ---
 status: accepted
 amends: 0095-the-phone-lists-the-plays
-amended_by: 0097-a-play-is-a-row-of-two-lines
+amended_by: 0097-a-play-is-a-row-of-two-lines, 0110-a-phones-panel-floats-over-the-field
 ---
 
 # A phone opens on the list of Plays (amends ADR 0095)

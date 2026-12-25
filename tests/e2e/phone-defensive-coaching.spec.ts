@@ -14,11 +14,12 @@ import {
 test.use({ viewport: { width: 390, height: 844 } });
 
 /**
- * On a phone the defense is adjusted in "All 11", with the field in view over
- * the sheet (ADR 0092), and a man's reads are in his own rows. The sheet at
- * each step is the run's artifact.
+ * On a phone the defense is adjusted in "All 11", which covers the field (ADR
+ * 0110), and a man's reads are in his own rows. A technique stays pressed and
+ * the sheet stays with it. A button that moves men puts the sheet down, so the
+ * field shows the move. The phone at each step is the run's artifact.
  */
-test("a phone adjusts the defense under the field, and tips and reads stay reachable", async ({
+test("a phone adjusts the defense in the sheet, and tips and reads stay reachable", async ({
   page,
 }, info) => {
   await page.goto("/");
@@ -30,7 +31,7 @@ test("a phone adjusts the defense under the field, and tips and reads stay reach
   await sheetSettled(page);
   const row = await openDefense(page);
 
-  // The sheet stays put, so the Coach sees the backers walk up over it.
+  // "Show blitz" stays pressed, and the sheet stays for the next one.
   await row.getByRole("button", { name: "Show blitz", exact: true }).tap();
   const showing = async () =>
     (await storedPlay(page)).players.filter(
@@ -38,14 +39,18 @@ test("a phone adjusts the defense under the field, and tips and reads stay reach
     );
   await expect.poll(async () => (await showing()).length).toBe(3);
   await expectSheetHeight(page, "all");
-  const top = (await sheet.boundingBox())!.y;
-  for (const { id } of await showing()) {
-    const man = (await page
-      .locator(`[data-scene-player="${id}"]`)
-      .boundingBox())!;
-    expect(man.y + man.height).toBeLessThan(top);
-  }
+  await expect(
+    row.getByRole("button", { name: "Show blitz", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: info.outputPath("phone-show-blitz.png") });
+
+  // "Press" shows nothing in the sheet, so the sheet goes and the field does.
+  await row.getByRole("button", { name: "Press", exact: true }).tap();
+  await expectSheetHeight(page, "peek");
+  await sheetSettled(page);
+  await page.screenshot({ path: info.outputPath("phone-press.png") });
+  await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
+  await sheetSettled(page);
 
   for (const width of [360, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });

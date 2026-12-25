@@ -265,7 +265,7 @@ export interface PhonePlaysParts extends SidebarParts {
 export interface PhoneBarParts extends TabBarParts {
   readonly showPlays: () => void;
   readonly showDetails: () => void;
-  /** The list of Plays stands over the bar, which takes no press then. */
+  /** The list, Play details or the sheet stands over the bar, which takes no press then. */
   readonly covered: boolean;
 }
 
@@ -588,7 +588,10 @@ export interface RailParts {
   readonly openSidebar?: () => void;
 }
 
-/** The heights an iPhone's sheet rests at, past the row it keeps while drawing (W-000018). */
+/**
+ * What an iPhone's sheet shows (W-000018): one row at its "peek", or the whole
+ * screen, on "all" eleven or on one "man".
+ */
 export type PhoneSheetHeight = "peek" | "all" | "man";
 
 /** One man in the sheet's chips and its "All 11" list. */
@@ -603,9 +606,9 @@ export interface PhoneSheetRow {
 }
 
 /**
- * The iPhone's one sheet (boards 11, 12, 17 and 44): it never leaves the
- * screen, and moves between the peek, "All 11" and one man's rows. While a
- * line is in hand it keeps one row.
+ * The iPhone's one sheet (boards 11, 12, 17 and 44). It never leaves the
+ * screen. It rests at one row, or floats over the dimmed field with "All 11"
+ * or one man's rows (ADR 0110). While a line is in hand it keeps its row.
  */
 export interface PhoneSheetParts {
   readonly height: PhoneSheetHeight;
@@ -634,7 +637,7 @@ export interface PhoneSheetParts {
     readonly title: string;
     readonly unit?: Player["unit"];
   };
-  /** The picked thing's rows, at the "man" height. */
+  /** The picked thing's rows. */
   readonly body?: ReactNode;
   /** Puts the pick down and goes back to "All 11". */
   readonly onBack: () => void;

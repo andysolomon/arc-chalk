@@ -8,9 +8,10 @@ import { expect, pinClock, test } from "./fixtures";
  * W-000018 (#292): the new shell's editor on an iPhone, from the Paper
  * kit's boards 11, 12, 16, 17, 44, 45 and 69. Under 668 px a list of
  * Plays stands in for the tabs (ADR 0096); an open Play's bar holds the way
- * back to it, the Play's name, Undo, Redo and More; one sheet moves between four heights; playback sits on the field;
- * the field takes the rest of the glass, and nothing sits in the insets the
- * phone reports (ADR 0090).
+ * back to it, the Play's name, Undo, Redo and More; one sheet keeps a row over
+ * the tools or floats over the dimmed field (ADR 0110); playback sits on the field; the
+ * field takes the rest of the glass, and nothing sits in the insets the phone
+ * reports (ADR 0090).
  *
  * Runs on `phone-chromium` and `phone-webkit` at 390×844, the boards' size.
  * Ends on the baselines phone-shell-board-11.png, -12, -16, -17, -44, -45
@@ -77,14 +78,14 @@ async function manAt(page: Page, id: string) {
   });
 }
 
-/** The sheet springs to a new height; this waits for it to land. */
+/** The sheet springs up and down; this waits for it to land. */
 async function settled(page: Page): Promise<void> {
   await expect
     .poll(() => sheet(page).evaluate((node) => node.getAnimations().length))
     .toBe(0);
 }
 
-/** Where a man stands once the field has stopped refitting around him. */
+/** Where a man stands once the field holds still. */
 async function steadyMan(page: Page, id: string) {
   let last = await manAt(page, id);
   await expect
@@ -100,7 +101,7 @@ async function steadyMan(page: Page, id: string) {
 
 /**
  * Drags from a point by `dy` and holds still before lifting, so the sheet
- * reads no fling and lands on the height nearest where the finger let go.
+ * reads no fling.
  */
 async function dragBy(page: Page, x: number, y: number, dy: number) {
   await page.mouse.move(x, y);
@@ -165,7 +166,7 @@ test("lists the Plays on a screen of its own, in place of the tabs", async ({
   await expect(plays).toHaveCount(0);
 });
 
-test("moves the sheet between four heights as boards 17, 11, 44 and 12", async ({
+test("moves the sheet between its row and the open panel as boards 17, 11, 12 and 44", async ({
   page,
 }, testInfo) => {
   await openEditor(page);
@@ -181,7 +182,6 @@ test("moves the sheet between four heights as boards 17, 11, 44 and 12", async (
     .click();
   await expect(sheet(page)).toHaveAttribute("data-height", "drawing");
   await expect(sheet(page)).toContainText("Y · Tight end");
-  // The field takes the room the man's rows gave back, so Y moves.
   await settled(page);
   const y = await steadyMan(page, "y");
   await page.touchscreen.tap(y.x, y.y - 70);
@@ -189,32 +189,40 @@ test("moves the sheet between four heights as boards 17, 11, 44 and 12", async (
   await expect(page.getByText("2 breaks")).toBeVisible();
   await boardShot(page, "phone-shell-board-17.png");
 
-  // Cancel puts the line down and the sheet peeks; Y, tapped on the field,
-  // is picked in his chip (board 11).
+  // Cancel puts the line down and the sheet peeks. Y, tapped on the field,
+  // opens his rows, and "Done" leaves him picked in his chip (board 11).
   await page.getByRole("button", { name: /^Cancel/ }).click();
   await expect(sheet(page)).toHaveAttribute("data-height", "peek");
-  // The field takes back the room the drawing row gave it, so Y moves.
   await settled(page);
   const yAgain = await steadyMan(page, "y");
   await page.touchscreen.tap(yAgain.x, yAgain.y);
+  await expect(sheet(page)).toHaveAttribute("data-height", "man");
+  await sheet(page).getByRole("button", { name: "Done" }).click();
+  await settled(page);
   await expect(
     sheet(page).getByRole("button", { name: /^Y, / }),
   ).toHaveAttribute("aria-pressed", "true");
   await boardShot(page, "phone-shell-board-11.png");
 
-  // The grabber, dragged up, brings "All 11" (board 44), then his rows (12).
-  await dragGrabber(page, -280);
+  // The caret brings "All 11" (board 44), with the Line call over the eleven.
+  await sheet(page).getByRole("button", { name: "Show all 11" }).click();
   await expect(sheet(page)).toHaveAttribute("data-height", "all");
-  // The Line call, then the eleven.
   await expect(allList(page).getByRole("listitem")).toHaveCount(12);
+  await settled(page);
   await boardShot(page, "phone-shell-board-44.png");
+  await sheet(page).getByRole("button", { name: "Show the field" }).click();
+  await expect(sheet(page)).toHaveAttribute("data-height", "peek");
 
-  await dragGrabber(page, -320);
+  // The grabber, dragged up, goes straight to his rows (board 12).
+  await dragGrabber(page, -280);
   await expect(sheet(page)).toHaveAttribute("data-height", "man");
   await expect(sheet(page).getByRole("button", { name: "Done" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Next man" })).toContainText(
-    "3 of 11",
-  );
+  await expect(
+    sheet(page)
+      .getByRole("navigation", { name: "Men" })
+      .getByRole("button", { name: "Y, Tight end" }),
+  ).toHaveAttribute("aria-current", "true");
+  await settled(page);
   await boardShot(page, "phone-shell-board-12.png");
   await page.screenshot({ path: testInfo.outputPath("phone-man-rows.png") });
 });
@@ -222,6 +230,8 @@ test("moves the sheet between four heights as boards 17, 11, 44 and 12", async (
 test("scrolls the list inside the sheet, and moves the sheet from the list's top", async ({
   page,
 }, testInfo) => {
+  // Held sideways the eleven are more than the glass shows at once.
+  await page.setViewportSize({ width: 844, height: 390 });
   await openEditor(page);
   await sheet(page).getByRole("button", { name: "Show all 11" }).click();
   await expect(sheet(page)).toHaveAttribute("data-height", "all");
@@ -241,8 +251,16 @@ test("scrolls the list inside the sheet, and moves the sheet from the list's top
     path: testInfo.outputPath("phone-list-scrolled.png"),
   });
 
-  // A drag down scrolls back to the top, then lowers the sheet a height.
-  await dragBy(page, rows.x + rows.width / 2, rows.y + 40, 400);
+  // A drag down that starts lower in the list only scrolls it back, however
+  // far it goes.
+  await dragBy(page, rows.x + rows.width / 2, rows.y + 40, 270);
+  await expect.poll(() => list.evaluate((node) => node.scrollTop)).toBe(0);
+  await settled(page);
+  await expect(sheet(page)).toHaveAttribute("data-height", "all");
+  expect((await box(grabber(page))).y).toBe(before.y);
+
+  // One that starts at the list's top pulls the sheet away.
+  await dragBy(page, rows.x + rows.width / 2, rows.y + 40, 200);
   await expect(sheet(page)).toHaveAttribute("data-height", "peek");
   // WebKit can report no animation before the spring starts, so the
   // grabber is read until it has come down.
@@ -299,21 +317,21 @@ test("holds Share, Present, Print & export, Zoom and Account in More as board 45
 test.describe("in the light theme", () => {
   test.use({ colorScheme: "light" });
 
-  test("draws the sheet at half height as board 82, board 44 in light", async ({
-    page,
-  }) => {
+  test("draws All 11 as board 82, board 44 in light", async ({ page }) => {
     await openEditor(page, "light");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await pinFonts(page);
     await settled(page);
     const y = await steadyMan(page, "y");
     await page.touchscreen.tap(y.x, y.y);
+    await sheet(page).getByRole("button", { name: "Done" }).click();
     await expect(
       sheet(page).getByRole("button", { name: /^Y, / }),
     ).toHaveAttribute("aria-pressed", "true");
-    await dragGrabber(page, -280);
+    await sheet(page).getByRole("button", { name: "Show all 11" }).click();
     await expect(sheet(page)).toHaveAttribute("data-height", "all");
     await expect(allList(page).getByRole("listitem")).toHaveCount(12);
+    await settled(page);
     await boardShot(page, "phone-shell-board-82.png");
   });
 
@@ -523,6 +541,7 @@ test("keeps every control clear of the insets the phone reports", async ({
           return {
             name:
               node.getAttribute("aria-label") ?? node.textContent?.trim() ?? "",
+            scrolls: node.closest("[data-sheet-list]") !== null,
             top: Math.round(rect.top),
             bottom: Math.round(rect.bottom),
             shown:
@@ -535,8 +554,10 @@ test("keeps every control clear of the insets the phone reports", async ({
         .filter(({ shown }) => shown),
     );
     expect(boxes.length).toBeGreaterThan(10);
+    // An open sheet's rows pass under the home indicator as they scroll.
     const outside = boxes.filter(
-      ({ top, bottom }) => top < SAFE_TOP || bottom > 844 - SAFE_BOTTOM,
+      ({ top, bottom, scrolls }) =>
+        !scrolls && (top < SAFE_TOP || bottom > 844 - SAFE_BOTTOM),
     );
     expect(outside, `${moment}: controls in the safe areas`).toEqual([]);
     return boxes;
@@ -545,7 +566,21 @@ test("keeps every control clear of the insets the phone reports", async ({
   const idle = await check("the peek");
   await sheet(page).getByRole("button", { name: /^Y, / }).click();
   await expect(sheet(page)).toHaveAttribute("data-height", "man");
+  await settled(page);
   const rows = await check("his rows");
+  // Scrolled to the end, the last row and the last man stand clear of it.
+  const ends = await sheet(page).evaluate((node) =>
+    [...node.querySelectorAll<HTMLElement>("[data-sheet-list]")].map((list) => {
+      list.scrollTop = list.scrollHeight;
+      return Math.max(
+        ...[...list.querySelectorAll("button, input")].map(
+          (row) => row.getBoundingClientRect().bottom,
+        ),
+      );
+    }),
+  );
+  expect(ends).toHaveLength(2);
+  for (const end of ends) expect(end).toBeLessThanOrEqual(844 - SAFE_BOTTOM);
   await sheet(page).getByRole("button", { name: "Done" }).click();
   await bar(page).getByRole("button", { name: "Back to plays" }).click();
   const plays = await check("the list of Plays");

@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures";
 import {
   openPhoneMore,
   sheetSettled,
-  tapManOnPhone,
+  pickManOnPhone,
   zoomField,
 } from "./next-phone";
 
@@ -188,7 +188,7 @@ test.describe("upright, coming in from Playbooks", () => {
       2,
     );
 
-    await tapManOnPhone(page, "ol0");
+    await pickManOnPhone(page, "ol0");
     await page.screenshot({
       path: testInfo.outputPath("phone-field-fills-from-playbooks.png"),
     });

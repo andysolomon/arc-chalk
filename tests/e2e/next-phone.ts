@@ -3,9 +3,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 /**
  * The app on a phone (#280, W-000018), for the phone specs. Under 668 px
  * wide, or 450 px high, its first screen is a list named "Plays" (ADR 0096).
- * An open Play has a phone bar named "Tab bar", a drawer named "Play
- * details", and one sheet named "Play inspector" with four heights: "peek",
- * "all", "man" and "drawing".
+ * An open Play has a phone bar named "Tab bar", a screen named "Play
+ * details", and one sheet named "Play inspector". The sheet keeps one row at
+ * "peek" and "drawing", and floats over the dimmed field at "all" and "man"
+ * (ADR 0110).
  */
 
 /** The phone bar: Back to plays, the Play's name, Undo, Redo and More. */
@@ -20,11 +21,11 @@ export const phoneSheet = (page: Page): Locator =>
 export const phonePlays = (page: Page): Locator =>
   page.getByRole("main", { name: "Plays", exact: true });
 
-/** The open Play's settings, in the drawer that More opens. */
+/** The open Play's settings, on the panel that More opens. */
 export const phoneDetails = (page: Page): Locator =>
   page.getByRole("complementary", { name: "Play details", exact: true });
 
-/** Checks the sheet's height: "peek", "all", "man" or "drawing". */
+/** Checks what the sheet shows: "peek", "all", "man" or "drawing". */
 export async function expectSheetHeight(
   page: Page,
   height: "peek" | "all" | "man" | "drawing",
@@ -33,7 +34,7 @@ export async function expectSheetHeight(
 }
 
 /**
- * Waits for the sheet to stop springing to a new height. WebKit can report
+ * Waits for the sheet to stop springing up or down. WebKit can report
  * no animation before the spring has started, so the sheet's top must also
  * hold still for 150 ms.
  */
@@ -73,51 +74,57 @@ export async function toastGone(page: Page): Promise<void> {
   await expect(page.locator(".toast")).toHaveCount(0, { timeout: 15_000 });
 }
 
-/** Taps a man on the field, once the field has stopped refitting. */
+/**
+ * Taps a man on the field, which goes straight to his rows (ADR 0110). A
+ * sheet that is up covers the field, so it is put down first.
+ */
 export async function tapManOnPhone(page: Page, id: string): Promise<void> {
+  await sheetToPeek(page);
   await sheetSettled(page);
   const at = await manOnGlass(page, id);
   await page.touchscreen.tap(at.x, at.y);
   await expect(page.locator(`[data-scene-player="${id}"]`)).toHaveClass(
     /selected/,
   );
+  await expectSheetHeight(page, "man");
+  await sheetSettled(page);
+}
+
+/** Taps a man and goes back to the field with him still picked. */
+export async function pickManOnPhone(page: Page, id: string): Promise<void> {
+  await tapManOnPhone(page, id);
+  await sheetToPeek(page);
+  await sheetSettled(page);
 }
 
 /**
- * Raises the sheet to the picked thing's own rows. From the peek "Show
- * all 11" brings "All 11". The picked man's row there opens his rows. A
- * defender has no row in "All 11", so a drag up on the grabber brings his,
- * as phone-shell-editor.spec.ts drags it.
+ * Drags the sheet by its grabber. The finger holds still before it lifts, so
+ * the sheet reads no fling.
  */
-export async function sheetToRows(page: Page): Promise<Locator> {
-  const sheet = phoneSheet(page);
-  if ((await sheet.getAttribute("data-height")) === "man") return sheet;
-  if ((await sheet.getAttribute("data-height")) === "peek") {
-    await sheet.getByRole("button", { name: /^Show all \d+$/ }).click();
-    await expectSheetHeight(page, "all");
-  }
+export async function dragSheet(page: Page, dy: number): Promise<void> {
   await sheetSettled(page);
-  // The picked man's row in "All 11" opens his rows. On WebKit the list can
-  // fill the glass, which leaves no room to drag the grabber up.
-  const picked = sheet.locator('.next-sheet-row[aria-current="true"]');
-  if ((await picked.count()) > 0) {
-    await picked.click();
-    await expectSheetHeight(page, "man");
-    await sheetSettled(page);
-    return sheet;
-  }
   const grip = await page.locator(".next-sheet-grabber").boundingBox();
   if (!grip) throw new Error("The sheet has no grabber on screen.");
   const x = grip.x + grip.width / 2;
   const y = grip.y + grip.height / 2;
-  // Held still before the lift, so the sheet reads no fling.
   await page.mouse.move(x, y);
   await page.mouse.down();
-  // The drag ends on the glass: a sheet already tall leaves little room
-  // above its grabber, and a finger that runs off the top lets go.
-  await page.mouse.move(x, Math.max(y - 400, 12), { steps: 14 });
+  await page.mouse.move(x, y + dy, { steps: 14 });
   await page.waitForTimeout(120);
   await page.mouse.up();
+}
+
+/**
+ * The picked thing's own rows. A tap on a man has them up already. With the
+ * sheet at its peek, a drag up on the grabber brings them, for a line and a
+ * man of the shadow as well, which have no chip there.
+ */
+export async function sheetToRows(page: Page): Promise<Locator> {
+  const sheet = phoneSheet(page);
+  if ((await sheet.getAttribute("data-height")) !== "man") {
+    await sheetToPeek(page);
+    await dragSheet(page, -200);
+  }
   await expectSheetHeight(page, "man");
   await sheetSettled(page);
   return sheet;
@@ -156,6 +163,10 @@ export async function openPhoneDetails(page: Page): Promise<Locator> {
   await more.getByRole("menuitem", { name: "Play details" }).tap();
   const details = phoneDetails(page);
   await expect(details).toBeVisible();
+  // It slides up from the foot of the glass.
+  await details.evaluate((node) =>
+    Promise.all(node.getAnimations().map(({ finished }) => finished)),
+  );
   return details;
 }
 

@@ -80,7 +80,6 @@ test("picks a defender's man with a tap on the field", async ({
   // The sheet drops to its peek so the field is there to tap, with a bar over
   // it that asks for his man.
   await expectSheetHeight(page, "peek");
-  // The field takes back the room the rows gave up, so Z moves.
   await sheetSettled(page);
   const bar = page
     .getByRole("main")
