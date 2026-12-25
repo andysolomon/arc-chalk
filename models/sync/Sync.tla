@@ -10,8 +10,8 @@
 (*   convex/sync.ts, convex/lib/store.ts pushBatch and resolveConflict    *)
 (*                                       run as one Convex mutation each   *)
 (*   packages/local-db/src/repository.ts commitPlay, readSyncMutation-    *)
-(*     Batch, setPlayCloudHead, applyRemotePlay, scheduleSyncMutation-    *)
-(*     Retry, acknowledgeSyncMutations, putConflict                       *)
+(*     Batch, matchCloudRecord, settleSyncMutation, setPlayCloudHead,     *)
+(*     applyRemotePlay, scheduleSyncMutationRetry, putConflict            *)
 (*                                                                         *)
 (* .agents/skills/verify-sync/SKILL.md maps each action to code and says  *)
 (* how to run and update the check.                                       *)
@@ -49,9 +49,8 @@ CONSTANTS
     OpenPlayRevision,
     \* Assumptions about timing. Each is TRUE in Sync.cfg, and a
     \* Finding*.cfg shows what main does without it.
-    EditsWaitForSync,       \* the Coach edits a Play only when it has no mutation queued and no open conflict
+    EditsWaitForConflict,   \* no edit lands on a Play with an open conflict, or while a push that will open one is on its way
     OthersWaitForPush,      \* the other device pushes only when this one is not between its pull and its push
-    EditsWaitForCloudHead,  \* no edit lands inside setPlayCloudHead
     EditsWaitForApply,      \* no edit lands while applyChange is writing that Play
     OthersWaitForResolve,   \* the other device leaves a Play alone from a conflict until this device has resolved it
     MaxOtherEdits, \* edits the other device pushes, 1 or 2
@@ -97,14 +96,11 @@ VARIABLES
     batch,        \* the mutations push sent
     outs,         \* the outcomes pushBatch returned
     oIdx,         \* the outcome push is handling
-    acked,        \* acknowledged, waiting for acknowledgeSyncMutations
     pushHead,     \* result.headCursor
-    dHead,        \* the plays record setPlayCloudHead read in push
     lastError,    \* the snapshot's lastError
     rpc,          \* where a resolveConflict call is
     rConf,        \* the conflict it resolves
     rChoice,      \* "local" or "remote"
-    rHead,        \* the plays record setPlayCloudHead read in resolveConflict
     crashes,
     drops
 
@@ -112,11 +108,10 @@ srvVars   == <<srv>>
 localVars == <<locDoc, locCloud, queue, locConflicts, cursor>>
 ghostVars == <<editPlay, nA, dropped, handled>>
 drainVars == <<drainQueued, dpc, dCursor, page, pIdx, apply, batch, outs,
-               oIdx, acked, pushHead, dHead, lastError>>
-resVars   == <<rpc, rConf, rChoice, rHead>>
+               oIdx, pushHead, lastError>>
+resVars   == <<rpc, rConf, rChoice>>
 vars == <<srvVars, localVars, ghostVars, drainVars, resVars, crashes, drops>>
 
-NoHead == [play |-> NoPlay, rev |-> NoRev, doc |-> {}, cloud |-> NoRev]
 NoApply == [play |-> NoPlay, rev |-> NoRev]
 NoConflict == [id |-> NoCid, play |-> NoPlay, localRev |-> NoRev,
                remoteRev |-> NoRev, localDoc |-> NoDoc, remoteDoc |-> NoDoc,
@@ -187,10 +182,25 @@ ResolveOnServer(s, c, choice) ==
 
 Ready(q) == {m \in q : m.ready}
 
-\* readSyncMutationBatch: the mutations past their backoff, oldest first.
+\* The order edits were made in, which createdAtMs keeps.
+At(e) == CHOOSE i \in 1..Len(Order) : Order[i] = e
+
+\* readSyncMutationBatch: of the mutations past their backoff, the newest for
+\* each Play, oldest first.
 BatchOf(q) ==
-    LET ids == SelectSeq(Order, LAMBDA e : \E m \in Ready(q) : m.id = e)
+    LET newest == {m \in Ready(q) :
+                    ~\E n \in Ready(q) : n.play = m.play /\ At(n.id) > At(m.id)}
+        ids == SelectSeq(Order, LAMBDA e : \E m \in newest : m.id = e)
     IN [i \in 1..Len(ids) |-> CHOOSE m \in q : m.id = ids[i]]
+
+\* settleSyncMutation for a conflict: this mutation and every older one to
+\* the same Play stop waiting.
+SettleUpTo(q, play, e) == {m \in q : m.play # play \/ At(m.id) > At(e)}
+
+\* setPlayCloudHead's part in the queue: what still waits for the Play was
+\* made on top of this revision, so it starts from it.
+StartFrom(q, play, rev) ==
+    {IF m.play = play THEN [m EXCEPT !.base = rev] ELSE m : m \in q}
 
 \* putConflict replaces the record with the same id.
 PutConflict(cs, c) == {x \in cs : x.id # c.id} \cup {c}
@@ -223,19 +233,25 @@ Init ==
     /\ batch = <<>>
     /\ outs = <<>>
     /\ oIdx = 1
-    /\ acked = {}
     /\ pushHead = 0
-    /\ dHead = NoHead
     /\ lastError = "none"
     /\ rpc = "idle"
     /\ rConf = NoConflict
     /\ rChoice = "none"
-    /\ rHead = NoHead
     /\ crashes = 0
     /\ drops = 0
 
 -----------------------------------------------------------------------------
 (* The Coach and the other device                                         *)
+
+\* A conflict on this Play is open here or on Convex, or the batch being sent
+\* will open one.
+Conflicting(p) ==
+    \/ \E c \in Unresolved : c.play = p
+    \/ \E c \in srv.conflicts : c.play = p /\ ~c.resolved
+    \/ /\ dpc = "send"
+       /\ \E i \in 1..Len(batch) :
+            batch[i].play = p /\ batch[i].base # srv.head[p]
 
 \* The editor's persist, or renamePlay from the Playbooks page: one
 \* commitPlay transaction writes the Play and queues a mutation whose base is
@@ -244,9 +260,7 @@ Init ==
 CoachEdits(p) ==
     /\ nA < Len(Order)
     /\ rpc = "idle"
-    /\ EditsWaitForSync => /\ ~\E m \in queue : m.play = p
-                           /\ ~\E c \in Unresolved : c.play = p
-    /\ EditsWaitForCloudHead => ~(dpc = "cloudWrite" /\ dHead.play = p)
+    /\ EditsWaitForConflict => ~Conflicting(p)
     /\ EditsWaitForApply => ~(dpc = "applyWrite" /\ apply.play = p)
     /\ LET e == Order[nA + 1] IN
        /\ locDoc' = [locDoc EXCEPT ![p] = @ \cup {e}]
@@ -256,8 +270,8 @@ CoachEdits(p) ==
        /\ nA' = nA + 1
     /\ drainQueued' = TRUE
     /\ UNCHANGED <<srv, locCloud, locConflicts, cursor, dropped, handled,
-                   dpc, dCursor, page, pIdx, apply, batch, outs, oIdx, acked,
-                   pushHead, dHead, lastError, resVars, crashes, drops>>
+                   dpc, dCursor, page, pIdx, apply, batch, outs, oIdx,
+                   pushHead, lastError, resVars, crashes, drops>>
 
 \* The other device pushes an edit on top of the server's head. The head
 \* query in clerk-session.tsx feeds the head channel in cloud-service.ts,
@@ -278,7 +292,7 @@ OtherDevicePushes(p) ==
     /\ editPlay' = [editPlay EXCEPT ![b] = p]
     /\ drainQueued' = TRUE
     /\ UNCHANGED <<localVars, nA, dropped, handled, dpc, dCursor, page, pIdx,
-                   apply, batch, outs, oIdx, acked, pushHead, dHead, lastError,
+                   apply, batch, outs, oIdx, pushHead, lastError,
                    resVars, crashes, drops>>
 
 \* nextAttemptAtMs passes. Nothing queues a drain when it does.
@@ -299,7 +313,7 @@ Wake ==
     /\ lastError = "offline"
     /\ drainQueued' = TRUE
     /\ UNCHANGED <<srvVars, localVars, ghostVars, dpc, dCursor, page, pIdx,
-                   apply, batch, outs, oIdx, acked, pushHead, dHead, lastError,
+                   apply, batch, outs, oIdx, pushHead, lastError,
                    resVars, crashes, drops>>
 
 \* The tab closes or reloads. IndexedDB and Convex keep what they hold;
@@ -316,14 +330,11 @@ Crash ==
     /\ batch' = <<>>
     /\ outs' = <<>>
     /\ oIdx' = 1
-    /\ acked' = {}
     /\ pushHead' = 0
-    /\ dHead' = NoHead
     /\ lastError' = "none"
     /\ rpc' = "idle"
     /\ rConf' = NoConflict
     /\ rChoice' = "none"
-    /\ rHead' = NoHead
     /\ UNCHANGED <<srvVars, localVars, ghostVars, drops>>
 
 -----------------------------------------------------------------------------
@@ -340,8 +351,7 @@ DrainStart ==
     /\ dCursor' = cursor
     /\ lastError' = "none"
     /\ dpc' = "pull"
-    /\ UNCHANGED <<srvVars, localVars, page, pIdx, apply, batch, outs, oIdx,
-                   acked, pushHead, dHead>>
+    /\ UNCHANGED <<srvVars, localVars, page, pIdx, apply, batch, outs, oIdx, pushHead>>
     /\ DrainUnchanged
 
 \* replica.pullAfter: one Convex query reads every change after the cursor.
@@ -351,7 +361,7 @@ Pull ==
     /\ pIdx' = 1
     /\ dpc' = "apply"
     /\ UNCHANGED <<srvVars, localVars, drainQueued, dCursor, apply, batch,
-                   outs, oIdx, acked, pushHead, dHead, lastError>>
+                   outs, oIdx, pushHead, lastError>>
     /\ DrainUnchanged
 
 Seen(i) == handled' = handled \cup {dCursor + i}
@@ -367,7 +377,7 @@ ApplyChange ==
                                   : c \in locConflicts}
               /\ Seen(pIdx)
               /\ pIdx' = pIdx + 1
-              /\ UNCHANGED <<locDoc, locCloud, dpc, apply>>
+              /\ UNCHANGED <<locDoc, locCloud, queue, dpc, apply>>
          [] ch.kind = "conflict" ->
               \* recordConflict from the change's payload
               /\ locConflicts' = PutConflict(locConflicts,
@@ -376,13 +386,25 @@ ApplyChange ==
                      remoteDoc |-> srv.doc[ch.remote], resolved |-> FALSE])
               /\ Seen(pIdx)
               /\ pIdx' = pIdx + 1
-              /\ UNCHANGED <<locDoc, locCloud, dpc, apply>>
+              /\ UNCHANGED <<locDoc, locCloud, queue, dpc, apply>>
          [] OTHER ->
-              \* a revision: currentPlayId, then readSyncMutationBatch
-              IF \E m \in Ready(queue) : m.play = ch.play
-              THEN /\ Seen(pIdx)
-                   /\ pIdx' = pIdx + 1
-                   /\ UNCHANGED <<locDoc, locCloud, locConflicts, dpc, apply>>
+              \* a revision: currentPlayId, then matchCloudRecord's
+              \* transaction. A waiting mutation that holds the same Play is
+              \* one Convex already has, so it and the older ones stop
+              \* waiting, and a newer one starts from this revision.
+              IF \E m \in queue : m.play = ch.play
+              THEN LET same == {m \in queue : m.play = ch.play
+                                              /\ m.doc = srv.doc[ch.rev]}
+                   IN /\ IF same = {} THEN UNCHANGED <<queue, locCloud>>
+                         ELSE LET last == CHOOSE m \in same :
+                                            \A n \in same : At(n.id) <= At(m.id)
+                              IN /\ queue' = StartFrom(
+                                       SettleUpTo(queue, ch.play, last.id),
+                                       ch.play, ch.rev)
+                                 /\ locCloud' = [locCloud EXCEPT ![ch.play] = ch.rev]
+                      /\ Seen(pIdx)
+                      /\ pIdx' = pIdx + 1
+                      /\ UNCHANGED <<locDoc, locConflicts, dpc, apply>>
               ELSE IF OpenPlay = ch.play
                       /\ ~(OpenPlayRevision = "same Play applies"
                             /\ srv.doc[ch.rev] = locDoc[ch.play])
@@ -395,12 +417,12 @@ ApplyChange ==
                           resolved |-> FALSE])
                    /\ Seen(pIdx)
                    /\ pIdx' = pIdx + 1
-                   /\ UNCHANGED <<locDoc, locCloud, dpc, apply>>
+                   /\ UNCHANGED <<locDoc, locCloud, queue, dpc, apply>>
               ELSE /\ apply' = [play |-> ch.play, rev |-> ch.rev]
                    /\ dpc' = "applyWrite"
-                   /\ UNCHANGED <<locDoc, locCloud, locConflicts, handled, pIdx>>
-    /\ UNCHANGED <<srvVars, queue, cursor, drainQueued, dCursor, page, batch,
-                   outs, oIdx, acked, pushHead, dHead, lastError>>
+                   /\ UNCHANGED <<locDoc, locCloud, queue, locConflicts, handled, pIdx>>
+    /\ UNCHANGED <<srvVars, cursor, drainQueued, dCursor, page, batch,
+                   outs, oIdx, pushHead, lastError>>
     /\ UNCHANGED <<editPlay, nA, dropped, resVars, crashes, drops>>
 
 \* replica.getRevision, then applyRemotePlay's transaction.
@@ -413,7 +435,7 @@ ApplyWrite ==
     /\ apply' = NoApply
     /\ dpc' = "apply"
     /\ UNCHANGED <<srvVars, queue, locConflicts, cursor, drainQueued, dCursor,
-                   page, batch, outs, oIdx, acked, pushHead, dHead, lastError>>
+                   page, batch, outs, oIdx, pushHead, lastError>>
     /\ UNCHANGED <<editPlay, nA, dropped, resVars, crashes, drops>>
 
 \* writeCursor(page.nextCursor), then push reads its batch.
@@ -423,8 +445,7 @@ PullDone ==
     /\ cursor' = dCursor + Len(page)
     /\ dpc' = "pushRead"
     /\ UNCHANGED <<srvVars, locDoc, locCloud, queue, locConflicts,
-                   drainQueued, dCursor, page, pIdx, apply, batch, outs, oIdx,
-                   acked, pushHead, dHead, lastError>>
+                   drainQueued, dCursor, page, pIdx, apply, batch, outs, oIdx, pushHead, lastError>>
     /\ DrainUnchanged
 
 \* readSyncMutationBatch. An empty batch returns before writeCursor.
@@ -433,7 +454,7 @@ PushRead ==
     /\ batch' = BatchOf(queue)
     /\ dpc' = IF BatchOf(queue) = <<>> THEN "finish" ELSE "send"
     /\ UNCHANGED <<srvVars, localVars, drainQueued, dCursor, page, pIdx,
-                   apply, outs, oIdx, acked, pushHead, dHead, lastError>>
+                   apply, outs, oIdx, pushHead, lastError>>
     /\ DrainUnchanged
 
 \* replica.pushBatch: one Convex mutation applies the whole batch.
@@ -458,75 +479,49 @@ PushSend ==
              /\ page' = <<>>
              /\ dCursor' = 0
              /\ UNCHANGED <<outs, oIdx, pushHead, handled>>
-    /\ UNCHANGED <<localVars, drainQueued, pIdx, apply, acked, dHead>>
+    /\ UNCHANGED <<localVars, drainQueued, pIdx, apply>>
     /\ UNCHANGED <<editPlay, nA, dropped, resVars, crashes>>
 
-\* push's loop over result.outcomes, up to the first write for each.
+\* One turn of push's loop over result.outcomes. Each answer is settled in one
+\* transaction, after recordConflict for a conflict.
 Outcome ==
     /\ dpc = "outcome"
     /\ oIdx <= Len(outs)
     /\ LET o == outs[oIdx]
            m == batch[oIdx]
        IN CASE o.status \in {"applied", "duplicate"} ->
-                 \* setPlayCloudHead's plays.get, outside any transaction
-                 /\ acked' = acked \cup {m.id}
-                 /\ dHead' = [play |-> m.play, rev |-> o.rev,
-                              doc |-> locDoc[m.play], cloud |-> locCloud[m.play]]
-                 /\ dpc' = "cloudWrite"
-                 /\ UNCHANGED <<queue, locConflicts, oIdx, lastError>>
+                 \* settleSyncMutation(id, revisionId)
+                 /\ queue' = StartFrom(SettleUpTo(queue, m.play, m.id), m.play, o.rev)
+                 /\ locCloud' = [locCloud EXCEPT ![m.play] = o.rev]
+                 /\ UNCHANGED <<locConflicts, lastError>>
             [] o.status = "conflict" ->
-                 \* getPlay, then recordConflict
-                 /\ acked' = acked \cup {m.id}
+                 \* getPlay, recordConflict, settleSyncMutation(id)
+                 /\ queue' = SettleUpTo(queue, m.play, m.id)
                  /\ locConflicts' = PutConflict(locConflicts,
                        [id |-> ServerCid(m.id), play |-> m.play,
                         localRev |-> m.id, remoteRev |-> o.remote,
                         localDoc |-> locDoc[m.play],
                         remoteDoc |-> srv.doc[o.remote], resolved |-> FALSE])
-                 /\ oIdx' = oIdx + 1
-                 /\ UNCHANGED <<queue, dHead, dpc, lastError>>
+                 /\ UNCHANGED <<locCloud, lastError>>
             [] OTHER ->
                  \* scheduleSyncMutationRetry, then lastError = outcome.reason
                  /\ queue' = {IF x.id = m.id THEN [x EXCEPT !.ready = FALSE] ELSE x
                               : x \in queue}
                  /\ lastError' = "rejected"
-                 /\ oIdx' = oIdx + 1
-                 /\ UNCHANGED <<acked, locConflicts, dHead, dpc>>
-    /\ UNCHANGED <<srvVars, locDoc, locCloud, cursor, drainQueued, dCursor,
-                   page, pIdx, apply, batch, outs, pushHead>>
-    /\ DrainUnchanged
-
-\* setPlayCloudHead's plays.put({...existing, cloudRevisionId}).
-CloudWrite ==
-    /\ dpc = "cloudWrite"
-    /\ locDoc' = [locDoc EXCEPT ![dHead.play] = dHead.doc]
-    /\ locCloud' = [locCloud EXCEPT ![dHead.play] = dHead.rev]
+                 /\ UNCHANGED <<locCloud, locConflicts>>
     /\ oIdx' = oIdx + 1
-    /\ dHead' = NoHead
-    /\ dpc' = "outcome"
-    /\ UNCHANGED <<srvVars, queue, locConflicts, cursor, drainQueued, dCursor,
-                   page, pIdx, apply, batch, outs, acked, pushHead, lastError>>
-    /\ DrainUnchanged
-
-\* acknowledgeSyncMutations deletes the acknowledged mutations by id.
-Acknowledge ==
-    /\ dpc = "outcome"
-    /\ oIdx > Len(outs)
-    /\ queue' = {m \in queue : m.id \notin acked}
-    /\ acked' = {}
-    /\ dpc' = "cursor"
-    /\ UNCHANGED <<srvVars, locDoc, locCloud, locConflicts, cursor,
-                   drainQueued, dCursor, page, pIdx, apply, batch, outs, oIdx,
-                   pushHead, dHead, lastError>>
+    /\ UNCHANGED <<srvVars, locDoc, cursor, drainQueued, dpc, dCursor,
+                   page, pIdx, apply, batch, outs, pushHead>>
     /\ DrainUnchanged
 
 \* writeCursor(result.headCursor).
 PushCursor ==
-    /\ dpc = "cursor"
+    /\ dpc = "outcome"
+    /\ oIdx > Len(outs)
     /\ cursor' = pushHead
     /\ dpc' = "finish"
     /\ UNCHANGED <<srvVars, locDoc, locCloud, queue, locConflicts,
-                   drainQueued, dCursor, page, pIdx, apply, batch, outs, oIdx,
-                   acked, pushHead, dHead, lastError>>
+                   drainQueued, dCursor, page, pIdx, apply, batch, outs, oIdx, pushHead, lastError>>
     /\ DrainUnchanged
 
 \* refreshCounts, setStatus (which clears lastError), and the drain that
@@ -543,7 +538,7 @@ DrainEnd ==
     /\ oIdx' = 1
     /\ pushHead' = 0
     /\ dCursor' = 0
-    /\ UNCHANGED <<srvVars, localVars, apply, acked, dHead>>
+    /\ UNCHANGED <<srvVars, localVars, apply>>
     /\ DrainUnchanged
 
 -----------------------------------------------------------------------------
@@ -564,7 +559,7 @@ CoachResolves(c, choice) ==
     \* "Use the other version" gives up what his side has and theirs lacks.
     /\ dropped' = IF choice = "remote" THEN dropped \cup (c.localDoc \ c.remoteDoc)
                   ELSE dropped
-    /\ UNCHANGED <<srvVars, localVars, editPlay, nA, handled, rHead>>
+    /\ UNCHANGED <<srvVars, localVars, editPlay, nA, handled>>
     /\ ResUnchanged
 
 CoachResolvesOne ==
@@ -587,35 +582,23 @@ ResolveSend ==
             /\ rConf' = NoConflict
             /\ rChoice' = "none"
             /\ UNCHANGED <<srv, handled>>
-    /\ UNCHANGED <<localVars, editPlay, nA, dropped, rHead>>
+    /\ UNCHANGED <<localVars, editPlay, nA, dropped>>
     /\ ResUnchanged
 
-\* "remote": applyRemotePlay's transaction. "local": setPlayCloudHead's
-\* plays.get.
+\* "remote": applyRemotePlay's transaction. "local": setPlayCloudHead's.
 ResolveApply ==
     /\ rpc = "apply"
     /\ IF rChoice = "remote"
        THEN /\ dropped' = dropped \cup (locDoc[rConf.play] \ rConf.remoteDoc)
             /\ locDoc' = [locDoc EXCEPT ![rConf.play] = rConf.remoteDoc]
             /\ locCloud' = [locCloud EXCEPT ![rConf.play] = rConf.remoteRev]
-            /\ rpc' = "mark"
-            /\ UNCHANGED rHead
-       ELSE /\ rHead' = [play |-> rConf.play, rev |-> rConf.localRev,
-                         doc |-> locDoc[rConf.play], cloud |-> locCloud[rConf.play]]
-            /\ rpc' = "cloudWrite"
-            /\ UNCHANGED <<locDoc, locCloud, dropped>>
-    /\ UNCHANGED <<srvVars, queue, locConflicts, cursor, editPlay, nA, handled,
-                   rConf, rChoice>>
-    /\ ResUnchanged
-
-\* setPlayCloudHead's plays.put in resolveConflict.
-ResolveCloudWrite ==
-    /\ rpc = "cloudWrite"
-    /\ locDoc' = [locDoc EXCEPT ![rHead.play] = rHead.doc]
-    /\ locCloud' = [locCloud EXCEPT ![rHead.play] = rHead.rev]
-    /\ rHead' = NoHead
+            /\ UNCHANGED queue
+       ELSE /\ locCloud' = [locCloud EXCEPT ![rConf.play] = rConf.localRev]
+            /\ queue' = StartFrom(queue, rConf.play, rConf.localRev)
+            /\ UNCHANGED <<locDoc, dropped>>
     /\ rpc' = "mark"
-    /\ UNCHANGED <<srvVars, queue, locConflicts, cursor, ghostVars, rConf, rChoice>>
+    /\ UNCHANGED <<srvVars, locConflicts, cursor, editPlay, nA, handled,
+                   rConf, rChoice>>
     /\ ResUnchanged
 
 \* putConflict({...conflict, status: "resolved"}), then queueDrain.
@@ -626,18 +609,17 @@ ResolveMark ==
     /\ rpc' = "idle"
     /\ rConf' = NoConflict
     /\ rChoice' = "none"
-    /\ UNCHANGED <<srvVars, locDoc, locCloud, queue, cursor, ghostVars, rHead>>
-    /\ UNCHANGED <<dpc, dCursor, page, pIdx, apply, batch, outs, oIdx, acked,
-                   pushHead, dHead, lastError, crashes, drops>>
+    /\ UNCHANGED <<srvVars, locDoc, locCloud, queue, cursor, ghostVars>>
+    /\ UNCHANGED <<dpc, dCursor, page, pIdx, apply, batch, outs, oIdx,
+                   pushHead, lastError, crashes, drops>>
 
 -----------------------------------------------------------------------------
 
 DrainStep ==
     \/ DrainStart \/ Pull \/ ApplyChange \/ ApplyWrite \/ PullDone
-    \/ PushRead \/ PushSend \/ Outcome \/ CloudWrite \/ Acknowledge
-    \/ PushCursor \/ DrainEnd
+    \/ PushRead \/ PushSend \/ Outcome \/ PushCursor \/ DrainEnd
 
-ResolveStep == ResolveSend \/ ResolveApply \/ ResolveCloudWrite \/ ResolveMark
+ResolveStep == ResolveSend \/ ResolveApply \/ ResolveMark
 
 \* Nothing left to run. It keeps TLC from reporting the end as a deadlock.
 Finished ==
@@ -669,8 +651,8 @@ TypeOK ==
     /\ locCloud \in [Plays -> Revs]
     /\ cursor \in 0..Len(srv.log)
     /\ dpc \in {"idle", "pull", "apply", "applyWrite", "pushRead", "send",
-                "outcome", "cloudWrite", "cursor", "finish"}
-    /\ rpc \in {"idle", "send", "apply", "cloudWrite", "mark"}
+                "outcome", "finish"}
+    /\ rpc \in {"idle", "send", "apply", "mark"}
     /\ lastError \in {"none", "rejected", "offline"}
 
 \* Every edit the Coach saved on this device is still in its Play there, or

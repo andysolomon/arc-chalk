@@ -335,8 +335,27 @@ export interface ChalkLocalRepository {
   listTrash(): Promise<readonly TrashedPlaySummary[]>;
   purgeExpiredTrash(): Promise<readonly string[]>;
 
+  /**
+   * The next changes to send, oldest first, with only the newest of the ones
+   * waiting for each record.
+   */
   readSyncMutationBatch(limit: number): Promise<readonly SyncMutation[]>;
-  acknowledgeSyncMutations(ids: readonly string[]): Promise<void>;
+  /**
+   * Ends the wait of a change the cloud has answered, and of every older change
+   * to the same record. A Play then starts from the version the cloud gave it.
+   */
+  settleSyncMutation(id: string, cloudRevisionId?: string): Promise<void>;
+  /**
+   * Compares a record in the cloud's list with what waits here. A waiting
+   * change that holds the same record is "matched": the cloud has it, so it
+   * no longer waits.
+   */
+  matchCloudRecord(record: {
+    readonly entityKind: SyncMutation["entityKind"];
+    readonly entityId: string;
+    readonly documentHash?: string;
+    readonly cloudRevisionId?: string;
+  }): Promise<"nothing-waits" | "waits" | "matched">;
   scheduleSyncMutationRetry(
     id: string,
     update: {

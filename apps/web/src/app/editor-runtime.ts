@@ -1449,7 +1449,10 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         parseEncryptedBackup(contents),
         passphrase,
       );
-      return repository.importBackup(payload, { mode: "merge" });
+      const result = await repository.importBackup(payload, { mode: "merge" });
+      for (const listener of playbookChangedListeners) listener();
+      for (const listener of localEditListeners) listener();
+      return result;
     },
     putImage: (image) => repository.putImage(image),
     getImage: (hash) => repository.getImage(hash),

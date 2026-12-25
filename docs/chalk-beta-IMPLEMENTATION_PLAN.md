@@ -399,6 +399,7 @@ Deliverables:
 - Sign-in with Google, with a session the Worker keeps in D1 (ADR 0101). No Clerk. The app has the button and syncs with the Worker once a build has a client ID.
 - A database on the device for each account that signs in there (ADR 0103).
 - A Playbook's record sent to the Coach's other devices, with its name, install order and Play groups (ADR 0102).
+- Plays restored from a backup sent to the Coach's other devices (ADR 0107).
 - Share Links in D1 and images through an R2 binding.
 - A Release workflow that deploys the stack with a Cloudflare token scoped to Chalk.
 - A way for a Coach to carry his device's data to the new address.

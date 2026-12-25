@@ -2,6 +2,8 @@ import {
   backupPayloadSchema,
   calledConceptKey,
   canonicalSha256,
+  canonicalStringify,
+  createStableId,
   currentFormation,
   defensiveCallName,
   drawLetterOnlyDefendersAsTriangles,
@@ -11,6 +13,7 @@ import {
   gamePlanRevisionSchema,
   gamePlanRevisionSummary,
   gamePlanSchema,
+  isUntouchedPlaybook,
   migrateStoredPlayDocument,
   playDocumentSchema,
   playRevisionSchema,
@@ -179,6 +182,22 @@ const OPEN_SESSION_PREFERENCE = "session.open";
  */
 const belongsToDevice = (key: string) =>
   key === OPEN_SESSION_PREFERENCE || key.startsWith("sync.");
+
+/** The order changes were made in, oldest first. */
+const byQueueOrder = (left: SyncMutation, right: SyncMutation) =>
+  left.createdAtMs - right.createdAtMs || left.id.localeCompare(right.id);
+
+const sameRecord = (left: unknown, right: unknown) =>
+  canonicalStringify(left) === canonicalStringify(right);
+
+const hashedRecords = <Value>(records: readonly Value[]) =>
+  Promise.all(
+    records.map(async (record) => ({
+      record,
+      hash: await canonicalSha256(record),
+    })),
+  );
+
 /** Set once this device has drawn its letter-only defenders as triangles. */
 const DEFENDERS_AS_TRIANGLES_PREFERENCE = "upgrade.defendersAsTriangles";
 const STORAGE_WATCH_FRACTION = 0.8;
@@ -578,7 +597,11 @@ class DexieLocalRepository implements ChalkLocalRepository {
             payload: play,
             status: "pending",
             attempts: 0,
-            createdAtMs: committedAtMs,
+            createdAtMs: await this.#queuedAfterOthers(
+              "play",
+              play.id,
+              committedAtMs,
+            ),
             nextAttemptAtMs: committedAtMs,
           };
         }
@@ -785,8 +808,10 @@ class DexieLocalRepository implements ChalkLocalRepository {
 
   /**
    * Restores a backup in one transaction, so a Coach is never left with half
-   * of a season. Merging never overwrites a newer local Play or an immutable
-   * version already stored; replacing is the explicit way to discard.
+   * of a season. Merging never overwrites a newer local Play or Playbook, or
+   * an immutable version already stored; replacing is the explicit way to
+   * discard. What the restore changed is queued for the Coach's other devices
+   * in the same transaction (ADR 0107).
    */
   async importBackup(
     payload: BackupPayload,
@@ -795,7 +820,13 @@ class DexieLocalRepository implements ChalkLocalRepository {
     // Written strictly, read leniently: a file an earlier release wrote has its
     // Plays upgraded here rather than being refused.
     const backup = readBackupPayload(payload);
-    // Hashing every Play before opening the transaction keeps the write atomic.
+    // Hashing every record before opening the transaction keeps the write
+    // atomic.
+    const [playbooks, concepts, formations] = await Promise.all([
+      hashedRecords(backup.playbooks),
+      hashedRecords(backup.concepts),
+      hashedRecords(backup.formations),
+    ]);
     const plays = await Promise.all(
       backup.plays.map(async (play) => {
         const documentHash = await canonicalSha256(play.document);
@@ -835,8 +866,38 @@ class DexieLocalRepository implements ChalkLocalRepository {
         this.#database.searchProjections,
         this.#database.gamePlans,
         this.#database.gamePlanRevisions,
+        this.#database.syncMutations,
       ],
       async () => {
+        const queuedAtMs = this.#now();
+        const queue = async (
+          entityKind: SyncMutation["entityKind"],
+          payload: PlayDocument | Playbook | Concept | Formation,
+          payloadHash: string,
+          baseRevisionId?: string,
+        ) => {
+          // A Play goes last. A device that has one without the Concept or the
+          // Playbook record it names cannot open its Playbook.
+          const now = queuedAtMs + (entityKind === "play" ? 1 : 0);
+          await this.#database.syncMutations.add({
+            id: createStableId("mutation"),
+            entityKind,
+            entityId: payload.id,
+            operation: "put",
+            ...(baseRevisionId === undefined ? {} : { baseRevisionId }),
+            payloadHash,
+            payload,
+            status: "pending",
+            attempts: 0,
+            createdAtMs: await this.#queuedAfterOthers(
+              entityKind,
+              payload.id,
+              now,
+            ),
+            nextAttemptAtMs: queuedAtMs,
+          });
+        };
+
         if (mode === "replace") {
           await Promise.all([
             this.#database.playbooks.clear(),
@@ -850,11 +911,10 @@ class DexieLocalRepository implements ChalkLocalRepository {
           ]);
         }
 
-        await this.#database.playbooks.bulkPut(backup.playbooks);
-        await this.#database.concepts.bulkPut(backup.concepts);
-        await this.#database.formations.bulkPut(backup.formations);
-
         const skippedPlays: string[] = [];
+        // Playbooks with a Play that was on this device already and that the
+        // cloud was never sent. An earlier release restored files that way.
+        const neverSent = new Set<string>();
         let importedPlays = 0;
         for (const { stored, projection } of plays) {
           const existing = await this.#database.plays.get(stored.id);
@@ -863,13 +923,69 @@ class DexieLocalRepository implements ChalkLocalRepository {
             skippedPlays.push(stored.id);
             continue;
           }
-          await this.#database.plays.put(stored);
+          await this.#database.plays.put({
+            ...stored,
+            ...(existing?.cloudRevisionId === undefined
+              ? {}
+              : { cloudRevisionId: existing.cloudRevisionId }),
+          });
           if (stored.deletedAtMs === undefined) {
             await this.#database.searchProjections.put(projection);
+            const same = existing?.documentHash === stored.documentHash;
+            const sent =
+              existing?.cloudRevisionId !== undefined ||
+              (await this.hasQueuedSyncMutation("play", stored.id));
+            if (!same || !sent) {
+              await queue(
+                "play",
+                stored.document,
+                stored.documentHash,
+                existing?.cloudRevisionId,
+              );
+              if (same) neverSent.add(stored.playbookId);
+            }
           } else {
+            // The Trash is not synced, so a deleted Play stays here.
             await this.#database.searchProjections.delete(stored.id);
           }
           importedPlays += 1;
+        }
+
+        for (const { record, hash } of playbooks) {
+          const existing = await this.#database.playbooks.get(record.id);
+          const same = existing !== undefined && sameRecord(existing, record);
+          if (
+            existing !== undefined &&
+            !same &&
+            existing.updatedAtMs >= record.updatedAtMs &&
+            !isUntouchedPlaybook(existing)
+          ) {
+            // The Coach changed this Playbook after the backup was written.
+            continue;
+          }
+          await this.#database.playbooks.put(record);
+          // Sending a Playbook the Coach never changed would replace the one
+          // he did change on another device.
+          if (isUntouchedPlaybook(record)) continue;
+          if (!same || neverSent.has(record.id)) {
+            await queue("playbook", record, hash);
+          }
+        }
+        for (const { record, hash } of concepts) {
+          const existing = await this.#database.concepts.get(record.id);
+          const same = existing !== undefined && sameRecord(existing, record);
+          await this.#database.concepts.put(record);
+          if (!same || neverSent.has(record.playbookId)) {
+            await queue("concept", record, hash);
+          }
+        }
+        for (const { record, hash } of formations) {
+          const existing = await this.#database.formations.get(record.id);
+          const same = existing !== undefined && sameRecord(existing, record);
+          await this.#database.formations.put(record);
+          if (!same || neverSent.has(record.playbookId)) {
+            await queue("formation", record, hash);
+          }
         }
 
         const skippedRevisions: string[] = [];
@@ -1248,18 +1364,114 @@ class DexieLocalRepository implements ChalkLocalRepository {
     const batchLimit = positiveLimit(limit);
     const now = this.#now();
     const values = await this.#database.syncMutations.toArray();
-    return values
+    // Each change carries the whole record, so the newest one has everything
+    // an older one has.
+    const newest = new Map<string, SyncMutation>();
+    for (const value of values
       .filter(({ nextAttemptAtMs }) => nextAttemptAtMs <= now)
-      .sort(
-        (left, right) =>
-          left.createdAtMs - right.createdAtMs ||
-          left.id.localeCompare(right.id),
-      )
-      .slice(0, batchLimit);
+      .sort(byQueueOrder)) {
+      newest.set(`${value.entityKind} ${value.entityId}`, value);
+    }
+    return [...newest.values()].sort(byQueueOrder).slice(0, batchLimit);
   }
 
-  async acknowledgeSyncMutations(ids: readonly string[]): Promise<void> {
-    await this.#database.syncMutations.bulkDelete([...ids]);
+  async settleSyncMutation(
+    id: string,
+    cloudRevisionId?: string,
+  ): Promise<void> {
+    await this.#database.transaction(
+      "rw",
+      [this.#database.syncMutations, this.#database.plays],
+      async () => {
+        const sent = await this.#database.syncMutations.get(id);
+        if (!sent) return;
+        await this.#settleUpTo(sent, cloudRevisionId);
+      },
+    );
+  }
+
+  async matchCloudRecord(record: {
+    readonly entityKind: SyncMutation["entityKind"];
+    readonly entityId: string;
+    readonly documentHash?: string;
+    readonly cloudRevisionId?: string;
+  }): Promise<"nothing-waits" | "waits" | "matched"> {
+    return this.#database.transaction(
+      "rw",
+      [this.#database.syncMutations, this.#database.plays],
+      async () => {
+        const waiting = await this.#waiting(record.entityKind, record.entityId);
+        if (waiting.length === 0) return "nothing-waits";
+        const match = waiting
+          .filter(({ payloadHash }) => payloadHash === record.documentHash)
+          .at(-1);
+        if (!match) return "waits";
+        await this.#settleUpTo(match, record.cloudRevisionId);
+        return "matched";
+      },
+    );
+  }
+
+  /** The changes to one record still waiting to be sent, oldest first. */
+  async #waiting(
+    entityKind: SyncMutation["entityKind"],
+    entityId: string,
+  ): Promise<SyncMutation[]> {
+    const values = await this.#database.syncMutations
+      .where("entityId")
+      .equals(entityId)
+      .toArray();
+    return values
+      .filter((mutation) => mutation.entityKind === entityKind)
+      .sort(byQueueOrder);
+  }
+
+  /**
+   * When a change queued now is dated: after every change to that record
+   * already waiting. The newest is the one that is sent, and two saved in the
+   * same millisecond would have no order.
+   */
+  async #queuedAfterOthers(
+    entityKind: SyncMutation["entityKind"],
+    entityId: string,
+    now: number,
+  ): Promise<number> {
+    const last = (await this.#waiting(entityKind, entityId)).at(-1);
+    return last === undefined ? now : Math.max(now, last.createdAtMs + 1);
+  }
+
+  /**
+   * The cloud has this change, so it and every older one to the same record
+   * stop waiting. A newer one was made on top of it, so it now starts from the
+   * version the cloud holds. Runs inside the caller's transaction.
+   */
+  async #settleUpTo(
+    sent: SyncMutation,
+    cloudRevisionId: string | undefined,
+  ): Promise<void> {
+    const waiting = await this.#waiting(sent.entityKind, sent.entityId);
+    await this.#database.syncMutations.bulkDelete(
+      waiting
+        .filter((mutation) => byQueueOrder(mutation, sent) <= 0)
+        .map(({ id }) => id),
+    );
+    if (sent.entityKind === "play" && cloudRevisionId !== undefined) {
+      await this.#startFrom(sent.entityId, cloudRevisionId);
+    }
+  }
+
+  /** Makes a cloud version the one a Play and its waiting changes start from. */
+  async #startFrom(playId: string, cloudRevisionId: string): Promise<void> {
+    const existing = await this.#database.plays.get(playId);
+    if (existing) {
+      await this.#database.plays.put({ ...existing, cloudRevisionId });
+    }
+    for (const mutation of await this.#waiting("play", playId)) {
+      await this.#database.syncMutations.put({
+        ...mutation,
+        baseRevisionId: cloudRevisionId,
+      });
+    }
   }
 
   async scheduleSyncMutationRetry(
@@ -1288,20 +1500,18 @@ class DexieLocalRepository implements ChalkLocalRepository {
     entityKind: SyncMutation["entityKind"],
     entityId: string,
   ): Promise<boolean> {
-    const queued = await this.#database.syncMutations.toArray();
-    return queued.some(
-      (mutation) =>
-        mutation.entityKind === entityKind && mutation.entityId === entityId,
-    );
+    return (await this.#waiting(entityKind, entityId)).length > 0;
   }
 
   async setPlayCloudHead(
     playId: string,
     cloudRevisionId: string,
   ): Promise<void> {
-    const existing = await this.#database.plays.get(playId);
-    if (!existing) return;
-    await this.#database.plays.put({ ...existing, cloudRevisionId });
+    await this.#database.transaction(
+      "rw",
+      [this.#database.syncMutations, this.#database.plays],
+      () => this.#startFrom(playId, cloudRevisionId),
+    );
   }
 
   async applyRemotePlay(input: {
