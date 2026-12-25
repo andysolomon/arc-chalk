@@ -29,8 +29,7 @@ const infisicalEnvironment = (stage: string) =>
 
 /**
  * A Share Link page takes a secret in its address, so it sends no referrer,
- * cannot be framed and loads scripts from this address only. `vercel.json`
- * holds the same rule for the Vercel deployment; change both together.
+ * cannot be framed and loads scripts from this address only.
  */
 const sharePolicy = [
   "default-src 'self'",

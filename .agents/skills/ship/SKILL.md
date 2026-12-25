@@ -1,11 +1,12 @@
 ---
 name: ship
-description: Ship finished work in arc-chalk to production — commit it, open a pull request, merge once the Merge Gate CI is green, and see the deploy through to arc-chalk.vercel.app. Use when asked to "ship it", "commit, PR, merge and deploy", "merge when CI is green", or to get a change live.
+description: Ship finished work in arc-chalk to production — commit it, open a pull request, merge once the Merge Gate CI is green, and see the deploy through to arc-chalk.andrewsolomon-edu.workers.dev. Use when asked to "ship it", "commit, PR, merge and deploy", "merge when CI is green", or to get a change live.
 ---
 
 # Ship
 
-Take the working tree from "done" to "live on https://arc-chalk.vercel.app".
+Take the working tree from "done" to "live on
+https://arc-chalk.andrewsolomon-edu.workers.dev".
 Every step below is idempotent: if a step is already done (committed, pushed,
 PR open, merged), confirm it and move on.
 
@@ -20,15 +21,15 @@ PR open, merged), confirm it and move on.
   **Quality** (format, lint, boundaries, Vitest, build), **Browser 1/4 – 4/4**
   (Playwright e2e, Chromium and WebKit), **Parity and PWA**, rolled up into
   the one required check, **Merge Gate**. Wait for all of them anyway.
-- Deploy is `.github/workflows/release.yml` ("Release"), on every push to main.
+- `.github/workflows/release.yml` ("Release") runs on every push to main.
   semantic-release reads the squashed commit. `feat`, `fix`, `perf` and
-  breaking changes cut a version tag, and then the **Deploy production** job
-  runs `vercel deploy --prebuilt --prod`. Any other type (`chore`, `docs`,
-  `test`, `refactor`, `ci`, `build`, `style`) cuts no release and **does not
-  deploy**.
-- Vercel project `arc-chalk`, team scope `andrewsolomonedus-projects`.
-  Vercel's own git integration only builds previews from main; production
-  changes only through the Release workflow or an explicit CLI deploy.
+  breaking changes cut a version tag and a GitHub Release. Any other type
+  (`chore`, `docs`, `test`, `refactor`, `ci`, `build`, `style`) cuts none.
+  **The workflow does not deploy.**
+- Production is the Cloudflare Worker `arc-chalk`, described by
+  `alchemy.run.ts` (ADR 0104). A person or an agent deploys it by hand from a
+  machine signed in to Cloudflare and Infisical. The README's Cloudflare
+  section says how to sign in.
 
 ## 1. Preflight
 
@@ -50,8 +51,7 @@ PR open, merged), confirm it and move on.
 Conventional Commits, in the style of `git log` on main:
 
 - Subject: `type(scope): what changed`, lower case, imperative, no period.
-  Pick the type deliberately — it decides whether step 6 deploys
-  automatically.
+  Pick the type deliberately — it decides whether the merge cuts a release.
 - Body: plain language, wrapped at ~72 columns. Say what a coach sees change
   and any limit or rule introduced. Cite an ADR when one was written.
 - No `Co-Authored-By:` trailers and no "Generated with" lines. Commits and PRs
@@ -99,23 +99,28 @@ one; otherwise `gh pr checks <N> --watch --fail-fast`.
 
 ## 6. Deploy
 
+Deploy when the change touches what ships: `apps/web`, `apps/cloud`,
+`packages` or `alchemy.run.ts`. If it touches none of them, say no deploy was
+needed. Deploying to production needs the owner's go-ahead. "Ship it" gives
+it, and "merge" alone does not.
+
 1. Find the Release run for the merge commit and wait for it to finish:
    `gh run list --workflow release.yml --commit <sha> --json databaseId,status,conclusion`.
-2. Check its jobs: `gh run view <run-id> --json jobs -q '.jobs[] | "\(.name) \(.conclusion)"'`.
-   - **Deploy production: success** — read the deployment URL from the job
-     log or step summary.
-   - **Deploy production: skipped** — the commit type cut no release. If the
-     change touches the app (anything outside docs, tests, skills or CI),
-     deploy by hand from an up-to-date `main`:
-     `vercel deploy --prod --scope andrewsolomonedus-projects`.
-     If it touches nothing that ships, say no deploy was needed.
-   - **Failure** — read the log, report it, do not paper over it.
-3. Verify: `vercel inspect arc-chalk.vercel.app --scope andrewsolomonedus-projects`
-   must show `target production`, `status Ready`, and the same deployment URL
-   (or a creation time after the merge).
+   If it failed, read the log and report it.
+2. On the machine that deploys, check out the merge commit itself and run
+   `bun install --frozen-lockfile`. Never deploy a branch or a dirty tree.
+3. Run `bun run cf:plan` and read it. An app change updates `Web` and
+   `Web/Build`, and the rest say `noop`. Stop and ask the owner if the plan
+   deletes or replaces anything, or touches `Coaches` or `COACH_REPLICA`.
+   Those hold every Coach's account and Plays.
+4. Run `bun run cf:deploy --yes`. It ends with the Worker's address.
+5. Verify at https://arc-chalk.andrewsolomon-edu.workers.dev: `/` answers 200,
+   `/api/auth/session` answers 401 when signed out, `/share` carries a
+   `Content-Security-Policy` header, and the scripts it serves contain a
+   string this change added.
 
 ## 7. Report
 
-PR URL, merge commit, release version (if one was cut), production
-deployment URL, and anything skipped or failed along the way, with its
+PR URL, merge commit, release version (if one was cut), whether production
+was deployed and at which commit, and anything skipped or failed along the way, with its
 output.

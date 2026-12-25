@@ -390,7 +390,7 @@ Acceptance criteria:
 
 ### Phase 14 — Move to Cloudflare
 
-Goal: run Chalk's web app, sync, Share Links and images on Cloudflare from one Alchemy stack, then switch Vercel and Convex off (ADR 0099).
+Goal: run Chalk's web app, sync, Share Links and images on Cloudflare from one Alchemy stack, then switch Convex off (ADR 0099). Vercel goes first (ADR 0104).
 
 Deliverables:
 
@@ -401,8 +401,9 @@ Deliverables:
 - A Playbook's record sent to the Coach's other devices, with its name, install order and Play groups (ADR 0102).
 - Plays restored from a backup sent to the Coach's other devices (ADR 0107).
 - Share Links in D1 and images through an R2 binding.
-- A Release workflow that deploys the stack with a Cloudflare token scoped to Chalk.
-- A way for a Coach to carry his device's data to the new address.
+- A Release workflow that deploys the stack with a Cloudflare token scoped to Chalk. Until then a person deploys it.
+- A way for a Coach to carry his device's data to the new address. A backup file does it (ADR 0104), and the Plays it restores sync (ADR 0107).
+- No Vercel configuration or deploy job in the repository (ADR 0104).
 
 Dependencies: a Cloudflare sign-in and an Infisical sign-in on the machine that deploys; the Infisical folder `/arc-chalk`; an entry for Chalk in `andysolomon/platform`; an OAuth client for Chalk in the owner's Google Cloud account.
 
