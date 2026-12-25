@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { expect, openBlankEditor, test } from "./fixtures";
-import { manPanel, openFold, startLine } from "./next-inspector";
+import { giveHim, manPanel, startLine } from "./next-inspector";
 import { openFormations } from "./next-chrome";
 import { openScrubber } from "./playback-dock";
 
@@ -122,9 +122,9 @@ test("pulls on a power right go right, and the fullback kicks out upfield", asyn
   expect(wrap.at(-1)!.x).toBeGreaterThan(SPOT.rg.x);
   expect(wrap.at(-1)!.y).toBeLessThan(SPOT.lg.y);
 
-  // The fullback's blocks are folded under his Block row.
+  // The fullback's panel is turned from his routes to his blocks.
   await pick(page, SPOT.f);
-  await openFold(inspector(page), "Block");
+  await giveHim(inspector(page), "Block");
   await inspector(page)
     .getByRole("button", { name: "Pull — kick", exact: true })
     .click();

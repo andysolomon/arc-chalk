@@ -694,6 +694,10 @@
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
+.next-sheet-man .next-sheet-row-mark[data-unit="defense"] {
+  background: var(--color-unit-defense);
+  color: var(--color-chrome);
+}
 .next-sheet-row-job {
   flex: 1;
   min-width: 0;
@@ -917,16 +921,18 @@
 .next-sheet[data-height="man"] .next-sheet-body .next-head {
   display: none;
 }
-/* With nothing under that head, its section stands down too. */
-.next-sheet[data-height="man"]
-  .next-sheet-body
-  .next-section:has(> .next-head:only-child) {
-  padding: 0;
-  border: 0;
+
+/* The whole route tree is in view under his tag, with nothing to scroll to. */
+.next-sheet .next-tree .next-picture-stage {
+  max-width: 252px;
+}
+/* A line's numbers are in view under its drawing. */
+.next-sheet .next-profile .next-picture-stage {
+  max-width: 288px;
 }
 
 /* A phone has no keyboard, so a row does not say its key. */
-.next-phone .next-action .kit-keys {
+:is(.next-phone, .kit-sheet) .next-action .kit-keys {
   display: none;
 }
 

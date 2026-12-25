@@ -8,6 +8,7 @@ import {
   tabBar,
   toPlaybooksPage,
 } from "./next-chrome";
+import { playPanel } from "./next-inspector";
 
 /**
  * Issue #68: at each iPad width the tab bar, the rail, the Share and app
@@ -152,7 +153,7 @@ for (const [label, viewport] of VIEWPORTS) {
         const panel = await box(inspector);
         expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width + 1);
         await page.keyboard.press("Escape");
-        await expect(inspector.getByText("Assignments")).toBeVisible();
+        await expect(playPanel(page)).toBeVisible();
         await panelButton(page, "Inspector").click();
         await expect(inspector).toHaveCount(0);
       }

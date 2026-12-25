@@ -15,7 +15,6 @@ import {
   tapManOnPhone,
 } from "./next-phone";
 import { expectReachable } from "./reachable";
-import { openFold } from "./next-inspector";
 
 /**
  * Every control on every phone screen can be reached by a finger. A dozen
@@ -160,14 +159,13 @@ const SCREENS: readonly Screen[] = [
   },
   {
     name: "a man's quick calls",
-    // There is no tray: his calls are in his Route row.
+    // There is no tray: his calls are on the route tree in his panel.
     open: async (page) => {
       await tapManOnPhone(page, "z");
       await expect(
         page.getByRole("navigation", { name: "Quick calls" }),
       ).toHaveCount(0);
       const sheet = await sheetToRows(page);
-      await openFold(sheet, "Route");
       const calls = sheet.getByRole("group", { name: "Quick routes" });
       await calls.scrollIntoViewIfNeeded();
       return calls;

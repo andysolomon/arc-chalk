@@ -4,6 +4,7 @@ import {
   addAlternateRoute,
   addChoiceButton,
   expectFreeDraw,
+  giveHim,
   hisRouteNames,
   inspector,
   linePanel,
@@ -11,8 +12,10 @@ import {
   manPanel,
   openFold,
   openPanelMore,
+  playPanel,
   runPanelMore,
   startLine,
+  unitCallRow,
 } from "./next-inspector";
 import {
   openFormations,
@@ -818,7 +821,7 @@ test("gives a note its meaning and takes it away again", async ({ page }) => {
   await openEditor(page);
 
   // Selecting an existing note opens the Text panel in place of the idle one.
-  await expect(page.getByText("Play call", { exact: true })).toBeVisible();
+  await expect(playPanel(page)).toBeVisible();
   const note = page.locator('[data-scene-label="l2"]');
   const box = (await note.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -826,7 +829,7 @@ test("gives a note its meaning and takes it away again", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "Label text" })).toHaveValue(
     "2-3 Yds",
   );
-  await expect(page.getByText("Play call", { exact: true })).toBeHidden();
+  await expect(playPanel(page)).toBeHidden();
 
   await page.getByRole("button", { name: "Alert", exact: true }).click();
   await expect(
@@ -840,7 +843,7 @@ test("gives a note its meaning and takes it away again", async ({ page }) => {
 
   // Escape steps back to the play and the idle panels return.
   await page.keyboard.press("Escape");
-  await expect(page.getByText("Play call", { exact: true })).toBeVisible();
+  await expect(playPanel(page)).toBeVisible();
 });
 
 test("will not paste a twelfth man onto a full side", async ({ page }) => {
@@ -904,13 +907,12 @@ test("restyles a route, then one segment of it on its own", async ({
   // Selecting a route opens the Route panel in place of the idle one.
   const onSegment = await fieldPoint(page, 262, 405);
   await page.mouse.click(onSegment.x, onSegment.y);
-  await expect(page.getByText("Play call", { exact: true })).toBeHidden();
-  // "Route" is both the panel's heading and one of its kind buttons.
+  await expect(playPanel(page)).toHaveCount(0);
   await expect(linePanel(page)).toBeVisible();
 
-  // The line's style and color fold under Line style and ending (issue #64);
-  // once opened it stays open through the narrowing below.
-  await openFold(inspector(page), "Line style and ending");
+  // The line's style and color fold under Line (issue #64). Once opened, it
+  // stays open through the narrowing below.
+  await openFold(inspector(page), "Line");
   // Restyling with nothing picked out takes the whole line.
   await page.getByRole("button", { name: "Dashed" }).click();
   await expect(page.locator('[data-scene-path="rx"]')).toHaveAttribute(
@@ -959,12 +961,9 @@ test("says what a route is for, and prints it at the end of the line", async ({
     await field.fill(value);
     await field.blur();
   };
-  // The Assignment folds under Coaching note, and the read is one of four
-  // numbers.
-  await openFold(inspector(page), "Coaching note");
   await write("Assignment", "Stick");
   await write("Conversion", "vs man: fade");
-  await page.getByRole("radio", { name: "#2" }).click();
+  await page.getByRole("radio", { name: "2", exact: true }).click();
 
   // Four fields typed one after another are four saves, and each one has to
   // land before the mark it draws appears. Under a full suite on a slower
@@ -994,11 +993,12 @@ test("says what a route is for, and prints it at the end of the line", async ({
   // behind puts the segment somewhere else.
   const onSegmentAgain = await fieldPoint(page, 262, 405);
   await page.mouse.click(onSegmentAgain.x, onSegmentAgain.y);
-  await openFold(inspector(page), "Coaching note");
   await expect(page.getByRole("textbox", { name: "Assignment" })).toHaveValue(
     "Stick",
   );
-  await expect(page.getByRole("radio", { name: "#2" })).toBeChecked();
+  await expect(
+    page.getByRole("radio", { name: "2", exact: true }),
+  ).toBeChecked();
 });
 
 test("takes the wording off a route when the Coach empties it", async ({
@@ -1007,7 +1007,6 @@ test("takes the wording off a route when the Coach empties it", async ({
   await openEditor(page);
   const onSegment = await fieldPoint(page, 262, 405);
   await page.mouse.click(onSegment.x, onSegment.y);
-  await openFold(inspector(page), "Coaching note");
 
   const assignment = page.getByRole("textbox", { name: "Assignment" });
   await assignment.fill("Stick");
@@ -1073,12 +1072,12 @@ test("forks a stem into a choice and takes it away again", async ({ page }) => {
   // The fork is drawn on the field, and the Coach is narrowed onto it — which
   // is what puts the way back within reach.
   await expect(page.locator('[data-scene-path="rx-branch-0"]')).toHaveCount(1);
-  const remove = page.getByRole("button", { name: "Remove this choice" });
-  await expect(remove).toBeVisible();
+  await expect(linePanelNamed(page, "Branch 1")).toBeVisible();
 
-  await remove.click();
+  await runPanelMore(page, "Remove this choice");
   await expect(page.locator('[data-scene-path="rx-branch-0"]')).toHaveCount(0);
-  await expect(remove).toBeHidden();
+  await expect(linePanel(page)).toBeVisible();
+  await expect(linePanelNamed(page, "Branch 1")).toHaveCount(0);
 });
 
 test("picks a choice out with one click, then the stem it forks from", async ({
@@ -1086,7 +1085,7 @@ test("picks a choice out with one click, then the stem it forks from", async ({
 }, testInfo) => {
   await openEditor(page);
   await expect(page.locator('[data-scene-path="rz-branch-0"]')).toHaveCount(1);
-  const remove = page.getByRole("button", { name: "Remove this choice" });
+  const choicePanel = linePanelNamed(page, "Branch 1");
 
   // Nothing is selected; one click on Z's choice takes that choice alone,
   // not his whole route first.
@@ -1094,7 +1093,7 @@ test("picks a choice out with one click, then the stem it forks from", async ({
   await page.mouse.click(onBranch.x, onBranch.y);
   await expect(page.locator('[data-line-highlight="branch"]')).toHaveCount(1);
   await expect(page.locator("[data-node-handle]")).toHaveCount(1);
-  await expect(remove).toBeVisible();
+  await expect(choicePanel).toBeVisible();
   await undoCommand(page).expectNothing();
 
   // A click on his stem goes back to the route, whole.
@@ -1102,13 +1101,13 @@ test("picks a choice out with one click, then the stem it forks from", async ({
   const onStem = await fieldPoint(page, 886, 374);
   await page.mouse.click(onStem.x, onStem.y);
   await expect(page.locator("[data-line-highlight]")).toHaveCount(0);
-  await expect(remove).toBeHidden();
+  await expect(choicePanel).toBeHidden();
 
   // And the choice again, straight from there.
   await page.waitForTimeout(600);
   await page.mouse.click(onBranch.x, onBranch.y);
   await expect(page.locator('[data-line-highlight="branch"]')).toHaveCount(1);
-  await expect(remove).toBeVisible();
+  await expect(choicePanel).toBeVisible();
 
   await page.screenshot({
     path: testInfo.outputPath("choice-picked-on-its-own.png"),
@@ -1166,8 +1165,8 @@ test("picks an alternate back out from the choice off its end", async ({
   await expect(
     page.locator(`[data-scene-path="${alternateId}-branch-0"]`),
   ).toHaveCount(1);
-  const remove = page.getByRole("button", { name: "Remove this choice" });
-  await expect(remove).toBeVisible();
+  const choicePanel = linePanelNamed(page, "Alternate 1 · .*Branch 1");
+  await expect(choicePanel).toBeVisible();
   await expect(page.locator('[data-line-highlight="branch"]')).toHaveCount(1);
 
   // Halfway along the alternate's first leg, well clear of the fork.
@@ -1184,7 +1183,7 @@ test("picks an alternate back out from the choice off its end", async ({
   await page.mouse.click(onAlternate.x, onAlternate.y);
 
   // The alternate is back in hand, whole: the choice lets go of the Coach.
-  await expect(remove).toBeHidden();
+  await expect(choicePanel).toBeHidden();
   await expect(page.locator("[data-line-highlight]")).toHaveCount(0);
   await expect(linePanelNamed(page, "Alternate 1")).toBeVisible();
   // Picking out a line edits nothing; the last step is still the choice.
@@ -1733,11 +1732,11 @@ test("draws a whole concept by position, and takes it off with the same button",
 
   // A concept is a distribution: the men who play a position in it each get
   // their job, and nobody else is touched. The ten concepts live behind the
-  // summary row (issue #64).
-  const summary = page.getByRole("button", { name: /Concept ›/ });
+  // Concept row (issue #64).
+  const row = unitCallRow(page, "concept");
   const picker = page.getByRole("dialog", { name: "Concepts" });
-  await expect(summary).toContainText("No concept yet");
-  await summary.click();
+  await expect(row).toContainText("None yet");
+  await row.click();
   await picker
     .getByRole("button", { name: /^4 Verts/ })
     .first()
@@ -1749,9 +1748,9 @@ test("draws a whole concept by position, and takes it off with the same button",
   const drawn = await page.locator("[data-scene-path]").count();
   expect(drawn).toBeGreaterThan(0);
 
-  // The summary says which concept is on, and picking it again takes it off.
-  await expect(summary).toContainText("4 Verts");
-  await summary.click();
+  // The row says which concept is on, and picking it again takes it off.
+  await expect(row).toContainText("4 Verts");
+  await row.click();
   await expect(
     picker.getByRole("button", { name: /^4 Verts/ }).first(),
   ).toHaveAttribute("aria-pressed", "true");
@@ -1760,7 +1759,7 @@ test("draws a whole concept by position, and takes it off with the same button",
     .first()
     .click();
   await expect(fieldToast(page)).toContainText("cleared");
-  await expect(summary).toContainText("No concept yet");
+  await expect(row).toContainText("None yet");
 
   // And the whole thing was one step, both ways.
   await page.keyboard.press("Control+z");
@@ -1779,9 +1778,7 @@ test("redraws one man's line as a call off the route tree", async ({
 
   const before = await page.locator('[data-scene-path="rz"]').getAttribute("d");
 
-  // His panel offers the tree in its Route row, folded while he has a route,
-  // and the row stays open after a pick.
-  await openFold(inspector(page), "Route");
+  // His panel opens on the tree, and stays on it after a pick.
   const corner = inspector(page)
     .getByRole("group", { name: "Quick routes" })
     .getByRole("button", { name: "Corner", exact: true });
@@ -1792,7 +1789,6 @@ test("redraws one man's line as a call off the route tree", async ({
   await expect(manPanel(page, "Z")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.mouse.click(z.x, z.y);
-  await openFold(inspector(page), "Route");
   await expect(corner).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -1828,11 +1824,11 @@ test("puts a call off the tree on the man himself, drawn or redrawn", async ({
   ).toHaveAttribute("aria-pressed", "true");
 
   // A block sits alongside a receiver's route rather than replacing it, and
-  // the same button takes it off again. His blocks are folded (ADR 0058).
+  // the same button takes it off again.
   await page.keyboard.press("Escape");
   const z = await playerCenter(page, "z");
   await page.mouse.click(z.x, z.y);
-  await openFold(inspector(page), "Block");
+  await giveHim(inspector(page), "Block");
   const drive = page.getByRole("button", { name: "Drive", exact: true });
   await drive.click();
   await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 2);
@@ -1842,7 +1838,7 @@ test("puts a call off the tree on the man himself, drawn or redrawn", async ({
 
   // A man who already has a stem is redrawn on it, and the count holds.
   const before = await page.locator('[data-scene-path="rz"]').getAttribute("d");
-  await openFold(inspector(page), "Route");
+  await giveHim(inspector(page), "Route");
   await page.getByRole("button", { name: "Wheel", exact: true }).click();
   await expect
     .poll(async () => page.locator('[data-scene-path="rz"]').getAttribute("d"))
@@ -1856,32 +1852,32 @@ test("gives the whole line a call at once, and takes it off again", async ({
   await openEditor(page);
   const routes = await page.locator("[data-scene-path]").count();
 
-  // The line's calls live behind the summary row (issue #64), which says
-  // which one the line has and opens them.
-  const summary = page.getByRole("button", { name: /Line call ›/ });
+  // The line's calls live behind the Line row (issue #64), which says which
+  // one the line has and opens them.
+  const row = unitCallRow(page, "line");
   const picker = page.getByRole("dialog", { name: "Line calls" });
   const give = async (name: RegExp) => {
-    await summary.click();
+    await row.click();
     await picker.getByRole("button", { name }).click();
     await expect(picker).toBeHidden();
   };
-  await expect(summary).toContainText("No line call yet");
+  await expect(row).toContainText("None yet");
   await give(/^Pass set/);
 
   // Five linemen, five blocks — each drawn from where he stands, so the call
   // keeps every one of them his own alignment.
   await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 5);
-  await expect(summary).toContainText("Pass set");
+  await expect(row).toContainText("Pass set");
 
   // Another call replaces it rather than piling on top.
   await give(/^Reach/);
   await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 5);
-  await expect(summary).toContainText("Reach");
+  await expect(row).toContainText("Reach");
 
   // And the same call, picked again, takes it off.
   await give(/^Reach/);
   await expect(page.locator("[data-scene-path]")).toHaveCount(routes);
-  await expect(summary).toContainText("No line call yet");
+  await expect(row).toContainText("None yet");
 
   await page.keyboard.press("Control+z");
   await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 5);

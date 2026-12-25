@@ -2,7 +2,13 @@ import { type Locator, type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
 import { panelButton } from "./next-chrome";
-import { linePanel, manPanel, openFold } from "./next-inspector";
+import {
+  giveHim,
+  linePanel,
+  manPanel,
+  openFold,
+  openPanelMore,
+} from "./next-inspector";
 
 /**
  * Motion by type, and lines that open (ADR 0080), the way a Coach meets it on
@@ -87,9 +93,8 @@ test("a man is given a motion by type, and its panel is three choices", async ({
   const panel = inspector(page);
   await pickZ(page);
 
-  // His panel says what he does in the order he does it, and offers the
-  // five types under its Motion row.
-  await openFold(panel, "Motion");
+  // His panel is turned to his motions, and offers the five types.
+  await giveHim(panel, "Motion");
   const add = panel.getByRole("group", { name: "Add a pre-snap motion" });
   await expect(add.getByRole("button")).toHaveText([
     "Jet",
@@ -121,12 +126,12 @@ test("a man is given a motion by type, and its panel is three choices", async ({
   ).toHaveCount(0);
   await panel.screenshot({ path: testInfo.outputPath("1-player-panel.png") });
 
-  // The row is the way in: a Motion panel headed by whose it is and what it
-  // is, with the type, the snap and a note.
+  // The row is the way in: a panel named for whose it is and what it is, with
+  // the type, the snap and a note.
   await row.click();
-  await expect(panel.getByRole("group", { name: "Z — Motion" })).toBeVisible();
+  await expect(linePanel(page)).toHaveAccessibleName("Z · Motion panel");
   const types = panel.getByRole("group", { name: "Type of motion" });
-  const snap = panel.getByRole("group", { name: "At the snap" });
+  const snap = panel.getByRole("radiogroup", { name: "At the snap" });
   await expect(types.getByRole("button")).toHaveText([
     "Jet",
     "Orbit",
@@ -138,31 +143,28 @@ test("a man is given a motion by type, and its panel is three choices", async ({
     "aria-pressed",
     "true",
   );
-  await expect(snap.getByRole("button")).toHaveText(["Moving", "Set"]);
-  await expect(snap.getByRole("button", { name: "Moving" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(snap.getByRole("radio")).toHaveText(["Moving", "Set"]);
+  await expect(snap.getByRole("radio", { name: "Moving" })).toBeChecked();
   await expect(
     panel.getByRole("textbox", { name: "Coaching note" }),
   ).toBeVisible();
+  const dots = await openPanelMore(page);
   await expect(
-    panel.getByRole("button", { name: "Remove motion" }),
+    dots.getByRole("button", { name: /^Remove motion/ }),
   ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dots).toBeHidden();
 
   // Nothing left over from a route's panel.
-  await expect(panel.getByRole("group", { name: "Kind of line" })).toHaveCount(
-    0,
-  );
-  for (const leftover of ["Appearance", "Advanced", "Flip", "Straighten"]) {
-    await expect(panel.getByRole("button", { name: leftover })).toHaveCount(0);
+  for (const leftover of ["Timing", "Line", "Add choice branch"]) {
+    await expect(
+      panel.getByRole("button", { name: leftover, exact: true }),
+    ).toHaveCount(0);
   }
-  for (const leftover of ["Assignment", "Read", "Conversion", "Delay"]) {
+  for (const leftover of ["Assignment", "Conversion"]) {
     await expect(panel.getByRole("textbox", { name: leftover })).toHaveCount(0);
   }
-  await expect(panel.locator(".route-heading")).not.toContainText(
-    /breaks|zigzag/i,
-  );
+  await expect(panel.getByRole("radiogroup", { name: "Read" })).toHaveCount(0);
 
   // Still moving, he runs right up to the snap; set, he gets his breath
   // before it, so the timeline starts that much earlier.
@@ -172,12 +174,12 @@ test("a man is given a motion by type, and its panel is three choices", async ({
     .getByRole("slider", { name: "Scrub the play", includeHidden: true });
   const moving = Number(await slider.getAttribute("aria-valuemin"));
   expect(moving).toBeLessThan(-1000);
-  await snap.getByRole("button", { name: "Set" }).click();
+  await snap.getByRole("radio", { name: "Set" }).click();
   await expect(slider).toHaveAttribute(
     "aria-valuemin",
     String(moving - BREATH_MS),
   );
-  await snap.getByRole("button", { name: "Moving" }).click();
+  await snap.getByRole("radio", { name: "Moving" }).click();
   await expect(slider).toHaveAttribute("aria-valuemin", String(moving));
 
   // Another type redraws the one motion he has, and says what it means at
@@ -187,10 +189,7 @@ test("a man is given a motion by type, and its panel is three choices", async ({
     "aria-pressed",
     "true",
   );
-  await expect(snap.getByRole("button", { name: "Set" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(snap.getByRole("radio", { name: "Set" })).toBeChecked();
   await expect(motion(page)).toHaveCount(1);
   const shift = await endsOf(motion(page));
   expect(z.x - shift.end.x).toBeGreaterThan(40);
@@ -221,14 +220,15 @@ test("his route follows the motion, and goes back when it is taken off", async (
   // A route cannot be turned into a motion any more: he is given one.
   await panel.getByRole("button", { name: "Edit Slant" }).click();
   await expect(linePanel(page)).toBeVisible();
-  await expect(panel.getByRole("group", { name: "Kind of line" })).toHaveCount(
-    0,
-  );
+  await openFold(linePanel(page), "Line");
+  await expect(
+    panel.getByRole("radiogroup", { name: "Kind of line" }),
+  ).toHaveCount(0);
 
   // Across the formation: the slant sets out from where the motion leaves
   // him, the same shape, on the other side of the ball.
   await pickZ(page);
-  await openFold(panel, "Motion");
+  await giveHim(panel, "Motion");
   await panel
     .getByRole("group", { name: "Add a pre-snap motion" })
     .getByRole("button", { name: "Across" })
@@ -325,13 +325,8 @@ test("a line clicked on the field opens its panel, and the alternate's help has 
   await page.mouse.click(grass!.x + grass!.width / 2, grass!.y + 60);
   await expect(linePanel(page)).toHaveCount(0);
 
-  // His Route row, opened, says what an alternate and a choice are, and adds
-  // an alternate from inside the row.
+  // With a route on him, his panel adds an alternate beside it.
   await pickZ(page);
-  await openFold(panel, "Route");
-  await expect(
-    panel.getByText(/^An alternate starts over at his stance/),
-  ).toBeVisible();
   await panel.getByRole("button", { name: "Add alternate route" }).click();
   await expect(linePanel(page)).toHaveAccessibleName("Z · Alternate 1 panel");
   await pickZ(page);

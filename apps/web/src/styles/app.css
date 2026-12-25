@@ -1379,19 +1379,6 @@ button.play-type.open {
 .inspector-section {
   padding: 17px 16px 0 20px;
 }
-/* The inspector's own thin bar: how many of the men have a job. */
-.inspector-bar {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 10px 0 16px;
-  background: var(--canvas);
-  box-shadow: 0 1px 0 0 rgb(var(--shade) / 0.06);
-}
 .disclosure-heading {
   margin-bottom: 0;
   justify-content: space-between;
@@ -1442,24 +1429,9 @@ button.play-type.open {
 .disclosure:not(.open) {
   padding-bottom: 0;
 }
-/* Inside a selected-object panel a folded section is a flex child of the
-   panel's column: it must be allowed to shrink, or three timing inputs set
-   its minimum width and push the panel sideways. */
-.label-inspector .disclosure {
-  min-width: 0;
-  padding: 14px 0 0;
-}
 /* An open section's body stacks its controls the way the panel itself does
    — label, then row, then the next label — or the swatches sit flush under
    the Fill segments and the labels run inline. */
-.label-inspector .disclosure > div {
-  min-width: 0;
-}
-.label-inspector .disclosure-body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 .hint {
   display: inline;
 }
@@ -1500,12 +1472,6 @@ button.play-type.open {
 .inspector .help-row p.hint-body {
   flex: 1 0 100%;
   margin: 2px 0 4px;
-}
-.preset-summary + .preset-summary {
-  margin-top: 6px;
-}
-.wide-picker.preset-summary {
-  margin-top: 6px;
 }
 /* The calls of one kind, each a picture with its name under it and nothing
    else. The one on the field is ringed and says how to take it off. The
@@ -2802,16 +2768,12 @@ button.library-dot.target.small {
   .menu-panel {
     gap: 4px;
   }
-  .inspector-bar {
-    height: 44px;
-  }
   .segments button,
   .disclosure-toggle,
   .scope-bar button,
   .timeline button,
   .chip,
-  .sidebar-popover-action,
-  .back-button {
+  .sidebar-popover-action {
     min-height: 32px;
   }
   .segments,
@@ -2870,72 +2832,6 @@ button.library-dot.target.small {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
-}
-
-/* The Text panel replaces the idle inspector while one label is selected. */
-.label-inspector {
-  display: flex;
-  flex-direction: column;
-  padding: 16px 14px;
-  gap: 6px;
-}
-.label-heading {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.back-button {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin-left: -3px;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  font-size: 13px;
-  line-height: 1;
-  color: var(--muted);
-  cursor: pointer;
-}
-.back-button:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-/* The Coaching fields, at the original's own metrics. */
-.label-inspector > input {
-  min-width: 0;
-  height: 32px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px rgb(var(--shade) / 0.08);
-  font-size: 12px;
-  color: var(--ink);
-  outline: none;
-}
-.label-inspector input:focus {
-  box-shadow: 0 0 0 1px var(--blue-strong);
-}
-.label-inspector p {
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 16px;
-  margin: 12px 0 0;
-}
-.help-row button.danger {
-  color: var(--red-text);
-}
-.help-row button.danger:hover {
-  background: var(--error-tint);
-}
-/* Which piece of a route the panel is about — its line, or one segment. */
-.label-heading .scope-tag {
-  flex: none;
-  margin-left: auto;
-  font-size: 11px;
-  letter-spacing: 0.6px;
-  color: var(--blue-text);
 }
 /* The Player panel: the six shapes a man is drawn with, then his lines. */
 .line-list {
@@ -3704,9 +3600,6 @@ button.library-dot.target.small {
 }
 /* The sheet's handle: its whole top row, which a tap anywhere along puts
    away. The layer switches it displaces fold into the sheet below. */
-.phone-workspace .inspector-bar {
-  padding: 0;
-}
 .phone-workspace .minimap {
   bottom: 60px;
 }
@@ -3858,7 +3751,6 @@ button.library-dot.target.small {
  * them. Later in the sheet than the rules they override, on purpose.
  */
 @media (pointer: coarse) {
-  .back-button,
   .browser-close,
   .browser-star,
   .browser-remove,
@@ -3867,9 +3759,6 @@ button.library-dot.target.small {
     min-width: 44px;
     height: auto;
     min-height: 44px;
-  }
-  .back-button {
-    margin-left: 0;
   }
   .library-delete-ask button {
     height: auto;
@@ -4172,181 +4061,6 @@ button.library-dot.target.small {
   cursor: pointer;
 }
 
-/* The inspector is assignments only. */
-.assignments-bar {
-  height: 38px;
-  gap: 8px;
-}
-.assignments-bar strong {
-  font-size: 13px;
-  font-weight: 600;
-}
-.assignments-count {
-  color: var(--muted);
-  font-size: 12px;
-}
-.play-call {
-  padding: 14px 16px 0;
-}
-.play-call .wide-picker {
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px rgb(var(--shade) / 0.1);
-}
-.roster {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 8px 16px;
-}
-.roster-group {
-  padding-top: 12px;
-}
-.roster-heading {
-  margin-bottom: 4px;
-  padding: 0 8px;
-}
-.roster-row {
-  width: 100%;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-.roster-row:hover {
-  background: var(--raised);
-}
-.roster-row[aria-pressed="true"] {
-  background: var(--selected-tint);
-}
-.roster-symbol {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.4px var(--ink);
-  font-size: 11px;
-  font-weight: 700;
-}
-.roster-summary {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.roster-summary.empty {
-  color: var(--muted);
-}
-/* The zones the coverage plays that nobody is in (ADR 0075), over the play
-   call (ADR 0106): said, not picked. */
-.roster-opens {
-  display: grid;
-  gap: 4px;
-  margin: 12px 16px 0;
-  padding: 0;
-  list-style: none;
-}
-.roster-open {
-  min-height: 36px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 10px 0 8px;
-  border-radius: 8px;
-  background: var(--warn-tint);
-  color: var(--warn);
-  font-size: 13px;
-}
-.roster-open .roster-symbol {
-  box-shadow: inset 0 0 0 1.4px var(--warn);
-}
-.roster-open .roster-role {
-  color: var(--warn);
-}
-.roster-text-only {
-  flex: none;
-  color: var(--muted);
-  font-size: 11.5px;
-  white-space: nowrap;
-}
-.roster-role {
-  flex: none;
-  color: var(--muted);
-  font-size: 11.5px;
-  white-space: nowrap;
-}
-.roster-chevron {
-  flex: none;
-  color: var(--muted);
-}
-.roster-empty {
-  margin: 8px;
-  color: var(--muted-strong);
-  font-size: 11px;
-  line-height: 15px;
-}
-
-/* The Player panel's head: him, what he plays, whose unit. */
-.player-chip {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--blue);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-}
-/* A line's own actions are as wide as their words — + Choice at the end
-   beside Flip used to be squeezed onto two lines — and go to a second line
-   when there are too many for one (ADR 0080). */
-.route-inspector .help-row button:not(.hint-toggle) {
-  flex: 1 1 auto;
-  padding: 0 10px;
-  white-space: nowrap;
-}
-/* A line's panel is headed the way a man's is: whose it is, in his chip,
-   and what it is (ADR 0080). */
-.route-heading .line-title {
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-/* The Motion panel: one line under the types on what the lit one draws. */
-.label-inspector p.motion-about {
-  margin: 4px 0 8px;
-}
-.motion-inspector .section-heading:not(.label-heading) {
-  margin: 8px 0 4px;
-}
-.motion-inspector > input {
-  margin-top: 10px;
-}
-.motion-inspector .help-row {
-  margin-top: 6px;
-}
-.route-heading .scope-tag-blue {
-  font-weight: 600;
-}
-
 /* A phone's assignments sheet: peeked above the tools, or full height. */
 .phone-workspace .inspector.sheet {
   position: absolute;
@@ -4365,17 +4079,6 @@ button.library-dot.target.small {
   box-shadow:
     0 -1px 0 var(--line),
     0 -12px 28px -12px rgba(0, 0, 0, 0.25);
-}
-/* Full, the sheet takes the whole workspace, tools and tray included; a line
-   by hand drops it back to its peek so the field and Done are there. */
-.sheet .roster-row {
-  height: 44px;
-  font-size: 15px;
-}
-.sheet .roster-symbol {
-  width: 26px;
-  height: 26px;
-  font-size: 12px;
 }
 
 /*

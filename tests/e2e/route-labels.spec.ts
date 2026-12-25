@@ -4,7 +4,7 @@ import { type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test } from "./fixtures";
 import { openFieldControls } from "./next-chrome";
-import { openFold } from "./next-inspector";
+import { showMenWithJobs } from "./next-inspector";
 import { installPreview, segment } from "./output-screen";
 
 /**
@@ -184,23 +184,20 @@ async function coach(
   },
 ): Promise<void> {
   const panel = inspector(page);
+  await showMenWithJobs(page);
   await panel.getByRole("button", { name: man }).click();
-  // Folded for a man who already has a route.
-  await openFold(panel, "Route");
   await panel.getByRole("button", { name: quickRoute, exact: true }).click();
-  // His route is listed under Assignment, and its words fold under its own
-  // panel's "Read progression" and "Coaching note" rows.
+  // His route is listed under Assignment, and its words are in its own panel.
   await panel
     .getByRole("button", { name: `Edit ${quickRoute}`, exact: true })
     .click();
-  await openFold(panel, "Coaching note");
   const assignment = panel.getByRole("textbox", { name: "Assignment" });
   await assignment.fill(words.assignment);
   await assignment.blur();
-  // Read is a row of numbers, and Read progression starts open.
+  // Read is a row of numbers.
   await panel
     .getByRole("radiogroup", { name: "Read" })
-    .getByRole("radio", { name: `#${words.read}`, exact: true })
+    .getByRole("radio", { name: words.read, exact: true })
     .click();
   if (words.conversion !== undefined) {
     const conversion = panel.getByRole("textbox", { name: "Conversion" });

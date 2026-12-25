@@ -1,23 +1,36 @@
 import { type Locator, type Page } from "@playwright/test";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
+import { assignmentButton, callsOnMap } from "./defense-helpers";
 import {
-  assignmentGrid,
   hisAssignments,
   linePanel,
   manPanel,
-  openFold,
-  otherAssignmentsToggle,
+  openLineCall,
 } from "./next-inspector";
 
 /**
- * A defender's Quick assignments are the calls his own position plays, and
- * only those: a safety his deep halves, middle, quarters and the curl/flat
- * Cover 3 rotates him to; a corner man and his outside third; a backer his
- * hook, curl/flat and gaps; a man on the front his rush, contain, games and
- * gaps. The rest of the defense's calls are still his to be given, folded
- * under Other assignments. Each man of 4-3 Cover 3 is picked in turn, and his
- * panel is saved as the run's artifact.
+ * A defender's calls stand where they are on the field (ADR 0108): the deep
+ * zones over the underneath ones, then the gaps out from the ball on his side,
+ * then a man of his own. A man on the front has the front's calls and the gaps
+ * first. Every defender has every call, since a scheme asks for odd ones. Each
+ * kind of man in 4-3 Cover 3 is picked in turn, and his panel is saved as the
+ * run's artifact.
  */
+
+const DEEP = ["Deep 1/4", "Deep 1/3", "Deep 1/2", "Middle 1/3"];
+const UNDER = ["Curl / flat", "Hook", "Robber"];
+const GAPS = ["A gap", "B gap", "C gap", "D gap"];
+const FRONT = [
+  "Rush",
+  "Contain",
+  "Slant in",
+  "Slant out",
+  "T-E twist",
+  "E-T twist",
+  "Spill",
+  "Squeeze",
+];
+const OTHER = ["Man", "QB spy"];
 
 async function openFourThree(page: Page): Promise<void> {
   await openSeededEditor(page);
@@ -35,8 +48,11 @@ async function openFourThree(page: Page): Promise<void> {
   ).toHaveCount(11);
 }
 
-/** The defender lettered `label` farthest to the left. */
-async function leftmost(page: Page, label: string): Promise<Locator> {
+/** The defenders lettered `label`, from the left of the field. */
+async function lettered(
+  page: Page,
+  label: string,
+): Promise<readonly Locator[]> {
   const men = page.locator(`[aria-label="${label} defense player"]`);
   const placed = await Promise.all(
     (await men.all()).map(async (man) => ({
@@ -48,223 +64,143 @@ async function leftmost(page: Page, label: string): Promise<Locator> {
       ),
     })),
   );
-  return placed.sort((left, right) => left.x - right.x)[0]!.man;
+  return placed.sort((left, right) => left.x - right.x).map(({ man }) => man);
 }
 
-const quickAssignments = (page: Page) =>
-  assignmentGrid(page, "Quick assignments");
+async function pick(page: Page, man: Locator, role: string): Promise<void> {
+  await page.keyboard.press("Escape");
+  await man.click({ force: true });
+  await expect(manPanel(page)).toContainText(role);
+}
 
-/**
- * Checks the folded Other assignments row names what is under it, beside
- * its title.
- */
-async function expectFoldSummary(
+/** Where a call's button is on the page. */
+async function placeOf(
   page: Page,
-  summary: string,
-  role?: string,
-): Promise<void> {
-  const said = manPanel(page)
-    .locator(".kit-add-row")
-    .filter({
-      has: page.getByRole("button", {
-        name: "Other assignments",
-        exact: true,
-      }),
-    })
-    .locator(".kit-add-row-summary");
-  await expect(said, role).toHaveText(summary);
+  call: string,
+): Promise<{ readonly x: number; readonly y: number }> {
+  const box = (await (await assignmentButton(page, call)).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-const positions: readonly {
-  readonly label: string;
-  readonly role: string;
-  /** His Quick assignments, all of them, in the order they are offered. */
-  readonly own: readonly string[];
-  /** What is folded away from him: the other positions' calls. */
-  readonly other: readonly string[];
-}[] = [
-  {
-    label: "F",
-    role: "Free safety",
-    own: [
-      "Deep 1/2",
-      "Middle 1/3",
-      "Deep 1/4",
-      "Deep 1/3",
-      "Robber",
-      "Curl / flat",
-      "Man",
-    ],
-    other: ["Hook", "QB spy", "A gap", "B gap", "C gap", "D gap"],
-  },
-  {
-    label: "$",
-    role: "Strong safety",
-    own: [
-      "Deep 1/2",
-      "Middle 1/3",
-      "Deep 1/4",
-      "Deep 1/3",
-      "Robber",
-      "Curl / flat",
-      "Man",
-    ],
-    other: ["Hook", "QB spy", "A gap", "B gap", "C gap", "D gap"],
-  },
-  {
-    label: "C",
-    role: "Left corner",
-    own: ["Man", "Deep 1/3", "Deep 1/4", "Curl / flat", "Deep 1/2"],
-    other: [
-      "Hook",
-      "Middle 1/3",
-      "Robber",
-      "QB spy",
-      "A gap",
-      "B gap",
-      "C gap",
-      "D gap",
-    ],
-  },
-  {
-    label: "M",
-    role: "Mike",
-    own: [
-      "Hook",
-      "Curl / flat",
-      "Man",
-      "QB spy",
-      "A gap",
-      "B gap",
-      "C gap",
-      "D gap",
-    ],
-    other: ["Deep 1/3", "Deep 1/2", "Middle 1/3", "Robber", "Deep 1/4"],
-  },
-  {
-    label: "E",
-    role: "Left end",
-    own: [
-      "Rush",
-      "Contain",
-      "Slant in",
-      "Slant out",
-      "T-E twist",
-      "E-T twist",
-      "Spill",
-      "Squeeze",
-      "A gap",
-      "B gap",
-      "C gap",
-      "D gap",
-    ],
-    other: [
-      "Hook",
-      "Curl / flat",
-      "Deep 1/3",
-      "Deep 1/2",
-      "Middle 1/3",
-      "Robber",
-      "Man",
-      "Deep 1/4",
-      "QB spy",
-    ],
-  },
-];
-
-test("offers each defender his own position's calls and folds the rest away", async ({
+test("puts every defender's calls where they are on the field, and the front's calls first for a man on it", async ({
   page,
 }, testInfo) => {
   await openFourThree(page);
+  const men = [
+    { label: "F", role: "Free safety", first: DEEP },
+    { label: "$", role: "Strong safety", first: DEEP },
+    { label: "C", role: "Left corner", first: DEEP },
+    { label: "M", role: "Mike", first: DEEP },
+    { label: "E", role: "Left end", first: FRONT },
+  ] as const;
+  for (const { label, role, first } of men) {
+    const [man] = await lettered(page, label);
+    await pick(page, man!, role);
 
-  for (const { label, role, own, other } of positions) {
-    await page.keyboard.press("Escape");
-    await (await leftmost(page, label)).click({ force: true });
-    await expect(manPanel(page)).toContainText(role);
-    // The grid is his position's calls and nothing else: a Mike is not
-    // offered the safeties' deep zones beside his own.
-    await expect(quickAssignments(page), role).toHaveText([...own]);
-    // The other positions' calls stay folded, named but not in the way.
-    await expect(otherAssignmentsToggle(page), role).toHaveAttribute(
-      "aria-expanded",
-      "false",
+    // He has every call he can be given, once. The front's own calls, such as
+    // a twist, are for the men on it.
+    const calls = await callsOnMap(page);
+    const isOnFront = label === "E";
+    expect([...calls].sort(), role).toEqual(
+      [
+        ...DEEP,
+        ...UNDER,
+        ...GAPS,
+        ...OTHER,
+        ...(isOnFront ? FRONT : []),
+      ].sort(),
     );
-    await expect(assignmentGrid(page, "Other assignments"), role).toHaveCount(
-      0,
-    );
-    await expectFoldSummary(page, other.slice(0, 4).join(" · "), role);
+
+    // Down his map as they are down the field: deep, underneath, the gaps,
+    // then a man of his own. The front leads for a man on it.
+    const rows = (
+      isOnFront
+        ? ["Rush", "A gap", "Deep 1/3", "Hook", "Man"]
+        : ["Deep 1/3", "Hook", "A gap", "Man"]
+    ).map((call) => placeOf(page, call));
+    const down = (await Promise.all(rows)).map(({ y }) => y);
+    expect(down, role).toEqual([...down].sort((one, other) => one - other));
+    expect(calls.slice(0, first.length), role).toEqual([...first]);
+
     await manPanel(page).screenshot({
-      path: testInfo.outputPath(`${label}-assignments.png`),
+      path: testInfo.outputPath(`${label}-calls.png`),
     });
   }
 });
 
-test("keeps every other call his to be given, under Other assignments", async ({
+test("runs the gaps out from the ball on the side he is on", async ({
+  page,
+}, testInfo) => {
+  await openFourThree(page);
+  const ends = await lettered(page, "E");
+  for (const [man, role, outward] of [
+    [ends[0]!, "Left end", -1],
+    [ends.at(-1)!, "Right end", 1],
+  ] as const) {
+    await pick(page, man, role);
+    const across = (
+      await Promise.all(GAPS.map((gap) => placeOf(page, gap)))
+    ).map(({ x }) => x * outward);
+    expect(across, role).toEqual([...across].sort((one, two) => one - two));
+    await manPanel(page).screenshot({
+      path: testInfo.outputPath(`${role.toLowerCase().replace(" ", "-")}.png`),
+    });
+  }
+});
+
+test("sends a corner through the D gap, and redraws his line as another call from its own panel", async ({
   page,
 }, testInfo) => {
   await openFourThree(page);
 
-  // Between his own calls and the rest, nothing the defense can be given is
-  // lost. The row is folded again for the next man, however the last one's
-  // was left (ADR 0106).
-  for (const { label, role, own, other } of positions) {
-    await page.keyboard.press("Escape");
-    await (await leftmost(page, label)).click({ force: true });
-    await expect(manPanel(page)).toContainText(role);
-    await expect(otherAssignmentsToggle(page), role).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
-    await otherAssignmentsToggle(page).click();
-    await expect(quickAssignments(page), role).toHaveText([...own]);
-    await expect(assignmentGrid(page, "Other assignments"), role).toHaveText([
-      ...other,
-    ]);
-  }
-
-  // A corner sent through the D gap: not a corner's call, but his when the
-  // scheme asks for it.
-  await page.keyboard.press("Escape");
-  await (await leftmost(page, "C")).click({ force: true });
-  await otherAssignmentsToggle(page).click();
-  const sent = assignmentGrid(page, "Other assignments").filter({
-    hasText: /^D gap$/,
-  });
+  // Not a corner's call, and his when the scheme asks for it.
+  const [corner] = await lettered(page, "C");
+  await pick(page, corner!, "Left corner");
+  const sent = await assignmentButton(page, "D gap");
   await sent.click();
   await expect(sent).toHaveAttribute("aria-pressed", "true");
   // His line's row names the call drawn, and its kind, Blitz, before it.
   const row = await hisAssignments(page);
   await expect(row).toContainText("D gap");
   await expect(row).toContainText("Blitz");
-
-  // Folded again, the heading says the call he is running from it.
-  await otherAssignmentsToggle(page).click();
-  await expectFoldSummary(page, "D gap");
   await manPanel(page).screenshot({
     path: testInfo.outputPath("corner-sent-d-gap.png"),
   });
 
-  // His line panel redraws his line as another of his calls.
-  await (
-    await hisAssignments(page)
-  )
-    .getByRole("button", { name: "Edit Blitz" })
-    .click();
+  // His line's panel says the call it is, and has the same map to change it.
+  await row.getByRole("button", { name: "Edit Blitz" }).click();
   const line = linePanel(page);
-  await openFold(line, "Quick assignments");
-  const calls = line.getByRole("group", { name: "Quick assignments" });
+  await expect(
+    line.getByRole("button", { name: "Blitz: D gap" }),
+  ).toBeVisible();
+  const calls = (await openLineCall(page)).getByRole("group", {
+    name: "Quick assignments",
+  });
   await expect(calls.getByRole("button", { name: "D gap" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  // A call pressed redraws the line and puts the pick down, as a quick
-  // call does from his own panel: the roster names his new call.
+
+  // Another call redraws the line, and the Coach stays on it.
   await calls.getByRole("button", { name: "C gap" }).click();
-  const inspector = page.getByRole("complementary", { name: "Play inspector" });
   await expect(
-    inspector.getByRole("button", { name: "C: C gap — Left corner" }),
+    line.getByRole("button", { name: "Blitz: C gap" }),
   ).toBeVisible();
+  const inspector = page.getByRole("complementary", { name: "Play inspector" });
   await inspector.screenshot({
     path: testInfo.outputPath("corner-redrawn-c-gap.png"),
   });
+
+  // The call it is, picked again, takes it off him, and he is still picked.
+  await (
+    await openLineCall(page)
+  )
+    .getByRole("button", { name: "C gap", exact: true })
+    .click();
+  await expect(line).toHaveCount(0);
+  await expect(manPanel(page, "C")).toBeVisible();
+  await expect(await assignmentButton(page, "C gap")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
 });

@@ -14,6 +14,31 @@ import { expect, type Locator, type Page } from "@playwright/test";
 export const sidebar = (page: Page): Locator =>
   page.getByRole("navigation", { name: "Sidebar", exact: true });
 
+/** What this device has stored about its panels and its list. */
+export const storedChrome = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<unknown>((resolve, reject) => {
+        const open = indexedDB.open("chalk-production-beta");
+        open.onerror = () => reject(open.error ?? new Error("No database"));
+        open.onsuccess = () => {
+          const db = open.result;
+          const read = db
+            .transaction("preferences", "readonly")
+            .objectStore("preferences")
+            .get("chrome.v1");
+          read.onsuccess = () => {
+            db.close();
+            resolve((read.result as { value: unknown } | undefined)?.value);
+          };
+          read.onerror = () => {
+            db.close();
+            reject(read.error ?? new Error("No preference"));
+          };
+        };
+      }),
+  );
+
 /** Opens one of the tab bar's menus and returns it. */
 export async function openTabBarMenu(
   page: Page,

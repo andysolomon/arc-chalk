@@ -198,7 +198,7 @@ test("throws the football along the Ball line a Coach draws", async ({
   await page.mouse.move(target.x, target.y);
   await page.mouse.click(target.x, target.y);
   await page.keyboard.press("Enter");
-  await openFold(inspector(page), "Kind of line");
+  await openFold(inspector(page), "Line");
   await inspector(page)
     .getByRole("radiogroup", { name: "Kind of line" })
     .getByText("Ball", { exact: true })

@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { expect, openBlankEditor, test } from "./fixtures";
-import { putDownSet, toast } from "./next-inspector";
+import { putDownSet, toast, unitCallRow } from "./next-inspector";
 import { openFormations } from "./next-chrome";
 
 /**
@@ -286,15 +286,13 @@ async function putOnFormation(page: Page, name: string): Promise<void> {
 }
 
 async function drawConcept(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: /Concept ›/ }).click();
+  await unitCallRow(page, "concept").click();
   const picker = page.getByRole("dialog", { name: "Concepts" });
   await picker.getByRole("button", { name, exact: true }).click();
   await expect(picker).toBeHidden();
   await expect(toast(page)).toContainText(name);
   await expect(toast(page)).toContainText("routes drawn");
-  await expect(page.getByRole("button", { name: /Concept ›/ })).toContainText(
-    name,
-  );
+  await expect(unitCallRow(page, "concept")).toContainText(name);
 }
 
 test.describe("concepts drawn by alignment (issue #162)", () => {

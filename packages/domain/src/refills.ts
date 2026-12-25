@@ -16,7 +16,7 @@ import { linePresetByKey } from "./route-catalogue";
 import { sameUnitCalls } from "./same-unit-calls";
 import type { Coordinate, MovementPath, PlayDocument, Player } from "./schema";
 import { frontJobOf, frontMenOf } from "./unit-calls";
-import { deepCallLandmark } from "./zone-shell";
+import { deepCallLandmark, type ZoneShellLevel } from "./zone-shell";
 
 /**
  * A zone left open by a unit call is refilled in the same step (ADR 0075,
@@ -495,13 +495,21 @@ function openHooksOf(
   return left.filter((zone) => !taken.has(zone));
 }
 
+/** A zone the coverage plays that nobody is in, and where on the field it is. */
+export interface OpenZone {
+  readonly name: string;
+  readonly level: ZoneShellLevel;
+  /** Its middle, across the field. */
+  readonly lateralYards: number;
+}
+
 /**
  * The zones the Play's coverage plays that nobody is in (ADR 0075): the deep
  * zones and curl/flats nobody's line covers, and every hook a man left that
  * nobody has taken. A hook the coverage gave nobody is never open. Empty when
  * the Play has no coverage this version knows.
  */
-export function openZonesOf(play: RefillPlay): readonly string[] {
+export function openZonesOf(play: RefillPlay): readonly OpenZone[] {
   const coverage = coverageCallOf(play);
   if (!coverage) return [];
   const field = defensiveFieldOf(play);
@@ -521,10 +529,22 @@ export function openZonesOf(play: RefillPlay): readonly string[] {
     }),
   );
   const jobs = coverageJobsOf(play, coverage.key);
+  // Two men can leave a hook on the same side. It is said once.
+  const hooks = new Map(
+    openHooksOf(play, jobs, field).map((zone) => [hookName(zone), zone]),
+  );
   return [
     ...coverageGroundsOf(coverage.key, play)
       .filter(({ id }) => !held.has(id))
-      .map(({ name }) => name),
-    ...new Set(openHooksOf(play, jobs, field).map(hookName)),
+      .map(({ name, level, across }) => ({
+        name,
+        level,
+        lateralYards: across * play.fieldProfile.widthYards,
+      })),
+    ...[...hooks].map(([name, { landmark }]) => ({
+      name,
+      level: "underneath" as const,
+      lateralYards: landmark.lateralYards,
+    })),
   ];
 }

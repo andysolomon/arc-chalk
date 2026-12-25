@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 import { selectPlayers } from "./defense-helpers";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
+import { unitCallRow } from "./next-inspector";
 
 /**
  * The defense's call in the field's corner, under the offense's: what it is
@@ -66,10 +67,7 @@ test("a defensive play names the coverage the Coach calls, not the one it came w
   await expect(offense(page)).toHaveCount(0);
   await expect(defense(page)).toHaveText("4-3 COVER 3 · 4-3-4");
 
-  await page
-    .getByRole("complementary", { name: "Play inspector" })
-    .locator('.play-call [data-unit-call="coverage"]')
-    .click();
+  await unitCallRow(page, "coverage").click();
   const picker = page.getByRole("dialog", { name: "Coverages" });
   await picker.getByRole("button", { name: "Cover 4", exact: true }).click();
   await expect(picker).toBeHidden();

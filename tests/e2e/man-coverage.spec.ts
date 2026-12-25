@@ -1,11 +1,6 @@
 import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, test } from "./fixtures";
-import {
-  inspector,
-  manPanel,
-  openFold,
-  quickCallButton,
-} from "./next-inspector";
+import { manPanel, quickCallButton } from "./next-inspector";
 import { closePlayDetails, openPlayDetails } from "./next-chrome";
 import { openScrubber } from "./playback-dock";
 
@@ -136,20 +131,18 @@ function expectLinedUp(leverage: readonly number[]): void {
   }
 }
 
-/** What the Covers row says about the scheme, for the selected defender. */
+/** What the note under Covers says of the scheme, for the selected defender. */
 const schemeNote = (page: Page) => page.locator("[data-coverage-scheme]");
 
 /**
- * Checks the scheme the Covers row names for the selected defender, and
- * what it says he does in it. His panel says it under his folded "Picking
- * his man" row, so that row is opened first.
+ * Checks the scheme his panel names under Covers for the selected defender,
+ * and what it says he does in it.
  */
 async function expectScheme(
   page: Page,
   name: string,
   says?: string,
 ): Promise<void> {
-  await openFold(inspector(page), "Picking his man");
   await expect(schemeNote(page)).toHaveAttribute("data-coverage-scheme", name);
   if (says !== undefined) await expect(schemeNote(page)).toContainText(says);
 }
@@ -278,8 +271,6 @@ test("gives a defender the man the Coach picks, on the field or from the list, a
   const safety = man(page, "$", "defense");
   const safetyWas = await spotOf(safety);
   await select(page, safety);
-  // His panel keeps the list under his "Picking his man" row.
-  await openFold(inspector(page), "Picking his man");
   const covers = page.getByRole("combobox", { name: "Covers" });
   await expect(covers.locator("option:checked")).toHaveText(
     "Best match — Y — tight end right",
@@ -287,8 +278,7 @@ test("gives a defender the man the Coach picks, on the field or from the list, a
 
   // Picked on the field, the way Arc Play Flag targets a man.
   await page.getByRole("button", { name: "Pick on field" }).click();
-  // His panel names its row the same, so the bar is the one over the
-  // field.
+  // A bar over the field asks for his man.
   const bar = page
     .getByRole("main")
     .getByRole("group", { name: "Picking his man" });

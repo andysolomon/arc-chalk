@@ -1,10 +1,8 @@
 import { type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { openFold } from "./next-inspector";
 import {
   expectSheetHeight,
-  phoneSheet,
   sheetSettled,
   sheetToRows,
   tapManOnPhone,
@@ -74,14 +72,13 @@ test("picks a defender's man with a tap on the field", async ({
     .getAttribute("data-scene-player");
   await tapManOnPhone(page, id!);
   await sheetToRows(page);
-  await openFold(phoneSheet(page), "Picking his man");
   const pick = sheet.getByRole("button", { name: "Pick on field" });
   const pickBox = await pick.boundingBox();
   expect(pickBox?.height).toBeGreaterThanOrEqual(44);
   await pick.tap();
 
-  // The sheet drops to its peek so the field is there to tap. The panel
-  // names its row the same, so the bar is the one over the field.
+  // The sheet drops to its peek so the field is there to tap, with a bar over
+  // it that asks for his man.
   await expectSheetHeight(page, "peek");
   // The field takes back the room the rows gave up, so Z moves.
   await sheetSettled(page);

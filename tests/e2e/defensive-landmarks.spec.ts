@@ -1,7 +1,7 @@
 import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
-import { inspector, manPanel } from "./next-inspector";
-import { assignmentButton } from "./defense-helpers";
+import { inspector, jobsLeft, manPanel } from "./next-inspector";
+import { assignmentButton, callsOnMap, defenderJobs } from "./defense-helpers";
 
 /**
  * Where a defense's calls land (issue #165, ADR 0064), checked the way a
@@ -13,7 +13,7 @@ import { assignmentButton } from "./defense-helpers";
  * is saved at each stage as the run's artifact.
  */
 
-/** A new defensive play, its roster in the inspector. */
+/** A new defensive Play, with nobody on the field. */
 async function newDefensivePlay(page: Page): Promise<void> {
   await startNewPlay(page, "defensive");
   await expect(page.locator("[data-scene-player]")).toHaveCount(0);
@@ -57,10 +57,7 @@ async function spotOf(man: Locator): Promise<{ x: number; y: number }> {
   return { x: Number(x), y: Number(y) };
 }
 
-/**
- * Selects a defender, then presses one of his calls: among his Quick
- * assignments, or under Other assignments when his position does not play it.
- */
+/** Selects a defender, then presses one of the calls on his map. */
 async function call(page: Page, man: Locator, name: string): Promise<void> {
   await man.click({ force: true });
   await expect(manPanel(page)).toBeVisible();
@@ -132,11 +129,6 @@ async function lineEnd(page: Page, label: string, kind: string) {
   return { x: numbers.at(-2)!, y: numbers.at(-1)! };
 }
 
-const rosterRow = (page: Page, player: Locator) =>
-  player
-    .evaluate((node) => node.getAttribute("data-scene-player"))
-    .then((id) => page.locator(`[data-roster-player="${id}"] .roster-summary`));
-
 async function saveField(page: Page, info: TestInfo, name: string) {
   await page
     .locator("svg.field-diagram")
@@ -163,20 +155,18 @@ test("draws Cover 3 with the $ in the curl/flat and every lineman given a rush o
     false,
   );
 
-  // The roster names every man's call, the front's included.
-  const [$] = await defendersLettered(page, "$");
-  await expect(await rosterRow(page, $!)).toHaveText("Curl / flat");
-  const ends = await defendersLettered(page, "E");
-  const tackles = await defendersLettered(page, "T");
-  for (const end of ends) {
-    await expect(await rosterRow(page, end)).toHaveText("Contain");
-  }
-  for (const tackle of tackles) {
-    await expect(await rosterRow(page, tackle)).toHaveText("Rush");
-  }
-  await expect(page.locator(".roster-summary.empty")).toHaveCount(0);
+  // The panel names every man's call, the front's included.
+  await expect(jobsLeft(page)).toHaveText("All 11 have a job");
+  expect(await defenderJobs(page)).toMatchObject({
+    $: "Curl / flat",
+    E1: "Contain",
+    T1: "Rush",
+    T2: "Rush",
+    E2: "Contain",
+  });
 
   // And the $'s button reads pressed, because that is what he is running.
+  const [$] = await defendersLettered(page, "$");
   await $!.click({ force: true });
   await expect(
     quickAssignments(page).getByRole("button", {
@@ -233,9 +223,7 @@ test("sends a backer through a named gap past the line, games the front in pairs
   const rightEnd = ends.at(-1)!;
   await rightEnd.click({ force: true });
   await expect(manPanel(page)).toBeVisible();
-  const names = await quickAssignments(page)
-    .getByRole("button")
-    .allTextContents();
+  const names = await callsOnMap(page);
   expect(names.slice(0, 8)).toEqual([
     "Rush",
     "Contain",

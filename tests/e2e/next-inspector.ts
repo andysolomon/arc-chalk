@@ -12,28 +12,122 @@ export const inspector = (page: Page): Locator =>
   page.getByRole("complementary", { name: "Play inspector" });
 
 /**
- * A man's panel: a region named for his letter, "Z panel", whose first
- * section is named "Player". With no letter given, it is whichever man's
- * panel is open.
+ * The panel with nobody picked: the unit's calls, then what is left to do. The
+ * men with no job come first, and on offense the rest fold under a row.
  */
-export function manPanel(page: Page, letter?: string): Locator {
-  const panels = inspector(page).getByRole("region", {
-    name: letter === undefined ? / panel$/ : `${letter} panel`,
-    exact: letter !== undefined,
-  });
-  return panels.filter({
-    has: page.getByRole("region", { name: "Player", exact: true }),
+export const playPanel = (page: Page): Locator =>
+  inspector(page).getByRole("region", { name: "Assignments", exact: true });
+
+/** What it says is left, such as "6 of 11 need a job" or "All 11 have a job". */
+export const jobsLeft = (page: Page): Locator =>
+  playPanel(page).getByRole("heading", { level: 2 });
+
+/**
+ * The row for one of the unit's calls, which says the call that is on and
+ * opens the calls of its kind. A phone has it at the head of "All 11".
+ */
+export const unitCallRow = (
+  page: Page,
+  call: "concept" | "line" | "coverage" | "front" | "linebackers",
+): Locator => inspector(page).locator(`[data-unit-call="${call}"]`);
+
+/** What the panel with nobody picked says of one man. */
+export interface PanelMan {
+  readonly id: string;
+  readonly mark: string;
+  /** His job, or what he has none of, such as "No route yet". */
+  readonly job: string;
+  readonly role: string;
+}
+
+/**
+ * Every man in the panel with nobody picked, folded or not, in its order. Each
+ * is a button named for all of it, such as "H: DIG — Slot".
+ */
+export async function menInPanel(page: Page): Promise<readonly PanelMan[]> {
+  const buttons = await inspector(page)
+    .locator("[data-roster-player]")
+    .evaluateAll((men) =>
+      men.map((man) => ({
+        id: man.getAttribute("data-roster-player") ?? "",
+        name: man.getAttribute("aria-label") ?? "",
+      })),
+    );
+  return buttons.map(({ id, name }) => {
+    const [, mark = "", job = "", role = ""] =
+      /^(.*?): (.*) — (.*)$/.exec(name) ?? [];
+    return { id, mark, job, role };
   });
 }
 
 /**
- * A line's panel: a region named for the line, "X · Route panel", whose
- * first section is named "Line".
+ * What each man on offense plays, by his letter, as the panel with nobody
+ * picked says it, such as "Tailback" for H.
  */
+export async function positionsInPanel(
+  page: Page,
+): Promise<Record<string, string>> {
+  const men = await menInPanel(page);
+  return Object.fromEntries(men.map(({ mark, role }) => [mark, role]));
+}
+
+/**
+ * Unfolds the men on offense who have a job, with nobody picked. There is no
+ * fold when they all have one or none does.
+ */
+export async function showMenWithJobs(page: Page): Promise<void> {
+  const row = inspector(page).getByRole("button", {
+    name: /^\d+ ha(s|ve) one$/,
+  });
+  if ((await row.count()) === 0) return;
+  if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+}
+
+/**
+ * A man's panel: a region named for his letter, "Z panel". With no letter
+ * given, it is whichever man's panel is open.
+ */
+export function manPanel(page: Page, letter?: string): Locator {
+  return inspector(page).getByRole("region", {
+    // A line's panel is named for the line too, after a dot.
+    name:
+      letter === undefined
+        ? /^(?!(Selection|Text) panel$)[^·]+ panel$/
+        : `${letter} panel`,
+    exact: true,
+  });
+}
+
+/** A line's panel: a region named for its man and the line, "X · Go panel". */
 export function linePanel(page: Page): Locator {
-  return inspector(page)
-    .getByRole("region", { name: / panel$/ })
-    .filter({ has: page.getByRole("region", { name: "Line", exact: true }) });
+  return inspector(page).getByRole("region", { name: / · .+ panel$/ });
+}
+
+/**
+ * Turns the panel of a man on offense to his routes, his blocks or his
+ * motions. A quarterback's routes are his calls.
+ */
+export async function giveHim(
+  scope: Locator,
+  job: "Route" | "Call" | "Block" | "Motion",
+): Promise<void> {
+  const tab = scope
+    .getByRole("radiogroup", { name: "Give him" })
+    .getByRole("radio", { name: job, exact: true });
+  await tab.click();
+  await expect(tab).toBeChecked();
+}
+
+/**
+ * Opens the call a line is, at the head of its panel, and returns the picture
+ * to pick another from. A phone brings it up as a sheet.
+ */
+export async function openLineCall(page: Page): Promise<Locator> {
+  await linePanel(page).locator(".next-line-call-picker").click();
+  const calls = page.getByRole("dialog", { name: /^Change / });
+  await expect(calls).toBeVisible();
+  return calls;
 }
 
 /**
@@ -59,7 +153,7 @@ export async function runPanelMore(page: Page, name: string): Promise<void> {
 
 /**
  * The button that draws a line off the picked man: "Draw route", "Draw
- * motion" or "Draw block". Each is at the foot of its own row.
+ * motion" or "Draw block". Each is under the calls of its kind.
  */
 export function drawLine(
   page: Page,
@@ -71,19 +165,25 @@ export function drawLine(
   });
 }
 
-/**
- * Starts a line off the picked man, opening the row its button is in: a man
- * with an assignment on him has them folded. The quarterback's route is
- * in his Call row.
- */
+/** Starts a line by hand off the picked man, from the calls of its kind. */
 export async function startLine(
   page: Page,
   kind: "route" | "motion" | "block",
 ): Promise<void> {
-  await openFold(
-    inspector(page),
-    { route: /^(Route|Call)$/, motion: "Motion", block: "Block" }[kind],
-  );
+  const panel = inspector(page);
+  // A lineman is only given blocks, so he has nothing to turn to.
+  if ((await panel.getByRole("radiogroup", { name: "Give him" }).count()) > 0) {
+    const isCalled =
+      kind === "route" &&
+      (await panel.getByRole("radio", { name: "Call", exact: true }).count()) >
+        0;
+    await giveHim(
+      panel,
+      isCalled
+        ? "Call"
+        : ({ route: "Route", motion: "Motion", block: "Block" } as const)[kind],
+    );
+  }
   await drawLine(page, kind).click();
 }
 
@@ -100,18 +200,18 @@ export async function expectFreeDraw(page: Page, on: boolean): Promise<void> {
 }
 
 /**
- * The button that forks a choice off the picked route, "Add choice
- * branch". It says why it is off once a break has all three.
+ * The button that forks a choice off a route, "Add choice branch". A break
+ * with all three has it off, and a line under it says why.
  */
 export function addChoiceButton(page: Page): Locator {
   return inspector(page).getByRole("button", {
-    name: /^Add choice branch$|choices is the most one break takes$/,
+    name: "Add choice branch",
+    exact: true,
   });
 }
 
-/** Gives the picked man an alternate route from his Route row. */
+/** Gives a man an alternate route, from his panel or from his route's. */
 export async function addAlternateRoute(page: Page): Promise<void> {
-  await openFold(inspector(page), "Route");
   await inspector(page)
     .getByRole("button", { name: "Add alternate route" })
     .click();
@@ -127,11 +227,10 @@ export function hisRouteNames(page: Page): Locator {
     .getByRole("button", { name: /^Edit / });
 }
 
-/** Whether the open line panel is the one named `title`, such as "Alternate 1". */
+/** The open line's panel, when the line is `title`, such as "Alternate 1". */
 export function linePanelNamed(page: Page, title: string): Locator {
-  return inspector(page).getByRole("heading", {
-    level: 2,
-    name: new RegExp(`· ${title}$`),
+  return inspector(page).getByRole("region", {
+    name: new RegExp(`· ${title}( ·.*)? panel$`),
   });
 }
 
@@ -150,7 +249,7 @@ export function quickCallButton(
 }
 
 /**
- * Opens one of a panel's rows that fold, such as "Route", if it is closed. A
+ * Opens one of a panel's rows that fold, such as "Timing", if it is closed. A
  * line's rows remember how the Coach left them on the device. A man's start
  * over each time he is picked.
  */
@@ -226,12 +325,25 @@ export async function readPlayName(page: Page): Promise<string> {
   return (await openTab(page).getByRole("button").first().innerText()).trim();
 }
 
-/** The open Play as this device stored it, found by its tab's name. */
+/**
+ * The open Play as this device stored it, found by its tab's name. A Play just
+ * made has its name on the tab a moment before the device has the Play.
+ */
 export async function storedPlay(page: Page): Promise<PlayDocument> {
+  let stored: PlayDocument | undefined;
+  await expect
+    .poll(async () => (stored = await playNamed(page)) !== undefined, {
+      message: "The open Play is stored on this device.",
+    })
+    .toBe(true);
+  return stored!;
+}
+
+async function playNamed(page: Page): Promise<PlayDocument | undefined> {
   const name = await readPlayName(page);
   return page.evaluate(
     (name) =>
-      new Promise<PlayDocument>((resolve, reject) => {
+      new Promise<PlayDocument | undefined>((resolve, reject) => {
         const open = indexedDB.open("chalk-production-beta");
         open.onerror = () => reject(new Error("No device database."));
         open.onsuccess = () => {
@@ -247,9 +359,9 @@ export async function storedPlay(page: Page): Promise<PlayDocument> {
           read.onsuccess = () => {
             db.close();
             const rows = read.result as { document: PlayDocument }[];
-            const row = rows.find(({ document }) => document.name === name);
-            if (row) resolve(row.document);
-            else reject(new Error(`No stored Play named ${name}.`));
+            resolve(
+              rows.find(({ document }) => document.name === name)?.document,
+            );
           };
         };
       }),
@@ -322,14 +434,12 @@ export async function meshFromGunTripsRight(
     .getByRole("button", { name: /^Mesh/ })
     .first()
     .click();
-  await expect(
-    inspector(page).getByRole("button", { name: "H: DIG — Slot" }),
-  ).toBeVisible();
+  await expect(unitCallRow(page, "concept")).toContainText("Mesh");
 }
 
 /**
  * A set put on picks every man in it, so the inspector shows their
- * Selection panel in place of the play call and the roster. Escape puts
+ * Selection panel in place of the unit's calls and the men. Escape puts
  * the pick down.
  */
 export async function putDownSet(page: Page): Promise<void> {
@@ -347,28 +457,10 @@ export async function putDownSet(page: Page): Promise<void> {
   await expect(group).toBeHidden();
 }
 
-/** The idle inspector's Concept row, with any set put down first. */
+/** The Concept row of the panel with nobody picked, any set put down first. */
 export async function conceptRow(page: Page): Promise<Locator> {
   await putDownSet(page);
-  return inspector(page).getByRole("button", { name: /Concept ›/ });
-}
-
-/** The buttons in one of the picked defender's grids, each a group in his panel. */
-export function assignmentGrid(
-  page: Page,
-  grid: "Quick assignments" | "Other assignments",
-): Locator {
-  return inspector(page)
-    .getByRole("group", { name: grid, exact: true })
-    .getByRole("button");
-}
-
-/** The row that folds and unfolds the picked defender's Other assignments. */
-export function otherAssignmentsToggle(page: Page): Locator {
-  return inspector(page).getByRole("button", {
-    name: "Other assignments",
-    exact: true,
-  });
+  return unitCallRow(page, "concept");
 }
 
 /**

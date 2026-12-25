@@ -1,14 +1,14 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
-import { linePanel, manPanel } from "./next-inspector";
+import { linePanel, manPanel, playPanel } from "./next-inspector";
 
 /**
  * A panel's back arrow goes back the way the Coach came. Z in Gun Doubles
  * Right is picked on the field and given a slant; the slant, clicked on the
- * field, opens its Route panel. Back from there is Z's panel — not the
- * roster — and back from Z's panel is the roster. A man picked with nothing
- * before him still goes straight back to the play. Z's panel, reached by the
+ * field, opens its own panel. Back from there is Z's panel, and back from
+ * Z's panel is the Play. A man picked with nothing before him still goes
+ * straight back to the Play. Z's panel, reached by the
  * back arrow, is the run's artifact.
  */
 
@@ -58,14 +58,13 @@ async function clickZRoute(page: Page): Promise<void> {
   await page.mouse.click(along.x, along.y);
 }
 
-test("back from a man's route goes to the man, then to the roster", async ({
+test("back from a man's route goes to the man, then to the Play", async ({
   page,
 }, testInfo) => {
   await gunDoublesRight(page);
   const panel = inspector(page);
   const zPanel = manPanel(page, "Z");
   const routePanel = linePanel(page);
-  const roster = panel.locator(".assignments-count");
 
   // Picked on his own, with nothing before him: back is the play.
   await pickZ(page);
@@ -80,11 +79,11 @@ test("back from a man's route goes to the man, then to the roster", async ({
   await clickZRoute(page);
   await expect(routePanel).toBeVisible();
 
-  // Back from the route is Z's panel, not the roster.
+  // Back from the route is Z's panel, not the Play's.
   await routePanel.getByRole("button", { name: "Back to Z" }).click();
   await expect(routePanel).toHaveCount(0);
   await expect(zPanel).toBeVisible();
-  await expect(roster).toHaveCount(0);
+  await expect(playPanel(page)).toHaveCount(0);
   await expect(
     zPanel.getByRole("button", { name: "Back to the play" }),
   ).toBeVisible();
@@ -92,11 +91,10 @@ test("back from a man's route goes to the man, then to the roster", async ({
   await expect(page.locator(".toast")).toHaveCount(0, { timeout: 10_000 });
   await page.screenshot({ path: testInfo.outputPath("back-to-z.png") });
 
-  // Back again is the roster.
+  // Back again is the Play.
   await zPanel.getByRole("button", { name: "Back to the play" }).click();
   await expect(zPanel).toHaveCount(0);
-  await expect(panel.locator(".route-heading")).toHaveCount(0);
-  await expect(roster).toBeVisible();
+  await expect(playPanel(page)).toBeVisible();
 
   // Esc from a route is still the play, however the Coach got there.
   await pickZ(page);

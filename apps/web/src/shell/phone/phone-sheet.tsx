@@ -465,7 +465,11 @@ export function PhoneSheet({
                 </button>
                 <span className="next-sheet-man">
                   {parts.picked?.mark ? (
-                    <span aria-hidden="true" className="next-sheet-row-mark">
+                    <span
+                      aria-hidden="true"
+                      className="next-sheet-row-mark"
+                      data-unit={parts.picked.unit}
+                    >
                       {parts.picked.mark}
                     </span>
                   ) : null}
@@ -484,7 +488,12 @@ export function PhoneSheet({
                   </button>
                 </span>
               </div>
-              <div className="next-sheet-body" data-sheet-list="">
+              {/* Its scroll starts over with each thing picked. */}
+              <div
+                className="next-sheet-body"
+                data-sheet-list=""
+                key={parts.picked?.id}
+              >
                 <SheetHeadEnd value={headEnd}>{parts.body}</SheetHeadEnd>
               </div>
             </>

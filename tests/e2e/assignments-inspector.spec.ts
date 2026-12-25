@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures";
 import { openFieldControls } from "./next-chrome";
+import { jobsLeft, showMenWithJobs, unitCallRow } from "./next-inspector";
 
 /**
  * ADR 0058: the right inspector is assignments only. What is not about what
@@ -16,7 +17,7 @@ for (const [label, viewport] of VIEWPORTS) {
   test.describe(label, () => {
     test.use({ viewport });
 
-    test("keeps the inspector to the play call and the men", async ({
+    test("keeps the inspector to the unit's calls and the men", async ({
       page,
     }) => {
       await page.goto("/");
@@ -24,15 +25,9 @@ for (const [label, viewport] of VIEWPORTS) {
         name: "Play inspector",
       });
       await expect(inspector).toBeVisible();
-      await expect(inspector.getByText("Assignments")).toBeVisible();
-      await expect(
-        inspector.getByRole("button", { name: /Concept ›/ }),
-      ).toBeVisible();
-      await expect(
-        inspector.getByRole("button", { name: /Line call ›/ }),
-      ).toBeVisible();
-      await expect(inspector.getByText("Skill", { exact: true })).toBeVisible();
-      await expect(inspector.getByText("Line", { exact: true })).toBeVisible();
+      await expect(unitCallRow(page, "concept")).toBeVisible();
+      await expect(unitCallRow(page, "line")).toBeVisible();
+      await expect(jobsLeft(page)).toHaveText("6 of 11 need a job");
 
       // Nothing about the play's setup, the field or the outputs.
       for (const name of [
@@ -61,13 +56,16 @@ for (const [label, viewport] of VIEWPORTS) {
       );
 
       // A man's row opens his panel, which is his alone.
+      await showMenWithJobs(page);
       await inspector.getByRole("button", { name: /^Y: / }).click();
       await expect(
         inspector.getByRole("region", { name: "Assignment", exact: true }),
       ).toBeVisible();
-      for (const name of ["Route", "Motion", "Block"]) {
+      for (const name of ["Route", "Block", "Motion"]) {
         await expect(
-          inspector.getByRole("button", { name, exact: true }),
+          inspector
+            .getByRole("radiogroup", { name: "Give him" })
+            .getByRole("radio", { name, exact: true }),
         ).toBeVisible();
       }
       await expect(inspector.getByTitle("Browse formations — ⇧⌘F")).toHaveCount(

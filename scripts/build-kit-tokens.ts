@@ -63,6 +63,8 @@ const COLOR_NAMES = {
   offenseTint: "unit-offense-tint",
   defense: "unit-defense",
   defenseTint: "unit-defense-tint",
+  zoneDeep: "zone-deep",
+  zoneUnder: "zone-under",
   ready: "status-ready",
   readyTint: "status-ready-tint",
   warn: "status-warn",

@@ -1,6 +1,5 @@
 import { TipsPage, type DefensiveTip } from "../coaching/tips-page";
 import { SelectionToolbar } from "./selection-toolbar";
-import { quarterbackPassCalls, quarterbackRunCalls } from "./inspector-choices";
 import {
   assignmentForPath,
   applyPlayCommand,
@@ -46,6 +45,7 @@ import {
   lineKindWord,
   motionAtSnap,
   motionCallOf,
+  motionCalls,
   playErasureCommand,
   playErasures,
   legacyCanvasToYards,
@@ -158,6 +158,7 @@ import {
   removeRouteChoiceCommand,
   setPlayerCommand,
   insertedEntityIds,
+  insertedLineOf,
   affectedLiveEntities,
   createLiveSnapshotStore,
   createPaintLoop,
@@ -252,10 +253,13 @@ import {
 
 import { installQuiet, type AppLifecycle } from "../app/app-lifecycle";
 import type {
+  IdleCall,
   NextChrome,
+  PanelStep,
   PhoneScreen,
-  RouteCoachingField,
+  PickedActions,
   PlaySettingsParts,
+  RouteCoachingField,
   SidebarParts,
   SidebarRowSpec,
   TabBarParts,
@@ -360,7 +364,6 @@ import {
   type ToolId,
 } from "./tool-labels";
 import { FieldMinimap } from "./field-minimap";
-import { MotionInspector } from "./motion-inspector";
 import { LineCountChip, SnapGuideMark } from "./alignment-guides";
 import { defenseStatusWords } from "./defense-status";
 import { lineFaultWords, lineStatusWords } from "./line-count";
@@ -379,7 +382,7 @@ import {
 } from "./settings-overlay";
 import { CoverageDepthsSection } from "./coverage-depths-section";
 import { swallowRestOfPress, useDismissOnPressOutside } from "./page-press";
-import { rosterFor, type Roster, type RosterRow } from "./assignments-roster";
+import { rosterFor } from "./assignments-roster";
 import {
   ClassificationPanel,
   type AddPlayTypeOutcome,
@@ -1417,8 +1420,6 @@ function clearedWords(command: PlayCommand): { name: string; text: string } {
 interface UnitCallRow {
   readonly group: PresetChoice["group"];
   readonly label: string;
-  /** What the row says while nothing of its kind is on. */
-  readonly empty: string;
   readonly title: string;
   /** The call of its kind on the field now, if one is. */
   readonly current?: string;
@@ -1435,239 +1436,19 @@ const DEFENSIVE_UNIT_ROWS: readonly UnitCallRow[] = Object.freeze([
   {
     group: "coverage",
     label: "Coverage",
-    empty: "No coverage yet",
     title: "Coverages — give the secondary and the linebackers one call",
   },
   {
     group: "front",
     label: "Front",
-    empty: "No front call yet",
     title: "Front calls — give the whole line one call",
   },
   {
     group: "linebackers",
     label: "Linebackers",
-    empty: "No linebacker call yet",
     title: "Linebacker calls — say which backers are sent",
   },
 ]);
-
-/** The play's own men as rows the Coach can pick from, grouped by position. */
-function RosterList({
-  onSelectPlayer,
-  roster,
-  selectedId,
-}: {
-  onSelectPlayer: (playerId: string) => void;
-  roster: Roster;
-  selectedId?: string;
-}) {
-  return (
-    <div className="roster">
-      {roster.groups.map((group) => (
-        <section className="roster-group" key={group.id}>
-          <div className="section-heading roster-heading">{group.name}</div>
-          {group.rows.map((row) => (
-            <button
-              aria-label={`${row.mark}: ${row.summary ?? row.nothingYet}${row.textOnly ? " · text only" : ""} — ${row.role}`}
-              aria-pressed={row.player.id === selectedId}
-              className="roster-row"
-              data-roster-player={row.player.id}
-              key={row.player.id}
-              onClick={() => onSelectPlayer(row.player.id)}
-              title={`${row.role || "Player"} — open his assignments`}
-              type="button"
-            >
-              <span aria-hidden="true" className="roster-symbol">
-                {row.mark}
-              </span>
-              <span
-                className={`roster-summary${row.summary === undefined ? " empty" : ""}`}
-              >
-                {row.summary ?? row.nothingYet}
-              </span>
-              {row.textOnly ? (
-                // Words with nothing drawn under them (issue #153): his to
-                // keep, but not a route by name, so the row says so — beside
-                // the words, where a long instruction cannot crowd it out.
-                <span className="roster-text-only">· text only</span>
-              ) : null}
-              <span className="roster-role">{row.role}</span>
-              <span aria-hidden="true" className="roster-chevron">
-                ›
-              </span>
-            </button>
-          ))}
-        </section>
-      ))}
-      {roster.total === 0 ? (
-        <p className="roster-empty">
-          Nobody on the field yet. Pick a formation to start.
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * The zones the coverage plays that nobody is in (ADR 0075), at the top of the
- * defense's panel: a hole in the call is the first thing a Coach has to fix.
- */
-function OpenZones({ zones }: { zones: readonly string[] }) {
-  if (zones.length === 0) return null;
-  return (
-    <ul aria-label="Open zones" className="roster-opens">
-      {zones.map((zone) => (
-        <li aria-label={`Open: ${zone}`} className="roster-open" key={zone}>
-          <span aria-hidden="true" className="roster-symbol">
-            !
-          </span>
-          <span className="roster-summary">{zone}</span>
-          <span className="roster-role">Open</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
- * The right inspector is assignments only (ADR 0058): what each man on the
- * play's own unit is asked to do. Idle, it lists the play call — concept and
- * line call — and the roster; a picked man, line or note gets his own panel.
- * Formation, ball, shadow, library and layers live in Play details (ADR
- * 0094), print in Share, not here. A phone has its own sheet in its place.
- */
-function Inspector({
-  defensiveAdjustments,
-  currentConcept,
-  currentLineCall,
-  labelEditor,
-  linemanCount,
-  onOpenPresets,
-  onSelectPlayer,
-  openZones = [],
-  ref,
-  roster,
-  scopeBadge,
-  selected,
-  unit,
-  unitCalls = [],
-}: {
-  defensiveAdjustments?: React.ReactNode;
-  /** The concept drawn on the field now, if one is. */
-  currentConcept?: string;
-  currentLineCall?: string;
-  /** The panel for what is picked out, when something is. */
-  labelEditor?: React.ReactNode;
-  linemanCount: number;
-  onOpenPresets: (group: PresetChoice["group"]) => void;
-  onSelectPlayer: (playerId: string) => void;
-  openZones?: readonly string[];
-  ref: Ref<HTMLElement>;
-  roster: Roster;
-  scopeBadge?: string;
-  /** What is picked out, so the roster marks the man picked. */
-  selected?:
-    | { readonly kind: "player"; readonly row?: RosterRow }
-    | { readonly kind: "path"; readonly name: string }
-    | { readonly kind: "label" };
-  unit: PlayDocument["unit"];
-  /** The defense's unit calls, one row each, in the order they are called (ADR 0075). */
-  unitCalls?: readonly UnitCallRow[];
-}) {
-  const defense = unit === "defense";
-  // A man on words alone is counted — the words are his instruction (ADR
-  // 0011) — and said apart, because nothing is drawn for him (issue #153).
-  const count = `${roster.assigned} of ${roster.total}${
-    roster.textOnly > 0 ? ` · ${roster.textOnly} text only` : ""
-  }`;
-  const selectedId =
-    selected?.kind === "player" ? selected.row?.player.id : undefined;
-  const playCall = defense ? (
-    <section className="inspector-section play-call">
-      <div className="section-heading">
-        Play call
-        {scopeBadge ? <span className="scope-tag">{scopeBadge}</span> : null}
-      </div>
-      {unitCalls.map((row) => (
-        <button
-          className="wide-picker preset-summary"
-          data-unit-call={row.group}
-          disabled={row.disabled}
-          key={row.group}
-          onClick={() => onOpenPresets(row.group)}
-          title={row.title}
-          type="button"
-        >
-          <span>{row.current ?? row.empty}</span>
-          <span>{row.label} &nbsp;›</span>
-        </button>
-      ))}
-    </section>
-  ) : (
-    <section className="inspector-section play-call">
-      <div className="section-heading">
-        Play call
-        {scopeBadge ? <span className="scope-tag">{scopeBadge}</span> : null}
-      </div>
-      <button
-        className="wide-picker preset-summary"
-        disabled={roster.total === 0}
-        onClick={() => onOpenPresets("concept")}
-        title={
-          roster.total === 0
-            ? "Add a formation first to pick a concept"
-            : "Concepts — draw the whole distribution by role"
-        }
-        type="button"
-      >
-        <span>{currentConcept ?? "No concept yet"}</span>
-        <span>Concept &nbsp;›</span>
-      </button>
-      <button
-        className="wide-picker preset-summary"
-        disabled={linemanCount === 0}
-        onClick={() => onOpenPresets("line")}
-        title={
-          linemanCount === 0
-            ? "Add a formation first to give a line call"
-            : `Line calls — give all ${linemanCount} linemen the same call`
-        }
-        type="button"
-      >
-        <span>{currentLineCall ?? "No line call yet"}</span>
-        <span>Line call &nbsp;›</span>
-      </button>
-    </section>
-  );
-  const rosterList = (
-    <RosterList
-      onSelectPlayer={onSelectPlayer}
-      roster={roster}
-      selectedId={selectedId}
-    />
-  );
-
-  if (labelEditor) {
-    return (
-      <aside className="inspector" aria-label="Play inspector" ref={ref}>
-        {labelEditor}
-      </aside>
-    );
-  }
-  return (
-    <aside className="inspector" aria-label="Play inspector" ref={ref}>
-      <div className="inspector-bar assignments-bar">
-        <strong>Assignments</strong>
-        <span className="assignments-count">{count}</span>
-      </div>
-      {defense ? <OpenZones zones={openZones} /> : null}
-      {playCall}
-      {defensiveAdjustments}
-      {rosterList}
-    </aside>
-  );
-}
 
 const unsignedIdentity = new UnavailableIdentity();
 const localSyncSnapshot: SyncSnapshot = {
@@ -2830,20 +2611,6 @@ export function ChalkApp({
       };
     });
   };
-  /**
-   * The line panel redraws a block or a defender's line as one of the calls
-   * it can be. A route has its own quick calls, and a motion has none.
-   */
-  const redrawCalls = (path: MovementPath, owner: Player) => {
-    const calls =
-      playerLines(owner).find(({ id }) => id === path.id)?.presets ?? [];
-    if (calls.length === 0) return undefined;
-    return {
-      heading: path.kind === "block" ? "Quick blocks" : "Quick assignments",
-      calls,
-      columns: 3 as const,
-    };
-  };
   /** Whom a defender in man covers, and whom he could (ADR 0060). */
   /** The receivers a defender can be given, named the way the field reads them. */
   const receiverChoices = () =>
@@ -2863,34 +2630,34 @@ export function ChalkApp({
       receivers: receiverChoices(),
     };
   };
-  /** Every call off a catalogue he is already running, by its key. */
-  const playerPresets = (player: Player): ReadonlySet<string> => {
-    const keys = new Set<string>();
-    const hisRoutes = editor.document.paths.filter(
-      ({ playerId, kind }) => playerId === player.id && kind === "route",
-    );
-    for (const path of editor.document.paths) {
-      if (path.playerId !== player.id) continue;
-      if (path.preset !== undefined) {
-        keys.add(path.preset);
-        continue;
-      }
-      if (path.kind !== "route") continue;
-      const text = (
-        assignmentForPath(editor.document, path.id)?.text ||
-        (hisRoutes.length === 1 ? player.sublabel : "")
-      )
-        .trim()
-        .toLowerCase();
-      if (!text) continue;
-      const matched = routePresetNames.find(
-        ({ key, name }) =>
-          key.toLowerCase() === text || name.toLowerCase() === text,
-      );
-      if (matched) keys.add(matched.key);
-    }
-    return keys;
+  /**
+   * The call off a catalogue one of his lines is, by its key. A route drawn
+   * with no key, such as a concept's, is the call its words name.
+   */
+  const callOf = (path: MovementPath, player: Player): string | undefined => {
+    if (path.preset !== undefined || path.kind !== "route") return path.preset;
+    const isHisOnlyRoute =
+      editor.document.paths.filter(
+        ({ kind, playerId }) => kind === "route" && playerId === player.id,
+      ).length === 1;
+    const text = (
+      assignmentForPath(editor.document, path.id)?.text ||
+      (isHisOnlyRoute ? player.sublabel : "")
+    )
+      .trim()
+      .toLowerCase();
+    return routePresetNames.find(
+      ({ key, name }) =>
+        key.toLowerCase() === text || name.toLowerCase() === text,
+    )?.key;
   };
+  /** Every call off a catalogue he is already running, by its key. */
+  const playerPresets = (player: Player): ReadonlySet<string> =>
+    new Set(
+      editor.document.paths
+        .filter(({ playerId }) => playerId === player.id)
+        .flatMap((path) => callOf(path, player) ?? []),
+    );
   const playerText = (
     player: Player,
   ): Readonly<Record<"label" | "sublabel", string>> => {
@@ -3058,16 +2825,42 @@ export function ChalkApp({
       sayKeptName(command, shown, baseRouteOf(shown, playerId)?.id);
     }
   };
+  /** Forks a route, at the break picked or its last one, and lands on the fork. */
+  const addChoiceTo = (path: MovementPath, node?: number): void => {
+    runPanelEdit(
+      (document) =>
+        addRouteChoiceCommand(
+          document,
+          path.id,
+          node,
+          fieldDepthWindow(scene.viewport),
+        ),
+      {
+        pick: { kind: "choice", pathId: path.id, branch: path.branches.length },
+      },
+    );
+  };
+  /** Another route from his stance. The new stem is his to shape, so he lands on it. */
+  const addAlternateTo = (playerId: string): void => {
+    const id = createStableId("path");
+    runPanelEdit(
+      (document) => addAlternateRouteCommand(document, playerId, () => id),
+      { pick: { kind: "items", items: [{ kind: "path", id }] } },
+    );
+  };
   /**
    * A call off a catalogue put on a line the Coach has picked out. A route is
    * reshaped in place, keeping its forks and everything the Coach wrote on
    * it. A block or a drop is a whole call rather than a shape, so it replaces
    * what the man was doing — which is what the original does, and why the two
-   * go through different commands.
+   * go through different commands. The Coach stays on the line that took its
+   * place, or on the man when the call only came off him.
    */
   const runLinePreset = (pathId: string, presetKey: string): void => {
     const shown = editorStore.getSnapshot().document;
-    const route = shown.paths.find(({ id }) => id === pathId)?.kind === "route";
+    const picked = shown.paths.find(({ id }) => id === pathId);
+    if (!picked) return;
+    const route = picked.kind === "route";
     putInspectorAway();
     const command = runPanelEdit(
       (document, createId) => {
@@ -3081,13 +2874,18 @@ export function ChalkApp({
               createId,
             );
       },
-      {
-        pick: {
-          kind: "items",
-          items: route
-            ? [{ kind: "path", id: pathId }]
-            : pickedItems(interactionRef.current.pick),
-        },
+      (command) => {
+        const line = route ? pathId : insertedLineOf(command, picked.playerId);
+        return {
+          pick: {
+            kind: "items",
+            items: [
+              line === undefined
+                ? { kind: "player", id: picked.playerId }
+                : { kind: "path", id: line },
+            ],
+          },
+        };
       },
     );
     if (route) sayKeptName(command, shown, pathId);
@@ -6595,15 +6393,19 @@ export function ChalkApp({
   const selectedLineOwner = selectedPath
     ? editor.document.players.find(({ id }) => id === selectedPath.playerId)
     : undefined;
-  /** The Redraw calls for a picked block or defender's line. */
-  const redrawGroup =
-    selectedPath && selectedLineOwner
-      ? redrawCalls(selectedPath, selectedLineOwner)
-      : undefined;
-  /** The spot he plays, for a man with no letter of his own (LT, C). */
-  const selectedLineMark = selectedLineOwner
-    ? roster.rows.find(({ player }) => player.id === selectedLineOwner.id)?.mark
+  /** The roster's row for him: his role, and his spot when he has no letter. */
+  const selectedLineRow = selectedLineOwner
+    ? roster.rows.find(({ player }) => player.id === selectedLineOwner.id)
     : undefined;
+  /** What the line can be redrawn as. The ball's flight has no calls. */
+  const selectedLineCalls =
+    selectedPath?.kind === "motion"
+      ? motionCalls
+      : selectedPath && selectedLineOwner
+        ? (playerLines(selectedLineOwner).find(
+            ({ id }) => id === selectedPath.id,
+          )?.presets ?? [])
+        : [];
   const selectedLineTitle = selectedPath
     ? lineTitle(
         selectedPath,
@@ -6618,20 +6420,9 @@ export function ChalkApp({
           ).length,
       )
     : undefined;
-  const selectedThing:
-    | { readonly kind: "player"; readonly row?: RosterRow }
-    | { readonly kind: "path"; readonly name: string }
-    | { readonly kind: "label" }
-    | undefined = selectedPlayer
-    ? {
-        kind: "player",
-        ...(selectedRosterRow ? { row: selectedRosterRow } : {}),
-      }
-    : selectedPath
-      ? { kind: "path", name: lineKindWord(selectedPath) }
-      : selectedLabel
-        ? { kind: "label" }
-        : undefined;
+  /** The one thing picked, and the roster's row for the man it is about. */
+  const pickedThing = selectedPlayer ?? selectedPath ?? selectedLabel;
+  const pickedRow = selectedPlayer ? selectedRosterRow : selectedLineRow;
   /**
    * The panels the Coach came through to reach this one. Going from a man
    * to one of his lines, the line's back arrow goes back to the man, not all
@@ -6688,6 +6479,40 @@ export function ChalkApp({
       back: panelTrail.back.slice(0, backIndex),
     });
     focusInteraction({ pick: { kind: "items", items: [backPick] } });
+  };
+  /**
+   * The men either side of him in the roster, for the foot of his panel. A
+   * phone's sheet has its own steps.
+   */
+  const stepFrom = (playerId: string): PanelStep | undefined => {
+    const index = roster.rows.findIndex(({ player }) => player.id === playerId);
+    if (phoneWorkspace || index < 0) return undefined;
+    const before = roster.rows[index - 1];
+    const after = roster.rows[index + 1];
+    return {
+      place: index + 1,
+      total: roster.total,
+      ...(before
+        ? { before: { id: before.player.id, mark: before.mark } }
+        : {}),
+      ...(after ? { after: { id: after.player.id, mark: after.mark } } : {}),
+    };
+  };
+  /**
+   * On to the man beside him. It is a move along the roster and not a way in,
+   * so the back arrow on the man it goes to leads to the play.
+   */
+  const stepTo = (playerId: string): void => {
+    const man: FieldItemRef = { kind: "player", id: playerId };
+    setPanelTrail({ current: man, back: [] });
+    focusInteraction({ pick: { kind: "items", items: [man] } });
+  };
+  /** What the three dots do to what is picked, as its right-click menu does. */
+  const pickedActions: PickedActions = {
+    duplicate: () => actions.duplicate?.(),
+    bringForward: () => actions.bringForward?.(),
+    sendBack: () => actions.sendBackward?.(),
+    remove: () => actions.deleteSelection?.(),
   };
   /** A row of the roster is the man on the field: the same pick. */
   const selectRosterPlayer = (playerId: string) => {
@@ -7754,378 +7579,337 @@ export function ChalkApp({
       />
     ) : undefined;
   /** What is picked out, in the inspector's own panel or a phone's sheet. */
-  const inspectorLabelEditor =
-    selectedPath?.kind === "motion" ? (
-      <MotionInspector
-        assignment={routeCoaching(selectedPath).assignment}
-        atSnap={motionAtSnap(selectedPath)}
-        bare={phoneWorkspace}
-        note={routeCoaching(selectedPath).coachingNote}
-        onAssignment={(value) =>
-          editRouteCoaching(selectedPath.id, "assignment", value)
-        }
-        onAssignmentCommitted={() => {
-          editorStore.endCoalescing();
-          setCoachingDraft((draft) =>
-            draft?.field === "assignment" ? undefined : draft,
-          );
-        }}
-        onAtSnap={(atSnap) => {
+  const inspectorLabelEditor = selectedPath ? (
+    <RoutePanel
+      bare={phoneWorkspace}
+      forks={
+        !selectedLineOwner || !isQuarterback(editor.document, selectedLineOwner)
+      }
+      lineTitle={selectedLineTitle}
+      ownerLetter={selectedLineOwner?.label.trim() || selectedLineRow?.mark}
+      onToggle={toggleDisclosure}
+      open={chrome.open}
+      branchIndex={pickedPart.branch}
+      coaching={routeCoaching(selectedPath)}
+      scopeBadge={playbook.scopeBadge}
+      nodeIndex={pickedPart.node}
+      onAddChoice={() => addChoiceTo(selectedPath, pickedPart.node)}
+      onCoaching={(field, value) =>
+        editRouteCoaching(selectedPath.id, field, value)
+      }
+      onCoachingCommitted={(field) => {
+        editorStore.endCoalescing();
+        // Only the field being left lets go of the draft. A blur
+        // can arrive after the Coach has already moved on and
+        // typed into the next field — and clearing it then would
+        // wipe what he has just written out from under him.
+        setCoachingDraft((draft) =>
+          draft?.field === field ? undefined : draft,
+        );
+      }}
+      onDelete={() => dispatchField({ type: "delete", whole: true })}
+      backLabel={backLabel}
+      onDeselect={stepBack}
+      onFlip={() =>
+        queueEdit((document) => flipRouteCommand(document, selectedPath.id))
+      }
+      onRemoveChoice={() => {
+        const branch = pickedPart.branch;
+        if (branch === undefined) return;
+        runPanelEdit(
+          (document) =>
+            removeRouteChoiceCommand(document, selectedPath.id, branch),
+          {
+            pick: {
+              kind: "items",
+              items: [{ kind: "path", id: selectedPath.id }],
+            },
+          },
+        );
+      }}
+      onKind={(kind) => {
+        putInspectorAway();
+        queueEdit((document) =>
+          setRouteKindCommand(document, selectedPath.id, kind),
+        );
+      }}
+      onStraighten={() =>
+        queueEdit((document) =>
+          straightenRouteCommand(document, selectedPath.id, {
+            branchIndex: pickedPart.branch,
+          }),
+        )
+      }
+      onStyle={(style) => {
+        putInspectorAway();
+        queueEdit((document) =>
+          setRouteStyleCommand(
+            document,
+            selectedPath.id,
+            {
+              branchIndex: pickedPart.branch,
+              segmentIndex: pickedPart.segment,
+            },
+            style,
+          ),
+        );
+      }}
+      onTiming={(field, value) =>
+        editRouteTiming(selectedPath.id, field, value)
+      }
+      onTimingCommitted={(field) => {
+        editorStore.endCoalescing();
+        setTimingDraft((draft) => (draft?.field === field ? undefined : draft));
+      }}
+      path={selectedPath}
+      segmentIndex={pickedPart.segment}
+      timing={routeTiming(selectedPath)}
+      kinds={lineKindChoices(editor.document, selectedPath)}
+      quickCalls={
+        selectedLineCalls.length > 0
+          ? {
+              calls: selectedLineCalls,
+              running:
+                selectedLineOwner && callOf(selectedPath, selectedLineOwner),
+              onApply: (key) => {
+                if (selectedPath.kind !== "motion") {
+                  runLinePreset(selectedPath.id, key);
+                  return;
+                }
+                putInspectorAway();
+                queueEdit((document, createId) =>
+                  applyMotionCallCommand(
+                    document,
+                    selectedPath.playerId,
+                    key,
+                    () => createId("path"),
+                  ),
+                );
+              },
+            }
+          : undefined
+      }
+      next={{
+        ...panelEdits,
+        document: editor.document,
+        ...(selectedLineOwner ? { owner: selectedLineOwner } : {}),
+        role: selectedLineRow?.role ?? "",
+        step: stepFrom(selectedPath.playerId),
+        onStep: stepTo,
+        onAddAlternate: () => addAlternateTo(selectedPath.playerId),
+        onAtSnap: (atSnap) => {
           putInspectorAway();
           queueEdit((document) =>
             setMotionAtSnapCommand(document, selectedPath.id, atSnap),
           );
-        }}
-        onDelete={() => dispatchField({ type: "delete", whole: true })}
-        backLabel={backLabel}
-        onDeselect={stepBack}
-        onNote={(value) =>
-          editRouteCoaching(selectedPath.id, "coachingNote", value)
-        }
-        onNoteCommitted={() => {
-          editorStore.endCoalescing();
-          setCoachingDraft((draft) =>
-            draft?.field === "coachingNote" ? undefined : draft,
-          );
-        }}
-        onType={(key) => {
-          putInspectorAway();
-          queueEdit((document, createId) =>
-            applyMotionCallCommand(document, selectedPath.playerId, key, () =>
+        },
+      }}
+    />
+  ) : inspectedPlayer ? (
+    <PlayerPanel
+      bare={phoneWorkspace}
+      coverage={playerCoverage(inspectedPlayer)}
+      onCover={(receiverId) => {
+        setCoverPick(undefined);
+        putInspectorAway();
+        queueEdit((document) =>
+          coverReceiverCommand(document, inspectedPlayer.id, receiverId),
+        );
+      }}
+      onPickCover={() => startCoverPick(inspectedPlayer.id)}
+      pickingCover={coverPick === inspectedPlayer.id}
+      quarterback={isQuarterback(editor.document, inspectedPlayer)}
+      role={selectedRosterRow?.role ?? ""}
+      mark={selectedRosterRow?.mark}
+      activePresets={playerPresets(inspectedPlayer)}
+      assignmentCalls={selectedAssignmentOffer?.own ?? []}
+      otherAssignmentCalls={selectedAssignmentOffer?.other ?? []}
+      scopeBadge={playbook.scopeBadge}
+      lines={playerLines(inspectedPlayer)}
+      onApplyPreset={runLinePreset}
+      onHoverLine={hoverLine}
+      onAddMotion={(key) => {
+        putInspectorAway();
+        runPanelEdit(
+          (document, createId) =>
+            applyMotionCallCommand(document, inspectedPlayer.id, key, () =>
               createId("path"),
             ),
-          );
-        }}
-        ownerLetter={selectedLineOwner?.label.trim() || selectedLineMark}
-        scopeBadge={playbook.scopeBadge}
-        type={selectedPath.preset}
-      />
-    ) : selectedPath ? (
-      <RoutePanel
-        bare={phoneWorkspace}
-        forks={
-          !selectedLineOwner ||
-          !isQuarterback(editor.document, selectedLineOwner)
-        }
-        lineTitle={selectedLineTitle}
-        ownerLetter={selectedLineOwner?.label.trim() || selectedLineMark}
-        onToggle={toggleDisclosure}
-        open={chrome.open}
-        branchIndex={pickedPart.branch}
-        coaching={routeCoaching(selectedPath)}
-        scopeBadge={playbook.scopeBadge}
-        nodeIndex={pickedPart.node}
-        onAddChoice={() =>
-          runPanelEdit(
-            (document) =>
-              addRouteChoiceCommand(
-                document,
-                selectedPath.id,
-                pickedPart.node,
-                fieldDepthWindow(scene.viewport),
-              ),
-            {
-              // The Coach lands on the fork he just made, the way
-              // the original narrows to it.
-              pick: {
-                kind: "choice",
-                pathId: selectedPath.id,
-                branch: selectedPath.branches.length,
-              },
-            },
-          )
-        }
-        onCoaching={(field, value) =>
-          editRouteCoaching(selectedPath.id, field, value)
-        }
-        onCoachingCommitted={(field) => {
-          editorStore.endCoalescing();
-          // Only the field being left lets go of the draft. A blur
-          // can arrive after the Coach has already moved on and
-          // typed into the next field — and clearing it then would
-          // wipe what he has just written out from under him.
-          setCoachingDraft((draft) =>
-            draft?.field === field ? undefined : draft,
-          );
-        }}
-        onDelete={() => dispatchField({ type: "delete", whole: true })}
-        backLabel={backLabel}
-        onDeselect={stepBack}
-        onFlip={() =>
-          queueEdit((document) => flipRouteCommand(document, selectedPath.id))
-        }
-        onRemoveChoice={() => {
-          const branch = pickedPart.branch;
-          if (branch === undefined) return;
-          runPanelEdit(
-            (document) =>
-              removeRouteChoiceCommand(document, selectedPath.id, branch),
-            {
-              pick: {
-                kind: "items",
-                items: [{ kind: "path", id: selectedPath.id }],
-              },
-            },
-          );
-        }}
-        onKind={(kind) => {
-          putInspectorAway();
-          queueEdit((document) =>
-            setRouteKindCommand(document, selectedPath.id, kind),
-          );
-        }}
-        onStraighten={() =>
-          queueEdit((document) =>
-            straightenRouteCommand(document, selectedPath.id, {
-              branchIndex: pickedPart.branch,
-            }),
-          )
-        }
-        onStyle={(style) => {
-          putInspectorAway();
-          queueEdit((document) =>
-            setRouteStyleCommand(
-              document,
-              selectedPath.id,
-              {
-                branchIndex: pickedPart.branch,
-                segmentIndex: pickedPart.segment,
-              },
-              style,
-            ),
-          );
-        }}
-        onTiming={(field, value) =>
-          editRouteTiming(selectedPath.id, field, value)
-        }
-        onTimingCommitted={(field) => {
-          editorStore.endCoalescing();
-          setTimingDraft((draft) =>
-            draft?.field === field ? undefined : draft,
-          );
-        }}
-        path={selectedPath}
-        segmentIndex={pickedPart.segment}
-        timing={routeTiming(selectedPath)}
-        kinds={lineKindChoices(editor.document, selectedPath)}
-        quickCalls={
-          selectedPath.kind === "route" && selectedLineOwner
-            ? {
-                // The quarterback is given his throws and runs, as
-                // in his own panel; anyone else the route tree.
-                groups: isQuarterback(editor.document, selectedLineOwner)
-                  ? [
-                      {
-                        heading: "Quick pass calls",
-                        calls: quarterbackPassCalls,
-                      },
-                      {
-                        heading: "Quick run calls",
-                        calls: quarterbackRunCalls,
-                      },
-                    ]
-                  : [
-                      {
-                        heading: "Quick routes",
-                        calls: routePresetNames,
-                        columns: 3,
-                      },
-                    ],
-                onApply: (key) => runLinePreset(selectedPath.id, key),
-              }
-            : redrawGroup
-              ? {
-                  groups: [redrawGroup],
-                  onApply: (key) => runLinePreset(selectedPath.id, key),
-                }
-              : undefined
-        }
-        next={{
-          ...panelEdits,
-          document: editor.document,
-          ...(selectedLineOwner ? { owner: selectedLineOwner } : {}),
-          lines: selectedLineOwner ? playerLines(selectedLineOwner) : [],
-          onSelectLine: (pathId) =>
-            focusInteraction({
-              pick: {
-                kind: "items",
-                items: [{ kind: "path", id: pathId }],
-              },
-            }),
-          onDraw: (kind) => {
-            if (selectedLineOwner) startDrawingFrom(selectedLineOwner.id, kind);
+          // He stays picked, the way a quick route leaves him:
+          // his route is still his to give.
+          {},
+        );
+      }}
+      onAddAlternate={() => addAlternateTo(inspectedPlayer.id)}
+      onAppearance={(appearance) => {
+        putInspectorAway();
+        queueEdit((document) =>
+          setPlayerCommand(document, inspectedPlayer.id, appearance),
+        );
+      }}
+      freeDraw={freeDraw}
+      backLabel={backLabel}
+      onDeselect={stepBack}
+      onDraw={(kind) => startDrawingFrom(inspectedPlayer.id, kind)}
+      onFreeDraw={setFreeDrawing}
+      onFlip={() =>
+        queueEdit((document) =>
+          flipPlayerLinesCommand(document, inspectedPlayer.id),
+        )
+      }
+      onQuickCall={runQuickCall}
+      onRemoveLine={(pathId) =>
+        queueEdit((document) =>
+          // A motion taken off him puts his routes back on his
+          // stance, the way deleting it on the field does.
+          document.paths.find(({ id }) => id === pathId)?.kind === "motion"
+            ? buildDeleteCommand(document, [{ kind: "path", id: pathId }])
+            : deletePathsCommand(document, [pathId]),
+        )
+      }
+      onSelectLine={(pathId) =>
+        focusInteraction({
+          pick: {
+            kind: "items",
+            items: [{ kind: "path", id: pathId }],
           },
-        }}
-      />
-    ) : inspectedPlayer ? (
-      <PlayerPanel
-        bare={phoneWorkspace}
-        coverage={playerCoverage(inspectedPlayer)}
-        onCover={(receiverId) => {
-          setCoverPick(undefined);
-          putInspectorAway();
-          queueEdit((document) =>
-            coverReceiverCommand(document, inspectedPlayer.id, receiverId),
-          );
-        }}
-        onPickCover={() => startCoverPick(inspectedPlayer.id)}
-        pickingCover={coverPick === inspectedPlayer.id}
-        quarterback={isQuarterback(editor.document, inspectedPlayer)}
-        role={selectedRosterRow?.role ?? ""}
-        mark={selectedRosterRow?.mark}
-        activePresets={playerPresets(inspectedPlayer)}
-        assignmentCalls={selectedAssignmentOffer?.own ?? []}
-        otherAssignmentCalls={selectedAssignmentOffer?.other ?? []}
-        scopeBadge={playbook.scopeBadge}
-        lines={playerLines(inspectedPlayer)}
-        onApplyPreset={runLinePreset}
-        onHoverLine={hoverLine}
-        onAddMotion={(key) => {
-          putInspectorAway();
-          runPanelEdit(
-            (document, createId) =>
-              applyMotionCallCommand(document, inspectedPlayer.id, key, () =>
-                createId("path"),
-              ),
-            // He stays picked, the way a quick route leaves him:
-            // his route is still his to give.
-            {},
-          );
-        }}
-        onAddAlternate={() => {
-          const id = createStableId("path");
-          runPanelEdit(
-            (document) =>
-              addAlternateRouteCommand(document, inspectedPlayer.id, () => id),
-            // The new stem is his to shape, so he lands on it.
-            {
-              pick: {
-                kind: "items",
-                items: [{ kind: "path", id }],
-              },
-            },
-          );
-        }}
-        onAppearance={(appearance) => {
-          putInspectorAway();
-          queueEdit((document) =>
-            setPlayerCommand(document, inspectedPlayer.id, appearance),
-          );
-        }}
-        freeDraw={freeDraw}
-        backLabel={backLabel}
-        onDeselect={stepBack}
-        onDraw={(kind) => startDrawingFrom(inspectedPlayer.id, kind)}
-        onFreeDraw={setFreeDrawing}
-        onFlip={() =>
-          queueEdit((document) =>
-            flipPlayerLinesCommand(document, inspectedPlayer.id),
+        })
+      }
+      onText={(field, value) => {
+        setPlayerDraft({
+          playerId: inspectedPlayer.id,
+          field,
+          value,
+        });
+        void editorStore
+          .applyEdit(
+            (current) =>
+              setPlayerCommand(current, inspectedPlayer.id, {
+                [field]: value,
+              }),
+            // Keystrokes merge into one undo entry until he leaves
+            // the field, the way a note's text does (ADR 0012).
+            { coalesce: true },
           )
-        }
-        onQuickCall={runQuickCall}
-        onRemoveLine={(pathId) =>
-          queueEdit((document) =>
-            // A motion taken off him puts his routes back on his
-            // stance, the way deleting it on the field does.
-            document.paths.find(({ id }) => id === pathId)?.kind === "motion"
-              ? buildDeleteCommand(document, [{ kind: "path", id: pathId }])
-              : deletePathsCommand(document, [pathId]),
+          .catch(() => undefined);
+      }}
+      onTextCommitted={(field) => {
+        editorStore.endCoalescing();
+        // As with the coaching fields: a blur that arrives after
+        // he has moved on must not clear the draft of the field
+        // he moved on to.
+        setPlayerDraft((draft) => (draft?.field === field ? undefined : draft));
+      }}
+      player={inspectedPlayer}
+      text={playerText(inspectedPlayer)}
+      next={{
+        ...panelEdits,
+        document: editor.document,
+        ...(interaction.drawing ? { drawing: interaction.drawing.kind } : {}),
+        live: liveStore,
+        step: stepFrom(inspectedPlayer.id),
+        onStep: stepTo,
+        picked: pickedActions,
+        line: {
+          men: linemen.length,
+          calls: lineCallCommands,
+          onCall: (key) => {
+            putInspectorAway();
+            runLineCall(key);
+          },
+        },
+        onAddChoice: (pathId) => {
+          const route = editor.document.paths.find(({ id }) => id === pathId);
+          if (route) addChoiceTo(route);
+        },
+        adjust: (action) => adjustDefense(action, [inspectedPlayer.id]),
+        receivers: receiverChoices(),
+      }}
+    />
+  ) : selectedLabel ? (
+    <NotePanel
+      label={selectedLabel}
+      onAppearance={(appearance) => {
+        putInspectorAway();
+        queueEdit((document) =>
+          setLabelAppearanceCommand(document, selectedLabel.id, appearance),
+        );
+      }}
+      onDelete={() => dispatchField({ type: "delete" })}
+      backLabel={backLabel}
+      onDeselect={stepBack}
+      onRole={(role) => {
+        putInspectorAway();
+        queueEdit((document) =>
+          applyLabelRoleCommand(document, selectedLabel.id, role),
+        );
+      }}
+      onText={(text) => {
+        setLabelTextDraft({ id: selectedLabel.id, text });
+        void editorStore
+          .applyEdit(
+            (current) => setLabelTextCommand(current, selectedLabel.id, text),
+            // Consecutive keystrokes merge into one undo entry
+            // until the Coach leaves the field (ADR 0012).
+            { coalesce: true },
           )
-        }
-        onSelectLine={(pathId) =>
-          focusInteraction({
-            pick: {
-              kind: "items",
-              items: [{ kind: "path", id: pathId }],
-            },
-          })
-        }
-        onText={(field, value) => {
-          setPlayerDraft({
-            playerId: inspectedPlayer.id,
-            field,
-            value,
-          });
-          void editorStore
-            .applyEdit(
-              (current) =>
-                setPlayerCommand(current, inspectedPlayer.id, {
-                  [field]: value,
-                }),
-              // Keystrokes merge into one undo entry until he leaves
-              // the field, the way a note's text does (ADR 0012).
-              { coalesce: true },
-            )
-            .catch(() => undefined);
-        }}
-        onTextCommitted={(field) => {
-          editorStore.endCoalescing();
-          // As with the coaching fields: a blur that arrives after
-          // he has moved on must not clear the draft of the field
-          // he moved on to.
-          setPlayerDraft((draft) =>
-            draft?.field === field ? undefined : draft,
-          );
-        }}
-        player={inspectedPlayer}
-        text={playerText(inspectedPlayer)}
-        next={{
-          ...panelEdits,
-          document: editor.document,
-          ...(interaction.drawing ? { drawing: interaction.drawing.kind } : {}),
-          adjust: (action) => adjustDefense(action, [inspectedPlayer.id]),
-          receivers: receiverChoices(),
-        }}
-      />
-    ) : selectedLabel ? (
-      <NotePanel
-        label={selectedLabel}
-        onAppearance={(appearance) => {
-          putInspectorAway();
-          queueEdit((document) =>
-            setLabelAppearanceCommand(document, selectedLabel.id, appearance),
-          );
-        }}
-        onDelete={() => dispatchField({ type: "delete" })}
-        backLabel={backLabel}
-        onDeselect={stepBack}
-        onRole={(role) => {
-          putInspectorAway();
-          queueEdit((document) =>
-            applyLabelRoleCommand(document, selectedLabel.id, role),
-          );
-        }}
-        onText={(text) => {
-          setLabelTextDraft({ id: selectedLabel.id, text });
-          void editorStore
-            .applyEdit(
-              (current) => setLabelTextCommand(current, selectedLabel.id, text),
-              // Consecutive keystrokes merge into one undo entry
-              // until the Coach leaves the field (ADR 0012).
-              { coalesce: true },
-            )
-            .catch(() => undefined);
-        }}
-        onTextCommitted={() => {
-          editorStore.endCoalescing();
-          setLabelTextDraft(undefined);
-        }}
-        text={
-          labelTextDraft?.id === selectedLabel.id
-            ? labelTextDraft.text
-            : selectedLabel.text
-        }
-      />
-    ) : groupPicked ? (
-      <nextPanels.group
-        adjustments={
-          pickedDefenders.length > 0 ? defenseAdjustments : undefined
-        }
-        document={editor.document}
-        {...panelEdits}
-        selection={selection}
-      />
-    ) : undefined;
+          .catch(() => undefined);
+      }}
+      onTextCommitted={() => {
+        editorStore.endCoalescing();
+        setLabelTextDraft(undefined);
+      }}
+      text={
+        labelTextDraft?.id === selectedLabel.id
+          ? labelTextDraft.text
+          : selectedLabel.text
+      }
+    />
+  ) : groupPicked ? (
+    <nextPanels.group
+      adjustments={pickedDefenders.length > 0 ? defenseAdjustments : undefined}
+      document={editor.document}
+      {...panelEdits}
+      marks={new Map(roster.rows.map(({ player, mark }) => [player.id, mark]))}
+      picked={pickedActions}
+      selection={selection}
+    />
+  ) : undefined;
+  /** The calls the whole unit is given, for the panel with nobody picked. */
+  const idleCalls: readonly IdleCall[] = defensePlay
+    ? unitCallRows.map(
+        ({ current, disabled = false, group, label, title }) => ({
+          id: group,
+          label,
+          title,
+          isDisabled: disabled,
+          onOpen: () => openPresets(group),
+          ...(current === undefined ? {} : { current }),
+        }),
+      )
+    : [
+        {
+          id: "concept",
+          label: "Concept",
+          title: "Concepts — draw the whole distribution by role",
+          isDisabled: false,
+          onOpen: () => openPresets("concept"),
+          ...(currentConcept === undefined ? {} : { current: currentConcept }),
+        },
+        {
+          id: "line",
+          label: "Line call",
+          title:
+            linemen.length === 0
+              ? "Add a formation first to give a line call"
+              : `Line calls — give all ${linemen.length} linemen the same call`,
+          isDisabled: linemen.length === 0,
+          onOpen: () => openPresets("line"),
+          ...(currentLineCall === undefined
+            ? {}
+            : { current: currentLineCall }),
+        },
+      ];
   /** The calls the Play makes, as the sheet's head names them. */
   const sheetCalls = (
     editor.document.unit === "defense"
@@ -8140,7 +7924,7 @@ export function ChalkApp({
       )
     : undefined;
   /** A phone's sheet (W-000018, boards 11, 12, 17 and 44). */
-  const phoneSheetBody = selectedThing ? inspectorLabelEditor : undefined;
+  const phoneSheetBody = pickedThing ? inspectorLabelEditor : undefined;
   const phoneSheetParts: Parameters<NextChrome["phoneSheet"]>[0] = {
     ref: inspectorRef,
     height: sheetSnap === "full" ? (phoneSheetBody ? "man" : "all") : sheetSnap,
@@ -8163,21 +7947,19 @@ export function ChalkApp({
     assigned: roster.assigned,
     total: roster.total,
     calls: sheetCalls,
-    ...(selectedThing?.kind === "player" && selectedThing.row
-      ? { selectedId: selectedThing.row.player.id }
-      : {}),
+    ...(selectedPlayer && pickedRow ? { selectedId: selectedPlayer.id } : {}),
     onSelectPlayer: selectRosterPlayer,
     ...(editor.document.unit === "defense" && unitCallRows.length > 0
       ? {
           unitCalls: unitCallRows.map((row) => ({
             id: row.group,
             label: row.label,
-            value: row.current ?? row.empty,
+            value: row.current ?? "None yet",
             title: row.title,
             disabled: row.disabled ?? false,
             onOpen: () => openPresets(row.group),
           })),
-          openZones,
+          openZones: openZones.map(({ name }) => name),
         }
       : editor.document.unit !== "defense" && linemen.length > 0
         ? {
@@ -8186,7 +7968,7 @@ export function ChalkApp({
               {
                 id: "line",
                 label: "Line call",
-                value: currentLineCall ?? "No line call yet",
+                value: currentLineCall ?? "None yet",
                 title: `Line calls — give all ${linemen.length} linemen the same call`,
                 disabled: false,
                 onOpen: () => openPresets("line"),
@@ -8194,19 +7976,15 @@ export function ChalkApp({
             ],
           }
         : {}),
-    ...(selectedThing
+    ...(pickedThing
       ? {
-          picked:
-            selectedThing.kind === "player"
-              ? {
-                  ...(selectedThing.row
-                    ? { mark: selectedThing.row.mark }
-                    : {}),
-                  title: selectedThing.row?.role ?? "Player",
-                }
-              : selectedThing.kind === "path"
-                ? { title: selectedThing.name }
-                : { title: "Text" },
+          picked: {
+            id: pickedThing.id,
+            title: selectedLabel ? "Text" : (pickedRow?.role ?? "Player"),
+            ...(pickedRow
+              ? { mark: pickedRow.mark, unit: pickedRow.player.unit }
+              : {}),
+          },
         }
       : {}),
     ...(phoneSheetBody ? { body: phoneSheetBody } : {}),
@@ -8603,22 +8381,28 @@ export function ChalkApp({
               }}
             />
           ) : inspectorOpen ? (
-            <Inspector
+            // What each man on the play's own unit is asked to do, and only
+            // that (ADR 0058). The rest of the Play is in Play details, and
+            // print is in Share.
+            <aside
+              aria-label="Play inspector"
+              className="inspector"
               ref={inspectorRef}
-              labelEditor={inspectorLabelEditor}
-              defensiveAdjustments={defenseAdjustments}
-              currentConcept={currentConcept}
-              currentLineCall={currentLineCall}
-              linemanCount={linemen.length}
-              onOpenPresets={openPresets}
-              onSelectPlayer={selectRosterPlayer}
-              openZones={openZones}
-              roster={roster}
-              scopeBadge={playbook.scopeBadge}
-              selected={selectedThing}
-              unit={editor.document.unit}
-              unitCalls={unitCallRows}
-            />
+            >
+              {inspectorLabelEditor ?? (
+                <nextPanels.idle
+                  adjustments={defenseAdjustments}
+                  calls={idleCalls}
+                  document={editor.document}
+                  onPickSet={defensePlay ? openDefenses : openFormations}
+                  onSelectPlayer={selectRosterPlayer}
+                  onToggle={toggleDisclosure}
+                  open={chrome.open}
+                  roster={roster}
+                  scopeBadge={playbook.scopeBadge}
+                />
+              )}
+            </aside>
           ) : null}
         </div>
       )}

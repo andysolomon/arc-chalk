@@ -1,6 +1,12 @@
 import { type Page, type TestInfo } from "@playwright/test";
 import { expect, openBlankEditor, startNewPlay, test } from "./fixtures";
-import { linePanel, renamePlay } from "./next-inspector";
+import { menInBand } from "./defense-helpers";
+import {
+  linePanel,
+  openFold,
+  positionsInPanel,
+  renamePlay,
+} from "./next-inspector";
 import {
   installPreview,
   leavePrintExport,
@@ -11,33 +17,13 @@ import {
 /**
  * Football metadata read off the field (issue #154, ADR 0066), the way a
  * Coach meets it: an I-Form play is 21 personnel in the status bar and on
- * the printed page, and its roster calls the H the tailback and the F the
- * fullback; a nickel call files the nickel and the deep safety in the
- * secondary rather than on the front and among the linebackers; a man call
- * reads Man wherever it is named; and the Bear front letters every man once.
+ * the printed page, and the inspector calls the H the tailback and the F the
+ * fullback; a nickel call reads its N as the nickel and its deep S as a
+ * safety, not the nose and the Sam; a man call reads Man wherever it is named;
+ * and the Bear front letters every man once.
  * The inspector and the printed sheet are saved as the run's artifacts.
  */
 test.use({ viewport: { width: 1440, height: 960 } });
-
-/** The roster as the inspector shows it: each group's name and its rows. */
-async function rosterGroups(
-  page: Page,
-): Promise<{ name: string; rows: string[] }[]> {
-  return page.locator(".roster-group").evaluateAll((sections) =>
-    sections.map((section) => ({
-      name: section.querySelector(".roster-heading")?.textContent ?? "",
-      rows: [...section.querySelectorAll("button.roster-row")].map(
-        (row) => row.getAttribute("aria-label") ?? "",
-      ),
-    })),
-  );
-}
-
-/** The rows of one roster group, in the order they are listed. */
-async function groupRows(page: Page, name: string): Promise<string[]> {
-  const groups = await rosterGroups(page);
-  return groups.find((group) => group.name === name)?.rows ?? [];
-}
 
 /** Puts a set on the field from the Formations browser. */
 async function putOnFormation(page: Page, name: string): Promise<void> {
@@ -48,7 +34,7 @@ async function putOnFormation(page: Page, name: string): Promise<void> {
   await expect(browser).toBeHidden();
 }
 
-/** A new defensive play, its roster in the inspector. */
+/** A new defensive Play, with nobody on the field. */
 async function newDefensivePlay(page: Page): Promise<void> {
   await startNewPlay(page, "defensive");
   await expect(page.locator("[data-scene-player]")).toHaveCount(0);
@@ -124,23 +110,19 @@ test("an I-Form play is 21 personnel in the editor and on the printed page, with
   // The status bar names the set and its personnel, as the browser does.
   await expect(status(page)).toHaveText("I-FORM RIGHT · 21");
 
-  // The H behind the fullback is the tailback, not a slot; both are backs.
+  // The H behind the fullback is the tailback, not a slot.
   await expect
-    .poll(() => groupRows(page, "Backs"))
-    .toEqual([
-      "Q: No assignment yet — Quarterback",
-      "F: No route yet — Fullback",
-      "H: No route yet — Tailback",
-    ]);
-  await expect
-    .poll(() => groupRows(page, "Skill"))
-    .toEqual([
-      "X: No route yet — Receiver",
-      "Y: No route yet — Tight end",
-      "Z: No route yet — Receiver",
-    ]);
+    .poll(() => positionsInPanel(page))
+    .toMatchObject({
+      Q: "Quarterback",
+      F: "Fullback",
+      H: "Tailback",
+      X: "Receiver",
+      Y: "Tight end",
+      Z: "Receiver",
+    });
   await page.screenshot({
-    path: testInfo.outputPath("1-i-form-roster.png"),
+    path: testInfo.outputPath("1-i-form-men.png"),
   });
 
   // The printed page says the same personnel, on the install page and the
@@ -166,18 +148,14 @@ test("an I-Form play is 21 personnel in the editor and on the printed page, with
   await page.keyboard.press("Escape");
   await expect(status(page)).toHaveText("STRONG RIGHT · 21");
   await expect
-    .poll(() => groupRows(page, "Backs"))
-    .toEqual([
-      "Q: No assignment yet — Quarterback",
-      "F: No route yet — Tailback",
-      "H: No route yet — Fullback",
-    ]);
+    .poll(() => positionsInPanel(page))
+    .toMatchObject({ Q: "Quarterback", F: "Tailback", H: "Fullback" });
   await page.screenshot({
-    path: testInfo.outputPath("3-strong-roster.png"),
+    path: testInfo.outputPath("3-strong-men.png"),
   });
 });
 
-test("a nickel call files the nickel and the deep safety in the secondary, and tells the two S apart", async ({
+test("a nickel call reads its N as the nickel and its deep S as a safety, and tells the two S apart", async ({
   page,
 }, testInfo) => {
   await openBlankEditor(page);
@@ -186,50 +164,48 @@ test("a nickel call files the nickel and the deep safety in the secondary, and t
 
   // The nickel is not the nose, and the deep S is not the Sam.
   await expect
-    .poll(() => groupRows(page, "Front"))
+    .poll(() => menInBand(page, "Deep"))
+    .toEqual(["F: Deep 1/2 — Free safety", "S: Deep 1/2 — Strong safety"]);
+  await expect
+    .poll(() => menInBand(page, "Under"))
+    .toEqual([
+      "C: Curl / flat — Left corner",
+      "W: Hook — Will",
+      "M: Hook — Mike",
+      "N: Curl / flat — Nickel",
+      "C: Curl / flat — Right corner",
+    ]);
+  await expect
+    .poll(() => menInBand(page, "Rush"))
     .toEqual([
       "E: Contain — Left end",
       "T: Rush — Left tackle",
       "T: Rush — Right tackle",
       "E: Contain — Right end",
     ]);
-  await expect
-    .poll(() => groupRows(page, "Linebackers"))
-    .toEqual(["W: Hook — Will", "M: Hook — Mike"]);
-  await expect
-    .poll(() => groupRows(page, "Secondary"))
-    .toEqual([
-      "C: Curl / flat — Left corner",
-      "F: Deep 1/2 — Free safety",
-      "S: Deep 1/2 — Strong safety",
-      "N: Curl / flat — Nickel",
-      "C: Curl / flat — Right corner",
-    ]);
   await page.screenshot({
-    path: testInfo.outputPath("1-nickel-cover-2-roster.png"),
+    path: testInfo.outputPath("1-nickel-cover-2-men.png"),
   });
 
   // 4-3 Cover 2 letters its Sam and its strong safety alike; the box and
   // the deep field tell them apart.
   await putOnDefense(page, "4-3 Cover 2", 11);
+  await expect.poll(() => menInBand(page, "Under")).toContain("S: Hook — Sam");
   await expect
-    .poll(() => groupRows(page, "Linebackers"))
-    .toContain("S: Hook — Sam");
-  await expect
-    .poll(() => groupRows(page, "Secondary"))
+    .poll(() => menInBand(page, "Deep"))
     .toContain("S: Deep 1/2 — Strong safety");
 
   // In a base front the $ is the strong safety, not a nickel.
   await putOnDefense(page, "4-3 Cover 3", 11);
   await expect
-    .poll(() => groupRows(page, "Secondary"))
+    .poll(() => menInBand(page, "Under"))
     .toContain("$: Curl / flat — Strong safety");
   await page.screenshot({
-    path: testInfo.outputPath("2-cover-3-roster.png"),
+    path: testInfo.outputPath("2-cover-3-men.png"),
   });
 });
 
-test("a man call reads Man in the inspector and names its man in the roster", async ({
+test("a man call reads Man in the inspector and names the man each defender has", async ({
   page,
 }, testInfo) => {
   await openBlankEditor(page);
@@ -239,35 +215,35 @@ test("a man call reads Man in the inspector and names its man in the roster", as
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
   await putOnDefense(page, "Nickel Cover 1", 22);
 
-  // Each man defender's row names his man, as the field does. The slot
-  // stands on the Will's side of the ball, so the Will has him and the
-  // nickel, with nobody left on his side, is free (#196).
+  // Each defender in man names his man, as the field does. The slot stands
+  // on the Will's side of the ball, so the Will has him and the nickel, with
+  // nobody left on his side, is free (#196).
   await expect
-    .poll(() => groupRows(page, "Secondary"))
+    .poll(() => menInBand(page, "Deep"))
+    .toEqual(["F: Middle 1/3 — Free safety"]);
+  await expect
+    .poll(async () => (await menInBand(page, "Man")).sort())
     .toEqual([
-      "C: Man on X — Left corner",
-      "F: Middle 1/3 — Free safety",
       "$: Man on Y — Strong safety",
-      "N: Man — Nickel",
+      "C: Man on X — Left corner",
       "C: Man on Z — Right corner",
+      "M: Man on F — Mike",
+      "N: Man — Nickel",
+      "W: Man on H — Will",
     ]);
-  await expect
-    .poll(() => groupRows(page, "Linebackers"))
-    .toEqual(["W: Man on H — Will", "M: Man on F — Mike"]);
 
   // The picked line is a man call, and the inspector says so.
   await clickLine(page, "W man on H");
-  const inspector = page.getByRole("complementary", {
-    name: "Play inspector",
-  });
-  // The line's panel is headed "W · Man" and folds the kind under its Kind
-  // of line row.
-  await expect(linePanel(page).getByRole("heading", { level: 2 })).toHaveText(
-    "W · Man",
-  );
+  await expect(linePanel(page)).toHaveAccessibleName("W · Man panel");
   await expect(
-    inspector.getByRole("button", { name: "Kind of line" }),
+    linePanel(page).getByRole("button", { name: "Man: Man on H" }),
   ).toBeVisible();
+  await openFold(linePanel(page), "Line");
+  await expect(
+    linePanel(page)
+      .getByRole("radiogroup", { name: "Kind of line" })
+      .getByRole("radio", { checked: true }),
+  ).toHaveAccessibleName("Man");
   await page.screenshot({
     path: testInfo.outputPath("1-nickel-cover-1-man-line.png"),
   });
@@ -302,23 +278,27 @@ test("the Bear front letters every man once, and reads its four defensive backs 
     ["W", 1],
   ]);
   await expect
-    .poll(() => groupRows(page, "Front"))
-    .toEqual([
-      "E: Contain — Left end",
-      "T: Rush — Left tackle",
-      "N: Rush — Nose",
-      "T: Rush — Right tackle",
-      "E: Contain — Right end",
-    ]);
+    .poll(() => menInBand(page, "Rush"))
+    .toEqual(
+      expect.arrayContaining([
+        "E: Contain — Left end",
+        "T: Rush — Left tackle",
+        "N: Rush — Nose",
+        "T: Rush — Right tackle",
+        "E: Contain — Right end",
+      ]),
+    );
   await expect
-    .poll(() => groupRows(page, "Secondary"))
-    .toEqual([
-      "C: Man — Left corner",
-      "$: Man — Strong safety",
-      "F: Man — Free safety",
-      "C: Man — Right corner",
-    ]);
+    .poll(() => menInBand(page, "Man"))
+    .toEqual(
+      expect.arrayContaining([
+        "C: Man — Left corner",
+        "$: Man — Strong safety",
+        "F: Man — Free safety",
+        "C: Man — Right corner",
+      ]),
+    );
   await page.screenshot({
-    path: testInfo.outputPath("1-bear-cover-0-roster.png"),
+    path: testInfo.outputPath("1-bear-cover-0-men.png"),
   });
 });

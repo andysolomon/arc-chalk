@@ -47,7 +47,7 @@ test("gives the line its call from the sheet", async ({ page }, testInfo) => {
   await expectSheetHeight(page, "all");
   await sheetSettled(page);
   const line = sheet.locator('[data-unit-call="line"]');
-  await expect(line).toContainText("No line call yet");
+  await expect(line).toContainText("None yet");
   expect((await line.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.screenshot({
     path: testInfo.outputPath("phone-line-call-row.png"),

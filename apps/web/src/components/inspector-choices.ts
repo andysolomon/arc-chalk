@@ -1,5 +1,4 @@
 import {
-  blockPresets,
   quarterbackCalls,
   type MovementPath,
   type Player,
@@ -82,28 +81,6 @@ export const labelColorChoices: ReadonlyArray<TextLabel["color"]> = [
   "gray",
 ];
 
-/**
- * The catalogues the Player panel offers a man, reduced to what a button needs
- * to say and named once at the module rather than rebuilt each render. The
- * route tree already arrives in that shape, so it is used as it comes.
- */
-export const quickBlockCalls: readonly {
-  readonly key: string;
-  readonly name: string;
-}[] = blockPresets.map(({ key, name }) => ({ key, name }));
-/**
- * What a back or a tight end blocks, the run game first: the pulls, the trap
- * and the cut lead his folded Quick blocks and its summary, so a Coach sees
- * they are there before he goes drawing them by hand (issue #164).
- */
-const runGameFirst = new Set(["kick", "wrap", "trap", "cut", "chip"]);
-export const quickBackBlockCalls: readonly {
-  readonly key: string;
-  readonly name: string;
-}[] = [
-  ...quickBlockCalls.filter(({ key }) => runGameFirst.has(key)),
-  ...quickBlockCalls.filter(({ key }) => !runGameFirst.has(key)),
-];
 /**
  * A quarterback's calls, offered in place of the route tree: the throws he
  * sets up for, then the runs he hands off or keeps.

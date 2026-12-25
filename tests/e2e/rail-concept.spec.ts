@@ -1,7 +1,12 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
-import { newPlayInBrowser, putDownSet, toast } from "./next-inspector";
+import {
+  newPlayInBrowser,
+  putDownSet,
+  toast,
+  unitCallRow,
+} from "./next-inspector";
 
 /**
  * The rail's play call (ADR 0078): beside the set and the shadow, a button
@@ -14,8 +19,6 @@ import { newPlayInBrowser, putDownSet, toast } from "./next-inspector";
 
 const rail = (page: Page) =>
   page.getByRole("navigation", { name: "Drawing tools" });
-const inspector = (page: Page) =>
-  page.getByRole("complementary", { name: "Play inspector" });
 const lines = (page: Page) => page.locator("[data-scene-path-group]");
 
 async function newPlay(page: Page, unit: "offensive" | "defensive") {
@@ -73,18 +76,14 @@ test("the rail draws a concept on an offensive play", async ({
   await expect(picker).toBeHidden();
   await expect(toast(page)).toContainText("Mesh");
   await expect(toast(page)).toContainText("routes drawn");
-  await expect(
-    inspector(page).getByRole("button", { name: /Concept ›/ }),
-  ).toContainText("Mesh");
+  await expect(unitCallRow(page, "concept")).toContainText("Mesh");
   expect(await lines(page).count()).toBeGreaterThan(0);
 
   // Changing it is the same press.
   await concept.click();
   await picker.getByRole("button", { name: "Smash", exact: true }).click();
   await expect(picker).toBeHidden();
-  await expect(
-    inspector(page).getByRole("button", { name: /Concept ›/ }),
-  ).toContainText("Smash");
+  await expect(unitCallRow(page, "concept")).toContainText("Smash");
 
   await settle(page);
   await page.screenshot({ path: testInfo.outputPath("rail-concept.png") });
@@ -123,9 +122,7 @@ test("the rail calls a coverage on a defensive play", async ({
   await expect(picker).toBeVisible();
   await picker.getByRole("button", { name: "Cover 2", exact: true }).click();
   await expect(picker).toBeHidden();
-  await expect(
-    inspector(page).locator('.play-call [data-unit-call="coverage"]'),
-  ).toContainText("Cover 2");
+  await expect(unitCallRow(page, "coverage")).toContainText("Cover 2");
 
   await settle(page);
   await page.screenshot({

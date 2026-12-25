@@ -1,7 +1,7 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
-import { openPanelMore } from "./next-inspector";
+import { giveHim, openPanelMore } from "./next-inspector";
 import {
   expectSheetHeight,
   newPhonePlay,
@@ -13,30 +13,25 @@ import {
 } from "./next-phone";
 
 /**
- * On a phone, a man's rows open on what he is asked to do now, and offer
- * only what he can be given: a route, a motion or a block for a receiver, a
- * block for a lineman, one call for the quarterback. With an assignment on
- * him those rows are folded each time he is picked. With none, the first of
- * them is open. The sheet for each man is the run's artifact.
+ * On a phone, a man's sheet offers only what he can be given (ADR 0108): a
+ * route, a block or a motion for a receiver, a block for a lineman, one call
+ * for the quarterback. It opens on the picture of what he does now, with his
+ * route lit, and lists his lines under it. The sheet for each man is the run's
+ * artifact.
  */
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-const row = (page: Page, name: string) =>
-  phoneSheet(page).getByRole("button", { name, exact: true });
-
-/** The rows on the sheet that fold, in order, each with whether it is open. */
-const foldsOf = (page: Page) =>
+/** What he can be given, by the tabs over his calls. */
+const offered = (page: Page): Locator =>
   phoneSheet(page)
-    .locator(".kit-add-row-trigger")
-    .evaluateAll((rows) =>
-      rows.map(
-        (each) =>
-          `${each.querySelector(".kit-add-row-title")?.textContent}${
-            each.getAttribute("aria-expanded") === "true" ? " (open)" : ""
-          }`,
-      ),
-    );
+    .getByRole("radiogroup", { name: "Give him" })
+    .getByRole("radio");
+
+const call = (page: Page, grid: string, name: string): Locator =>
+  phoneSheet(page)
+    .getByRole("group", { name: grid, exact: true })
+    .getByRole("button", { name, exact: true });
 
 const open = async (page: Page): Promise<void> => {
   await page.goto("/");
@@ -46,7 +41,7 @@ const open = async (page: Page): Promise<void> => {
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
 };
 
-test("a receiver with a route opens on that route, with the rest folded", async ({
+test("a receiver opens on the route tree with his route lit, and is given another, then a block", async ({
   page,
 }, testInfo) => {
   await open(page);
@@ -54,33 +49,34 @@ test("a receiver with a route opens on that route, with the rest folded", async 
   await tapManOnPhone(page, "z");
   await sheetToRows(page);
 
+  // The tree and his route are both in view with nothing to open.
+  await expect(offered(page)).toHaveText(["Route", "Block", "Motion"]);
+  await expect(offered(page).first()).toBeChecked();
+  await expect(call(page, "Quick routes", "Go")).toBeInViewport({ ratio: 1 });
   const assignment = sheet.getByRole("region", {
     name: "Assignment",
     exact: true,
   });
   await expect(
     assignment.getByRole("button", { name: /^Edit Thunder/ }),
-  ).toBeVisible();
-  const folded = ["Route", "Motion", "Block"];
-  expect(await foldsOf(page)).toEqual(folded);
-  await expect(row(page, "Draw route")).toBeHidden();
-  await expect(row(page, "Go")).toBeHidden();
+  ).toBeAttached();
   await page.screenshot({ path: testInfo.outputPath("receiver.png") });
 
-  // Route holds the tree and the way to draw one. What he runs is changed
-  // there, and the row is folded again when he is next opened.
-  await row(page, "Route").tap();
-  await expect(row(page, "Draw route")).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("receiver-route.png") });
-  await row(page, "Go").tap();
+  // A route picked puts the sheet down to the field, and is lit when his
+  // sheet is raised again.
+  await call(page, "Quick routes", "Post").tap();
   await expectSheetHeight(page, "peek");
   await toastGone(page);
   await sheetToRows(page);
-  await expect(assignment).toContainText("Go");
-  expect(await foldsOf(page)).toEqual(folded);
+  await expect(call(page, "Quick routes", "Post")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(assignment).toContainText("Post");
+  await page.screenshot({ path: testInfo.outputPath("receiver-post.png") });
 
   // A block is given beside his route, and both are listed.
-  await row(page, "Block").tap();
+  await giveHim(sheet, "Block");
   await sheet
     .getByRole("group", { name: "Quick blocks" })
     .getByRole("button")
@@ -106,13 +102,18 @@ test("a receiver with a route opens on that route, with the rest folded", async 
   }
   await page.screenshot({ path: testInfo.outputPath("receiver-actions.png") });
 
-  // Cleared, he has no assignment, so the routes are open to pick from.
+  // Cleared, he has nothing listed, and the tree has nothing lit.
   await more.getByRole("button", { name: "Clear his lines" }).tap();
   await expectSheetHeight(page, "peek");
   await toastGone(page);
   await sheetToRows(page);
-  await expect(assignment).toContainText("No route yet");
-  await expect(row(page, "Route")).toHaveAttribute("aria-expanded", "true");
+  await expect(assignment).toHaveCount(0);
+  await giveHim(sheet, "Route");
+  await expect(
+    sheet
+      .getByRole("group", { name: "Quick routes" })
+      .getByRole("button", { pressed: true }),
+  ).toHaveCount(0);
 });
 
 test("a lineman is offered a block and nothing else, and the quarterback his call", async ({
@@ -122,7 +123,7 @@ test("a lineman is offered a block and nothing else, and the quarterback his cal
   const browser = await newPhonePlay(page);
   await browser.getByText("Gun Doubles Right", { exact: true }).tap();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
-  // A set put on picks every man in it; Escape puts the pick down.
+  // A set put on picks every man in it. Escape puts the pick down.
   await page.keyboard.press("Escape");
   await toastGone(page);
   const idOf = async (label: string): Promise<string> => {
@@ -135,26 +136,38 @@ test("a lineman is offered a block and nothing else, and the quarterback his cal
   };
 
   const lineman = await idOf("LT offense player");
+  const sheet = phoneSheet(page);
   await tapManOnPhone(page, lineman);
   await sheetToRows(page);
-  expect(await foldsOf(page)).toEqual(["Block (open)"]);
+  await expect(offered(page)).toHaveCount(0);
+  for (const grid of ["Quick routes", "Add a pre-snap motion"]) {
+    await expect(
+      sheet.getByRole("group", { name: grid, exact: true }),
+    ).toHaveCount(0);
+  }
+  await expect(call(page, "Quick blocks", "Down")).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath("lineman.png") });
-  await phoneSheet(page)
-    .getByRole("group", { name: "Quick blocks" })
-    .getByRole("button")
-    .first()
-    .tap();
+  await call(page, "Quick blocks", "Down").tap();
   await expectSheetHeight(page, "peek");
   await toastGone(page);
   await sheetToRows(page);
-  expect(await foldsOf(page)).toEqual(["Block"]);
+  await expect(call(page, "Quick blocks", "Down")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.screenshot({ path: testInfo.outputPath("lineman-blocking.png") });
 
-  await phoneSheet(page).getByRole("button", { name: "Done" }).tap();
+  await sheet.getByRole("button", { name: "Done" }).tap();
   await sheetSettled(page);
   await page.keyboard.press("Escape");
   await tapManOnPhone(page, await idOf("Q offense player"));
   await sheetToRows(page);
-  expect(await foldsOf(page)).toEqual(["Call (open)", "Motion", "Block"]);
+  await expect(offered(page)).toHaveText(["Call", "Block", "Motion"]);
+  await expect(call(page, "Quick pass calls", "3-step drop")).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(sheet.getByRole("group", { name: "Quick routes" })).toHaveCount(
+    0,
+  );
   await page.screenshot({ path: testInfo.outputPath("quarterback.png") });
 });

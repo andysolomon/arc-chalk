@@ -25,6 +25,7 @@ import { allTabsClosedAtom } from "./open-tabs";
 import { DefenseAdjustments } from "./inspector/defense-adjustments";
 import { DrawingCapsule } from "./inspector/drawing-capsule";
 import { GroupPanel } from "./inspector/group-panel";
+import { IdlePanel } from "./inspector/idle-panel";
 import { NotePanel } from "./inspector/note-panel";
 import { PlayerPanel } from "./inspector/player-panel";
 import { RoutePanel } from "./inspector/route-panel";
@@ -36,6 +37,7 @@ import "./kit/season.css";
 import "./kit/controls.css";
 import "./next-editor.css";
 import "./inspector/inspector.css";
+import "./inspector/pictures.css";
 
 type NextShellProps = Omit<
   ComponentProps<typeof ChalkApp>,
@@ -71,6 +73,7 @@ function initialView(): "Playbooks" | "Game Plans" | undefined {
 
 /** The inspector's panels for each selection (W-000015). */
 const INSPECTOR_PANELS = {
+  idle: IdlePanel,
   player: PlayerPanel,
   route: RoutePanel,
   note: NotePanel,

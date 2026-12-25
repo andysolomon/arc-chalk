@@ -930,6 +930,19 @@ export function insertedEntityIds(command: PlayCommand): readonly string[] {
     : fromPrimitive(command);
 }
 
+/** The id of the new line a command draws off one man, if it draws him one. */
+export function insertedLineOf(
+  command: PlayCommand,
+  playerId: string,
+): string | undefined {
+  const primitives = command.kind === "batch" ? command.commands : [command];
+  return primitives
+    .flatMap((primitive) =>
+      primitive.kind === "insert-paths" ? primitive.paths : [],
+    )
+    .find(({ item }) => item.playerId === playerId)?.item.id;
+}
+
 /**
  * Which line of a route an edit is aimed at, and whether it was narrowed to
  * one segment of it. This is what segment selection is for: the original

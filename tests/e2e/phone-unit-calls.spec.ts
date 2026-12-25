@@ -1,7 +1,8 @@
 import { type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { assignmentGrid, storedPlay } from "./next-inspector";
+import { assignmentButton } from "./defense-helpers";
+import { storedPlay } from "./next-inspector";
 import {
   phonePlaybooks,
   phoneSheet,
@@ -78,7 +79,9 @@ test("names the coverage in the sheet's peek and changes it from the sheet", asy
   await expect(sheet).toHaveAttribute("data-height", "all");
   const row = sheet.locator('[data-unit-call="coverage"]');
   await expect(row).toContainText("Cover 3");
-  expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  // While the sheet moves, a 44 px row can measure 43.99997.
+  const { height } = (await row.boundingBox())!;
+  expect(Math.round(height * 100) / 100).toBeGreaterThanOrEqual(44);
   await row.tap();
 
   // A coverage picked drops the sheet to its peek, naming the new one.
@@ -129,9 +132,7 @@ test("names the zone a man's own call leaves open, and moves nobody else", async
   // The Mike sent by hand: his is the only job that changes.
   await tapManOnPhone(page, mike.id);
   await sheetToRows(page);
-  await assignmentGrid(page, "Quick assignments")
-    .filter({ hasText: "A gap" })
-    .tap();
+  await (await assignmentButton(page, "A gap")).tap();
   await expect.poll(jobs).toEqual({ ...called, [mike.id]: ["agap"] });
 
   // "All 11" names the hook he left over the calls, in sight at once.

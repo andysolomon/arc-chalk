@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { selectPlayers } from "./defense-helpers";
+import { menInBand, openZones, selectPlayers } from "./defense-helpers";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
 import {
   inspector,
@@ -10,16 +10,18 @@ import {
   openPanelMore,
   runPanelMore,
   storedPlay,
+  unitCallRow,
 } from "./next-inspector";
 
 /**
- * What the right sidebar shows first, and what it folds away (ADR 0106). A
- * defense's panel starts with the zones nobody is in. A man on offense starts
- * with the words under him. How a man looks, and flipping, moving or clearing
- * him, are behind three dots. A route shows its three common endings, and one
- * folded row holds its timing. No call's name is cut off. The phone's sheet is
- * phone-sidebar-controls.spec. Each test ends on a picture of the panel it is
- * about, from the Stick starter Playbook or 4-3 Cover 3 on a new Play.
+ * What the right sidebar shows first, and what it folds away (ADR 0106, ADR
+ * 0108). A defense's panel starts with how many zones are open. A man on
+ * offense starts with the words under him. How a man looks, and flipping,
+ * moving or clearing him, are behind three dots. A route shows its three
+ * common endings, and one folded row holds its timing. No call's name is cut
+ * off. The phone's sheet is phone-sidebar-controls.spec, and the pictures
+ * themselves are chalkboard.spec. Each test ends on a picture of the panel it
+ * is about, from the Stick starter Playbook or 4-3 Cover 3 on a new Play.
  */
 
 /** 4-3 Cover 3 with its jobs, on a new defensive Play with nobody picked. */
@@ -67,12 +69,14 @@ async function openEveryFold(page: Page): Promise<void> {
 }
 
 /**
- * The calls and actions in the open panel, each with whether its words run
- * past its button.
+ * The calls and actions in the open panel, on a picture or under it, each with
+ * whether its words run past its button.
  */
 const callNames = (page: Page) =>
   inspector(page)
-    .locator(".next-call, .next-action")
+    .locator(
+      ".next-call, .next-action, .next-tree-name, .next-block-tile, .next-zone, .next-gap",
+    )
     .evaluateAll((buttons) =>
       buttons.map((button) => {
         const words = document.createRange();
@@ -91,18 +95,17 @@ const callNames = (page: Page) =>
       }),
     );
 
-test("starts a defense's panel with the zone nobody is in", async ({
+test("starts a defense's panel with how many zones are open, and shows where", async ({
   page,
 }, testInfo) => {
   await openCover3(page);
   const panel = inspector(page);
-  const zones = panel.getByRole("list", { name: "Open zones" });
+  const warning = panel.getByRole("status");
 
   // The call plays every zone until the Mike goes through the A gap.
-  await expect(panel.locator('[data-unit-call="coverage"]')).toContainText(
-    "Cover 3",
-  );
-  await expect(zones).toHaveCount(0);
+  await expect(unitCallRow(page, "coverage")).toContainText("Cover 3");
+  await expect(warning).toHaveCount(0);
+  expect(await openZones(page)).toEqual([]);
   await selectPlayers(page, [await defender(page, "M")]);
   await panel
     .getByRole("group", { name: "Quick assignments" })
@@ -110,13 +113,17 @@ test("starts a defense's panel with the zone nobody is in", async ({
     .click();
   await page.keyboard.press("Escape");
 
-  const zone = zones.getByRole("listitem");
-  await expect(zone).toHaveCount(1);
-  await expect(zone).toHaveAccessibleName(/^Open: Hook/);
-  await expect(zone).toBeInViewport({ ratio: 1 });
-  const zoneBox = (await zones.boundingBox())!;
-  const callsBox = (await panel.locator(".play-call").boundingBox())!;
-  expect(zoneBox.y + zoneBox.height).toBeLessThanOrEqual(callsBox.y);
+  // The panel says so over the unit's calls, and the hook keeps its place
+  // among the men underneath.
+  await expect(warning).toHaveText("1 zone is open");
+  await expect(warning).toBeInViewport({ ratio: 1 });
+  const warningBox = (await warning.boundingBox())!;
+  const callBox = (await unitCallRow(page, "coverage").boundingBox())!;
+  expect(warningBox.y + warningBox.height).toBeLessThanOrEqual(callBox.y);
+  const under = await menInBand(page, "Under");
+  const hole = under.findIndex((spot) => spot.startsWith("Open: Hook"));
+  expect(hole, under.join(", ")).toBeGreaterThan(0);
+  expect(hole, under.join(", ")).toBeLessThan(under.length - 1);
 
   // The two corners play the same call from the two sides, and say so.
   for (const corner of ["Left corner", "Right corner"]) {
@@ -220,10 +227,10 @@ test("ends a route in one press, and folds its timing under what was changed", a
   );
   await expect.poll(async () => (await route()).style.ending).toBe("bar");
 
-  // A route on its own timing says nothing beside the row.
+  // A route on its own timing says when it leaves.
   const timing = panel.getByRole("button", { name: "Timing", exact: true });
   await expect(timing).toHaveAttribute("aria-expanded", "false");
-  await expect(timing).toHaveAccessibleDescription("");
+  await expect(timing).toHaveAccessibleDescription("On the snap");
   await openFold(panel, "Timing");
   const delay = panel.getByRole("spinbutton", { name: "Delay" });
   await delay.fill("0.8");
@@ -258,14 +265,28 @@ test("shows every call's name whole for each man on offense", async ({
 }, testInfo) => {
   test.setTimeout(60_000);
   await openSeededEditor(page);
-  // A receiver, a back, a lineman and the quarterback.
-  for (const id of ["y", "f", "ol1", "q"]) {
+  // A receiver, a back, a lineman and the quarterback, each with everything
+  // he can be given.
+  for (const [id, jobs] of [
+    ["y", ["Route", "Block", "Motion"]],
+    ["f", ["Route", "Block", "Motion"]],
+    ["ol1", ["Just him", "All five"]],
+    ["q", ["Call"]],
+  ] as const) {
     await selectPlayers(page, [id]);
     await expect(manPanel(page)).toBeVisible();
-    await expectWholeNames(page, id);
-    await inspector(page).screenshot({
-      path: testInfo.outputPath(`calls-${id}.png`),
-    });
+    for (const job of jobs) {
+      const tab = inspector(page).getByRole("radio", {
+        name: job,
+        exact: true,
+      });
+      await tab.click();
+      await expect(tab).toBeChecked();
+      await expectWholeNames(page, `${id}, ${job}`);
+      await inspector(page).screenshot({
+        path: testInfo.outputPath(`calls-${id}-${job.toLowerCase()}.png`),
+      });
+    }
   }
 });
 
@@ -283,12 +304,14 @@ test("shows every call's name whole for each defender, and folds the next man's 
     await selectPlayers(page, [await defender(page, letter)]);
     await expect(manPanel(page, letter)).toBeVisible();
     // The last man's rows were all left open. His are not.
-    for (const row of ["Alignment and depth", "Reads"]) {
-      await expect(
-        inspector(page).getByRole("button", { name: row, exact: true }),
-        `${row} for ${letter}`,
-      ).toHaveAttribute("aria-expanded", "false");
-    }
+    await expect(
+      inspector(page).getByRole("button", { name: "Reads", exact: true }),
+      letter,
+    ).toBeVisible();
+    await expect(
+      inspector(page).locator('.kit-add-row-trigger[aria-expanded="true"]'),
+      letter,
+    ).toHaveCount(0);
     await expectWholeNames(page, letter);
   }
   await inspector(page).screenshot({

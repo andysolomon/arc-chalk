@@ -8,7 +8,7 @@ import {
   settingRow,
 } from "./next-chrome";
 import { coarsePointer, POINTER, TOUCH } from "./shell-controls";
-import { openFold, openPanelMore } from "./next-inspector";
+import { giveHim, linePanel, openFold, openPanelMore } from "./next-inspector";
 
 /**
  * W-000014 (#288): the desktop editor in the new shell, with nothing
@@ -413,9 +413,7 @@ async function openYRoute(page: Page): Promise<void> {
   await pickMen(page, ["y"]);
   const panel = inspector(page);
   await panel.getByRole("button", { name: "Edit Over", exact: true }).click();
-  await expect(
-    panel.getByRole("heading", { name: "Y · Route", exact: true }),
-  ).toBeVisible();
+  await expect(linePanel(page)).toHaveAccessibleName(/^Y · /);
 }
 
 test("draws a man's panel as board 03", async ({ page }, testInfo) => {
@@ -429,21 +427,22 @@ test("draws a man's panel as board 03", async ({ page }, testInfo) => {
   await expect(
     panel.getByRole("heading", { name: "Tight end", exact: true }),
   ).toBeVisible();
-  // He has a route, so his panel opens on it and what else he can be given
-  // is folded.
+  // His routes are drawn as a tree, with the line he has under them. His
+  // blocks and motions are each a tab away.
+  const jobs = panel.getByRole("radiogroup", { name: "Give him" });
+  await expect(jobs.getByRole("radio")).toHaveCount(3);
+  await expect(jobs.getByRole("radio", { name: "Route" })).toBeChecked();
+  await expect(
+    panel.getByRole("group", { name: "Quick routes" }).getByRole("button"),
+  ).toHaveCount(11);
   await expect(
     panel.getByRole("button", { name: "Edit Over", exact: true }),
   ).toBeVisible();
-  for (const name of ["Route", "Motion", "Block"]) {
-    await expect(
-      panel.getByRole("button", { name, exact: true }),
-    ).toHaveAttribute("aria-expanded", "false");
-  }
   await pinFonts(page);
   await boardShot(page, "shell-editor-board-03.png");
 });
 
-test("draws a route's panel as board 04, and its Motion and Block tabs as boards 50 and 51", async ({
+test("draws a route's panel as board 04, and a man's motions and blocks as boards 50 and 51", async ({
   page,
 }, testInfo) => {
   test.setTimeout(60_000);
@@ -454,7 +453,6 @@ test("draws a route's panel as board 04, and its Motion and Block tabs as boards
   await openEditor(page);
   await openYRoute(page);
   const panel = inspector(page);
-  await expect(panel.getByRole("radio", { name: "Route" })).toBeChecked();
   // How deep it breaks and what it ends in are in sight. Its timing folds.
   await expect(panel.getByRole("spinbutton", { name: "Depth" })).toBeVisible();
   await expect(
@@ -468,8 +466,9 @@ test("draws a route's panel as board 04, and its Motion and Block tabs as boards
   await pinFonts(page);
   await boardShot(page, "shell-editor-board-04.png");
 
-  // The Motion tab gives him a jet without leaving his route.
-  await panel.getByRole("radio", { name: "Motion" }).click();
+  // Back on the man, his Motion tab gives him a jet beside his route.
+  await panel.getByRole("button", { name: "Back to Y" }).click();
+  await giveHim(panel, "Motion");
   await panel
     .getByRole("group", { name: "Add a pre-snap motion" })
     .getByRole("button", { name: "Jet" })
@@ -485,7 +484,7 @@ test("draws a route's panel as board 04, and its Motion and Block tabs as boards
   await page.mouse.move(0, 959);
   await boardShot(page, "shell-editor-board-50.png");
 
-  await panel.getByRole("radio", { name: "Block" }).click();
+  await giveHim(panel, "Block");
   await expect(panel.getByRole("button", { name: "Draw block" })).toBeVisible();
   await page.mouse.move(0, 959);
   await boardShot(page, "shell-editor-board-51.png");
@@ -507,7 +506,7 @@ test("draws two men picked as board 06, with the sidebar folded", async ({
   await pickMen(page, ["y", "z"]);
   const panel = inspector(page);
   await expect(
-    panel.getByRole("heading", { name: "2 players selected" }),
+    panel.getByRole("heading", { name: "Y and Z", exact: true }),
   ).toBeVisible();
   await expect(panel.getByRole("spinbutton", { name: "Split" })).toBeVisible();
   await expect(panel.getByRole("spinbutton", { name: "Depth" })).toBeVisible();
@@ -552,7 +551,7 @@ test("draws a defender's panel as board 27", async ({ page }, testInfo) => {
       .getByRole("button", { name: "Hook", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
-    panel.getByRole("button", { name: "Alignment and depth", exact: true }),
+    panel.getByRole("button", { name: "Reads", exact: true }),
   ).toHaveAttribute("aria-expanded", "false");
   await pinFonts(page);
   await boardShot(page, "shell-editor-board-27.png");
@@ -673,13 +672,13 @@ test("drags the Speed slider and scrubs the Depth well, and the Play keeps both"
   await page.mouse.up();
   await expect(panel.locator(".next-slider-value")).toHaveText("2.0×");
 
-  // Depth: dragging the well's letter 16 px to the right is four half-yard
-  // steps, two yards deeper.
-  const prefix = panel
+  // Depth: dragging the "yd" of its number 16 px to the right is four
+  // half-yard steps, two yards deeper.
+  const unit = panel
     .locator(".kit-scrub")
     .filter({ has: page.getByRole("spinbutton", { name: "Depth" }) })
-    .locator(".kit-scrub-prefix");
-  const grip = await prefix.boundingBox();
+    .locator(".kit-scrub-unit");
+  const grip = await unit.boundingBox();
   if (!grip) throw new Error("The Depth well is not on screen.");
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();

@@ -15,7 +15,7 @@ import {
   sheetToRows,
   tapManOnPhone,
 } from "./next-phone";
-import { openFold, renamePlay } from "./next-inspector";
+import { renamePlay } from "./next-inspector";
 
 /**
  * The editor on a phone (issues #98 and #99): the status bar's controls stay
@@ -367,7 +367,6 @@ for (const viewport of WORKSPACES) {
       // raised again, mark it as his.
       await expectSheetHeight(page, "peek");
       await sheetToRows(page);
-      await openFold(sheet, "Call");
       await expect(drop).toHaveAttribute("aria-pressed", "true");
       await expect(tray).toHaveCount(0);
     });

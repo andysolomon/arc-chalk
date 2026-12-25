@@ -5,7 +5,7 @@ import {
 } from "./defensive-field";
 import { defensivePositions, type DefensivePosition } from "./positions";
 import type { MovementPath, PlayDocument, Player } from "./schema";
-import { deepGroundOf } from "./zone-shell";
+import { deepGroundOf, type ZoneShellLevel } from "./zone-shell";
 
 /**
  * The coverage: the unit call that is in charge of the defense (ADR 0075). It
@@ -310,6 +310,12 @@ function strongSafetySide(
 export interface Ground {
   readonly id: string;
   readonly name: string;
+  readonly level: ZoneShellLevel;
+  /**
+   * Where its middle is across the field, as a share of the field's width:
+   * -0.5 is the left sideline and 0.5 the right.
+   */
+  readonly across: number;
 }
 
 const SIDE_WORDS = { [-1]: "left", 1: "right" } as const;
@@ -326,12 +332,20 @@ function deepShare(count: 2 | 3 | 4, index: number): Ground {
       "Deep 1/4 outside right",
     ],
   };
-  return { id: `deep:${count}:${index}`, name: names[count][index]! };
+  return {
+    id: `deep:${count}:${index}`,
+    name: names[count][index]!,
+    level: "deep",
+    across: (index + 0.5) / count - 0.5,
+  };
 }
 
+/** The widest zone underneath on its side. */
 const curlFlat = (side: -1 | 1): Ground => ({
   id: `curlflat:${side}`,
   name: `Curl / flat ${SIDE_WORDS[side]}`,
+  level: "underneath",
+  across: side * 0.4,
 });
 
 /**

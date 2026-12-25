@@ -11,6 +11,7 @@ import {
   pressUndo,
   quickCallButton,
   storedPlay,
+  unitCallRow,
 } from "./next-inspector";
 
 /**
@@ -21,12 +22,14 @@ import {
  */
 test.use({ viewport: { width: 1440, height: 960 } });
 
-/** The Assign rows that are lit, by name and without their keys. */
-const litJobs = (page: Page): Locator =>
+/** The calls lit on the picked defender's map, by name. */
+const litCalls = (page: Page): Promise<string[]> =>
   inspector(page)
-    .getByRole("region", { name: "Assign", exact: true })
+    .getByRole("group", { name: "Quick assignments", exact: true })
     .getByRole("button", { pressed: true })
-    .locator(".next-action-label");
+    .evaluateAll((calls) =>
+      calls.map((call) => call.getAttribute("aria-label") ?? ""),
+    );
 
 /** The tags the field draws under men in a group, such as "TRIPS #1". */
 const groupTags = (page: Page): Locator =>
@@ -63,11 +66,15 @@ const defenders = (play: PlayDocument, letter: string): readonly string[] =>
     .filter(({ unit, label }) => unit === "defense" && label === letter)
     .map(({ id }) => id);
 
-/** Puts a call on the whole unit from its row in the idle panel. */
-async function callUnit(page: Page, row: RegExp, call: RegExp): Promise<void> {
+/** Puts a call on the whole unit from its row, with nobody picked. */
+async function callUnit(
+  page: Page,
+  row: "coverage" | "line",
+  call: RegExp,
+): Promise<void> {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  await inspector(page).getByRole("button", { name: row }).click();
+  await unitCallRow(page, row).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: call })
@@ -76,7 +83,7 @@ async function callUnit(page: Page, row: RegExp, call: RegExp): Promise<void> {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
-test("lights the job a defender has under Assign, and nothing while he has none", async ({
+test("lights the call a defender has on his map, and nothing while he has none", async ({
   page,
 }, testInfo) => {
   const play = await putOnFourThree(page);
@@ -88,41 +95,36 @@ test("lights the job a defender has under Assign, and nothing while he has none"
   await expect(
     quickCallButton(page, "Quick assignments", "Rush"),
   ).toBeVisible();
-  await expect(litJobs(page)).toHaveCount(0);
+  expect(await litCalls(page)).toEqual([]);
 
-  // An end sent after the quarterback comes, by a rush or by a game up front.
+  // Each call he is given takes the light from the one before it.
   for (const call of ["Rush", "Slant in", "Contain"]) {
-    const button = quickCallButton(page, "Quick assignments", call);
-    await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true");
-    await expect(litJobs(page)).toHaveText(["Blitz"]);
+    await quickCallButton(page, "Quick assignments", call).click();
+    await expect.poll(() => litCalls(page)).toEqual([call]);
   }
-  await page.screenshot({ path: testInfo.outputPath("end-rushing.png") });
+  await page.screenshot({ path: testInfo.outputPath("end-in-contain.png") });
 
-  // What is in hand is the one lit until it is put down.
+  // With a drop in hand there is no call to pick until it is put down.
   await page.keyboard.press("z");
-  await expect(litJobs(page)).toHaveText(["Zone drop"]);
+  await expect(
+    quickCallButton(page, "Quick assignments", "Contain"),
+  ).toHaveCount(0);
   await selectPlayers(page, [end!]);
-  await expect(litJobs(page)).toHaveText(["Blitz"]);
-  await inspector(page)
-    .getByRole("button", { name: "Man coverage", exact: true })
-    .click();
-  await expect(litJobs(page)).toHaveText(["Man coverage"]);
-  await selectPlayers(page, [end!]);
-  await expect(litJobs(page)).toHaveText(["Blitz"]);
+  await expect.poll(() => litCalls(page)).toEqual(["Contain"]);
 
   await selectPlayers(page, [mike!]);
   await quickCallButton(page, "Quick assignments", "Hook").click();
-  await expect(litJobs(page)).toHaveText(["Zone drop"]);
+  await expect.poll(() => litCalls(page)).toEqual(["Hook"]);
 
   await selectPlayers(page, [corner!]);
   await quickCallButton(page, "Quick assignments", "Man").click();
-  await expect(litJobs(page)).toHaveText(["Man coverage"]);
+  await expect.poll(() => litCalls(page)).toEqual(["Man"]);
 
-  // The line is headed "C · Man", so its kind is said the same way.
+  // His line's panel is named "C · Man", and its kind is said the same way.
   const his = await hisAssignments(page);
   await his.getByRole("button", { name: "Edit Man" }).click();
-  await openFold(linePanel(page), "Kind of line");
+  await expect(linePanel(page)).toHaveAccessibleName("C · Man panel");
+  await openFold(linePanel(page), "Line");
   await expect(
     linePanel(page)
       .getByRole("radiogroup", { name: "Kind of line" })
@@ -141,7 +143,7 @@ test("a drop turned into a blitz is no longer lit or listed as the drop", async 
       .filter(({ playerId }) => playerId === mike)
       .map(({ kind, preset, unitCall }) => ({ kind, preset, unitCall }));
 
-  await callUnit(page, /Coverage ›/, /^Cover 3/);
+  await callUnit(page, "coverage", /^Cover 3/);
   await selectPlayers(page, [mike!]);
   const hook = quickCallButton(page, "Quick assignments", "Hook");
   await expect(hook).toHaveAttribute("aria-pressed", "true");
@@ -151,25 +153,23 @@ test("a drop turned into a blitz is no longer lit or listed as the drop", async 
   )
     .getByRole("button", { name: /^Edit / })
     .click();
-  await openFold(linePanel(page), "Kind of line");
+  await openFold(linePanel(page), "Line");
   await linePanel(page)
     .getByRole("radiogroup", { name: "Kind of line" })
     .getByText("Blitz", { exact: true })
     .click();
-  await expect(
-    inspector(page).getByRole("heading", { level: 2, name: "M · Blitz" }),
-  ).toBeVisible();
+  await expect(linePanel(page)).toHaveAccessibleName("M · Blitz panel");
 
   await selectPlayers(page, [mike!]);
-  await expect(litJobs(page)).toHaveText(["Blitz"]);
   await expect(hook).toHaveAttribute("aria-pressed", "false");
+  expect(await litCalls(page)).toEqual([]);
   await expect(
     (await hisAssignments(page)).getByRole("button", { name: /^Edit / }),
   ).toHaveText("Blitz");
   await page.screenshot({ path: testInfo.outputPath("mike-blitzing.png") });
 
   // It is his own call now, so another coverage goes around it.
-  await callUnit(page, /Coverage ›/, /^Cover 2(?! Man)/);
+  await callUnit(page, "coverage", /^Cover 2(?! Man)/);
   await expect
     .poll(his)
     .toEqual([{ kind: "blitz", preset: undefined, unitCall: undefined }]);
@@ -177,8 +177,7 @@ test("a drop turned into a blitz is no longer lit or listed as the drop", async 
   // Hook gives him the drop. While it was still lit, this took his line off.
   await selectPlayers(page, [mike!]);
   await hook.click();
-  await expect(hook).toHaveAttribute("aria-pressed", "true");
-  await expect(litJobs(page)).toHaveText(["Zone drop"]);
+  await expect.poll(() => litCalls(page)).toEqual(["Hook"]);
   await expect
     .poll(his)
     .toEqual([{ kind: "zone", preset: "hook", unitCall: undefined }]);
@@ -189,28 +188,22 @@ test("a back's route turned into the ball's flight is no longer his route", asyn
 }, testInfo) => {
   await openSeededEditor(page);
   await selectPlayers(page, ["f"]);
-  await openFold(inspector(page), "Route");
   const wheel = quickCallButton(page, "Quick routes", "Wheel");
   await wheel.click();
   await expect(wheel).toHaveAttribute("aria-pressed", "true");
   await inspector(page)
     .getByRole("button", { name: /^Edit Wheel/ })
     .click();
-  await expect(
-    inspector(page).getByRole("heading", { level: 2, name: "F · Wheel" }),
-  ).toBeVisible();
-  await openFold(linePanel(page), "Kind of line");
+  await expect(linePanel(page)).toHaveAccessibleName("F · Wheel panel");
+  await openFold(linePanel(page), "Line");
   await linePanel(page)
     .getByRole("radiogroup", { name: "Kind of line" })
     .getByText("Ball", { exact: true })
     .click();
-  await expect(
-    inspector(page).getByRole("heading", { level: 2, name: "F · Ball" }),
-  ).toBeVisible();
+  await expect(linePanel(page)).toHaveAccessibleName("F · Ball panel");
   await page.screenshot({ path: testInfo.outputPath("ball-flight.png") });
 
   await selectPlayers(page, ["f"]);
-  await openFold(inspector(page), "Route");
   await expect(wheel).toHaveAttribute("aria-pressed", "false");
 });
 
@@ -292,7 +285,7 @@ test("a scheme is named only for the men still playing it", async ({
   await page.screenshot({ path: testInfo.outputPath("scheme-not-shared.png") });
 
   // Cover 3 gives both corners a deep third.
-  await callUnit(page, /Coverage ›/, /^Cover 3/);
+  await callUnit(page, "coverage", /^Cover 3/);
   await expect(groupTags(page)).toHaveCount(0);
   await selectPlayers(page, corners);
   await expect(scheme).toContainText("Choose coverage…");
@@ -306,7 +299,7 @@ test("two linemen given another block are not still tagged as a double team", as
   await selectPlayers(page, ["ol0", "ol1"]);
   await groupAction(page, "Double team").click();
   await expect(groupTags(page)).toHaveText(["DOUBLE TEAM", "DOUBLE TEAM"]);
-  await callUnit(page, /Line call ›/, /^Pass set/);
+  await callUnit(page, "line", /^Pass set/);
   await expect(groupTags(page)).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("pass-set.png") });
 });

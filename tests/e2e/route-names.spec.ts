@@ -2,9 +2,10 @@ import { type Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test } from "./fixtures";
 import {
+  jobsLeft,
   meshFromGunTripsRight as meshPlay,
-  openFold,
   runHistory,
+  showMenWithJobs,
   toast,
 } from "./next-inspector";
 
@@ -13,20 +14,24 @@ import {
  * route; picking a quick route renames it, unless the Coach typed the name
  * himself, which stays and is said so. Deleting the route takes the name it
  * carried with it. Undo brings the line and its name back together. The
- * field and the roster after the rename are the run's artifact.
+ * field and the panel after the rename are the run's artifact.
  */
 
 const inspector = (page: Page) =>
   page.getByRole("complementary", { name: "Play inspector" });
 
-/** A new offensive play, lined up in Gun Trips Right and running Mesh. */
+/**
+ * A new offensive Play, lined up in Gun Trips Right and running Mesh, with
+ * the men it gives a job unfolded.
+ */
 async function meshFromGunTripsRight(page: Page): Promise<void> {
   await openSeededEditor(page);
   await meshPlay(page, "Mesh — route names");
+  await showMenWithJobs(page);
 }
 
-/** Back from a man's panel to the roster. */
-async function backToRoster(page: Page): Promise<void> {
+/** Back from a man's panel to all of them. */
+async function backToThePlay(page: Page): Promise<void> {
   await inspector(page)
     .getByRole("button", { name: "Back to the play" })
     .click();
@@ -39,13 +44,12 @@ test("renames a concept's route when a quick route replaces it", async ({
   await expect(page.getByRole("img", { name: "H route: DIG" })).toHaveCount(1);
 
   await inspector(page).getByRole("button", { name: "H: DIG — Slot" }).click();
-  await openFold(inspector(page), "Route");
   await inspector(page).getByRole("button", { name: "Curl" }).click();
 
-  // The field, its accessible name and the roster all say what he now runs.
+  // The field, its accessible name and the panel all say what he now runs.
   await expect(page.getByRole("img", { name: "H route: CURL" })).toHaveCount(1);
   await expect(page.getByRole("img", { name: "H route: DIG" })).toHaveCount(0);
-  await backToRoster(page);
+  await backToThePlay(page);
   await expect(
     inspector(page).getByRole("button", { name: "H: CURL — Slot" }),
   ).toBeVisible();
@@ -74,7 +78,6 @@ test("keeps a name the Coach typed, and says so", async ({ page }) => {
 
   await inspector(page).getByRole("button", { name: "H: DIG — Slot" }).click();
   await inspector(page).getByRole("button", { name: "Edit Dig" }).click();
-  await openFold(inspector(page), "Coaching note");
   const assignment = inspector(page).getByRole("textbox", {
     name: "Assignment",
   });
@@ -84,13 +87,12 @@ test("keeps a name the Coach typed, and says so", async ({ page }) => {
     page.getByRole("img", { name: "H route: Sit vs zone" }),
   ).toHaveCount(1);
 
-  // Back to H's panel first, the way the Coach came, then to the roster.
+  // Back to H's panel first, the way the Coach came, then to the Play.
   await inspector(page).getByRole("button", { name: "Back to H" }).click();
-  await backToRoster(page);
+  await backToThePlay(page);
   await inspector(page)
     .getByRole("button", { name: "H: Sit vs zone — Slot" })
     .click();
-  await openFold(inspector(page), "Route");
   await inspector(page).getByRole("button", { name: "Curl" }).click();
 
   // The Coach's words stand, and the toast says they were kept.
@@ -101,19 +103,18 @@ test("keeps a name the Coach typed, and says so", async ({ page }) => {
   ).toHaveCount(1);
 });
 
-test("takes a deleted route's name off the roster and the count", async ({
+test("takes a deleted route's name off its man, who needs a job again", async ({
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  const roster = inspector(page);
-  const count = roster.locator(".assignments-count");
-  const before = await count.textContent();
+  const panel = inspector(page);
+  await expect(jobsLeft(page)).toHaveText("6 of 11 need a job");
+  await showMenWithJobs(page);
 
   // H's route, named by hand.
-  await roster.getByRole("button", { name: /^H: / }).click();
-  await roster.getByRole("button", { name: "Edit Check slow" }).click();
-  await openFold(roster, "Coaching note");
-  const assignment = roster.getByRole("textbox", { name: "Assignment" });
+  await panel.getByRole("button", { name: /^H: / }).click();
+  await panel.getByRole("button", { name: "Edit Check slow" }).click();
+  const assignment = panel.getByRole("textbox", { name: "Assignment" });
   await assignment.fill("BUBBLE");
   await assignment.blur();
   await expect(page.getByRole("img", { name: "H route: BUBBLE" })).toHaveCount(
@@ -121,20 +122,18 @@ test("takes a deleted route's name off the roster and the count", async ({
   );
 
   // Deleted from his panel with the × on its row.
-  await roster.getByRole("button", { name: "Back to H" }).click();
-  await backToRoster(page);
-  await roster.getByRole("button", { name: "H: BUBBLE — Back" }).click();
-  await roster.getByRole("button", { name: "Delete Bubble" }).click();
-  await expect(roster.getByText(/^No route yet/)).toBeVisible();
-  await backToRoster(page);
+  await panel.getByRole("button", { name: "Back to H" }).click();
+  await backToThePlay(page);
+  await panel.getByRole("button", { name: "H: BUBBLE — Back" }).click();
+  await panel.getByRole("button", { name: "Delete Bubble" }).click();
+  await expect(panel.getByRole("button", { name: /^Edit / })).toHaveCount(0);
+  await backToThePlay(page);
 
   await expect(
-    roster.getByRole("button", { name: "H: No route yet — Back" }),
+    panel.getByRole("button", { name: "H: No route yet — Back" }),
   ).toBeVisible();
   await expect(page.getByText("BUBBLE")).toHaveCount(0);
-  await expect(count).not.toHaveText(before!);
-  const [assigned, total] = before!.split(" of ").map(Number);
-  await expect(count).toHaveText(`${assigned! - 1} of ${total}`);
+  await expect(jobsLeft(page)).toHaveText("7 of 11 need a job");
 
   await page.screenshot({
     path: testInfo.outputPath("deleted-route-name-gone.png"),
@@ -146,7 +145,7 @@ test("takes a deleted route's name off the roster and the count", async ({
     1,
   );
   await expect(
-    roster.getByRole("button", { name: "H: BUBBLE — Back" }),
+    panel.getByRole("button", { name: "H: BUBBLE — Back" }),
   ).toBeVisible();
-  await expect(count).toHaveText(before!);
+  await expect(jobsLeft(page)).toHaveText("6 of 11 need a job");
 });

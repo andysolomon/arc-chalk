@@ -303,7 +303,7 @@ test("hiding the shadow offense lets go of its men, so an edit cannot reach them
         group.map((man) => man.getAttribute("transform")),
       );
   const picked = inspector(page).getByRole("heading", {
-    name: /players selected$/,
+    name: /^\d+ players$/,
   });
   /** The field as buttons, for a Coach working without a pointer. */
   const listed = page
@@ -324,7 +324,7 @@ test("hiding the shadow offense lets go of its men, so an edit cannot reach them
         .filter((id): id is string => id !== null),
     );
   await selectPlayers(page, offenseIds);
-  await expect(picked).toHaveText("11 players selected");
+  await expect(picked).toHaveText("11 players");
   await expect(listed).toHaveCount(22);
   await page.keyboard.press("h");
   await expect(men(page)).toHaveCount(11);

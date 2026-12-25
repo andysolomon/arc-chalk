@@ -1,11 +1,12 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, openSeededEditor, test } from "./fixtures";
+import { jobsLeft, playPanel, unitCallRow } from "./next-inspector";
 
 /**
- * The offense's calls as pictures. "Concept ›" opens the ten Concepts and
- * "Line call ›" the seven Line calls, each drawn on the men on the field,
- * with no search, filter, Recent list or stars. The call that is on is
+ * The offense's calls as pictures. The Concept row opens the ten Concepts and
+ * the Line row the seven Line calls, each drawn on the men on the field, with
+ * no search, filter, Recent list or stars. The call that is on is
  * marked, and pressing it takes it off. Pictures of both, from the starter
  * play at a fixed size, are the artifacts.
  */
@@ -33,10 +34,6 @@ const LINE_CALLS = [
   "Screen",
 ];
 
-const row = (page: Page, name: RegExp) =>
-  page
-    .getByRole("complementary", { name: "Play inspector" })
-    .getByRole("button", { name });
 const dialog = (page: Page, name: "Concepts" | "Line calls") =>
   page.getByRole("dialog", { name });
 
@@ -54,7 +51,7 @@ test("shows the Concepts alone, each drawn differently, and marks the one that i
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  await row(page, /Concept ›/).click();
+  await unitCallRow(page, "concept").click();
   const concepts = dialog(page, "Concepts");
   await expect(concepts.locator(".call-card-name")).toHaveText(CONCEPTS);
   await expect(concepts.getByRole("textbox")).toHaveCount(0);
@@ -68,24 +65,24 @@ test("shows the Concepts alone, each drawn differently, and marks the one that i
 
   await concepts.getByRole("button", { name: "Smash", exact: true }).click();
   await expect(concepts).toBeHidden();
-  await expect(row(page, /Concept ›/)).toContainText("Smash");
+  await expect(unitCallRow(page, "concept")).toContainText("Smash");
 
   // The one that is on is marked and still drawn, and only it can come off.
-  await row(page, /Concept ›/).click();
+  await unitCallRow(page, "concept").click();
   const on = concepts.locator('[aria-pressed="true"]');
   await expect(on).toHaveCount(1);
   await expect(on).toHaveText("SmashTake off");
   expect(await pictures(page)).toEqual(before);
   await concepts.screenshot({ path: testInfo.outputPath("concepts.png") });
   await on.click();
-  await expect(row(page, /Concept ›/)).toContainText("No concept yet");
+  await expect(unitCallRow(page, "concept")).toContainText("None yet");
 });
 
 test("shows the Line calls alone behind their own row", async ({
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  await row(page, /Line call ›/).click();
+  await unitCallRow(page, "line").click();
   const calls = dialog(page, "Line calls");
   await expect(calls.locator(".call-card-name")).toHaveText(LINE_CALLS);
   expect(new Set(await pictures(page)).size).toBe(LINE_CALLS.length);
@@ -93,21 +90,28 @@ test("shows the Line calls alone behind their own row", async ({
 
   await page.keyboard.press("Escape");
   await expect(calls).toBeHidden();
-  await expect(row(page, /Line call ›/)).toContainText("No line call yet");
+  await expect(unitCallRow(page, "line")).toContainText("None yet");
 });
 
-test("keeps the Concept and Line call rows off until there is somebody to call", async ({
+test("asks for a formation in place of the calls while the field is blank", async ({
   page,
 }, testInfo) => {
   await openBlankEditor(page);
-  for (const name of [/Concept ›/, /Line call ›/]) {
-    await expect(row(page, name)).toBeDisabled();
-    await expect(row(page, name)).toHaveAttribute(
-      "title",
-      /^Add a formation first/,
-    );
-  }
+  await expect(jobsLeft(page)).toHaveText("Nobody on the field yet");
+  await expect(unitCallRow(page, "concept")).toHaveCount(0);
+  await expect(unitCallRow(page, "line")).toHaveCount(0);
   await page
     .getByRole("complementary", { name: "Play inspector" })
-    .screenshot({ path: testInfo.outputPath("call-rows-blank-field.png") });
+    .screenshot({ path: testInfo.outputPath("blank-field.png") });
+
+  // Its one button opens the sets, and with men on the calls are there.
+  await playPanel(page)
+    .getByRole("button", { name: "Pick a formation" })
+    .click();
+  const formations = page.getByRole("dialog", { name: "Formations" });
+  await formations.getByText("Gun Doubles Right", { exact: true }).click();
+  await expect(formations).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(unitCallRow(page, "concept")).toBeEnabled();
+  await expect(unitCallRow(page, "line")).toBeEnabled();
 });

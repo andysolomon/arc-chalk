@@ -5,7 +5,6 @@ import {
   sheetToRows,
   tapManOnPhone,
 } from "./next-phone";
-import { openFold } from "./next-inspector";
 
 /**
  * On a phone, a quarterback's panel offers a quarterback's calls (drops,
@@ -47,7 +46,6 @@ test("the quick tray gives a quarterback his own calls", async ({
   await page.screenshot({ path: testInfo.outputPath("phone-boot-right.png") });
 
   await sheetToRows(page);
-  await openFold(sheet, "Call");
   await expect(call("Boot right")).toHaveAttribute("aria-pressed", "true");
   await sheet.getByRole("button", { name: "All 11" }).tap();
   await expect(

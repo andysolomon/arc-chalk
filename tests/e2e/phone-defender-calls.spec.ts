@@ -1,37 +1,23 @@
 import { expect, test } from "./fixtures";
-import { addDefense } from "./defense-helpers";
+import { addDefense, assignmentButton, callsOnMap } from "./defense-helpers";
+import { storedPlay } from "./next-inspector";
 import {
-  assignmentGrid,
-  otherAssignmentsToggle,
-  storedPlay,
-} from "./next-inspector";
-import { sheetToRows, tapManOnPhone, toastGone } from "./next-phone";
+  expectSheetHeight,
+  sheetToRows,
+  tapManOnPhone,
+  toastGone,
+} from "./next-phone";
 
 /**
- * On a phone, a picked defender is offered his own position's calls. The
- * sheet raises to his rows, where his panel's Quick assignments give the
- * Mike a backer's hook, curl/flat, man, spy and gaps, not the safeties' deep
- * zones beside them. The rest of the defense's calls are folded under Other
- * assignments, where a deep third is still his to be given. His sheet with
- * the fold open is the run's artifact. The quick tray still draws under the
- * sheet's chips, so the test reads his calls in his panel;
- * phone-controls-reachable marks the covered tray as a bug.
+ * On a phone, a picked defender has the same map of calls as beside the field
+ * on a desktop (ADR 0108), each a finger's height tall: the deep zones, the
+ * underneath ones, the gaps and a man. The Mike is given a deep third, which
+ * is not one of his own calls, straight from his sheet. The sheet with his map
+ * is the run's artifact.
  */
 test.use({ viewport: { width: 390, height: 844 } });
 
-const MIKE = [
-  "Hook",
-  "Curl / flat",
-  "Man",
-  "QB spy",
-  "A gap",
-  "B gap",
-  "C gap",
-  "D gap",
-];
-const OTHERS = ["Deep 1/3", "Deep 1/2", "Middle 1/3", "Robber", "Deep 1/4"];
-
-test("gives a picked Mike a Mike's calls, and folds the rest in his sheet", async ({
+test("gives a picked Mike any call from the map in his sheet", async ({
   page,
 }, info) => {
   await page.goto("/");
@@ -45,16 +31,35 @@ test("gives a picked Mike a Mike's calls, and folds the rest in his sheet", asyn
   await toastGone(page);
   await tapManOnPhone(page, mike.id);
   await sheetToRows(page);
-  await expect(assignmentGrid(page, "Quick assignments")).toHaveText(MIKE);
-  const toggle = otherAssignmentsToggle(page);
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(assignmentGrid(page, "Other assignments")).toHaveCount(0);
-  await toggle.tap();
-  await expect(assignmentGrid(page, "Other assignments")).toHaveText(OTHERS);
-  await assignmentGrid(page, "Other assignments")
-    .first()
-    .scrollIntoViewIfNeeded();
-  await page.screenshot({
-    path: info.outputPath("phone-mike-other-assignments.png"),
-  });
+  expect([...(await callsOnMap(page))].sort()).toEqual([
+    "A gap",
+    "B gap",
+    "C gap",
+    "Curl / flat",
+    "D gap",
+    "Deep 1/2",
+    "Deep 1/3",
+    "Deep 1/4",
+    "Hook",
+    "Man",
+    "Middle 1/3",
+    "QB spy",
+    "Robber",
+  ]);
+  for (const call of ["Deep 1/3", "Hook", "D gap", "Man"]) {
+    const box = (await (await assignmentButton(page, call)).boundingBox())!;
+    expect(box.height, call).toBeGreaterThanOrEqual(44);
+    expect(box.x, call).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, call).toBeLessThanOrEqual(390);
+  }
+  await page.screenshot({ path: info.outputPath("phone-mike-calls.png") });
+
+  // His call puts the sheet down to the field, and lights when it is raised.
+  await (await assignmentButton(page, "Deep 1/3")).tap();
+  await expectSheetHeight(page, "peek");
+  await sheetToRows(page);
+  await expect(await assignmentButton(page, "Deep 1/3")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });

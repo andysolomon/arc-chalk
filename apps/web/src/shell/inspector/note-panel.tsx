@@ -23,6 +23,7 @@ import {
   ActionRow,
   CallGrid,
   More,
+  MoreActs,
   NextPanel,
   PanelHead,
   Section,
@@ -62,8 +63,8 @@ export function NotePanel({
     select: true,
   });
   return (
-    <NextPanel label="Text panel">
-      <Section label="Text">
+    <NextPanel
+      head={
         <PanelHead backLabel={backLabel} name="Text" onBack={onDeselect}>
           <More name={text.trim() || "this note"}>
             {(close) => (
@@ -80,7 +81,7 @@ export function NotePanel({
                   options={units.map(({ name }) => name)}
                   value={label.unit === "defense" ? "Defense" : "Offense"}
                 />
-                <div className="next-more-acts">
+                <MoreActs>
                   <ActionRow
                     onPress={() => {
                       close();
@@ -90,21 +91,22 @@ export function NotePanel({
                   >
                     Delete
                   </ActionRow>
-                </div>
+                </MoreActs>
               </>
             )}
           </More>
         </PanelHead>
-        <div className="next-well-row">
-          <TextWell
-            inputRef={textField}
-            label="Label text"
-            onChange={onText}
-            onCommit={onTextCommitted}
-            value={text}
-          />
-        </div>
-      </Section>
+      }
+      label="Text panel"
+      of={label.id}
+    >
+      <TextWell
+        inputRef={textField}
+        label="Label text"
+        onChange={onText}
+        onCommit={onTextCommitted}
+        value={text}
+      />
       <Section title="Meaning">
         <CallGrid
           calls={meanings}

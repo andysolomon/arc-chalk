@@ -1,6 +1,7 @@
 import type { AuthSession } from "@chalk/contracts";
 import type {
   LabelRole,
+  MotionAtSnap,
   MovementPath,
   PlayAnimationPlan,
   PlayDocument,
@@ -12,6 +13,7 @@ import type {
   DefensiveAdjustment,
   EditorUndoState,
   FieldDrawingKind,
+  FieldInteractionModel,
   FieldItemRef,
   LabelAppearance,
   PlaybackClock,
@@ -24,6 +26,7 @@ import type { ComponentType, ReactElement, ReactNode, Ref } from "react";
 
 import type { PlayListFilter } from "../app/editor-runtime";
 
+import type { Roster } from "../components/assignments-roster";
 import type { PlayerCoverage } from "../components/cover-words";
 import type {
   ActionMap,
@@ -284,6 +287,35 @@ export interface PanelEdits {
   readonly endGesture: () => void;
 }
 
+/** Where a man comes in the roster, and who is on either side of him. */
+export interface PanelStep {
+  readonly place: number;
+  readonly total: number;
+  readonly before?: { readonly id: string; readonly mark: string };
+  readonly after?: { readonly id: string; readonly mark: string };
+}
+
+/** The line in hand as the pointer moves it, between the Play's own saves. */
+export interface LiveField {
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly getSnapshot: () => FieldInteractionModel;
+}
+
+/** What the three dots do to what is picked, as its right-click menu does. */
+export interface PickedActions {
+  readonly duplicate: () => void;
+  readonly bringForward: () => void;
+  readonly sendBack: () => void;
+  readonly remove: () => void;
+}
+
+/** One of the calls that gives every lineman his block (ADR 0081). */
+export interface LineCall {
+  readonly key: string;
+  readonly name: string;
+  readonly on: boolean;
+}
+
 /** One of a man's lines, as his panel lists it. */
 export interface PlayerLine {
   readonly id: string;
@@ -363,20 +395,14 @@ export interface RouteInspectorProps {
   bare?: boolean;
   branchIndex?: number;
   /**
-   * The calls off the tree this route can be redrawn as, the same grids his
-   * own panel offers: a route and its alternate are both his to shape, so a
-   * new alternate is given a call where it lands rather than through a
-   * dropdown back in his panel. Absent for a line that is not a route.
+   * The calls this line can be redrawn as, the same ones his own panel
+   * offers, so a new alternate is given a call where it lands. Absent for a
+   * line with no calls of its own, such as the ball's flight.
    */
   quickCalls?: {
-    readonly groups: readonly {
-      readonly heading: string;
-      readonly calls: readonly {
-        readonly key: string;
-        readonly name: string;
-      }[];
-      readonly columns?: 2 | 3;
-    }[];
+    readonly calls: readonly { readonly key: string; readonly name: string }[];
+    /** The one it is now, by its key. Nothing for a line drawn by hand. */
+    readonly running: string | undefined;
     readonly onApply: (presetKey: string) => void;
   };
   coaching: Readonly<Record<RouteCoachingField, string>>;
@@ -418,12 +444,26 @@ export interface RouteInspectorProps {
   kinds: readonly MovementPath["kind"][];
 }
 
-/** A man's panel, with what boards 03, 24 and 27 add. */
+/** A man's panel, with what its pictures and its three dots need. */
 export type PlayerPanelProps = PlayerInspectorProps & {
   readonly next: PanelEdits & {
     readonly document: PlayDocument;
     /** The kind of line in hand from him, while one is being drawn. */
     readonly drawing?: FieldDrawingKind;
+    /** The line in hand itself, for the picture that follows the pointer. */
+    readonly live: LiveField;
+    /** The men beside him. Left out on a phone, whose sheet has its own. */
+    readonly step: PanelStep | undefined;
+    readonly onStep: (playerId: string) => void;
+    readonly picked: PickedActions;
+    /** The calls for the whole line, in a lineman's panel. */
+    readonly line: {
+      readonly men: number;
+      readonly calls: readonly LineCall[];
+      readonly onCall: (key: string) => void;
+    };
+    /** Forks one of his routes at its last break. */
+    readonly onAddChoice: (pathId: string) => void;
     /** Sets a defender's technique, his reads or his depth (ADR 0092). */
     readonly adjust: (action: DefensiveAdjustment) => void;
     /** The receivers he can plaster, as the field reads them. */
@@ -434,20 +474,20 @@ export type PlayerPanelProps = PlayerInspectorProps & {
   };
 };
 
-/** A line's panel, with the tabs board 04 adds. */
+/** A line's panel, with the picture of it and the man it belongs to. */
 export type RoutePanelProps = RouteInspectorProps & {
   readonly next: PanelEdits & {
     readonly document: PlayDocument;
-    /** The man whose line it is: his Motion and Block tabs read his lines. */
+    /** The man whose line it is. */
     readonly owner?: PlayDocument["players"][number];
-    readonly lines: readonly {
-      readonly id: string;
-      readonly kind: PlayDocument["paths"][number]["kind"];
-      readonly name: string;
-    }[];
-    readonly onSelectLine: (pathId: string) => void;
-    /** Starts a line of this kind by hand from his stance. */
-    readonly onDraw: (kind: FieldDrawingKind) => void;
+    /** What he plays, said the way the roster says it. */
+    readonly role: string;
+    /** The men beside him. Left out on a phone, whose sheet has its own. */
+    readonly step: PanelStep | undefined;
+    readonly onStep: (playerId: string) => void;
+    readonly onAddAlternate: () => void;
+    /** What he is doing at the snap, on a motion's own panel. */
+    readonly onAtSnap: (atSnap: MotionAtSnap) => void;
   };
 };
 
@@ -470,6 +510,9 @@ export interface NotePanelProps {
 export interface GroupPanelProps extends PanelEdits {
   readonly document: PlayDocument;
   readonly selection: readonly FieldItemRef[];
+  /** What the roster calls each man, by his id: his letter, or his spot. */
+  readonly marks: ReadonlyMap<string, string>;
+  readonly picked: PickedActions;
   /** Defensive adjustments for the defenders among them. */
   readonly adjustments?: ReactNode;
 }
@@ -486,8 +529,38 @@ export interface DefenseAdjustmentsProps {
   readonly onTips?: () => void;
 }
 
+/** One of the Play's calls in the panel with nobody picked. */
+export interface IdleCall {
+  /** The kind of call, such as "coverage". */
+  readonly id: string;
+  readonly label: string;
+  /** The call on the field now, if one is. */
+  readonly current?: string;
+  readonly title: string;
+  readonly isDisabled: boolean;
+  readonly onOpen: () => void;
+}
+
+/** What is left to do on the Play, with nobody picked (ADR 0108). */
+export interface IdlePanelProps {
+  readonly document: PlayDocument;
+  readonly roster: Roster;
+  /** The calls the whole unit is given, in the order they are called. */
+  readonly calls: readonly IdleCall[];
+  /** Defensive adjustments, while there is a defense to see. */
+  readonly adjustments?: ReactNode;
+  readonly scopeBadge?: string | undefined;
+  /** The rows left open, remembered on this device. */
+  readonly open: Readonly<Record<string, boolean>>;
+  readonly onToggle: (id: string) => void;
+  readonly onSelectPlayer: (playerId: string) => void;
+  /** Opens the formations, or the defenses on a defensive Play. */
+  readonly onPickSet: () => void;
+}
+
 /** The inspector's panels for each selection. */
 export interface InspectorPanels {
+  readonly idle: ComponentType<IdlePanelProps>;
   readonly player: ComponentType<PlayerPanelProps>;
   readonly route: ComponentType<RoutePanelProps>;
   readonly note: ComponentType<NotePanelProps>;
@@ -551,10 +624,15 @@ export interface PhoneSheetParts {
   readonly selectedId?: string;
   /** Picks a man from a chip or a row, and opens his rows. */
   readonly onSelectPlayer: (playerId: string) => void;
-  /** What is picked, for the head of one man's rows. */
+  /**
+   * The one thing picked, for the head over its rows: the man it is about, or
+   * "Text" for a note.
+   */
   readonly picked?: {
+    readonly id: string;
     readonly mark?: string;
     readonly title: string;
+    readonly unit?: Player["unit"];
   };
   /** The picked thing's rows, at the "man" height. */
   readonly body?: ReactNode;
