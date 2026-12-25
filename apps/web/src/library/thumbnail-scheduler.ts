@@ -107,7 +107,7 @@ export function createThumbnailScheduler(library: ChalkLibrary): {
     if (signal?.aborted) return undefined;
     const play = await library.getPlay(request.playId);
     if (!play || signal?.aborted) return undefined;
-    const blob = playThumbnailBlob(play.document);
+    const blob = playThumbnailBlob(play.document, request.theme ?? "light");
     const derivative: ThumbnailDerivative = {
       key,
       playId: request.playId,

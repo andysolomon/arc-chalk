@@ -131,7 +131,7 @@ test("a lineman is offered a block and nothing else, and the quarterback his cal
     return id;
   };
 
-  const lineman = await idOf("player offense player");
+  const lineman = await idOf("LT offense player");
   await tapManOnPhone(page, lineman);
   await sheetToRows(page);
   expect(await foldsOf(page)).toEqual([

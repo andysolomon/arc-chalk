@@ -26,6 +26,7 @@ import {
   PLAY_CARD_ROW_GAP,
   playCardRowHeightFor,
 } from "./grid-columns";
+import { useFieldTheme } from "../app/theme";
 import { PlayMeta } from "./play-card";
 import {
   createPlaySearchClient,
@@ -466,14 +467,17 @@ function PlayItem({
     signal?: AbortSignal,
   ) => Promise<string | undefined>;
 }) {
+  const theme = useFieldTheme();
   const [src, setSrc] = useState<string>();
   useEffect(() => {
     const abort = new AbortController();
-    void urlFor(thumbnailRequestFrom(member), abort.signal).then((url) => {
-      if (!abort.signal.aborted && url) setSrc(url);
-    });
+    void urlFor({ ...thumbnailRequestFrom(member), theme }, abort.signal).then(
+      (url) => {
+        if (!abort.signal.aborted && url) setSrc(url);
+      },
+    );
     return () => abort.abort();
-  }, [member, urlFor]);
+  }, [member, theme, urlFor]);
 
   return (
     <div

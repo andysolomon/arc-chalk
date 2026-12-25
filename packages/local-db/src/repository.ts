@@ -3,6 +3,7 @@ import {
   calledConceptKey,
   canonicalSha256,
   currentFormation,
+  defensiveCallName,
   drawLetterOnlyDefendersAsTriangles,
   readBackupPayload,
   conceptSchema,
@@ -106,6 +107,12 @@ export function projectionFor(
   const formationId = projectedFormationId(play);
   const routeConceptKey =
     play.unit === "offense" ? calledConceptKey(play) : undefined;
+  // A defensive Play is filed under no set, so its call is what names it.
+  const defenseCallName =
+    play.unit === "defense" &&
+    play.players.some(({ unit }) => unit === "defense")
+      ? defensiveCallName(play)
+      : undefined;
   return {
     playId: play.id,
     playbookId: play.playbookId,
@@ -122,6 +129,7 @@ export function projectionFor(
       : { conceptId: play.conceptSource.conceptId }),
     ...(routeConceptKey === undefined ? {} : { routeConceptKey }),
     ...(formationId === undefined ? {} : { formationId }),
+    ...(defenseCallName === undefined ? {} : { defenseCallName }),
     ...(play.personnelLabel === undefined
       ? {}
       : { personnelLabel: play.personnelLabel }),

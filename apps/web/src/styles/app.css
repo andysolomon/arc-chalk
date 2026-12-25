@@ -81,7 +81,7 @@
    (ADR 0083); the print preview never does. */
 :root[data-theme="dark"],
 :root[data-theme="dark"]:not([data-field="paper"])
-  .field-wrap
+  :is(.field-wrap, .next-present-field, .demo-canvas)
   :is(.field-diagram, .minimap) {
   color-scheme: dark;
   --paper: #181818;
@@ -186,7 +186,10 @@
    places, so a solid man stays legible, and every palette colour brightens just
    enough to hold against the dark. `:where` keeps these below the selection
    rules. A colour added to @chalk/render needs its partner here. */
-:where(:root[data-theme="dark"]:not([data-field="paper"]) .field-wrap)
+:where(
+    :root[data-theme="dark"]:not([data-field="paper"])
+      :is(.field-wrap, .next-present-field, .demo-canvas)
+  )
   :is(.field-diagram, .minimap) {
   --field-ground: var(--paper);
   --field-ink: var(--ink);
@@ -696,9 +699,11 @@ button.play-type.open {
 }
 .shortcut-row {
   display: flex;
+  /* Keys too long for the row go under their label and wrap there. */
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   padding: 5px 0;
   border-bottom: 1px solid var(--wash);
   /* Measured off the original: single-line rows are 28px and the rows that
@@ -706,17 +711,23 @@ button.play-type.open {
   line-height: 17px;
 }
 .shortcut-row span {
+  max-width: 100%;
+  flex: none;
   color: var(--ink-soft);
   font-size: 12.5px;
 }
 .shortcut-row kbd {
-  flex: none;
+  min-width: 0;
+  flex: 0 1 auto;
+  margin: -2px 0 -2px auto;
   color: var(--ink);
   font-family: "Geist Mono", monospace;
   font-size: 11px;
   /* Baseline-aligned beside the 12.5px label, the key must not add a pixel of
-     its own leading or every row grows and the panel drifts up. */
-  line-height: 1;
+     its own leading or every row grows and the panel drifts up. The margins
+     take back the leading that keeps wrapped keys apart. */
+  line-height: 15px;
+  text-align: right;
 }
 
 .help-row {
@@ -1591,9 +1602,23 @@ button.play-type.open {
 .call-card[aria-pressed="true"] img {
   box-shadow: 0 0 0 2px var(--blue);
 }
+/* A card that cannot be called keeps its words readable: they say why. */
 .call-card:disabled {
   cursor: not-allowed;
+}
+.call-card:disabled img {
   opacity: 0.4;
+}
+.call-card:disabled .call-card-name {
+  color: var(--muted);
+}
+.call-card-why {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .call-card-foot {
   display: flex;
@@ -1603,6 +1628,7 @@ button.play-type.open {
   padding: 0 2px;
 }
 .call-card-name {
+  flex: none;
   font-weight: 500;
 }
 .call-card-off {
@@ -1684,10 +1710,18 @@ button.play-type.open {
   color: var(--ink);
   box-shadow: 0 0 0 1px var(--line);
 }
-/* A set's name can outrun its half of the Reset row; the title says it all. */
+/* The set's name takes the room "Base" does not need, and is cut only when
+   it outruns that; the title says it all. */
 .reset-row .segments button {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.reset-row .segments button:first-child {
+  flex: 1 1 auto;
+}
+.reset-row .segments button:last-child {
+  flex: none;
+  padding: 0 10px;
 }
 .reset-row .segments button:not(:disabled) {
   color: var(--ink);
@@ -3112,6 +3146,11 @@ button.library-dot.target.small {
     0 0 0 1px rgb(var(--shade) / 0.08),
     0 18px 40px -12px rgba(0, 0, 0, 0.28);
 }
+/* Formations and Defenses keep one height while a search narrows them, so
+   the search box stays under the pointer. */
+.browser.browser-steady {
+  height: 100%;
+}
 /*
  * On a tablet the overlay browsers shrink to their cards, which on a short
  * Playbook is a small sheet in the middle of the glass. Stretch them to the
@@ -3175,7 +3214,7 @@ button.library-dot.target.small {
   padding: 0 16px 8px;
 }
 .browser-filter > span {
-  width: 66px;
+  width: 80px;
   flex: none;
   color: var(--muted);
   font-size: 11px;
@@ -4308,7 +4347,7 @@ button.library-dot.target.small {
   white-space: nowrap;
 }
 .roster-summary.empty {
-  color: var(--disabled);
+  color: var(--muted);
 }
 /* A zone the coverage plays that nobody is in (ADR 0075): said, not picked. */
 .roster-open {
@@ -4339,7 +4378,7 @@ button.library-dot.target.small {
 }
 .roster-chevron {
   flex: none;
-  color: var(--disabled);
+  color: var(--muted);
 }
 .roster-empty {
   margin: 8px;

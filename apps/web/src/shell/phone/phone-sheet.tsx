@@ -293,6 +293,9 @@ export function PhoneSheet({
           aria-label="Play inspector"
           className="next-sheet"
           data-height={shown}
+          // A mouse that presses on marked words would drag the words, and
+          // the browser cancels the sheet's own drag when it does.
+          onDragStart={(event) => event.preventDefault()}
           onPointerDown={onPointerDown}
           ref={sheet}
         >

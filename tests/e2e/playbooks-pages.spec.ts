@@ -310,11 +310,12 @@ test("draws the play art as a field with its zones", async ({
     async (url) => (await fetch(url)).text(),
     src!,
   );
-  // Turf, yard lines, and one tinted ellipse per zone drop.
-  expect(svg).toContain('fill="#141415"');
+  // Turf, yard lines, and one tinted ellipse per zone drop. The turf is
+  // paper here, because the page is in the light theme.
+  expect(svg).toContain('fill="#ffffff"');
   expect((svg.match(/<line /g) ?? []).length).toBeGreaterThan(4);
   expect((svg.match(/<ellipse /g) ?? []).length).toBeGreaterThanOrEqual(3);
-  expect(svg).toContain("#6f8cff");
+  expect(svg).toContain("#1d3fd8");
   await page.screenshot({
     path: testInfo.outputPath("play-art.png"),
     fullPage: true,

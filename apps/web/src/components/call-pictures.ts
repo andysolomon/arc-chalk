@@ -11,6 +11,7 @@ import {
   stockConcepts,
   type PlayCommand,
   type PlayDocument,
+  type PlayThumbnailTheme,
   type Player,
 } from "@chalk/domain";
 import {
@@ -115,6 +116,7 @@ function kindOf(document: PlayDocument, group: PresetChoice["group"]): Kind {
 export function callPictures(
   document: PlayDocument,
   group: PresetChoice["group"],
+  theme: PlayThumbnailTheme = "dark",
 ): ReadonlyMap<string, string> {
   const { men, beside, calls } = kindOf(document, group);
   const called = new Set(men.map(({ id }) => id));
@@ -140,11 +142,14 @@ export function callPictures(
       const after = command
         ? settleManCoverage(bare, applyPlayCommand(bare, command))
         : bare;
-      const svg = playThumbnailSvg({
-        ...after,
-        players: after.players.filter(({ id }) => shown.has(id)),
-        paths: after.paths.filter(({ playerId }) => called.has(playerId)),
-      });
+      const svg = playThumbnailSvg(
+        {
+          ...after,
+          players: after.players.filter(({ id }) => shown.has(id)),
+          paths: after.paths.filter(({ playerId }) => called.has(playerId)),
+        },
+        theme,
+      );
       return [
         `${group}:${key}`,
         `data:image/svg+xml,${encodeURIComponent(svg)}`,

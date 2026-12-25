@@ -320,11 +320,15 @@
   color: var(--color-status-error);
 }
 
-/* Quick calls, three to a row; the one he runs is blue. */
+/* Quick calls, three to a row; the one he runs is blue. A group with a long
+   name, such as "Sprint out left", goes two to a row so every name ends. */
 .next-calls {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px 5px;
+}
+.next-calls[data-columns="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .next-call {
   min-width: 0;
@@ -768,4 +772,112 @@
   .next-adjust-label {
     width: 80px;
   }
+}
+
+/* A note's panel, in the rows the other panels use: its head over a rule,
+   then one part for its words and whose they are, one for what it means, one
+   for how it looks and one to delete it. */
+.note-panel {
+  gap: 0;
+  padding: 0;
+  font-size: var(--dim-body);
+}
+.note-panel .label-heading {
+  min-height: 22px;
+  gap: 8px;
+  margin: 0;
+  padding: var(--dim-pad);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-ink);
+  font-size: var(--dim-title);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.note-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dim-gap);
+  padding: var(--dim-pad);
+  border-bottom: 1px solid var(--color-border);
+}
+.note-part:last-child {
+  border-bottom: 0;
+}
+.note-panel .field-label {
+  margin: 0 0 -4px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.note-panel .label-text {
+  height: var(--dim-ctl);
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  box-shadow: none;
+  color: var(--color-ink);
+  font-size: var(--dim-body);
+  box-sizing: border-box;
+}
+.note-panel .label-text:focus {
+  border-color: var(--color-accent-text);
+  box-shadow: none;
+}
+.note-panel .segments {
+  flex: none;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+}
+.note-panel .segments button {
+  height: calc(var(--dim-ctl) - 4px);
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-control) - 2px);
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  cursor: default;
+}
+.note-panel .segments button.active {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  box-shadow: none;
+  color: var(--color-ink);
+  font-weight: 500;
+}
+/* What a note means, two to a row so "Coaching point" stays on one line. */
+.note-panel .button-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 5px;
+}
+.note-panel .button-grid button,
+.note-panel .help-row button {
+  height: var(--dim-ctl);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  box-shadow: none;
+  color: var(--color-ink-soft);
+  font-size: var(--dim-body);
+  cursor: default;
+}
+.note-panel .button-grid button:hover,
+.note-panel .help-row button:hover {
+  background: var(--color-well-hover);
+  color: var(--color-ink);
+}
+.note-panel .button-grid button.active {
+  background: var(--color-accent);
+  box-shadow: none;
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+.note-panel .help-row button.danger,
+.note-panel .help-row button.danger:hover {
+  color: var(--color-status-error);
+}
+.note-panel p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  line-height: 1.45;
 }

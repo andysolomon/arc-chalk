@@ -454,6 +454,13 @@
 .next-sheet[data-height="man"] {
   background: var(--color-chrome);
 }
+/* A man's rows end at the foot of the glass, so the last one scrolls into
+   view and a key that moves to it brings it there. */
+.next-sheet[data-height="man"] .next-sheet-body {
+  margin-bottom: var(--next-sheet-hidden, 0px);
+  padding-bottom: 0;
+  scroll-padding-bottom: 0;
+}
 .next-sheet-grabber {
   height: 14px;
   flex: none;

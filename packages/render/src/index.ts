@@ -122,6 +122,11 @@ export interface RenderScene {
   readonly type: TypeDensity;
   /** Route stroke width in frame pixels; absent draws the editor's 2.5. */
   readonly lineWeight?: number;
+  /**
+   * The unit this Play is not about. Its men are the look the Play is drawn
+   * against, and a screen sets them back.
+   */
+  readonly shadowUnit?: Player["unit"];
   readonly players: readonly ScenePlayer[];
   readonly paths: readonly ScenePath[];
   readonly labels: readonly SceneLabel[];
@@ -253,6 +258,7 @@ export function buildRenderScene(
     schemaVersion: 2,
     playId: play.id,
     playName: play.name,
+    shadowUnit: opposingUnit(source.unit),
     ...(options.lineWeight === undefined
       ? {}
       : { lineWeight: options.lineWeight }),

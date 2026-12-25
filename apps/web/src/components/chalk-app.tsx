@@ -1239,107 +1239,118 @@ function LabelInspector({
     select: true,
   });
   return (
-    <div className="label-inspector">
+    <div className="label-inspector note-panel">
       {bare ? null : (
         <div className="section-heading label-heading">
           <BackButton label={backLabel} onBack={onDeselect} />
           <span>Text</span>
         </div>
       )}
-      <input
-        aria-label="Label text"
-        className="label-text"
-        onBlur={onTextCommitted}
-        onChange={(event) => onText(event.target.value)}
-        ref={textField}
-        spellCheck={false}
-        value={text}
-      />
-      <span className="field-label">Belongs to</span>
-      <div className="segments">
-        {(["offense", "defense"] as const).map((unit) => (
-          <button
-            className={
-              (label.unit ?? "offense") === unit ? "active" : undefined
-            }
-            key={unit}
-            onClick={() => onAppearance({ unit })}
-            type="button"
-          >
-            {unit === "offense" ? "Offense" : "Defense"}
-          </button>
-        ))}
-      </div>
-      <span className="field-label">Meaning</span>
-      <div className="button-grid">
-        {(Object.keys(labelRolePresets) as ReadonlyArray<LabelRole>).map(
-          (role) => (
+      <div className="note-part">
+        <input
+          aria-label="Label text"
+          className="label-text"
+          onBlur={onTextCommitted}
+          onChange={(event) => onText(event.target.value)}
+          ref={textField}
+          spellCheck={false}
+          value={text}
+        />
+        <span className="field-label">Belongs to</span>
+        <div className="segments">
+          {(["offense", "defense"] as const).map((unit) => (
             <button
-              className={label.role === role ? "active" : undefined}
-              key={role}
-              onClick={() => onRole(role)}
+              className={
+                (label.unit ?? "offense") === unit ? "active" : undefined
+              }
+              key={unit}
+              onClick={() => onAppearance({ unit })}
               type="button"
             >
-              {labelRolePresets[role].name}
+              {unit === "offense" ? "Offense" : "Defense"}
             </button>
-          ),
-        )}
+          ))}
+        </div>
       </div>
-      <span className="field-label">Size</span>
-      <div className="segments">
-        {labelSizeChoices.map(({ name, size }) => (
-          <button
-            className={label.size === size ? "active" : undefined}
-            key={name}
-            onClick={() => onAppearance({ size })}
-            type="button"
-          >
-            {name}
+      <div className="note-part">
+        <span className="field-label">Meaning</span>
+        <div className="button-grid">
+          {(Object.keys(labelRolePresets) as ReadonlyArray<LabelRole>).map(
+            (role) => (
+              <button
+                className={label.role === role ? "active" : undefined}
+                key={role}
+                onClick={() => onRole(role)}
+                type="button"
+              >
+                {labelRolePresets[role].name}
+              </button>
+            ),
+          )}
+        </div>
+      </div>
+      <div className="note-part">
+        <span className="field-label">Size</span>
+        <div className="segments">
+          {labelSizeChoices.map(({ name, size }) => (
+            <button
+              className={label.size === size ? "active" : undefined}
+              key={name}
+              onClick={() => onAppearance({ size })}
+              type="button"
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <span className="field-label">Box</span>
+        <div className="segments">
+          {labelBoxChoices.map(({ box, name }) => (
+            <button
+              className={label.box === box ? "active" : undefined}
+              key={box}
+              onClick={() => onAppearance({ box })}
+              type="button"
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        {/* A boxed label's colour is its box; an unboxed one's is its text. */}
+        <span className="field-label">
+          {boxed ? "Box color" : "Text color"}
+        </span>
+        <div className="color-row">
+          {labelColorChoices.map((color) => (
+            <button
+              aria-label={color}
+              aria-pressed={(boxed ? label.boxColor : label.color) === color}
+              className={
+                (boxed ? label.boxColor : label.color) === color
+                  ? "swatch active"
+                  : "swatch"
+              }
+              key={color}
+              onClick={() =>
+                onAppearance(boxed ? { boxColor: color } : { color })
+              }
+              style={{ background: sceneColors[color] }}
+              type="button"
+            />
+          ))}
+        </div>
+        <p>
+          Boxed labels are for calls and reminders — a yellow fill for coaching
+          notes like “MAX SPLIT +4”, a red outline for a decision like “YES /
+          NO”.
+        </p>
+      </div>
+      <div className="note-part">
+        <div className="help-row">
+          <button className="danger" onClick={onDelete} type="button">
+            Delete
           </button>
-        ))}
-      </div>
-      <span className="field-label">Box</span>
-      <div className="segments">
-        {labelBoxChoices.map(({ box, name }) => (
-          <button
-            className={label.box === box ? "active" : undefined}
-            key={box}
-            onClick={() => onAppearance({ box })}
-            type="button"
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      {/* A boxed label's colour is its box; an unboxed one's is its text. */}
-      <span className="field-label">{boxed ? "Box color" : "Text color"}</span>
-      <div className="color-row">
-        {labelColorChoices.map((color) => (
-          <button
-            aria-label={color}
-            aria-pressed={(boxed ? label.boxColor : label.color) === color}
-            className={
-              (boxed ? label.boxColor : label.color) === color
-                ? "swatch active"
-                : "swatch"
-            }
-            key={color}
-            onClick={() =>
-              onAppearance(boxed ? { boxColor: color } : { color })
-            }
-            style={{ background: sceneColors[color] }}
-            type="button"
-          />
-        ))}
-      </div>
-      <p>
-        Boxed labels are for calls and reminders — a yellow fill for coaching
-        notes like “MAX SPLIT +4”, a red outline for a decision like “YES / NO”.
-      </p>
-      <div className="help-row">
-        <button className="danger" onClick={onDelete} type="button">
-          Delete
-        </button>
+        </div>
       </div>
     </div>
   );
@@ -5936,6 +5947,10 @@ export function ChalkApp({
         key === "base" || key === "fire"
           ? backers
           : linebackerJobsOf(document, key).size > 0,
+      // The Spy is the Mike's job; the others are named for their man.
+      ...(key === "base" || key === "fire"
+        ? {}
+        : { whyOff: `No ${key === "spy" ? "Mike" : name} on the field` }),
     }));
   }, [editor.document]);
   const coverageOn = editor.document.unitCalls?.coverage;

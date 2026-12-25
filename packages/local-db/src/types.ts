@@ -149,6 +149,8 @@ export interface PlaySearchProjection {
   readonly conceptId?: string;
   readonly routeConceptKey?: string;
   readonly formationId?: string;
+  /** What a defensive Play's defense is called, such as "4-3 Cover 3". */
+  readonly defenseCallName?: string;
   readonly personnelLabel?: string;
   readonly tags: readonly string[];
   readonly playerRoles: readonly string[];

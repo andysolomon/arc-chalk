@@ -1,5 +1,5 @@
 /** Bumped when the card art changes, so every cached picture is drawn again. */
-export const PLAY_THUMBNAIL_RENDERER_VERSION = 3;
+export const PLAY_THUMBNAIL_RENDERER_VERSION = 4;
 
 export type PlayThumbnailTheme = "light" | "dark" | "high-contrast";
 

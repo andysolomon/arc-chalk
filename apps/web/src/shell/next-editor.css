@@ -38,8 +38,9 @@
   font-family: var(--font-sans);
 }
 
-/* The tab bar: a tab for each open Play, then "+". The tabs shrink and clip
-   their names before the bar ever takes a second row. */
+/* The tab bar: a tab for each open Play, then "+". The open Play's tab shows
+   its whole name. The others share one width and clip their names, and past
+   that the row of tabs scrolls before the bar ever takes a second row. */
 .next-tab-strip {
   flex: 1;
   min-width: 0;
@@ -49,12 +50,19 @@
 }
 .kit-tabs.next-tabs {
   flex: 0 1 auto;
-  overflow: hidden;
+  overflow: auto hidden;
+  scrollbar-width: none;
 }
 .next-tab {
   position: relative;
-  min-width: 52px;
+  min-width: 96px;
+  max-width: 168px;
   gap: 4px;
+}
+.next-tab[aria-current="page"] {
+  /* Its whole name, up to the room the row of tabs has. */
+  max-width: min(320px, 100%);
+  flex: none;
 }
 .next-tab-open {
   min-width: 0;

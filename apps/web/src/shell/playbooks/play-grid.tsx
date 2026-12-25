@@ -26,6 +26,7 @@ import {
 } from "react-aria-components";
 
 import type { ChalkLibrary } from "../../app/editor-runtime";
+import { useFieldTheme } from "../../app/theme";
 import { agoStamp } from "../../components/ago-stamp";
 import { askToType } from "../../components/ask-to-type";
 import { playFacets } from "../../library/play-filters";
@@ -79,7 +80,13 @@ export function Thumbnail({
   readonly play: PlaySearchProjection;
   readonly urlFor: UrlFor;
 }) {
-  const [src, setSrc] = useState<string>();
+  const theme = useFieldTheme();
+  // The picture is kept with the theme it was drawn for, so a change of
+  // theme never shows the other theme's picture while the new one is made.
+  const [drawn, setDrawn] = useState<{
+    readonly src: string;
+    readonly theme: string;
+  }>();
   // The library is read again on every visit; the same revision keeps its picture.
   const { playId, documentHash, fieldProfileRevision } = play;
   useEffect(() => {
@@ -89,13 +96,15 @@ export function Thumbnail({
         playId,
         documentHash,
         ...(fieldProfileRevision === undefined ? {} : { fieldProfileRevision }),
+        theme,
       },
       abort.signal,
     ).then((url) => {
-      if (!abort.signal.aborted && url) setSrc(url);
+      if (!abort.signal.aborted && url) setDrawn({ src: url, theme });
     });
     return () => abort.abort();
-  }, [documentHash, fieldProfileRevision, playId, urlFor]);
+  }, [documentHash, fieldProfileRevision, playId, theme, urlFor]);
+  const src = drawn?.theme === theme ? drawn.src : undefined;
   return (
     <span className="pb-card-thumb pb-play-thumb">
       {src ? <img alt="" src={src} /> : null}
@@ -625,7 +634,10 @@ export function PlayGrid({
               <PlayCard
                 book={bookName?.(play.playbookId)}
                 draggable={reorder !== undefined}
-                formation={playFacets(play, formationsById).formation?.name}
+                formation={
+                  playFacets(play, formationsById).formation?.name ??
+                  play.defenseCallName
+                }
                 key={play.playId}
                 offers={offersFor(play, row.index * columns + column)}
                 onAct={(action) => act(play, action)}

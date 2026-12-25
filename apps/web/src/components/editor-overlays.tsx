@@ -397,7 +397,7 @@ export function FormationBrowser({
     >
       <div
         aria-label="Formations"
-        className="browser"
+        className="browser browser-steady"
         data-tab={tab}
         onClick={(event) => event.stopPropagation()}
         role="dialog"
@@ -701,7 +701,7 @@ export function DefenseBrowser({
     >
       <div
         aria-label="Defenses"
-        className="browser"
+        className="browser browser-steady"
         data-tab={tab}
         onClick={(event) => event.stopPropagation()}
         role="dialog"

@@ -1,6 +1,7 @@
 import type { PlayDocument } from "@chalk/domain";
 import { useMemo } from "react";
 
+import { useFieldTheme } from "../app/theme";
 import { callPictures } from "./call-pictures";
 import { PRESET_GROUP_NAMES, type PresetChoice } from "./preset-choices";
 
@@ -13,6 +14,15 @@ const NOBODY_TO_CALL: Readonly<Record<PresetChoice["group"], string>> = {
   front: "Put a defense on first. A front call is given to the men up front.",
   linebackers:
     "Put a defense on first. A linebacker call is given to the linebackers.",
+};
+
+/** Why a card is off while others of its kind can be called. */
+const WHY_OFF: Readonly<Record<PresetChoice["group"], string>> = {
+  concept: "This set has no men for it",
+  line: "This line has no men for it",
+  coverage: "Nobody is there to drop",
+  front: "Nobody is up front",
+  linebackers: "No linebackers on the field",
 };
 
 /**
@@ -36,9 +46,10 @@ export function CallCards({
   onPick: (choice: PresetChoice) => void;
 }) {
   const title = PRESET_GROUP_NAMES[group];
+  const theme = useFieldTheme();
   const pictures = useMemo(
-    () => callPictures(document, group),
-    [document, group],
+    () => callPictures(document, group, theme),
+    [document, group, theme],
   );
   const cards = choices.filter((choice) => choice.group === group);
 
@@ -88,6 +99,11 @@ export function CallCards({
                     {choice.on ? (
                       <span className="call-card-off">Take off</span>
                     ) : null}
+                    {choice.available ? null : (
+                      <span className="call-card-why">
+                        {choice.whyOff ?? WHY_OFF[choice.group]}
+                      </span>
+                    )}
                   </span>
                 </button>
               ))}

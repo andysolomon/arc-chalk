@@ -256,7 +256,7 @@ function PlayList({
                 formationName={
                   play.formationId
                     ? parts.formationName(play.formationId)
-                    : undefined
+                    : play.defenseCallName
                 }
                 now={now}
                 onOpen={() => onOpen(play.playId)}

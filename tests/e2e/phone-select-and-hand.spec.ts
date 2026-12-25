@@ -212,12 +212,14 @@ for (const viewport of VIEWPORTS) {
       const qBefore = await manInFrame(page, "q");
       const standing = await stances(page);
       const q = await manOnGlass(page, "q");
-      await fingerDrag(page, 2, q, { x: q.x + 70, y: q.y - 50 });
+      // Down and to the right: Fit centres the Play, which sits low in the
+      // frame, so the zoomed camera has room above it and none below.
+      await fingerDrag(page, 2, q, { x: q.x + 70, y: q.y + 50 });
       await expect
         .poll(async () => (await cameraOf(page)).x)
         .toBeLessThan(zoomed.x);
       const moved = await cameraOf(page);
-      expect(moved.y).toBeGreaterThan(zoomed.y);
+      expect(moved.y).toBeLessThan(zoomed.y);
       expect(await stances(page)).toEqual(standing);
       await expect(picked(page)).toHaveCount(5);
 

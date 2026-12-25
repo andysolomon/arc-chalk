@@ -10,6 +10,8 @@ export interface PresetChoice {
   readonly hint?: string;
   readonly on: boolean;
   readonly available: boolean;
+  /** Why this one cannot be called now, when its kind's usual reason is wrong. */
+  readonly whyOff?: string;
 }
 
 export const PRESET_GROUP_NAMES: Readonly<
