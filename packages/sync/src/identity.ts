@@ -8,7 +8,6 @@ import type { IdentityPort } from "./ports";
  * cloud operations stay gated.
  */
 export class UnavailableIdentity implements IdentityPort {
-  readonly configured = false;
   readonly #session: AuthSession = { status: "unavailable" };
 
   getSession(): AuthSession {
@@ -29,7 +28,6 @@ export class UnavailableIdentity implements IdentityPort {
 }
 
 export class MemoryIdentity implements IdentityPort {
-  readonly configured = true;
   #session: AuthSession;
   readonly #listeners = new Set<() => void>();
 

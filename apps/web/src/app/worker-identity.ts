@@ -53,7 +53,6 @@ function post(path: string, body: unknown): Promise<Response> {
  * cannot reach it stays as it was.
  */
 export class WorkerIdentity implements IdentityPort {
-  readonly configured = true;
   #session: AuthSession;
   #answered = false;
   readonly #listeners = new Set<() => void>();
