@@ -227,7 +227,6 @@ test("trips are named for the side they stand on, and not at all once a set spli
   await expect(groupTags(page)).toHaveCount(3);
 
   await inspector(page)
-    .getByRole("region", { name: "Selection panel" })
     .getByRole("button", { name: "Mirror selection", exact: true })
     .click();
   await expect(groupAction(page, "Trips right")).toHaveAttribute(

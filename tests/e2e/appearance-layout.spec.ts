@@ -1,13 +1,13 @@
 import { type Locator } from "@playwright/test";
 import { expect, openSeededEditor, test } from "./fixtures";
-import { manPanel, openFold } from "./next-inspector";
+import { manPanel, openPanelMore } from "./next-inspector";
 
 /**
- * A man's Appearance section stacks its controls: shapes, the Fill label and
- * its segments, then the Color label and its swatches. The section's body
- * used to lay out as plain flow, so the Fill label ran inline and the
+ * How a man looks is behind his three dots: shapes, the Fill label and its
+ * segments, then the Color label and its swatches, each under the one before.
+ * They used to lay out as plain flow, so the Fill label ran inline and the
  * swatches sat flush against the segments with no label of their own. The
- * open panel is saved as the run's artifact.
+ * open popover is saved as the run's artifact.
  */
 
 async function box(locator: Locator) {
@@ -26,11 +26,8 @@ test("stacks a man's Fill and Color under their own labels", async ({
     .locator('[data-scene-player][aria-label$=" offense player"]')
     .first()
     .click({ force: true });
-  // The Appearance row (board 03) stacks Shape, then Fill and Color under
-  // their own labels.
-  const panel = manPanel(page);
-  await expect(panel).toBeVisible();
-  await openFold(panel, "Appearance");
+  await expect(manPanel(page)).toBeVisible();
+  const panel = await openPanelMore(page);
   const shapeBox = await box(panel.getByRole("group", { name: "Shape" }));
   const fillLabelBox = await box(panel.getByText("Fill", { exact: true }));
   const fillBox = await box(panel.getByRole("radiogroup", { name: "Fill" }));

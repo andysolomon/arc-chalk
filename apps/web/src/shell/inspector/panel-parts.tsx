@@ -1,14 +1,28 @@
 /**
  * The pieces the new shell's inspector panels share (W-000015), drawn from
- * `panels.ts` in the Paper kit: the head that names who is picked, wells
- * that hold text, the strip of icon tiles, a grid of quick calls, colour
- * swatches and the selection's colour at the panel's foot.
+ * `panels.ts` in the Paper kit: the head that names who is picked, the three
+ * dots that hold what he seldom needs, wells that hold text, a grid of quick
+ * calls and colour swatches.
  */
-import type { MovementPath } from "@chalk/domain";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import type { Color } from "@chalk/domain";
+import {
+  use,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { createPortal } from "react-dom";
 import {
   Button,
+  Dialog,
+  DialogTrigger,
   Heading,
+  Popover,
   ToggleButton,
   ToggleButtonGroup,
   type Key,
@@ -16,23 +30,22 @@ import {
 
 import { sceneColors } from "../../components/field-marks";
 import { ScrubNumber } from "../kit/controls";
-import { Icon, type IconName } from "../kit/icons";
+import { Icon } from "../kit/icons";
+import { KitSheet } from "../menus/kit-sheet";
+import { KeepKeys } from "../menus/menu-parts";
+import { SheetHeadEnd } from "./sheet-head";
 
-/** The panel: a column the inspector scrolls, with its foot kept at the bottom. */
+/** The panel: a column the inspector scrolls. */
 export function NextPanel({
   label,
   children,
-  color,
 }: {
   readonly label: string;
   readonly children: ReactNode;
-  /** The colour the selection is drawn in, said at the panel's foot. */
-  readonly color?: MovementPath["style"]["color"];
 }) {
   return (
     <div aria-label={label} className="next-panel" role="region">
       <div className="next-panel-body">{children}</div>
-      {color ? <SelectionColors color={color} /> : null}
     </div>
   );
 }
@@ -81,43 +94,97 @@ export function BackArrow({
   );
 }
 
-/** Who is picked: the back arrow, his letter, what he plays and his unit. */
+/**
+ * What is picked: the back arrow, a man's letter in his unit's colour, and
+ * what he plays or what the line or note is. The three dots, when the panel
+ * has them, stand at the right.
+ */
 export function PanelHead({
   backLabel,
+  children,
   letter,
   name,
   unit,
   onBack,
 }: {
   readonly backLabel?: string | undefined;
-  readonly letter: string;
+  /** What stands at the head's right end. */
+  readonly children?: ReactNode;
+  readonly letter?: string;
   readonly name: string;
-  readonly unit: "offense" | "defense";
+  readonly unit?: "offense" | "defense";
   readonly onBack: () => void;
 }) {
   return (
     <div className="next-head">
       <BackArrow label={backLabel} onBack={onBack} />
-      <span aria-hidden="true" className="next-token">
-        {letter}
-      </span>
+      {letter === undefined ? null : (
+        <span aria-hidden="true" className="next-token" data-unit={unit}>
+          {letter}
+        </span>
+      )}
       <Heading className="next-head-name" level={2}>
         {name}
       </Heading>
-      <span className="next-pill" data-unit={unit}>
-        {unit === "defense" ? "Defense" : "Offense"}
-      </span>
+      {children}
     </div>
   );
 }
 
-/** A count or a state at the head's right end, such as "2 breaks". */
-export function Pill({ children }: { readonly children: ReactNode }) {
-  return <span className="next-pill">{children}</span>;
+/**
+ * The three dots at a panel's head: what a Coach reaches for once in a while,
+ * such as a man's shape or Clear his lines. The things in it change the Play
+ * at once. One that is done with after a press closes it with `close`.
+ */
+export function More({
+  name,
+  children,
+}: {
+  /** Who or what it is for: "Y", "MAX SPLIT +4". */
+  readonly name: string;
+  readonly children: (close: () => void) => ReactNode;
+}) {
+  const sheetHead = use(SheetHeadEnd);
+  const label = `More for ${name}`;
+  const dots = (
+    <Button aria-label={label} className="kit-tile next-more">
+      <Icon name="more" />
+    </Button>
+  );
+  if (sheetHead === null) return null;
+  // A phone's own sheet leaves no room under its head for a popover, so the
+  // dots open a sheet of their own.
+  if (sheetHead)
+    return createPortal(
+      <DialogTrigger>
+        {dots}
+        <KitSheet className="next-more-sheet" label={label} shortcuts>
+          {(close) => <div className="next-more-body">{children(close)}</div>}
+        </KitSheet>
+      </DialogTrigger>,
+      sheetHead,
+    );
+  return (
+    <DialogTrigger>
+      {dots}
+      <Popover
+        className="kit-popover next-more-popover"
+        offset={4}
+        placement="bottom end"
+      >
+        <KeepKeys shortcuts>
+          <Dialog aria-label={label} className="next-more-body">
+            {({ close }) => children(close)}
+          </Dialog>
+        </KeepKeys>
+      </Popover>
+    </DialogTrigger>
+  );
 }
 
-/** Text in a well, with a short name at its left: "ID Y", "Tag Y-Stick". */
+/** Text in a well, with a short name at its left: "Letter Y", "Tag Y-Stick". */
 export function TextWell({
+  inputRef,
   label,
   prefix,
   value,
@@ -126,9 +193,12 @@ export function TextWell({
   narrow = false,
   onChange,
   onCommit,
+  onEnter,
 }: {
+  readonly inputRef?: Ref<HTMLInputElement>;
   readonly label: string;
-  readonly prefix: string;
+  /** Left out, the text has the whole well. */
+  readonly prefix?: string;
   readonly value: string;
   readonly placeholder?: string;
   readonly maxLength?: number;
@@ -136,22 +206,45 @@ export function TextWell({
   readonly narrow?: boolean;
   readonly onChange: (value: string) => void;
   readonly onCommit?: () => void;
+  /** What Enter does after the text is kept. Left out, it puts the caret away. */
+  readonly onEnter?: () => void;
 }) {
+  // A well taken off the page with the caret in it is never blurred, so it
+  // keeps the text as it goes.
+  const typing = useRef(false);
+  const commit = useEffectEvent(() => onCommit?.());
+  useEffect(
+    () => () => {
+      if (typing.current) commit();
+    },
+    [],
+  );
   return (
     <label className="next-well" data-narrow={narrow ? "true" : undefined}>
-      <span aria-hidden="true" className="next-well-prefix">
-        {prefix}
-      </span>
+      {prefix === undefined ? null : (
+        <span aria-hidden="true" className="next-well-prefix">
+          {prefix}
+        </span>
+      )}
       <input
         aria-label={label}
         className="next-well-input"
         maxLength={maxLength}
-        onBlur={onCommit}
+        onBlur={() => {
+          typing.current = false;
+          onCommit?.();
+        }}
         onChange={(event) => onChange(event.target.value)}
+        onFocus={() => {
+          typing.current = true;
+        }}
         onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
+          if (event.key !== "Enter") return;
+          if (onEnter) onEnter();
+          else event.currentTarget.blur();
         }}
         placeholder={placeholder}
+        ref={inputRef}
         spellCheck={false}
         value={value}
       />
@@ -177,48 +270,23 @@ export function ReadWell({
   );
 }
 
-export interface StripItem {
-  readonly icon: IconName;
-  readonly label: string;
-  readonly onPress: () => void;
-  readonly isDisabled?: boolean;
-}
-
-/** A row of icon tiles that share the panel's width. */
-export function IconStrip({
-  label,
-  items,
-}: {
-  readonly label: string;
-  readonly items: readonly StripItem[];
-}) {
-  return (
-    <div aria-label={label} className="next-strip" role="group">
-      {items.map((item) => (
-        <Button
-          aria-label={item.label}
-          className="next-strip-tile"
-          isDisabled={item.isDisabled ?? false}
-          key={item.label}
-          onPress={item.onPress}
-        >
-          <Icon name={item.icon} />
-        </Button>
-      ))}
-    </div>
-  );
-}
-
-/** A row the width of the panel that does one thing, with its key. */
+/**
+ * A row the width of the panel that does one thing, with its key. A row that
+ * is off for a reason a Coach can act on says the reason at its right.
+ */
 export function ActionRow({
   children,
   keys,
+  reason,
   isSelected,
   isDisabled = false,
   onPress,
+  tone,
 }: {
   readonly children: ReactNode;
   readonly keys?: string;
+  /** Why it is off, such as "Already level". It turns the row off. */
+  readonly reason?: string | undefined;
   /**
    * For a row that is on or off: board 24's "Draw route" while the route is
    * drawn, board 27's "Zone drop" while he has one. A row that only does
@@ -227,17 +295,29 @@ export function ActionRow({
   readonly isSelected?: boolean;
   readonly isDisabled?: boolean;
   readonly onPress: () => void;
+  readonly tone?: "danger";
 }) {
+  const id = useId();
   return (
     <Button
       {...(isSelected === undefined ? {} : { "aria-pressed": isSelected })}
+      {...(reason
+        ? { "aria-labelledby": `${id}-name`, "aria-describedby": `${id}-why` }
+        : {})}
       className="next-action"
       data-selected={isSelected ? "true" : undefined}
-      isDisabled={isDisabled}
+      data-tone={tone}
+      isDisabled={isDisabled || reason !== undefined}
       onPress={onPress}
     >
-      <span className="next-action-label">{children}</span>
-      {keys ? (
+      <span className="next-action-label" id={`${id}-name`}>
+        {children}
+      </span>
+      {reason ? (
+        <span className="next-action-reason" id={`${id}-why`}>
+          {reason}
+        </span>
+      ) : keys ? (
         <kbd aria-hidden="true" className="kit-keys">
           {keys}
         </kbd>
@@ -354,7 +434,7 @@ export function OptionalSegments({
 }
 
 /** A colour as the field draws it, for a swatch. */
-function swatchColor(color: MovementPath["style"]["color"]): string {
+function swatchColor(color: Color): string {
   return color === "ink" ? "var(--color-ink)" : sceneColors[color];
 }
 
@@ -366,9 +446,9 @@ export function Swatches({
   onPick,
 }: {
   readonly label: string;
-  readonly colors: readonly MovementPath["style"]["color"][];
-  readonly value?: MovementPath["style"]["color"];
-  readonly onPick: (color: MovementPath["style"]["color"]) => void;
+  readonly colors: readonly Color[];
+  readonly value?: Color | undefined;
+  readonly onPick: (color: Color) => void;
 }) {
   return (
     <div aria-label={label} className="next-swatches" role="group">
@@ -379,34 +459,10 @@ export function Swatches({
           className="next-swatch"
           key={color}
           onPress={() => onPick(color)}
-          style={{ background: swatchColor(color) }}
+          style={{ backgroundColor: swatchColor(color) }}
         />
       ))}
     </div>
-  );
-}
-
-/** The selection's colour at the panel's foot (board 03). */
-function SelectionColors({
-  color,
-}: {
-  readonly color: MovementPath["style"]["color"];
-}) {
-  // Ink follows the theme, so it is named rather than given one hex.
-  const hex = color === "ink" ? "Ink" : sceneColors[color].toUpperCase();
-  return (
-    <footer aria-label="Selection colors" className="next-colors">
-      <span className="next-colors-title">Selection colors</span>
-      <div className="next-colors-row">
-        <span
-          aria-hidden="true"
-          className="next-colors-dot"
-          style={{ background: swatchColor(color) }}
-        />
-        <code className="next-colors-hex">{hex}</code>
-        <span className="next-colors-alpha">100%</span>
-      </div>
-    </footer>
   );
 }
 

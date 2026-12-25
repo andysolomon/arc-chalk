@@ -274,13 +274,13 @@ export function SelectionToolbar({
             head: "LINE UP",
             items: [
               {
-                label: "Align depth",
+                label: "Same depth",
                 ...arrangePlayers(document, ids, "depth"),
                 build: (document) =>
                   arrangePlayers(document, ids, "depth").command,
               },
               {
-                label: "Space evenly",
+                label: "Even splits",
                 ...arrangePlayers(document, ids, "splits"),
                 build: (document) =>
                   arrangePlayers(document, ids, "splits").command,

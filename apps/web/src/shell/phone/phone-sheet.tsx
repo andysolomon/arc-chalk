@@ -14,6 +14,7 @@ import type {
   PhoneSheetParts,
   PhoneSheetRow,
 } from "../chrome";
+import { SheetHeadEnd } from "../inspector/sheet-head";
 import { Icon } from "../kit/icons";
 import "./phone.css";
 
@@ -96,6 +97,8 @@ export function PhoneSheet({
   const sheet = useRef<HTMLElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
   const [room, setRoom] = useState(0);
+  // The panel in the sheet draws its three dots here, in the sheet's head.
+  const [headEnd, setHeadEnd] = useState<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
     const node = frame.current;
@@ -143,6 +146,9 @@ export function PhoneSheet({
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0 || !room) return;
     const target = event.target as Element;
+    // React brings a press on a popover from the sheet here too, and the
+    // popover is not the sheet's to drag.
+    if (!event.currentTarget.contains(target)) return;
     if (target.closest(OWN_DRAG)) return;
     const end = () => {
       globalThis.removeEventListener("pointermove", onPointerMove);
@@ -376,6 +382,20 @@ export function PhoneSheet({
                 data-sheet-list=""
                 role="list"
               >
+                {parts.openZones?.map((zone) => (
+                  <p
+                    aria-label={`Open: ${zone}`}
+                    className="next-sheet-row next-sheet-open"
+                    key={zone}
+                    role="listitem"
+                  >
+                    <span aria-hidden="true" className="next-sheet-row-mark">
+                      !
+                    </span>
+                    <span className="next-sheet-row-job">{zone}</span>
+                    <span className="next-sheet-row-role">Open</span>
+                  </p>
+                ))}
                 {parts.unitCalls?.length ? (
                   <div
                     aria-label="Play call"
@@ -406,20 +426,6 @@ export function PhoneSheet({
                 {parts.adjustments ? (
                   <div role="listitem">{parts.adjustments}</div>
                 ) : null}
-                {parts.openZones?.map((zone) => (
-                  <p
-                    aria-label={`Open: ${zone}`}
-                    className="next-sheet-row next-sheet-open"
-                    key={zone}
-                    role="listitem"
-                  >
-                    <span aria-hidden="true" className="next-sheet-row-mark">
-                      !
-                    </span>
-                    <span className="next-sheet-row-job">{zone}</span>
-                    <span className="next-sheet-row-role">Open</span>
-                  </p>
-                ))}
                 {parts.rows.map((row) => (
                   <div key={row.id} role="listitem">
                     <button
@@ -467,16 +473,19 @@ export function PhoneSheet({
                     {parts.picked?.title}
                   </strong>
                 </span>
-                <button
-                  className="next-sheet-done"
-                  onClick={() => parts.onHeight("peek")}
-                  type="button"
-                >
-                  Done
-                </button>
+                <span className="next-sheet-ends">
+                  <span className="next-sheet-dots" ref={setHeadEnd} />
+                  <button
+                    className="next-sheet-done"
+                    onClick={() => parts.onHeight("peek")}
+                    type="button"
+                  >
+                    Done
+                  </button>
+                </span>
               </div>
               <div className="next-sheet-body" data-sheet-list="">
-                {parts.body}
+                <SheetHeadEnd value={headEnd}>{parts.body}</SheetHeadEnd>
               </div>
             </>
           )}

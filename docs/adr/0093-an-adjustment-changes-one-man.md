@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0075-the-defense-is-called-by-unit
+amended_by: 0106-the-sidebar-shows-what-a-coach-uses-first
 ---
 
 # An adjustment changes one man (amends ADR 0075 and ADR 0060)

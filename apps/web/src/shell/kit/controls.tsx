@@ -327,7 +327,11 @@ export function PanelSection({
   );
 }
 
-/** A panel row that opens with "+", such as "Read progression". Open, it shows "−" and its controls. */
+/**
+ * A panel row that folds, such as "Read progression". Its chevron points down
+ * while it is folded and up while it is open. A row that goes to another
+ * panel points right instead.
+ */
 export function AddRow({
   title,
   summary,
@@ -337,7 +341,10 @@ export function AddRow({
   children,
 }: {
   readonly title: string;
-  /** What is under the row, said beside its title while it is folded. */
+  /**
+   * What is under the row, said beside its title while it is folded. Parts
+   * joined by " · " show whole, and the ones with no room are left out.
+   */
   readonly summary?: string | undefined;
   readonly defaultExpanded?: boolean;
   /** Open or folded when the caller remembers it, such as per device. */
@@ -367,10 +374,12 @@ export function AddRow({
                 <span className="kit-add-row-title">{title}</span>
                 {said ? (
                   <span className="kit-add-row-summary" id={summaryId}>
-                    {said}
+                    {said.split(" · ").map((part, index) => (
+                      <span key={index}>{index > 0 ? ` · ${part}` : part}</span>
+                    ))}
                   </span>
                 ) : null}
-                <Icon name={isExpanded ? "minus" : "plus"} />
+                <Icon name="chevronDown" />
               </Button>
             </Heading>
             <DisclosurePanel className="kit-add-row-panel">

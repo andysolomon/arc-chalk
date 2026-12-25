@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { openPresent } from "./next-chrome";
-import { inspector } from "./next-inspector";
+import { inspector, openFold } from "./next-inspector";
 import {
   openScrubber,
   pillSettled,
@@ -66,13 +66,15 @@ test("plays the seeded Play and leaves it editable at a frozen frame", async ({
     .getByRole("list", { name: "Everything on the field" })
     .getByRole("button", { name: "X route" })
     .press("Enter");
-  // The route panel shows its timing in its own section.
-  const timing = inspector(page).getByRole("region", {
-    name: "Timing and depth",
-  });
-  await expect(timing).toBeVisible();
-  await expect(timing.getByLabel("Delay")).toBeEnabled();
+  // The route panel folds its timing under one row.
+  await openFold(inspector(page), "Timing");
+  await expect(
+    inspector(page).getByRole("spinbutton", { name: "Delay" }),
+  ).toBeEnabled();
 
+  // The bar folds once the mouse is off it, so the mouse goes back to it.
+  await openScrubber(page);
+  await pillSettled(page, true);
   await bar
     .getByRole("button", { name: "Reset positions", exact: true })
     .click();

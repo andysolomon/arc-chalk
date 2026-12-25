@@ -1,9 +1,11 @@
 import type { AuthSession } from "@chalk/contracts";
 import type {
+  LabelRole,
   MovementPath,
   PlayAnimationPlan,
   PlayDocument,
   Player,
+  TextLabel,
 } from "@chalk/domain";
 import type {
   BuildEdit,
@@ -11,6 +13,7 @@ import type {
   EditorUndoState,
   FieldDrawingKind,
   FieldItemRef,
+  LabelAppearance,
   PlaybackClock,
   PlaybackRate,
   PlayerAppearance,
@@ -337,8 +340,6 @@ export interface PlayerInspectorProps {
   onSelectLine: (pathId: string) => void;
   onText: (field: "label" | "sublabel", value: string) => void;
   onTextCommitted: (field: "label" | "sublabel") => void;
-  onToggle: (id: string) => void;
-  open: Readonly<Record<string, boolean>>;
   player: Player;
   /** He takes the snap: he drops, fakes and hands off rather than runs routes. */
   quarterback: boolean;
@@ -450,6 +451,21 @@ export type RoutePanelProps = RouteInspectorProps & {
   };
 };
 
+/** A note picked out on the field (ADR 0106). */
+export interface NotePanelProps {
+  /** Where the back arrow goes: the panel before this one, or the play. */
+  readonly backLabel?: string | undefined;
+  readonly label: TextLabel;
+  /** The draft the Coach is typing, which leads the committed text. */
+  readonly text: string;
+  readonly onAppearance: (appearance: LabelAppearance) => void;
+  readonly onDelete: () => void;
+  readonly onDeselect: () => void;
+  readonly onRole: (role: LabelRole) => void;
+  readonly onText: (text: string) => void;
+  readonly onTextCommitted: () => void;
+}
+
 /** Two men or more picked out (board 06). */
 export interface GroupPanelProps extends PanelEdits {
   readonly document: PlayDocument;
@@ -474,6 +490,7 @@ export interface DefenseAdjustmentsProps {
 export interface InspectorPanels {
   readonly player: ComponentType<PlayerPanelProps>;
   readonly route: ComponentType<RoutePanelProps>;
+  readonly note: ComponentType<NotePanelProps>;
   readonly group: ComponentType<GroupPanelProps>;
   readonly adjustments: ComponentType<DefenseAdjustmentsProps>;
 }
@@ -550,7 +567,7 @@ export interface PhoneSheetParts {
   readonly unitCalls?: readonly PhoneUnitCall[];
   /** Defensive adjustments, under the calls. */
   readonly adjustments?: ReactNode;
-  /** The zones the coverage plays that nobody is in, named under the calls. */
+  /** The zones the coverage plays that nobody is in, named over the calls. */
   readonly openZones?: readonly string[];
 }
 

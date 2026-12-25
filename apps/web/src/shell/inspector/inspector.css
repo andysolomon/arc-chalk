@@ -5,7 +5,7 @@
  * control under a mouse and 44 px under a finger.
  */
 
-/* The panel fills the inspector, its body scrolls and its foot stays put. */
+/* The panel fills the inspector and its body scrolls. */
 .next-desktop .inspector:has(> .next-panel) {
   display: flex;
   flex-direction: column;
@@ -64,7 +64,7 @@
   line-height: 1.45;
 }
 
-/* The head: back, the man's letter, what he plays and his unit. */
+/* The head: back, a man's letter, what he plays and the three dots. */
 .next-head {
   min-height: 22px;
   display: flex;
@@ -106,6 +106,10 @@
   font-size: var(--text-xs);
   font-weight: 700;
 }
+.next-token[data-unit="defense"] {
+  background: var(--color-unit-defense);
+  color: var(--color-chrome);
+}
 .next-head-name {
   min-width: 0;
   margin: 0;
@@ -121,24 +125,76 @@
   color: var(--color-muted);
   font-size: var(--dim-small);
 }
-.next-pill {
-  flex: none;
-  margin-left: auto;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent-fill);
-  color: var(--color-accent-text);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  white-space: nowrap;
+/* The three dots stand at the head's right end, their marks on the panel's
+   edge. The head stays as tall as its words. */
+.kit-tile.next-more {
+  margin: -3px calc((var(--dim-icon) + 1px - var(--dim-ctl)) / 2) -3px auto;
+  color: var(--color-muted);
 }
-.next-pill[data-unit="offense"] {
-  background: var(--color-unit-offense-tint);
-  color: var(--color-unit-offense);
+@media (pointer: coarse) {
+  .kit-tile.next-more {
+    margin-top: -7px;
+    margin-bottom: -7px;
+  }
 }
-.next-pill[data-unit="defense"] {
-  background: var(--color-unit-defense-tint);
-  color: var(--color-unit-defense);
+.kit-tile.next-more[data-hovered] {
+  color: var(--color-ink);
+}
+.kit-tile.next-more[aria-expanded="true"] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.kit-popover.next-more-popover {
+  width: 264px;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* A well stands out from the popover as it does from the panel. */
+.next-more-popover,
+.next-more-sheet {
+  --color-well: color-mix(in srgb, var(--color-ink) 7%, var(--color-popover));
+}
+@media (pointer: coarse) {
+  .kit-popover.next-more-popover {
+    width: 320px;
+  }
+}
+.next-more-popover:focus-visible {
+  outline: none;
+}
+.next-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dim-gap);
+  padding: 6px;
+  outline: none;
+}
+.next-more-sheet .next-more-body {
+  padding: 0;
+}
+/* What it does once reads as a menu, under the controls in their wells. */
+.next-more-acts {
+  display: flex;
+  flex-direction: column;
+  margin: 4px -6px -6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-border);
+}
+.next-more-sheet .next-more-acts {
+  margin: 4px 0 0;
+}
+.next-more-acts > .next-action {
+  padding: 0 7px;
+  background: transparent;
+}
+.next-more-acts > .next-action[data-hovered],
+.next-more-acts > .next-action[data-focus-visible] {
+  background: var(--color-well);
+}
+.next-more-acts > .next-action[data-focus-visible] {
+  outline: none;
 }
 
 /* Wells: a short name at the left, then the value. */
@@ -164,7 +220,12 @@
   box-sizing: border-box;
 }
 .next-well[data-narrow] {
-  flex: 0 0 68px;
+  flex: 0 0 84px;
+}
+@media (pointer: coarse) {
+  .next-well[data-narrow] {
+    flex-basis: 104px;
+  }
 }
 .next-well:hover {
   background: var(--color-well-hover);
@@ -219,41 +280,11 @@
   font-size: var(--dim-body);
 }
 
-/* A row of icon tiles across the panel. */
-.next-strip {
-  display: flex;
-  gap: 4px;
-}
-.next-strip-tile {
-  flex: 1;
-  height: var(--dim-ctl);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: var(--color-well);
-  color: var(--color-ink-soft);
-  cursor: default;
-}
-.next-strip-tile .kit-icon {
-  width: var(--dim-icon);
-  height: var(--dim-icon);
-}
-.next-strip-tile[data-hovered] {
-  background: var(--color-well-hover);
-  color: var(--color-ink);
-}
-.next-strip-tile[data-disabled] {
-  color: var(--color-faint);
-}
-
-/* A row that does one thing, with its key at the right. */
+/* A row that does one thing, with its key at the right, or the reason it is
+   off. A long reason takes a second line. */
 .next-action {
   width: 100%;
-  height: var(--dim-ctl);
+  min-height: var(--dim-ctl);
   flex: none;
   display: flex;
   align-items: center;
@@ -282,6 +313,9 @@
 .next-action[data-disabled] {
   color: var(--color-muted);
 }
+.next-action[data-tone="danger"] {
+  color: var(--color-status-error);
+}
 .next-action-label {
   min-width: 0;
   overflow: hidden;
@@ -289,10 +323,31 @@
   white-space: nowrap;
 }
 
+.next-action-reason {
+  max-width: 62%;
+  padding: 4px 0;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  line-height: 1.3;
+  text-align: right;
+  text-wrap: balance;
+}
+
+/* Rows that belong together, such as the ways to line men up. */
+.next-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
 /* Plain buttons that share a row, such as Flip and Straighten. */
 .next-button-row {
   display: flex;
   gap: 5px;
+}
+.next-button-row > .next-action {
+  width: 0;
+  flex: 1;
 }
 .next-panel-button {
   flex: 1;
@@ -321,7 +376,8 @@
 }
 
 /* Quick calls, three to a row; the one he runs is blue. A group with a long
-   name, such as "Sprint out left", goes two to a row so every name ends. */
+   name, such as "Sprint out left", goes two to a row, and a name that still
+   does not fit takes a second line, so every name ends. */
 .next-calls {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -332,18 +388,18 @@
 }
 .next-call {
   min-width: 0;
-  height: var(--dim-ctl);
+  min-height: var(--dim-ctl);
   margin: 0;
-  padding: 0 4px;
-  overflow: hidden;
+  padding: 2px 4px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: var(--color-well);
   color: var(--color-ink-soft);
   font: inherit;
   font-size: var(--dim-body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  text-wrap: balance;
+  box-sizing: border-box;
   cursor: default;
 }
 .next-call[data-hovered] {
@@ -354,6 +410,14 @@
   background: var(--color-accent);
   color: var(--color-on-accent);
   font-weight: 600;
+}
+
+/* What a route ends in, drawn beside its word. */
+.next-ending {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 /* Shapes and line styles: square tiles in a row. */
@@ -380,13 +444,14 @@
   color: var(--color-ink);
 }
 
-/* Colour swatches: the one in use carries a ring in the ink colour. */
-/* A control's name over it, such as Fill and Color in Appearance. */
+/* A control's name over it, such as Fill and Color. */
 .next-field-label {
   margin-bottom: -4px;
   color: var(--color-muted);
   font-size: var(--dim-small);
 }
+/* Color swatches: the one in use carries a ring in the ink color, with a gap
+   inside it, so the ring shows on the ink swatch too. */
 .next-swatches {
   display: flex;
   flex-wrap: wrap;
@@ -403,9 +468,15 @@
   cursor: default;
 }
 .next-swatch[aria-pressed="true"] {
+  padding: 2px;
   border: 2px solid var(--color-ink);
+  background-clip: content-box;
 }
+/* Six a finger wide fit on one line of a panel, and of the three dots. */
 @media (pointer: coarse) {
+  .next-swatches {
+    gap: 5px;
+  }
   .next-swatch {
     width: var(--dim-ctl);
     height: var(--dim-ctl);
@@ -521,45 +592,6 @@
   font-size: var(--dim-body);
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-
-/* The selection's colour at the panel's foot. */
-.next-colors {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px var(--dim-pad);
-  border-top: 1px solid var(--color-border);
-  background: var(--color-chrome-alt);
-}
-.next-colors-title {
-  color: var(--color-muted);
-  font-size: var(--dim-small);
-  font-weight: 500;
-}
-.next-colors-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.next-colors-dot {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
-  box-sizing: border-box;
-}
-.next-colors-hex {
-  color: var(--color-ink-soft);
-  font-family: var(--font-mono);
-  font-size: var(--dim-small);
-}
-.next-colors-alpha {
-  margin-left: auto;
-  color: var(--color-muted);
-  font-size: var(--dim-small);
 }
 
 /* The capsule over the field: a line in hand, or men picked. It sits where
@@ -772,112 +804,4 @@
   .next-adjust-label {
     width: 80px;
   }
-}
-
-/* A note's panel, in the rows the other panels use: its head over a rule,
-   then one part for its words and whose they are, one for what it means, one
-   for how it looks and one to delete it. */
-.note-panel {
-  gap: 0;
-  padding: 0;
-  font-size: var(--dim-body);
-}
-.note-panel .label-heading {
-  min-height: 22px;
-  gap: 8px;
-  margin: 0;
-  padding: var(--dim-pad);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-ink);
-  font-size: var(--dim-title);
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.note-part {
-  display: flex;
-  flex-direction: column;
-  gap: var(--dim-gap);
-  padding: var(--dim-pad);
-  border-bottom: 1px solid var(--color-border);
-}
-.note-part:last-child {
-  border-bottom: 0;
-}
-.note-panel .field-label {
-  margin: 0 0 -4px;
-  color: var(--color-muted);
-  font-size: var(--dim-small);
-}
-.note-panel .label-text {
-  height: var(--dim-ctl);
-  margin: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: var(--color-well);
-  box-shadow: none;
-  color: var(--color-ink);
-  font-size: var(--dim-body);
-  box-sizing: border-box;
-}
-.note-panel .label-text:focus {
-  border-color: var(--color-accent-text);
-  box-shadow: none;
-}
-.note-panel .segments {
-  flex: none;
-  border-radius: var(--radius-control);
-  background: var(--color-well);
-}
-.note-panel .segments button {
-  height: calc(var(--dim-ctl) - 4px);
-  border: 1px solid transparent;
-  border-radius: calc(var(--radius-control) - 2px);
-  color: var(--color-muted);
-  font-size: var(--dim-small);
-  cursor: default;
-}
-.note-panel .segments button.active {
-  border-color: var(--color-edge);
-  background: var(--color-active);
-  box-shadow: none;
-  color: var(--color-ink);
-  font-weight: 500;
-}
-/* What a note means, two to a row so "Coaching point" stays on one line. */
-.note-panel .button-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 5px;
-}
-.note-panel .button-grid button,
-.note-panel .help-row button {
-  height: var(--dim-ctl);
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: var(--color-well);
-  box-shadow: none;
-  color: var(--color-ink-soft);
-  font-size: var(--dim-body);
-  cursor: default;
-}
-.note-panel .button-grid button:hover,
-.note-panel .help-row button:hover {
-  background: var(--color-well-hover);
-  color: var(--color-ink);
-}
-.note-panel .button-grid button.active {
-  background: var(--color-accent);
-  box-shadow: none;
-  color: var(--color-on-accent);
-  font-weight: 600;
-}
-.note-panel .help-row button.danger,
-.note-panel .help-row button.danger:hover {
-  color: var(--color-status-error);
-}
-.note-panel p {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: var(--dim-small);
-  line-height: 1.45;
 }

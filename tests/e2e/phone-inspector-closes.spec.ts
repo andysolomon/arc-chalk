@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { openFold } from "./next-inspector";
+import { openFold, openPanelMore } from "./next-inspector";
 import {
   expectSheetHeight,
   phoneSheet,
@@ -37,10 +37,11 @@ test.describe("phone", () => {
     await expectSheetHeight(page, "peek");
     await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 1);
 
-    // A shape under Appearance: the same.
+    // A shape behind his three dots: the same, and the dots close with it.
     await sheetToRows(page);
-    await openFold(sheet, "Appearance");
-    await sheet.getByRole("button", { name: "Square — center" }).tap();
+    const more = await openPanelMore(page);
+    await more.getByRole("button", { name: "Square — center" }).tap();
+    await expect(more).toHaveCount(0);
     await expectSheetHeight(page, "peek");
 
     // His route's own panel: a line style is an option too.

@@ -3,6 +3,7 @@ import {
   quarterbackCalls,
   type MovementPath,
   type Player,
+  type TextLabel,
 } from "@chalk/domain";
 
 /**
@@ -60,6 +61,25 @@ export const playerFillChoices: ReadonlyArray<{
   { fill: "none", name: "None" },
   { fill: "half", name: "Half" },
   { fill: "solid", name: "Solid" },
+];
+
+export const labelBoxChoices: ReadonlyArray<{
+  box: TextLabel["box"];
+  name: string;
+}> = [
+  { box: "none", name: "None" },
+  { box: "fill", name: "Fill" },
+  { box: "outline", name: "Outline" },
+];
+
+export const labelColorChoices: ReadonlyArray<TextLabel["color"]> = [
+  "ink",
+  "blue",
+  "red",
+  "yellow",
+  "green",
+  "orange",
+  "gray",
 ];
 
 /**

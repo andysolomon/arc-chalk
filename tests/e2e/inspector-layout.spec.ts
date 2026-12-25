@@ -106,7 +106,7 @@ for (const [label, viewport] of [
         .press("Enter");
       const inspector = await inspectorFits(page);
       // The Assignment and the note sit under Coaching note, below the
-      // timing, as board 04 draws them.
+      // depth and the read, as board 04 draws them.
       await openFold(inspector, "Coaching note");
       const box = (await inspector.boundingBox())!;
       const assignment = inspector.getByRole("textbox", { name: "Assignment" });
@@ -118,14 +118,21 @@ for (const [label, viewport] of [
       await note.press("Tab");
       // The route panel keeps a note to 90 characters, as it always did.
       await expect(note).toHaveValue(DENSE_NOTE.slice(0, 90));
-      // Line style stays folded until asked for. Board 04 puts the timing
-      // at the top of the panel. A closed "+" row keeps its controls on the
-      // page, hidden until found, which WebKit and Chromium report
+      // Its timing and its style stay folded until asked for, and its depth
+      // and what it ends in are at the top. A closed row keeps its controls
+      // on the page, hidden until found, which WebKit and Chromium report
       // differently, so the row's own button says it is folded.
+      for (const name of ["Timing", "Line style and ending"]) {
+        await expect(
+          inspector.getByRole("button", { name, exact: true }),
+        ).toHaveAttribute("aria-expanded", "false");
+      }
       await expect(
-        inspector.getByRole("button", { name: "Line style and ending" }),
-      ).toHaveAttribute("aria-expanded", "false");
-      await expect(inspector.getByLabel("Delay")).toBeVisible();
+        inspector.getByRole("spinbutton", { name: "Depth" }),
+      ).toBeVisible();
+      await expect(
+        inspector.getByRole("group", { name: "Ending", exact: true }),
+      ).toBeVisible();
       await inspectorFits(page);
       await page.screenshot({ path: test.info().outputPath("route.png") });
     });
