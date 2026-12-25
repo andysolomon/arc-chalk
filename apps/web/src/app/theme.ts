@@ -206,6 +206,25 @@ export function useThemePreference(): readonly [
   return [preference, choose] as const;
 }
 
+function readFieldTheme(): Theme {
+  return readFieldPreference() === "paper"
+    ? "light"
+    : resolveTheme(readThemePreference());
+}
+
+/**
+ * The ground a Play is drawn on here: paper under a light shell or where the
+ * Coach keeps the field on paper, else dark. A card's picture is an image and
+ * cannot read the page's stylesheet, so it is drawn for this.
+ */
+export function useFieldTheme(): Theme {
+  return useSyncExternalStore(
+    subscribe,
+    readFieldTheme,
+    () => "light" as const,
+  );
+}
+
 /** The Appearance setting for the field under a dark shell, and its setter. */
 export function useFieldPreference(): readonly [
   FieldPreference,

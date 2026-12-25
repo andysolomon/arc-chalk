@@ -26,6 +26,7 @@ import {
 } from "react-aria-components";
 
 import type { ChalkLibrary } from "../../app/editor-runtime";
+import { useFieldTheme } from "../../app/theme";
 import { agoStamp } from "../../components/ago-stamp";
 import { askToType } from "../../components/ask-to-type";
 import { playFacets } from "../../library/play-filters";
@@ -79,7 +80,13 @@ export function Thumbnail({
   readonly play: PlaySearchProjection;
   readonly urlFor: UrlFor;
 }) {
-  const [src, setSrc] = useState<string>();
+  const theme = useFieldTheme();
+  // The picture is kept with the theme it was drawn for, so a change of
+  // theme never shows the other theme's picture while the new one is made.
+  const [drawn, setDrawn] = useState<{
+    readonly src: string;
+    readonly theme: string;
+  }>();
   // The library is read again on every visit; the same revision keeps its picture.
   const { playId, documentHash, fieldProfileRevision } = play;
   useEffect(() => {
@@ -89,13 +96,15 @@ export function Thumbnail({
         playId,
         documentHash,
         ...(fieldProfileRevision === undefined ? {} : { fieldProfileRevision }),
+        theme,
       },
       abort.signal,
     ).then((url) => {
-      if (!abort.signal.aborted && url) setSrc(url);
+      if (!abort.signal.aborted && url) setDrawn({ src: url, theme });
     });
     return () => abort.abort();
-  }, [documentHash, fieldProfileRevision, playId, urlFor]);
+  }, [documentHash, fieldProfileRevision, playId, theme, urlFor]);
+  const src = drawn?.theme === theme ? drawn.src : undefined;
   return (
     <span className="pb-card-thumb pb-play-thumb">
       {src ? <img alt="" src={src} /> : null}
@@ -134,7 +143,6 @@ const PLAY_ACTIONS: ReadonlySet<string> = new Set<PlayAction>([
 interface PlayOffers {
   readonly current: boolean;
   readonly picked: boolean;
-  readonly canDelete: boolean;
   readonly canRename: boolean;
   /** Another book it could be copied or moved into. */
   readonly canTransfer: boolean;
@@ -209,11 +217,9 @@ function PlayMenu({
           </MenuItem>
         </>
       ) : null}
-      {offers.canDelete ? (
-        <MenuItem className="pb-menu-row" data-danger id="delete">
-          Delete…
-        </MenuItem>
-      ) : null}
+      <MenuItem className="pb-menu-row" data-danger id="delete">
+        Delete…
+      </MenuItem>
     </ActionMenu>
   );
 }
@@ -336,27 +342,29 @@ function PlayCard({
 
 const DRAG_TYPE = "application/x-chalk-play";
 
-/** Deleting asks once, because nothing brings a deleted Play back. */
-function ConfirmDelete({
-  play,
+/** Deleting asks once, and says whether Undo can bring the Play back. */
+export function ConfirmDelete({
+  title,
   detail,
+  action = "Delete play",
   onCancel,
   onDelete,
 }: {
-  readonly play: PlaySearchProjection;
+  readonly title: string;
   readonly detail: string;
+  readonly action?: string;
   readonly onCancel: () => void;
   readonly onDelete: () => void;
 }) {
   return (
-    <PageDialog alert onClose={onCancel} title={`Delete "${play.name}"?`}>
+    <PageDialog alert onClose={onCancel} title={title}>
       <p className="pb-confirm-text">{detail}</p>
       <div className="pb-confirm-actions">
         <Button className="pb-button" onPress={onCancel}>
           Cancel
         </Button>
         <Button className="pb-button" data-kind="danger" onPress={onDelete}>
-          Delete play
+          {action}
         </Button>
       </div>
     </PageDialog>
@@ -443,7 +451,6 @@ export function PlayGrid({
   library,
   formationsById,
   currentPlayId,
-  deletable,
   deletePrompt,
   onOpen,
   onDelete,
@@ -461,8 +468,7 @@ export function PlayGrid({
   readonly library: ChalkLibrary;
   readonly formationsById: ReadonlyMap<string, Formation>;
   readonly currentPlayId: string;
-  readonly deletable: (play: PlaySearchProjection) => boolean;
-  readonly deletePrompt: (playId: string) => string;
+  readonly deletePrompt: (playIds: readonly string[]) => string;
   readonly onOpen: (playId: string) => void;
   readonly onDelete: (playId: string) => void;
   /** What the page shows when no card is left to show. */
@@ -567,7 +573,6 @@ export function PlayGrid({
   const offersFor = (play: PlaySearchProjection, at: number): PlayOffers => ({
     current: play.playId === currentPlayId,
     picked: picked?.has(play.playId) ?? false,
-    canDelete: deletable(play),
     canRename: edits !== undefined,
     canTransfer: (edits?.destinations(play).length ?? 0) > 0,
     ...(reorder
@@ -629,7 +634,10 @@ export function PlayGrid({
               <PlayCard
                 book={bookName?.(play.playbookId)}
                 draggable={reorder !== undefined}
-                formation={playFacets(play, formationsById).formation?.name}
+                formation={
+                  playFacets(play, formationsById).formation?.name ??
+                  play.defenseCallName
+                }
                 key={play.playId}
                 offers={offersFor(play, row.index * columns + column)}
                 onAct={(action) => act(play, action)}
@@ -649,14 +657,14 @@ export function PlayGrid({
       {plays.length === 0 ? empty : null}
       {deleting ? (
         <ConfirmDelete
-          detail={deletePrompt(deleting.playId)}
+          detail={deletePrompt([deleting.playId])}
           onCancel={() => setDeleting(undefined)}
           onDelete={() => {
             setDeleting(undefined);
             setPreviewId(undefined);
             onDelete(deleting.playId);
           }}
-          play={deleting}
+          title={`Delete "${deleting.name}"?`}
         />
       ) : null}
       {renaming && edits ? (

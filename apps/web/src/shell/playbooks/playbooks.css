@@ -487,12 +487,15 @@
 }
 /* A Play's picture is field to its edges: the SVG draws its turf and yard
    lines past its own frame, and `fill` hands it the whole box to draw them in.
-   Its viewBox keeps the art's proportions. `--pb-turf` is TURF in
-   library/play-thumbnail.ts, for the moment before the picture is drawn. */
+   Its viewBox keeps the art's proportions. `--pb-turf` is the turf
+   library/play-thumbnail.ts paints, for the moment before the picture is drawn. */
 .pb-play-thumb {
-  --pb-turf: #141415;
+  --pb-turf: var(--color-field);
   padding: 0;
   background: var(--pb-turf);
+}
+:root[data-field="paper"] .pb-play-thumb {
+  --pb-turf: #ffffff;
 }
 .pb-play-thumb img {
   object-fit: fill;

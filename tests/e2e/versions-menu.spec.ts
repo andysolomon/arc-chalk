@@ -28,7 +28,7 @@ test("the header offers Versions, and nothing in it pretends to save", async ({
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("button", { name: /^Save ⌘S/ })).toHaveCount(0);
   await expect(
-    panel.getByRole("button", { name: "Save as variant", exact: true }),
+    panel.getByRole("button", { name: "Save as variation", exact: true }),
   ).toBeVisible();
 
   await panel.getByRole("button", { name: "Snapshot", exact: true }).click();

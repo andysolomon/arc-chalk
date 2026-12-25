@@ -190,7 +190,9 @@ async function coach(
   await panel.getByRole("button", { name: quickRoute, exact: true }).click();
   // His route is listed under Assignment, and its words fold under its own
   // panel's "Read progression" and "Coaching note" rows.
-  await panel.getByRole("button", { name: /^Edit Route/ }).click();
+  await panel
+    .getByRole("button", { name: `Edit ${quickRoute}`, exact: true })
+    .click();
   await openFold(panel, "Coaching note");
   const assignment = panel.getByRole("textbox", { name: "Assignment" });
   await assignment.fill(words.assignment);

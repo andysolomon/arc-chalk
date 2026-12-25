@@ -322,11 +322,13 @@ function FilmReferenceSection({ runtime }: { runtime: ChalkRuntime }) {
 function ShareBody({
   link,
   parts,
+  phone = false,
   runtime,
   then,
 }: {
   link: ReturnType<typeof useShareLink>;
   parts: TabBarParts;
+  phone?: boolean;
   runtime: ChalkRuntime;
   then: (action: (() => void) | undefined) => () => void;
 }) {
@@ -345,6 +347,7 @@ function ShareBody({
       <hr className="nm-share-rule" />
       <ShareActions
         actions={actions}
+        phone={phone}
         recent={parts.recentOutputs ?? []}
         then={then}
       />
@@ -355,10 +358,13 @@ function ShareBody({
 /** Present, Print and the exports, then the outputs printed lately. */
 function ShareActions({
   actions,
+  phone = false,
   recent,
   then,
 }: {
   actions: TabBarParts["actions"];
+  /** On a phone Present and Print live in the More menu, not repeated here. */
+  phone?: boolean;
   recent: NonNullable<TabBarParts["recentOutputs"]>;
   then: (action: (() => void) | undefined) => () => void;
 }) {
@@ -367,18 +373,22 @@ function ShareActions({
       aria-label="Present, print and export"
       className="kit-list nm-share-menu"
     >
-      <MenuRow
-        icon="present"
-        isDisabled={!actions.present}
-        label="Present"
-        onAction={then(actions.present)}
-      />
-      <MenuRow
-        icon="print"
-        isDisabled={!actions.output}
-        label="Print…"
-        onAction={then(actions.output)}
-      />
+      {phone ? null : (
+        <>
+          <MenuRow
+            icon="present"
+            isDisabled={!actions.present}
+            label="Present"
+            onAction={then(actions.present)}
+          />
+          <MenuRow
+            icon="print"
+            isDisabled={!actions.output}
+            label="Print…"
+            onAction={then(actions.output)}
+          />
+        </>
+      )}
       <MenuRow
         icon="download"
         isDisabled={!actions.exportPng}
@@ -456,6 +466,7 @@ export function ShareSheet({
                   <ShareBody
                     link={link}
                     parts={parts}
+                    phone
                     runtime={runtime}
                     then={then}
                   />

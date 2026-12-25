@@ -209,6 +209,46 @@ export function cameraForBounds(
 }
 
 /**
+ * A default view cropped to the Play's own men and routes rather than empty
+ * grass at the sidelines. Stops zooming in past `PLAY_MIN_WIDTH_RATIO` so a
+ * sparse Play stays grounded in the field, and falls back to `fitCamera` on
+ * an empty field.
+ */
+const PLAY_PADDING_X = 48 / 1000;
+const PLAY_PADDING_Y = 56 / 620;
+const PLAY_MIN_WIDTH_RATIO = 0.65;
+
+export function playCamera(
+  bounds: FrameBounds | undefined,
+  frame: CameraFrame,
+): Camera {
+  if (!bounds) return fitCamera(frame);
+  const padX = frame.width * PLAY_PADDING_X;
+  const padY = frame.height * PLAY_PADDING_Y;
+  const aspect = 1 / aspectOf(frame);
+  const width = Math.max(
+    frame.width * PLAY_MIN_WIDTH_RATIO,
+    Math.min(
+      frame.width,
+      Math.max(
+        bounds.maxX - bounds.minX + padX * 2,
+        (bounds.maxY - bounds.minY + padY * 2) * aspect,
+      ),
+    ),
+  );
+  const height = width * aspectOf(frame);
+  return clampCamera(
+    {
+      width,
+      height,
+      x: (bounds.minX + bounds.maxX) / 2 - width / 2,
+      y: (bounds.minY + bounds.maxY) / 2 - height / 2,
+    },
+    frame,
+  );
+}
+
+/**
  * How much bigger one frame unit is drawn than it would be at fit. Anything
  * meant to stay the same size on screen — a handle, a hit tolerance — divides
  * by this, so zooming in does not also make the grab targets bigger.

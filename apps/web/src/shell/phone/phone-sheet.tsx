@@ -42,6 +42,9 @@ const FLING_REST_MS = 50;
 
 type Shown = PhoneSheetHeight | "drawing";
 
+/** One man's rows take about half the room, so the Play stays in view above them. */
+const MAN_SHARE = 0.54;
+
 function heightPx(shown: Shown, room: number): number {
   switch (shown) {
     case "drawing":
@@ -50,7 +53,7 @@ function heightPx(shown: Shown, room: number): number {
     case "all":
       return Math.min(ALL_HEIGHT, Math.round(room * ALL_SHARE));
     case "man":
-      return room;
+      return Math.max(ROW_HEIGHT, Math.round(room * MAN_SHARE));
   }
 }
 
@@ -125,10 +128,7 @@ export function PhoneSheet({
     if (!room) return;
     place(rest, true);
     const workspace = frame.current?.closest<HTMLElement>(".workspace");
-    workspace?.style.setProperty(
-      "--next-sheet-rest",
-      `${shown === "man" ? ROW_HEIGHT : room - rest}px`,
-    );
+    workspace?.style.setProperty("--next-sheet-rest", `${room - rest}px`);
     sheet.current?.style.setProperty("--next-sheet-hidden", `${rest}px`);
   }, [place, rest, room, shown]);
   useEffect(() => {
@@ -293,6 +293,9 @@ export function PhoneSheet({
           aria-label="Play inspector"
           className="next-sheet"
           data-height={shown}
+          // A mouse that presses on marked words would drag the words, and
+          // the browser cancels the sheet's own drag when it does.
+          onDragStart={(event) => event.preventDefault()}
           onPointerDown={onPointerDown}
           ref={sheet}
         >

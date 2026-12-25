@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test } from "./fixtures";
+import { openPlayFilters } from "./next-library";
 import { openPhoneDetails, phonePlaybooks } from "./next-phone";
 
 /**
@@ -40,10 +41,10 @@ test("a phone opens browsers and filters without raising the keyboard", async ({
     main.getByRole("searchbox", { name: "Search plays" }),
   ).toBeVisible();
   expect(await focusedField(page)).toBeNull();
-  await main
-    .getByRole("group", { name: "Filter plays" })
-    .getByRole("button")
-    .first()
+  await (
+    await openPlayFilters(main)
+  )
+    .getByRole("button", { name: "Unit" })
     .tap();
   const list = page.getByRole("listbox");
   await expect(list).toBeVisible();

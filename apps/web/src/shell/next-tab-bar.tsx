@@ -1,6 +1,6 @@
 import { localSaveDetail, localSaveMessage } from "@chalk/editor";
 import { useAtomValue } from "@effect/atom-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { Atom } from "effect/reactivity";
 
@@ -164,10 +164,27 @@ function PlayTabs({ parts }: { parts: TabBarParts }) {
   useTrackOpenTabs(parts);
   const { shown, active, close } = usePlayTabs(parts);
   const [renaming, setRenaming] = useState(false);
+  // More tabs than the bar holds scroll, and the open Play's tab stays in
+  // view whichever one that is.
+  const strip = useRef<HTMLElement>(null);
+  useEffect(() => {
+    strip.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active, shown.length]);
 
   return (
     <div className="next-tab-strip">
-      <nav aria-label="Open Plays" className="kit-tabs next-tabs">
+      <nav
+        aria-label="Open Plays"
+        className="kit-tabs next-tabs"
+        onWheel={(event) => {
+          // A mouse wheel turns one way; the tabs run the other.
+          if (event.deltaX === 0)
+            event.currentTarget.scrollLeft += event.deltaY;
+        }}
+        ref={strip}
+      >
         {shown.map((tab) => {
           const current = tab.id === active;
           return (
@@ -347,6 +364,7 @@ export function NextTabBar({
         </Button>
       ) : null}
       <AppMenu parts={parts} />
+      {nav("Playbooks", "playbooks", parts.actions.playbooks)}
       {nav("Game Plans", "game-plans", parts.actions.gamePlans)}
       <TabBarSeparator />
       <PlayTabs parts={parts} />

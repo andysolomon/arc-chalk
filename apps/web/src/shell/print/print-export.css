@@ -171,18 +171,21 @@
   border-radius: var(--radius-pill);
   background: var(--color-accent-text);
 }
+/* The label always shows; a long Play name beside it is the one cut short. */
 .pe-radio-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
   white-space: nowrap;
 }
 .pe-radio-note {
-  flex: none;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   color: var(--color-muted);
   font-size: var(--dim-small);
   font-weight: 400;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The plays a selection prints. */

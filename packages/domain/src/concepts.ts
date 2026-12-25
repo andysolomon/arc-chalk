@@ -647,3 +647,44 @@ function withAssignments(
 export const stockConcepts: readonly ConceptDefinition[] = Object.freeze(
   recipes.map((recipe) => withAssignments(toDefinition(recipe))),
 );
+
+export const STOCK_CONCEPT_ID_PREFIX = "stock-concept:";
+
+export const stockConceptId = (key: string): string =>
+  `${STOCK_CONCEPT_ID_PREFIX}${key}`;
+
+export const stockConceptKeyOf = (id: string): string | undefined =>
+  id.startsWith(STOCK_CONCEPT_ID_PREFIX)
+    ? id.slice(STOCK_CONCEPT_ID_PREFIX.length)
+    : undefined;
+
+export const stockConceptByKey = (key: string): ConceptDefinition | undefined =>
+  stockConcepts.find((concept) => concept.key === key);
+
+/**
+ * The stock Concept called on a Play, read from the routes it drew.
+ * When more than one stock Concept appears on a Play's routes, the one
+ * carried by the most routes wins.
+ */
+export function calledConceptKey(play: {
+  readonly paths: readonly {
+    readonly kind: string;
+    readonly concept?: string;
+  }[];
+}): string | undefined {
+  const counts = new Map<string, number>();
+  for (const path of play.paths) {
+    if (path.kind !== "route" || !path.concept) continue;
+    if (!stockConceptByKey(path.concept)) continue;
+    counts.set(path.concept, (counts.get(path.concept) ?? 0) + 1);
+  }
+  let best: string | undefined;
+  let bestCount = 0;
+  for (const [key, count] of counts) {
+    if (count > bestCount) {
+      best = key;
+      bestCount = count;
+    }
+  }
+  return best;
+}

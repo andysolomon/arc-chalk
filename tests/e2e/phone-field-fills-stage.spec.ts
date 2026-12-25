@@ -12,8 +12,9 @@ import {
  * Issue #172, ADR 0089: on a phone held upright the field fills the stage.
  * The camera takes the stage's proportion, so the bands that used to sit
  * empty above and below the 1000 × 620 frame are drawn as field, and the
- * men are drawn at the size the letterboxed field gave them. Held sideways
- * the stage is wider than the frame and keeps the letterbox.
+ * men are drawn at least the size the letterboxed field gave them. Fit shows
+ * the Play, so it can be narrower than the frame. Held sideways the stage is
+ * wider than the frame and keeps the letterbox.
  *
  * Runs on `phone-chromium` and `phone-webkit` at 360, 390 and 430 wide.
  * Each width ends on `phone-field-fills-<width>.png`, the Stick starter Play
@@ -112,13 +113,17 @@ for (const size of [
         2,
       );
 
-      // Fit is still the whole frame across, centred, and the box is the
-      // card's width, so a man is drawn the size the letterbox drew him.
-      expect(at.camera.width).toBe(FRAME.width);
-      expect(at.camera.x).toBe(0);
-      expect(at.camera.y + at.camera.height / 2).toBeCloseTo(
-        FRAME.height / 2,
-        0,
+      // Fit is the Play: its men and routes with a margin, never wider than
+      // the frame and never off its sides, so a man is drawn at least the
+      // size the letterbox drew him.
+      expect(at.camera.width).toBeLessThanOrEqual(FRAME.width);
+      expect(at.camera.width).toBeGreaterThanOrEqual(FRAME.width * 0.65);
+      expect(at.camera.x).toBeGreaterThanOrEqual(0);
+      expect(at.camera.x + at.camera.width).toBeLessThanOrEqual(FRAME.width);
+      // The frame is shorter than the stage, so all of it is in the camera.
+      expect(at.camera.y).toBeLessThanOrEqual(0);
+      expect(at.camera.y + at.camera.height).toBeGreaterThanOrEqual(
+        FRAME.height,
       );
 
       // The bands are field: yard lines are drawn past the frame both ways.
@@ -129,7 +134,7 @@ for (const size of [
       await zoomField(page, "in");
       await expect
         .poll(async () => (await glass(page)).camera.width)
-        .toBeLessThan(FRAME.width);
+        .toBeLessThan(at.camera.width);
       const zoomed = await glass(page);
       expect(zoomed.camera.height / zoomed.camera.width).toBeCloseTo(
         at.camera.height / at.camera.width,
@@ -202,7 +207,15 @@ test.describe("held sideways at 844×390", () => {
     await sheetSettled(page);
     await expect(page.locator(".field-wrap")).not.toHaveAttribute("data-fills");
     const at = await glass(page);
-    expect(at.camera).toEqual({ x: 0, y: 0, ...FRAME });
+    // Fit is the Play, cut from the frame in the frame's own proportion.
+    expect(at.camera.height / at.camera.width).toBeCloseTo(
+      FRAME.height / FRAME.width,
+      2,
+    );
+    expect(at.camera.width).toBeLessThanOrEqual(FRAME.width);
+    expect(at.camera.width).toBeGreaterThanOrEqual(FRAME.width * 0.65);
+    expect(at.camera.x).toBeGreaterThanOrEqual(0);
+    expect(at.camera.x + at.camera.width).toBeLessThanOrEqual(FRAME.width);
     expect(at.field.height / at.field.width).toBeCloseTo(
       FRAME.height / FRAME.width,
       2,

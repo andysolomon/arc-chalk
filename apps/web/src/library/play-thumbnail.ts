@@ -22,39 +22,84 @@ const INSET = 6;
 /** A little more at the sides, where the card's button takes a corner. */
 const SIDE_INSET = 7;
 
+/** What a card's picture is painted with. */
+interface Palette {
+  readonly turf: string;
+  readonly yardLine: string;
+  readonly tenYardLine: string;
+  readonly scrimmage: string;
+  readonly offenseMan: string;
+  readonly defenseMan: string;
+  readonly lines: Readonly<Record<Color, string>>;
+  readonly zones: Readonly<Record<SvgCoverageArea["type"], string>>;
+}
+
 /**
- * The dark field, as the editor and a Play's Preview paint it. A picture in an
- * `<img>` cannot read the page's stylesheet, so these repeat the dark partners
- * app.css gives each of the scene's colours (ADR 0083). `--pb-turf` in
- * playbooks.css carries the ground past the picture's edge.
+ * The dark field, as the editor and a Play's Preview paint it under a dark
+ * shell. A picture in an `<img>` cannot read the page's stylesheet, so these
+ * repeat the dark partners app.css gives each of the scene's colours (ADR
+ * 0083). `--pb-turf` in playbooks.css carries the ground past the picture's
+ * edge.
  */
-const TURF = "#141415";
-const YARD_LINE = "rgba(255, 255, 255, 0.07)";
-const TEN_YARD_LINE = "rgba(255, 255, 255, 0.13)";
-const SCRIMMAGE = "rgba(255, 255, 255, 0.5)";
-const OFFENSE_MAN = "#f5f5f5";
-const DEFENSE_MAN = "#d7dbe2";
-/** The other unit under this Play: there, but not what the card is about. */
-const SHADOW_OPACITY = 0.3;
-
-const LINE_COLORS: Readonly<Record<Color, string>> = Object.freeze({
-  ink: "#ededed",
-  blue: "#52a8ff",
-  red: "#ff6369",
-  green: "#5dc26f",
-  orange: "#ff8a3d",
-  gray: "#a3a3a3",
-  yellow: "#f5d90a",
-});
-
-const ZONE_COLORS: Readonly<Record<SvgCoverageArea["type"], string>> =
-  Object.freeze({
+const DARK: Palette = Object.freeze({
+  turf: "#141415",
+  yardLine: "rgba(255, 255, 255, 0.07)",
+  tenYardLine: "rgba(255, 255, 255, 0.13)",
+  scrimmage: "rgba(255, 255, 255, 0.5)",
+  offenseMan: "#f5f5f5",
+  defenseMan: "#d7dbe2",
+  lines: Object.freeze({
+    ink: "#ededed",
+    blue: "#52a8ff",
+    red: "#ff6369",
+    green: "#5dc26f",
+    orange: "#ff8a3d",
+    gray: "#a3a3a3",
+    yellow: "#f5d90a",
+  }),
+  zones: Object.freeze({
     deep: "#6f8cff",
     curl: "#b48cff",
     hook: "#b8c94a",
     flat: "#3cc9d3",
     spy: "#d99a50",
-  });
+  }),
+});
+
+/**
+ * Paper, as the field is under a light shell and wherever the Coach keeps it
+ * on paper: the colours @chalk/render prints with.
+ */
+const PAPER: Palette = Object.freeze({
+  turf: "#ffffff",
+  yardLine: "rgba(23, 23, 23, 0.08)",
+  tenYardLine: "rgba(23, 23, 23, 0.16)",
+  scrimmage: "rgba(23, 23, 23, 0.55)",
+  offenseMan: "#171717",
+  defenseMan: "#3f4652",
+  lines: Object.freeze({
+    ink: "#171717",
+    blue: "#0072f5",
+    red: "#e5484d",
+    green: "#398e4a",
+    orange: "#c2540a",
+    gray: "#8f8f8f",
+    yellow: "#c9a700",
+  }),
+  zones: Object.freeze({
+    deep: "#1d3fd8",
+    curl: "#8b3fe0",
+    hook: "#7c8c1e",
+    flat: "#00909b",
+    spy: "#9a5a16",
+  }),
+});
+
+const paletteFor = (theme: PlayThumbnailTheme): Palette =>
+  theme === "light" ? PAPER : DARK;
+
+/** The other unit under this Play: there, but not what the card is about. */
+const SHADOW_OPACITY = 0.3;
 
 /** The biggest a man is drawn, and the line weight that goes with him. */
 const MAN_RADIUS = 2.7;
@@ -140,13 +185,17 @@ function frameFor(
  * Yard lines every five yards, the scrimmage line brightest. They run past
  * the frame on every side, so a card wider than the art is still all field.
  */
-function fieldLines(frame: Frame): string {
+function fieldLines(frame: Frame, palette: Palette): string {
   const lines: string[] = [];
   for (let step = -40; step <= 40; step += 1) {
     const y = frame.project(0, -step * 5 * DEEP).y;
     if (y < -HEIGHT || y > HEIGHT * 2) continue;
     const stroke =
-      step === 0 ? SCRIMMAGE : step % 2 === 0 ? TEN_YARD_LINE : YARD_LINE;
+      step === 0
+        ? palette.scrimmage
+        : step % 2 === 0
+          ? palette.tenYardLine
+          : palette.yardLine;
     lines.push(
       `<line x1="${-WIDTH}" x2="${WIDTH * 2}" y1="${y}" y2="${y}" stroke="${stroke}" stroke-width="${step === 0 ? 0.9 : 0.6}"/>`,
     );
@@ -226,14 +275,18 @@ function manMark(player: Player, at: Point, color: string, r: number): string {
 }
 
 /**
- * A card-sized picture of a Play, drawn the way its Preview is: the dark
- * field, yard lines, the men as their symbols, every line in its colour with
- * its head on, and the ground each zone owns as the field's own tinted
- * ellipse. The Play's unit is drawn full over the other one, which is faded
- * as a whole so the card is about the Play and not the look it was drawn
- * against.
+ * A card-sized picture of a Play, drawn the way its Preview is: the field in
+ * the theme that is on, yard lines, the men as their symbols, every line in
+ * its colour with its head on, and the ground each zone owns as the field's
+ * own tinted ellipse. The Play's unit is drawn full over the other one, which
+ * is faded as a whole so the card is about the Play and not the look it was
+ * drawn against.
  */
-export function playThumbnailSvg(play: PlayDocument): string {
+export function playThumbnailSvg(
+  play: PlayDocument,
+  theme: PlayThumbnailTheme = "dark",
+): string {
+  const palette = paletteFor(theme);
   const shadow = opposingUnit(play.unit);
   const unitOf = new Map(play.players.map(({ id, unit }) => [id, unit]));
 
@@ -258,7 +311,7 @@ export function playThumbnailSvg(play: PlayDocument): string {
               at: spot(endpoint),
               rx: area.radiusLateralYards * ACROSS,
               ry: area.radiusDepthYards * DEEP,
-              fill: ZONE_COLORS[area.type],
+              fill: palette.zones[area.type],
             }
           : undefined,
     };
@@ -282,7 +335,7 @@ export function playThumbnailSvg(play: PlayDocument): string {
     const strokes = ours.map(({ path, points }) => {
       const drawn = points.map(({ x, y }) => frame.project(x, y));
       if (drawn.length < 2) return "";
-      const color = LINE_COLORS[path.style.color];
+      const color = palette.lines[path.style.color];
       const d = drawn
         .map(
           (point, index) => `${index === 0 ? "M" : "L"}${point.x} ${point.y}`,
@@ -303,7 +356,7 @@ export function playThumbnailSvg(play: PlayDocument): string {
         manMark(
           player,
           frame.project(at.x, at.y),
-          unit === "defense" ? DEFENSE_MAN : OFFENSE_MAN,
+          unit === "defense" ? palette.defenseMan : palette.offenseMan,
           frame.man,
         ),
       );
@@ -311,11 +364,14 @@ export function playThumbnailSvg(play: PlayDocument): string {
   };
 
   const under = side((unit) => unit === shadow);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}"><rect x="${-WIDTH}" y="${-HEIGHT}" width="${WIDTH * 3}" height="${HEIGHT * 3}" fill="${TURF}"/>${fieldLines(frame)}${under ? `<g opacity="${SHADOW_OPACITY}">${under}</g>` : ""}${side((unit) => unit !== shadow)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}"><rect x="${-WIDTH}" y="${-HEIGHT}" width="${WIDTH * 3}" height="${HEIGHT * 3}" fill="${palette.turf}"/>${fieldLines(frame, palette)}${under ? `<g opacity="${SHADOW_OPACITY}">${under}</g>` : ""}${side((unit) => unit !== shadow)}</svg>`;
 }
 
-export function playThumbnailBlob(play: PlayDocument): Blob {
-  return new Blob([playThumbnailSvg(play)], { type: "image/svg+xml" });
+export function playThumbnailBlob(
+  play: PlayDocument,
+  theme: PlayThumbnailTheme = "dark",
+): Blob {
+  return new Blob([playThumbnailSvg(play, theme)], { type: "image/svg+xml" });
 }
 
 export function thumbnailKeyForPlay(

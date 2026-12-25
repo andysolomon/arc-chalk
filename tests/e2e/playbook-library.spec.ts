@@ -16,6 +16,7 @@ import {
   nextShelfNames,
   nextSubtitle,
   nextTitle,
+  openPlayFilters,
   renameOpenPlay,
   toNextShelf,
   toPlaybooks,
@@ -111,7 +112,7 @@ test("organizes a library: empty books, saved fronts, copy and move, install ord
   // The copy kept its Concept: the book it landed in now holds Stick.
   await chooseInLibrary(page, /^4-3 Base Defense/);
   await expect(nextSubtitle(page)).toHaveText("4 plays");
-  const filters = main.getByRole("group", { name: "Filter plays" });
+  const filters = await openPlayFilters(main);
   await filters.getByRole("button", { name: "Advanced" }).click();
   await main
     .getByRole("group", { name: "More filters" })
@@ -648,7 +649,7 @@ test.describe("Playbooks page", () => {
     });
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText(
-      "It will be removed from this Playbook. This can’t be undone.",
+      "It goes to the Trash. Undo brings it back.",
     );
     await page.screenshot({
       path: testInfo.outputPath("next-playbooks-delete-asks.png"),

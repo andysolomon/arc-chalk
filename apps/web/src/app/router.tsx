@@ -22,22 +22,41 @@ const cloudState = cloudAtoms(runtime, cloud);
 
 const spike = spikeFromLocation(window.location);
 
-const rootRoute = createRootRoute({
+const spikeOverride = {
   ...kitSpikeRoute(),
   ...controlGalleryRoute(window.location),
-});
+};
+
+// The shell draws at every address: it reads the screen and the Play from
+// the address itself, so the routes under it draw nothing.
+const rootRoute = createRootRoute(
+  spikeOverride.component
+    ? spikeOverride
+    : {
+        component: () =>
+          spike === "atom" ? (
+            <AtomSpike editorStore={runtime.editorStore} />
+          ) : (
+            <NextShell
+              cloud={cloudState}
+              lifecycle={lifecycle}
+              runtime={runtime}
+            />
+          ),
+      },
+);
 const editorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: () =>
-    spike === "atom" ? (
-      <AtomSpike editorStore={runtime.editorStore} />
-    ) : (
-      <NextShell cloud={cloudState} lifecycle={lifecycle} runtime={runtime} />
-    ),
+  component: () => null,
+});
+const catchAllRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/$",
+  component: () => null,
 });
 
-const routeTree = rootRoute.addChildren([editorRoute]);
+const routeTree = rootRoute.addChildren([editorRoute, catchAllRoute]);
 
 export const router = createRouter({ routeTree });
 

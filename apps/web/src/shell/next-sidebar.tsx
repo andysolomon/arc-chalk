@@ -712,7 +712,7 @@ function PlayList({
                 formationName={
                   play.formationId
                     ? parts.formationName(play.formationId)
-                    : undefined
+                    : play.defenseCallName
                 }
                 group={row.group}
                 hue={hues.get(playbook.id) ?? 0}

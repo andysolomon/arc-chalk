@@ -106,8 +106,11 @@ test.describe("game-plan notes on a phone", () => {
     );
     await sheet.close();
 
-    // Written, not just shown.
+    // The note is on the device: a reload comes back to Game Plans with it.
     await page.reload();
+    await expect(page.getByRole("main", { name: "Game Plans" })).toBeVisible({
+      timeout: 30_000,
+    });
     const again = await phoneGamePlans(page);
     await expect(again.getByRole("heading", { level: 1 })).toHaveText("Week 3");
     const openers = again.getByRole("region", { name: "Openers", exact: true });

@@ -57,8 +57,14 @@ export async function openSeededEditor(page: Page): Promise<void> {
   ).toBeVisible({ timeout: 30_000 });
 }
 
-/** Opens the editor with a blank canvas and an empty library. */
-export async function openBlankEditor(page: Page): Promise<void> {
+/**
+ * Opens the editor with a blank canvas and an empty library. A new device
+ * opens Formations over its first Play; `firstStep: "keep"` leaves it up.
+ */
+export async function openBlankEditor(
+  page: Page,
+  { firstStep = "close" }: { readonly firstStep?: "close" | "keep" } = {},
+): Promise<void> {
   await page.addInitScript(() => {
     // Top frame only, for the reason openSeededEditor gives.
     if (window !== window.top) return;
@@ -76,6 +82,18 @@ export async function openBlankEditor(page: Page): Promise<void> {
   await expect(
     page.getByRole("img", { name: "Untitled play football play" }),
   ).toBeVisible({ timeout: 30_000 });
+  if (firstStep === "close") await closeFirstStep(page);
+}
+
+/**
+ * Puts away the Formations browser a new device opens over its first Play,
+ * for a test that starts from a bare canvas.
+ */
+export async function closeFirstStep(page: Page): Promise<void> {
+  const formations = page.getByRole("dialog", { name: "Formations" });
+  await expect(formations).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(formations).toBeHidden();
 }
 
 /**
@@ -177,7 +195,7 @@ export async function closeNewPlayBrowser(
 
 /**
  * Opens Playbooks from the app menu, or goes back to the editor through the
- * open Play's tab.
+ * open Play's tab, or with Escape from another screen.
  */
 export async function chooseWorkspaceView(
   page: Page,
@@ -190,14 +208,12 @@ export async function chooseWorkspaceView(
     });
     return;
   }
-  // Off the editor no tab is marked current, so take the first one.
+  // Off the editor no tab is marked current, and the tabs kept from before a
+  // reload may be other Plays. Escape goes back to the open one.
   const tabs = tabBar(page).getByRole("navigation", { name: "Open Plays" });
   const current = tabs.locator("[aria-current=page] .next-tab-open");
-  await (
-    (await current.count()) > 0
-      ? current
-      : tabs.locator(".next-tab-open").first()
-  ).click();
+  if ((await current.count()) > 0) await current.click();
+  else await page.keyboard.press("Escape");
   await expect(page.getByRole("img", { name: /football play$/ })).toBeVisible();
 }
 

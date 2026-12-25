@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { openPlayFilters } from "./next-library";
 import { phonePlaybooks } from "./next-phone";
 
 /**
@@ -44,8 +45,7 @@ for (const viewport of VIEWPORTS) {
     }, testInfo) => {
       // Playbooks opens on every Play.
       await page.goto("/");
-      await phonePlaybooks(page);
-      const filters = page.getByRole("group", { name: "Filter plays" });
+      const filters = await openPlayFilters(await phonePlaybooks(page));
       const personnel = filters.getByRole("button", { name: "Personnel" });
       await personnel.scrollIntoViewIfNeeded();
       await personnel.tap();

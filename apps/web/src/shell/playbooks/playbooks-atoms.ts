@@ -22,10 +22,15 @@ export const pickedPlaysAtom = Atom.make<readonly string[]>([]);
 /** Whether a press on a card picks it rather than opening it. */
 export const pickingAtom = Atom.make(false);
 
-/** The last move, said in a toast with one Undo that puts it all back. */
+/**
+ * The last move or delete, said in a toast with one Undo that puts it all
+ * back.
+ */
 export interface MoveNotice {
   readonly text: string;
   readonly move?: PlayMove;
+  /** The Plays a delete put in the Trash, which Undo brings back. */
+  readonly deleted?: readonly string[];
   /** Still under way: no mark, no Undo, and it stays until the work ends. */
   readonly pending?: boolean;
 }

@@ -148,7 +148,10 @@ export interface PlaySearchProjection {
   readonly playTypeId?: string;
   readonly playTypeName?: string;
   readonly conceptId?: string;
+  readonly routeConceptKey?: string;
   readonly formationId?: string;
+  /** What a defensive Play's defense is called, such as "4-3 Cover 3". */
+  readonly defenseCallName?: string;
   readonly personnelLabel?: string;
   readonly tags: readonly string[];
   readonly playerRoles: readonly string[];
@@ -165,7 +168,7 @@ export interface PlaySearchProjection {
  * learns to say more, so a device whose projections were built by an
  * earlier release rebuilds them once rather than searching a partial record.
  */
-export const SEARCH_PROJECTION_VERSION = 2;
+export const SEARCH_PROJECTION_VERSION = 3;
 
 export interface PlaybookSummary {
   readonly id: string;

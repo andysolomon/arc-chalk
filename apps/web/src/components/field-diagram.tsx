@@ -23,6 +23,12 @@ const stickThunderScene = buildSvgRenderScene(
   buildRenderScene(stickThunderPlay),
 );
 
+/**
+ * How far back the other unit sits on a screen. A card's picture sets it
+ * farther back still; here the Coach still reads and moves these men.
+ */
+const SHADOW_OPACITY = 0.5;
+
 const routeDashes: Record<SvgPathStroke["style"]["line"], string | undefined> =
   {
     solid: undefined,
@@ -198,6 +204,15 @@ export function FieldDiagram({
 }) {
   const selected = (kind: "player" | "path" | "label", id: string): boolean =>
     selection?.has(selectionKey(kind, id)) === true;
+  // The other unit is the look this Play is drawn against, so it sits back
+  // on a screen. A picked man or line comes forward to be worked on.
+  const setBack = (
+    unit: "offense" | "defense" | undefined,
+    picked: boolean,
+  ): number =>
+    unit !== undefined && unit === scene.shadowUnit && !picked
+      ? SHADOW_OPACITY
+      : 1;
   const routeDot = routeDotGeometry(routeDotZoom, routeDotPrecise);
   // A line drawn heavier than the editor's 2.5 — a wristband's — keeps its
   // arrowheads and endings in proportion instead of lost in the stroke.
@@ -426,13 +441,19 @@ export function FieldDiagram({
           if (shown <= 0) return null;
           const tickOpacity =
             shown <= 0.5 ? 0 : Math.min(1, (shown - 0.5) / 0.3);
+          const pathDim = setBack(path.unit, selected("path", path.id));
           return (
             <g
               aria-label={path.ariaLabel}
               data-scene-path-group={path.id}
               {...(path.trail ? { "data-scene-trail": path.id } : {})}
               key={path.id}
-              opacity={path.opacity}
+              data-scene-unit={path.unit}
+              opacity={
+                path.opacity === undefined && pathDim === 1
+                  ? undefined
+                  : (path.opacity ?? 1) * pathDim
+              }
               role="img"
             >
               <title>{path.ariaLabel}</title>
@@ -601,7 +622,7 @@ export function FieldDiagram({
               data-label-role={label.role}
               data-scene-label={label.id}
               key={label.id}
-              opacity={shown}
+              opacity={shown * setBack(label.unit, selected("label", label.id))}
               role="img"
             >
               <title>{label.ariaLabel}</title>
@@ -689,7 +710,12 @@ export function FieldDiagram({
               onPointerLeave={
                 onHoverPlayer ? () => onHoverPlayer(undefined) : undefined
               }
-              opacity={shown * (player.opacity ?? 1)}
+              data-scene-unit={player.unit}
+              opacity={
+                shown *
+                (player.opacity ?? 1) *
+                setBack(player.unit, selected("player", player.id))
+              }
               role="img"
               transform={`translate(${player.position.x} ${player.position.y})`}
             >

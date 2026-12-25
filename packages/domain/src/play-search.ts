@@ -1,3 +1,4 @@
+import { stockConceptByKey, stockConceptKeyOf } from "./concepts";
 import type { MovementPath, PlayUnit } from "./schema";
 
 /**
@@ -12,6 +13,8 @@ export interface SearchablePlay {
   readonly playTypeId?: string;
   readonly playTypeName?: string;
   readonly conceptId?: string;
+  /** The stock Concept called on the Play's routes, such as "mesh" or "flood". */
+  readonly routeConceptKey?: string;
   readonly formationId?: string;
   readonly personnelLabel?: string;
   readonly tags: readonly string[];
@@ -31,6 +34,8 @@ export interface PlaySearchFilters {
   readonly unit?: PlayUnit;
   readonly playTypeId?: string;
   readonly conceptId?: string;
+  /** The stock Concept called on the Play's routes, such as "mesh" or "flood". */
+  readonly routeConceptKey?: string;
   readonly formationId?: string;
   readonly personnelLabel?: string;
   readonly tags?: readonly string[];
@@ -80,6 +85,9 @@ function haystackOf(play: SearchablePlay): readonly string[] {
     play.name,
     play.unit,
     play.playTypeName ?? "",
+    play.routeConceptKey
+      ? (stockConceptByKey(play.routeConceptKey)?.name ?? "")
+      : "",
     play.personnelLabel ?? "",
     play.notes,
     ...play.tags,
@@ -114,7 +122,13 @@ function matchesFilters(
   if (filters.playTypeId && play.playTypeId !== filters.playTypeId) {
     return false;
   }
-  if (filters.conceptId && play.conceptId !== filters.conceptId) return false;
+  if (filters.conceptId) {
+    const stockKey = stockConceptKeyOf(filters.conceptId);
+    const matches =
+      play.conceptId === filters.conceptId ||
+      (stockKey !== undefined && play.routeConceptKey === stockKey);
+    if (!matches) return false;
+  }
   if (filters.formationId && play.formationId !== filters.formationId) {
     return false;
   }

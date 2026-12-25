@@ -33,6 +33,7 @@ import {
 import {
   countBy,
   personnelChoices,
+  playConceptId,
   setChoices,
 } from "../../library/play-filters";
 import { createThumbnailScheduler } from "../../library/thumbnail-scheduler";
@@ -106,16 +107,25 @@ export function ConceptsSection({
   );
   const cards = useMemo(() => {
     const text = query.trim().toLowerCase();
-    return (concepts ?? [])
+    const list = concepts ?? [];
+    return list
       .filter(({ playbookId }) => bookName.has(playbookId))
       .filter(({ name }) => !text || name.toLowerCase().includes(text))
       .filter((concept) => unit === ANY || concept.unit === unit)
       .map((concept) => {
         const members = plays.filter(
-          ({ conceptId }) => conceptId === concept.id,
+          (play) => playConceptId(play, list) === concept.id,
         );
+        const memberBooks = new Set(
+          members.map(({ playbookId }) => playbookId),
+        );
+        const bookLabel =
+          memberBooks.size > 1
+            ? `${memberBooks.size} Playbooks`
+            : bookName.get([...memberBooks][0] ?? concept.playbookId);
         return {
           concept,
+          bookLabel,
           count: members.length,
           face: faceOf(concept, members),
           latest: Math.max(0, ...members.map(({ updatedAtMs }) => updatedAtMs)),
@@ -162,7 +172,7 @@ export function ConceptsSection({
       ) : (
         <div className="pb-scroll" data-count={cards.length}>
           <div className="pb-cards">
-            {cards.map(({ concept, count, face }) => (
+            {cards.map(({ concept, bookLabel, count, face }) => (
               <div
                 className="pb-card"
                 data-concept-id={concept.id}
@@ -186,9 +196,7 @@ export function ConceptsSection({
                     </span>
                     <span className="pb-card-line pb-card-meta">
                       <span>{playCount(count)}</span>
-                      <span className="pb-card-set">
-                        {bookName.get(concept.playbookId)}
-                      </span>
+                      <span className="pb-card-set">{bookLabel}</span>
                     </span>
                   </span>
                 </Button>
@@ -198,7 +206,7 @@ export function ConceptsSection({
           {cards.length === 0 ? (
             (concepts ?? []).length === 0 ? (
               <Empty
-                text="Save a Play as a variant and its Concept shows here."
+                text="Call a Concept on a Play, or save a Play as a variation, and it shows here."
                 title="No Concepts yet"
               />
             ) : (

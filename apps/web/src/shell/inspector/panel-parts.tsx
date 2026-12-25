@@ -274,9 +274,13 @@ export function PlainButton({
   );
 }
 
+/** The longest name three quick calls to a row leave room for. */
+const THREE_ACROSS_NAME = 11;
+
 /**
- * Quick calls as a grid of three, the call he is running in blue. Pressing
- * the one he runs again is what takes it off him, as today's grid does.
+ * Quick calls as a grid of three, the call he is running in blue. A group
+ * with a longer name goes two to a row. Pressing the one he runs again is
+ * what takes it off him, as today's grid does.
  */
 export function CallGrid({
   label,
@@ -290,7 +294,16 @@ export function CallGrid({
   readonly onApply: (key: string) => void;
 }) {
   return (
-    <div aria-label={label} className="next-calls" role="group">
+    <div
+      aria-label={label}
+      className="next-calls"
+      data-columns={
+        calls.some(({ name }) => name.length > THREE_ACROSS_NAME)
+          ? 2
+          : undefined
+      }
+      role="group"
+    >
       {calls.map((call) => (
         <Button
           aria-pressed={running.has(call.key)}

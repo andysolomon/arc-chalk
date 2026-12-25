@@ -61,6 +61,7 @@ import {
   matchesPlayFilters,
   playFilterChoices,
   playFiltersNarrow,
+  shelfConceptsOf,
   type PlayFilterValues,
 } from "../../library/play-filters";
 import { sortPlays } from "../../library/play-order";
@@ -74,9 +75,15 @@ import { SegmentedControl } from "../kit/controls";
 import { Icon } from "../kit/icons";
 import { playCount, savedSets } from "./library-counts";
 import { CardBones, ConceptsSection, FormationsSection } from "./library-pages";
-import { FilterPicker, SearchBox, type Option } from "./pb-controls";
+import {
+  FilterPicker,
+  PageDialog,
+  SearchBox,
+  type Option,
+} from "./pb-controls";
 import { PickerSheet } from "./picker-sheet";
 import {
+  ConfirmDelete,
   PlayGrid,
   type GridLayout,
   type PageLayout,
@@ -92,7 +99,7 @@ import {
   type LibrarySection,
 } from "./playbooks-atoms";
 import { ShelfSection } from "./shelf";
-import { usePickKeys } from "./use-pick-keys";
+import { useEscapeFolds, usePickKeys } from "./use-pick-keys";
 import "./playbooks.css";
 import "./playbooks-pages.css";
 import "./playbooks-more.css";
@@ -108,11 +115,17 @@ export interface PlaybooksPageData {
   readonly formations: readonly Formation[];
   /** The Play open in the editor. */
   readonly currentPlayId: string;
-  /** Only a Play of the open book can be deleted from here. */
-  readonly deletable: (play: PlaySearchProjection) => boolean;
-  /** What deleting this Play also does, said before the Coach confirms. */
-  readonly deletePrompt: (playId: string) => string;
-  readonly onDelete: (playId: string) => void;
+  /** What deleting these Plays also does, said before the Coach confirms. */
+  readonly deletePrompt: (playIds: readonly string[]) => string;
+  /**
+   * Deletes the Plays, in whichever books they are kept, and says which of
+   * them Undo can bring back; nothing when the editor is busy saving.
+   */
+  readonly onDelete: (
+    playIds: readonly string[],
+  ) => Promise<readonly string[] | undefined>;
+  /** Brings back the Plays one delete took. */
+  readonly onUndoDelete: (playIds: readonly string[]) => Promise<void>;
   /** Every shelved book's Concepts, read when the Concepts page opens. */
   readonly loadConcepts: () => Promise<readonly Concept[]>;
   /** Moves the Plays into a book in one step; nothing when the editor is busy saving. */
@@ -124,7 +137,8 @@ export interface PlaybooksPageData {
   readonly onUndoMove: (move: PlayMove) => Promise<void>;
   readonly onNewPlay: (unit: PlayUnit) => void;
   readonly onOpen: (playId: string) => void;
-  readonly onPrint: () => void;
+  /** Prints one book, or every Play on the shelf when none is named. */
+  readonly onPrint: (playbookId: string | undefined) => void;
   /** The shell's tab bar, with "Playbooks" current. */
   readonly tabBar: ReactNode;
   /** The book the editor works in, which a new Play goes into. */
@@ -279,6 +293,7 @@ function LibraryList({
   counts,
   loading,
   onChoose,
+  onNewBook,
 }: {
   readonly books: readonly PlaybookSummary[];
   readonly place: Place;
@@ -287,6 +302,7 @@ function LibraryList({
   >;
   readonly loading: boolean;
   readonly onChoose: (place: Place) => void;
+  readonly onNewBook: () => void;
 }) {
   const count = (value: number | undefined) =>
     loading || value === undefined ? (
@@ -333,14 +349,23 @@ function LibraryList({
       </div>
       <div className="pb-library-rule" />
       <div className="pb-library-group">
-        <Button
-          aria-current={place === "shelf" ? "page" : undefined}
-          aria-label="Playbooks on this device"
-          className="pb-library-head pb-library-shelf"
-          onPress={() => onChoose("shelf")}
-        >
-          Playbooks
-        </Button>
+        <div className="pb-library-head-row">
+          <Button
+            aria-current={place === "shelf" ? "page" : undefined}
+            aria-label="Playbooks on this device"
+            className="pb-library-head pb-library-shelf"
+            onPress={() => onChoose("shelf")}
+          >
+            Playbooks
+          </Button>
+          <Button
+            aria-label="New Playbook"
+            className="pb-tile pb-library-add"
+            onPress={onNewBook}
+          >
+            <Icon name="plus" />
+          </Button>
+        </div>
         {loading
           ? (["long", "mid", "short"] as const).map((size) => (
               <span aria-hidden="true" className="pb-library-bone" key={size}>
@@ -395,10 +420,10 @@ export function PlaybooksPage({
   playTypes,
   formations,
   currentPlayId,
-  deletable,
   deletePrompt,
   loadConcepts,
   onDelete,
+  onUndoDelete,
   onMove,
   onUndoMove,
   onNewPlay: startNewPlay,
@@ -433,7 +458,15 @@ export function PlaybooksPage({
   const [query, setQuery] = useState("");
   const [values, setValues] = useState<PlayFilterValues>(emptyPlayFilters);
   const chosenSort: Sort = storedSort ?? "recent";
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [advanced, setAdvanced] = useState(false);
+  useEscapeFolds(advanced || filtersOpen, () => {
+    if (advanced) setAdvanced(false);
+    else setFiltersOpen(false);
+  });
+  const [creatingBook, setCreatingBook] = useState(false);
+  /** The picked Plays, while the page asks before deleting them. */
+  const [deletingPicked, setDeletingPicked] = useState(false);
   const [renamingBook, setRenamingBook] = useState(false);
   const [chosenGrid, setGrid] = useAtom(gridLayoutAtom);
   // A phone draws cards in one column and offers no list.
@@ -470,8 +503,14 @@ export function PlaybooksPage({
     };
   }, [loading, everyPlay]);
   const shelvedConcepts = useMemo(
-    () => concepts?.filter(({ playbookId }) => shelved.has(playbookId)),
-    [concepts, shelved],
+    () =>
+      concepts === undefined
+        ? undefined
+        : shelfConceptsOf(
+            concepts.filter(({ playbookId }) => shelved.has(playbookId)),
+            shelf,
+          ),
+    [concepts, shelf, shelved],
   );
 
   // On a book's page the chips count that book's Plays; the Playbook chip
@@ -479,7 +518,7 @@ export function PlaybooksPage({
   const choices = useMemo(() => {
     const count = (members: readonly PlaySearchProjection[]) =>
       playFilterChoices({
-        concepts: concepts ?? [],
+        concepts: shelvedConcepts ?? [],
         formationsById,
         members,
         playbooks: books,
@@ -494,13 +533,24 @@ export function PlaybooksPage({
     };
   }, [
     books,
-    concepts,
     formationsById,
     shelf,
+    shelvedConcepts,
     playTypes,
     values.playbookId,
     values.unit,
   ]);
+  // A book with no Plays has nothing to count, and is still the book in
+  // view: the chip names it.
+  const viewedBook = books.find(({ id }) => id === values.playbookId);
+  const playbookOptions: readonly Option[] =
+    viewedBook &&
+    !choices.playbooks.some(({ value }) => value === viewedBook.id)
+      ? [
+          ...choices.playbooks,
+          { value: viewedBook.id, name: viewedBook.name, count: 0 },
+        ]
+      : choices.playbooks;
   const typeOptions: readonly Option[] = [
     { value: ANY, name: "Any" },
     ...choices.playTypes.filter(({ count }) => (count ?? 0) > 0),
@@ -520,8 +570,10 @@ export function PlaybooksPage({
 
   const scoped = useMemo(
     () =>
-      shelf.filter((play) => matchesPlayFilters(play, values, formationsById)),
-    [formationsById, shelf, values],
+      shelf.filter((play) =>
+        matchesPlayFilters(play, values, formationsById, shelvedConcepts ?? []),
+      ),
+    [formationsById, shelf, shelvedConcepts, values],
   );
 
   // A search ranks on the worker, best match first; without one the sort holds.
@@ -588,18 +640,58 @@ export function PlaybooksPage({
           },
     );
   };
+  // One card's Delete and the capsule's both come here. What Undo can
+  // bring back rides on the toast, as a move does.
+  const remove = async (ids: readonly string[]) => {
+    const first = shelf.find(({ playId }) => playId === ids[0]);
+    const wasPicking = picking;
+    stopPicking();
+    setNotice({ text: `Deleting ${playCount(ids.length)}…`, pending: true });
+    let restorable: readonly string[] | undefined;
+    try {
+      restorable = await onDelete(ids);
+    } catch {
+      restorable = undefined;
+    }
+    if (!restorable) {
+      // Nothing went: the picks stay, so the Coach can try again.
+      if (wasPicking) {
+        setPicked(ids);
+        setPicking(true);
+      }
+      setNotice({ text: "The plays could not be deleted" });
+      return;
+    }
+    setNotice({
+      text:
+        ids.length === 1 && first
+          ? `${first.name} deleted`
+          : `${playCount(ids.length)} deleted`,
+      ...(restorable.length > 0 ? { deleted: restorable } : {}),
+    });
+  };
+  const undoable =
+    notice?.move !== undefined || (notice?.deleted?.length ?? 0) > 0;
   const undo = () => {
-    const last = notice?.move;
-    if (!last) return;
-    setNotice({ text: "Putting the plays back…", pending: true });
-    onUndoMove(last).then(
-      () => setNotice(undefined),
-      () => setNotice({ text: "The move could not be undone" }),
-    );
+    const move = notice?.move;
+    const deleted = notice?.deleted;
+    if (move) {
+      setNotice({ text: "Putting the plays back…", pending: true });
+      onUndoMove(move).then(
+        () => setNotice(undefined),
+        () => setNotice({ text: "The move could not be undone" }),
+      );
+    } else if (deleted && deleted.length > 0) {
+      setNotice({ text: "Putting the plays back…", pending: true });
+      onUndoDelete(deleted).then(
+        () => setNotice(undefined),
+        () => setNotice({ text: "The delete could not be undone" }),
+      );
+    }
   };
   usePickKeys({
     picking,
-    undoable: notice?.move !== undefined,
+    undoable,
     onStop: stopPicking,
     onUndo: undo,
   });
@@ -640,7 +732,9 @@ export function PlaybooksPage({
   };
 
   const chosenBook = books.find(({ id }) => id === values.playbookId);
-  const chosenConcept = concepts?.find(({ id }) => id === values.conceptId);
+  const chosenConcept = shelvedConcepts?.find(
+    ({ id }) => id === values.conceptId,
+  );
   const chosenFormation = formationsById.get(values.formationId);
   const across = `across ${books.length} ${
     books.length === 1 ? "Playbook" : "Playbooks"
@@ -690,115 +784,151 @@ export function PlaybooksPage({
         go(to);
         then?.();
       }}
+      onNewBook={() => {
+        then?.();
+        askToType("playbook-name");
+        setCreatingBook(true);
+      }}
       place={place}
     />
   );
   const drawer =
     layout === "desk" ? null : <LibraryDrawer>{libraryList}</LibraryDrawer>;
   const sortOptions = ordered ? [...SORT_OPTIONS, ORDER_OPTION] : SORT_OPTIONS;
-  const filters = (
-    <div aria-label="Filter plays" className="pb-filters" role="group">
-      <FilterPicker
-        label="Unit"
-        onChange={(unit) =>
-          setValues((current) => ({
-            ...current,
-            unit: unit === "offense" || unit === "defense" ? unit : ANY,
-            // A Type belongs to its Unit, so the Type opens back up.
-            playType: ANY,
-          }))
-        }
-        options={UNIT_OPTIONS}
-        value={values.unit}
-      />
-      <FilterPicker
-        label="Type"
-        onChange={(type) => setValue("playType", type)}
-        options={typeOptions}
-        value={values.playType}
-      />
-      <FilterPicker
-        label="Playbook"
-        onChange={(id) => setValue("playbookId", id)}
-        options={optionsOf(choices.playbooks)}
-        value={values.playbookId}
-      />
-      <FilterPicker
-        label="Formation"
-        onChange={(group) => setValue("formationGroup", group)}
-        options={formationOptions}
-        value={values.formationGroup}
-      />
-      <FilterPicker
-        label="Set"
-        onChange={(set) => setValue("set", set)}
-        options={optionsOf(choices.sets)}
-        value={values.set}
-      />
-      <FilterPicker
-        label="Personnel"
-        onChange={(label) => setValue("personnel", label)}
-        options={optionsOf(choices.personnel)}
-        value={values.personnel}
-      />
-      <Button
-        aria-expanded={advanced}
-        className="pb-chip"
-        data-lit={
-          values.conceptId !== ANY ||
-          values.tag !== ANY ||
-          values.motion !== ANY
-            ? "true"
-            : undefined
-        }
-        onPress={() => setAdvanced((open) => !open)}
-      >
-        Advanced
-        <Icon name="chevronDown" />
-      </Button>
-      <FilterPicker
-        label="Sort"
-        onChange={(next) =>
-          setSort(next === "name" || next === "order" ? next : "recent")
-        }
-        options={sortOptions}
-        value={sort}
-      />
-    </div>
-  );
-  const moreFilters = advanced ? (
-    <div aria-label="More filters" className="pb-filters" role="group">
-      <FilterPicker
-        label="Concept"
-        onChange={(id) => setValue("conceptId", id)}
-        options={optionsOf(choices.concepts)}
-        value={values.conceptId}
-      />
-      <FilterPicker
-        label="Tag"
-        onChange={(tag) => setValue("tag", tag)}
-        options={optionsOf(choices.tags)}
-        value={values.tag}
-      />
-      <FilterPicker
-        label="Motion"
-        onChange={(motion) =>
-          setValue(
-            "motion",
-            motion === "with" || motion === "without" ? motion : ANY,
-          )
-        }
-        options={[...MOTION_OPTIONS, ...choices.motion]}
-        value={values.motion}
-      />
-    </div>
-  ) : null;
   // How many of the Plays in view the filters leave, and a way back to all.
   const placeTotal =
     values.playbookId === ANY
       ? shelf.length
       : shelf.filter(({ playbookId }) => playbookId === values.playbookId)
           .length;
+  const activeFilterCount = [
+    values.unit !== ANY,
+    values.playType !== ANY,
+    section === "plays" && !chosenBook && values.playbookId !== ANY,
+    values.formationGroup !== ANY,
+    values.set !== ANY,
+    values.personnel !== ANY,
+    values.conceptId !== ANY,
+    values.tag !== ANY,
+    values.motion !== ANY,
+  ].filter(Boolean).length;
+  const filters =
+    placeTotal === 0 ? null : (
+      <div aria-label="Filter plays" className="pb-filters" role="group">
+        <Button
+          aria-expanded={filtersOpen}
+          className="pb-chip"
+          data-lit={activeFilterCount > 0 ? "true" : undefined}
+          onPress={() =>
+            setFiltersOpen((open) => {
+              if (open) setAdvanced(false);
+              return !open;
+            })
+          }
+        >
+          {activeFilterCount > 0 ? `Filter (${activeFilterCount})` : "Filter"}
+          <Icon name="chevronDown" />
+        </Button>
+        {filtersOpen ? (
+          <>
+            <FilterPicker
+              label="Unit"
+              onChange={(unit) =>
+                setValues((current) => ({
+                  ...current,
+                  unit: unit === "offense" || unit === "defense" ? unit : ANY,
+                  // A Type belongs to its Unit, so the Type opens back up.
+                  playType: ANY,
+                }))
+              }
+              options={UNIT_OPTIONS}
+              value={values.unit}
+            />
+            <FilterPicker
+              label="Type"
+              onChange={(type) => setValue("playType", type)}
+              options={typeOptions}
+              value={values.playType}
+            />
+            <FilterPicker
+              label="Playbook"
+              onChange={(id) => setValue("playbookId", id)}
+              options={optionsOf(playbookOptions)}
+              value={values.playbookId}
+            />
+            <FilterPicker
+              label="Formation"
+              onChange={(group) => setValue("formationGroup", group)}
+              options={formationOptions}
+              value={values.formationGroup}
+            />
+            <FilterPicker
+              label="Set"
+              onChange={(set) => setValue("set", set)}
+              options={optionsOf(choices.sets)}
+              value={values.set}
+            />
+            <FilterPicker
+              label="Personnel"
+              onChange={(label) => setValue("personnel", label)}
+              options={optionsOf(choices.personnel)}
+              value={values.personnel}
+            />
+            <Button
+              aria-expanded={advanced}
+              className="pb-chip"
+              data-lit={
+                values.conceptId !== ANY ||
+                values.tag !== ANY ||
+                values.motion !== ANY
+                  ? "true"
+                  : undefined
+              }
+              onPress={() => setAdvanced((open) => !open)}
+            >
+              Advanced
+              <Icon name="chevronDown" />
+            </Button>
+          </>
+        ) : null}
+        <FilterPicker
+          label="Sort"
+          onChange={(next) =>
+            setSort(next === "name" || next === "order" ? next : "recent")
+          }
+          options={sortOptions}
+          value={sort}
+        />
+      </div>
+    );
+  const moreFilters =
+    placeTotal > 0 && filtersOpen && advanced ? (
+      <div aria-label="More filters" className="pb-filters" role="group">
+        <FilterPicker
+          label="Concept"
+          onChange={(id) => setValue("conceptId", id)}
+          options={optionsOf(choices.concepts)}
+          value={values.conceptId}
+        />
+        <FilterPicker
+          label="Tag"
+          onChange={(tag) => setValue("tag", tag)}
+          options={optionsOf(choices.tags)}
+          value={values.tag}
+        />
+        <FilterPicker
+          label="Motion"
+          onChange={(motion) =>
+            setValue(
+              "motion",
+              motion === "with" || motion === "without" ? motion : ANY,
+            )
+          }
+          options={[...MOTION_OPTIONS, ...choices.motion]}
+          value={values.motion}
+        />
+      </div>
+    ) : null;
   const layoutChoice =
     layout === "phone" ? null : (
       <div className="pb-layout-choice">
@@ -911,7 +1041,6 @@ export function PlaybooksPage({
         <PlayGrid
           bookName={bookName}
           currentPlayId={currentPlayId}
-          deletable={deletable}
           deletePrompt={deletePrompt}
           edits={edits}
           empty={
@@ -924,7 +1053,7 @@ export function PlaybooksPage({
                   No Plays yet
                 </Heading>
                 <span className="pb-empty-text">
-                  Start from a formation, or draw on a blank field.
+                  Start from a formation, or pick a defensive call.
                 </span>
                 <NewPlayMenu label="+ New play" onNewPlay={onNewPlay} />
               </div>
@@ -950,7 +1079,7 @@ export function PlaybooksPage({
           grid={grid}
           layout={layout}
           library={library}
-          onDelete={onDelete}
+          onDelete={(playId) => void remove([playId])}
           onOpen={onOpen}
           onPick={pick}
           picked={picked}
@@ -1029,7 +1158,16 @@ export function PlaybooksPage({
               {titleBlock}
               {layout === "phone" ? null : (
                 <div className="pb-head-actions">
-                  <Button className="pb-button" onPress={onPrint}>
+                  <Button
+                    className="pb-button"
+                    onPress={() =>
+                      onPrint(
+                        values.playbookId === ANY
+                          ? undefined
+                          : values.playbookId,
+                      )
+                    }
+                  >
                     Print playbook
                   </Button>
                   <NewPlayMenu label="+ New play" onNewPlay={onNewPlay} />
@@ -1100,10 +1238,47 @@ export function PlaybooksPage({
                     books={books}
                     count={pickedIds.length}
                     onCancel={stopPicking}
+                    onDelete={() => setDeletingPicked(true)}
                     onMove={(target) => void move(target)}
                   />
                 ) : null}
               </div>
+            ) : null}
+            {deletingPicked && pickedIds.length > 0 ? (
+              <ConfirmDelete
+                action={`Delete ${playCount(pickedIds.length)}`}
+                detail={deletePrompt(pickedIds)}
+                onCancel={() => setDeletingPicked(false)}
+                onDelete={() => {
+                  setDeletingPicked(false);
+                  void remove(pickedIds);
+                }}
+                title={
+                  pickedIds.length === 1
+                    ? `Delete "${shelf.find(({ playId }) => playId === pickedIds[0])?.name ?? "this play"}"?`
+                    : `Delete ${playCount(pickedIds.length)}?`
+                }
+              />
+            ) : null}
+            {creatingBook ? (
+              <PageDialog
+                onClose={() => setCreatingBook(false)}
+                title="New Playbook"
+              >
+                <PlaybookNameForm
+                  className="pb-name-form"
+                  field="playbook-name"
+                  label="Playbook name"
+                  onCancel={() => setCreatingBook(false)}
+                  onSave={async (name) => {
+                    const id = await onCreateBook(name);
+                    setCreatingBook(false);
+                    if (id) go({ book: id });
+                  }}
+                  placeholder="Name this playbook…"
+                  taken={playbooks.map(({ name }) => name)}
+                />
+              </PageDialog>
             ) : null}
           </main>
         </div>

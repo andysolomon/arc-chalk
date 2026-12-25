@@ -1,6 +1,7 @@
 import type { Player } from "@chalk/domain";
 import {
   centreCamera,
+  MINIMAP_SHOW_RATIO,
   MINIMAP_SIZE,
   minimapFramePoint,
   minimapIsShown,
@@ -28,11 +29,14 @@ export function FieldMinimap({
   frame,
   onCamera,
   players,
+  restWidth,
 }: {
   camera: Camera;
   frame: CameraFrame;
   onCamera: (camera: Camera) => void;
   players: readonly Player[];
+  /** Default cropped camera width for the Play; hides the map until zoomed past it. */
+  restWidth?: number;
 }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [held, setHeld] = useState(false);
@@ -48,7 +52,11 @@ export function FieldMinimap({
     const timer = setTimeout(() => setAwake(false), MINIMAP_REST_MS);
     return () => clearTimeout(timer);
   }, [awake, held, view]);
-  const shown = minimapIsShown(camera, frame) && (awake || held);
+  const shown =
+    minimapIsShown(camera, frame) &&
+    (restWidth === undefined ||
+      camera.width < restWidth * MINIMAP_SHOW_RATIO) &&
+    (awake || held);
   const viewport = minimapViewportRect(camera);
   const lineY = minimapLineOfScrimmageY();
 

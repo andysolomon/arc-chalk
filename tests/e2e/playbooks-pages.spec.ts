@@ -10,6 +10,7 @@ import {
   chooseInLibrary,
   nextPick,
   nextTitle,
+  openPlayFilters,
   toNextShelf,
   toPlaybooks,
 } from "./next-library";
@@ -90,7 +91,7 @@ test("filters the book's plays by formation and personnel from a picker", async 
   page,
 }, testInfo) => {
   const main = await nextBook(page);
-  const filters = main.getByRole("group", { name: "Filter plays" });
+  const filters = await openPlayFilters(main);
   const scroller = main.locator(".pb-scroll");
   await expect(main.locator("[data-play-id]").nth(1)).toBeVisible();
   const total = Number(await scroller.getAttribute("data-count"));
@@ -208,7 +209,13 @@ test("the Plays page carries every axis and an Advanced row", async ({
 }, testInfo) => {
   await openSeededEditor(page);
   const main = await toPlaybooks(page);
-  const filters = main.getByRole("group", { name: "Filter plays" });
+  // One "Filter" button holds the axes until the Coach asks for them.
+  await expect(
+    main
+      .getByRole("group", { name: "Filter plays" })
+      .getByRole("button", { name: "Unit" }),
+  ).toHaveCount(0);
+  const filters = await openPlayFilters(main);
   for (const name of ["Type", "Playbook", "Formation", "Set", "Personnel"]) {
     await expect(filters.getByRole("button", { name })).toBeVisible();
   }
@@ -303,11 +310,12 @@ test("draws the play art as a field with its zones", async ({
     async (url) => (await fetch(url)).text(),
     src!,
   );
-  // Turf, yard lines, and one tinted ellipse per zone drop.
-  expect(svg).toContain('fill="#141415"');
+  // Turf, yard lines, and one tinted ellipse per zone drop. The turf is
+  // paper here, because the page is in the light theme.
+  expect(svg).toContain('fill="#ffffff"');
   expect((svg.match(/<line /g) ?? []).length).toBeGreaterThan(4);
   expect((svg.match(/<ellipse /g) ?? []).length).toBeGreaterThanOrEqual(3);
-  expect(svg).toContain("#6f8cff");
+  expect(svg).toContain("#1d3fd8");
   await page.screenshot({
     path: testInfo.outputPath("play-art.png"),
     fullPage: true,

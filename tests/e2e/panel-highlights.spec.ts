@@ -194,7 +194,7 @@ test("a back's route turned into the ball's flight is no longer his route", asyn
   await wheel.click();
   await expect(wheel).toHaveAttribute("aria-pressed", "true");
   await inspector(page)
-    .getByRole("button", { name: /^Edit Route/ })
+    .getByRole("button", { name: /^Edit Wheel/ })
     .click();
   await expect(
     inspector(page).getByRole("heading", { level: 2, name: "F · Wheel" }),
@@ -226,7 +226,10 @@ test("trips are named for the side they stand on, and not at all once a set spli
   );
   await expect(groupTags(page)).toHaveCount(3);
 
-  await groupAction(page, "Mirror selection").click();
+  await inspector(page)
+    .getByRole("region", { name: "Selection panel" })
+    .getByRole("button", { name: "Mirror selection", exact: true })
+    .click();
   await expect(groupAction(page, "Trips right")).toHaveAttribute(
     "aria-pressed",
     "true",

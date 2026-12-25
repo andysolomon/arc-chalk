@@ -160,7 +160,7 @@ export function SettingsTabBody({
           >
             <div className="history-list">
               {versions.map((entry, index) => {
-                const label = entry.label ?? "Unnamed version";
+                const label = entry.label ?? "Unnamed snapshot";
                 return (
                   <div className="history-row" key={entry.id}>
                     <span className="history-text">
@@ -197,9 +197,9 @@ export function SettingsTabBody({
             </span>
             <p className="settings-empty-title">No snapshots yet</p>
             <p className="history-empty">
-              Take a Snapshot from Versions in the header when you want a state
-              of this play you can come back to. Snapshots are kept even after
-              you close the tab.
+              Take a Snapshot from Snapshots in the app menu, or press ⌘S, when
+              you want a state of this play you can come back to. Snapshots are
+              kept even after you close the tab.
             </p>
           </div>
         )
@@ -335,9 +335,9 @@ export function SettingsTabBody({
           <div className="settings-about-text">
             <p className="settings-about-name">
               {PRODUCT_NAME}
-              {version ? (
-                <span className="settings-badge">v{version}</span>
-              ) : null}
+              <span className="settings-badge">
+                {version ? `v${version}` : "Local build"}
+              </span>
             </p>
             <p className="settings-card-hint">
               A play-design and playbook editor for one coach. Your playbooks

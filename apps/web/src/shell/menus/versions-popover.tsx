@@ -100,9 +100,9 @@ export function VersionsPopover({
       placement="bottom start"
       triggerRef={triggerRef}
     >
-      <Dialog aria-label="Versions" className="nm-versions-body">
+      <Dialog aria-label="Snapshots" className="nm-versions-body">
         <Heading className="nm-versions-title" slot="title">
-          Versions
+          Snapshots
         </Heading>
         {naming ? (
           <SnapshotForm
@@ -120,7 +120,7 @@ export function VersionsPopover({
                 }}
               >
                 <MenuIcon name="plus" />
-                <span>Save as variant</span>
+                <span>Save as variation</span>
               </Button>
             ) : null}
             <Button
@@ -138,7 +138,7 @@ export function VersionsPopover({
         {versions.list.length > 0 ? (
           <ul aria-label="Snapshots" className="nm-versions-list">
             {versions.list.map((version) => {
-              const label = version.label ?? "Unnamed version";
+              const label = version.label ?? "Unnamed snapshot";
               return (
                 <li className="nm-versions-item" key={version.id}>
                   <span className="nm-versions-name" title={label}>

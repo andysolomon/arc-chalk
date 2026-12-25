@@ -2,7 +2,7 @@ import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
 import { manPanel, putDownSet } from "./next-inspector";
 import { assignmentButton } from "./defense-helpers";
-import { openPlayDetails } from "./next-chrome";
+import { closePlayDetails, openPlayDetails } from "./next-chrome";
 
 /**
  * The front's call (ADR 0075, issue #189), called the way a defensive line
@@ -366,6 +366,8 @@ test("aims the front at the offense's gaps with the ball on the right hash", asy
   await expect(
     details.getByRole("button", { name: /^Ball on/ }),
   ).toHaveAccessibleName("Ball on, R hash");
+  // Play details shares the right panel with the calls.
+  await closePlayDetails(page);
 
   // Pinched, the tackles come through the A gaps, either side of the centre.
   await callFront(page, "Pinch");

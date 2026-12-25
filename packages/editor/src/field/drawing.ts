@@ -1,6 +1,7 @@
 import {
   canRunLine,
   DEFAULT_ZONE_COVERAGE_RADII,
+  deletePathsCommand,
   inTackleBox,
   isQuarterback,
   routeKindStyle,
@@ -541,8 +542,9 @@ export function resolveDrawnPoints(
 }
 
 /**
- * One finished route is one insert. Kind defaults are the original's, and a
- * second route on the same man arrives dotted as his alternate.
+ * One finished route is one transaction. Drawing a route on a man who already
+ * has one replaces his primary route (with Undo); "Add alternate route" is
+ * what adds a dotted alternate beside it.
  */
 export function buildDrawCommand(
   context: FieldInteractionContext,
@@ -568,21 +570,31 @@ export function buildDrawCommand(
     return undefined;
   }
 
-  const sibling =
-    drawing.kind === "route" &&
-    context.document.paths.some(
-      (path) => path.playerId === drawing.playerId && path.kind === "route",
-    );
+  const primaryIndex =
+    drawing.kind === "route"
+      ? context.document.paths.findIndex(
+          (path) =>
+            path.playerId === drawing.playerId &&
+            path.kind === "route" &&
+            path.variant !== "alternate",
+        )
+      : -1;
+  const primary =
+    primaryIndex >= 0 ? context.document.paths[primaryIndex] : undefined;
+  const removal = primary
+    ? deletePathsCommand(context.document, [primary.id]).commands
+    : [];
   const style = routeKindStyle(drawing.kind, PLAIN_STYLE);
   return {
     kind: "batch",
     label: drawingLabels[drawing.kind],
     commands: [
+      ...removal,
       {
         kind: "insert-paths",
         paths: [
           {
-            index: context.document.paths.length,
+            index: primary ? primaryIndex : context.document.paths.length,
             item: {
               id: pathId,
               kind: drawing.kind,
@@ -590,11 +602,10 @@ export function buildDrawCommand(
               points,
               branches: [],
               style: {
-                line: sibling ? "dotted" : style.line,
+                line: style.line,
                 ending: style.ending,
                 color: style.color,
               },
-              ...(sibling ? { variant: "alternate" } : {}),
             },
           },
         ],

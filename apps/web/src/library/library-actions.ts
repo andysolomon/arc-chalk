@@ -1,5 +1,6 @@
 import {
   attachPlayToConcept,
+  calledConceptKey,
   conceptFromPlay,
   createStableId,
   createVariationPlay,
@@ -9,6 +10,7 @@ import {
   propagateCommand,
   pushAlignmentToPlay,
   recognizeFormation,
+  stockConceptByKey,
   stockFormations,
   variantNameFrom,
   type Concept,
@@ -58,6 +60,42 @@ export async function createUntitledPlay(
   return play;
 }
 
+/** Picks "<name> copy", then "<name> copy 2", "<name> copy 3", ... so every copy gets its own name. */
+export function duplicatePlayName(
+  name: string,
+  takenNames: readonly string[],
+): string {
+  const base = name.trim() || "Untitled play";
+  const taken = new Set(takenNames.map((entry) => entry.trim().toLowerCase()));
+  const first = `${base} copy`;
+  if (!taken.has(first.toLowerCase())) return first;
+  for (let n = 2; n < 10_000; n += 1) {
+    const candidate = `${base} copy ${n}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  return `${base} copy ${Date.now()}`;
+}
+
+/** Makes a standalone copy of the open Play in the same Playbook and opens it. */
+export async function duplicateLibraryPlay(input: {
+  readonly editorStore: EditorStore;
+  readonly snapshot: LibrarySnapshot;
+}): Promise<PlayDocument> {
+  const current = input.editorStore.getSnapshot().document;
+  const { conceptSource: _detached, ...rest } = current;
+  void _detached;
+  const copy: PlayDocument = {
+    ...structuredClone(rest),
+    id: createStableId("play"),
+    name: duplicatePlayName(
+      current.name,
+      input.snapshot.members.map(({ name }) => name),
+    ),
+  };
+  await input.editorStore.adoptPlay(copy);
+  return copy;
+}
+
 export async function createLibraryVariation(input: {
   readonly library: ChalkLibrary;
   readonly editorStore: EditorStore;
@@ -71,14 +109,29 @@ export async function createLibraryVariation(input: {
     (entry) => entry.id === current.conceptSource?.conceptId,
   );
   if (!concept) {
-    concept = conceptFromPlay(current, createStableId("concept"));
+    const calledKey =
+      current.unit === "offense" ? calledConceptKey(current) : undefined;
+    const called = calledKey ? stockConceptByKey(calledKey) : undefined;
+    const existing = called
+      ? input.snapshot.concepts.find(
+          (entry) =>
+            entry.unit === current.unit &&
+            entry.name.toLowerCase() === called.name.toLowerCase(),
+        )
+      : undefined;
+    if (existing) {
+      concept = existing;
+    } else {
+      const created = conceptFromPlay(current, createStableId("concept"));
+      concept = called ? { ...created, name: called.name } : created;
+      await input.library.saveConcept(concept);
+    }
     const head = attachPlayToConcept(current, concept);
-    await input.library.saveConcept(concept);
     await input.editorStore.applyCommand({
       kind: "set-concept-source",
       conceptSource: head.conceptSource,
     });
-    if (head.name !== current.name) {
+    if (!called && head.name !== current.name) {
       await input.editorStore.applyCommand({
         kind: "set-play-name",
         name: concept.name,

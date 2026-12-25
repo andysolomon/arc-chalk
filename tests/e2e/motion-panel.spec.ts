@@ -218,7 +218,7 @@ test("his route follows the motion, and goes back when it is taken off", async (
   expect(Math.abs(fromStance.start.x - z.x)).toBeLessThan(1);
 
   // A route cannot be turned into a motion any more: he is given one.
-  await panel.getByRole("button", { name: "Edit Route" }).click();
+  await panel.getByRole("button", { name: "Edit Slant" }).click();
   await expect(linePanel(page)).toBeVisible();
   await expect(panel.getByRole("group", { name: "Kind of line" })).toHaveCount(
     0,
@@ -256,7 +256,7 @@ test("his route follows the motion, and goes back when it is taken off", async (
   await expect(
     panel.getByRole("button", { name: "Edit Across · set at the snap" }),
   ).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Edit Route" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Edit Slant" })).toBeVisible();
   await expect(
     panel.getByRole("button", { name: /^Edit Alternate/ }),
   ).toHaveCount(0);

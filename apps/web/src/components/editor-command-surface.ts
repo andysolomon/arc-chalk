@@ -83,6 +83,7 @@ export type ActionId =
   | "clearDefense"
   | "clearText"
   | "clearField"
+  | "duplicatePlay"
   | "newVariation"
   | "group"
   | "ungroup"
@@ -307,7 +308,7 @@ export function paletteCommands(
       title:
         "Trace a line by hand with the pointer held down, or click each break",
     },
-    { id: "focus", label: "Focus mode", shortcut: "F" },
+    { id: "focus", label: "Focus mode", shortcut: "⌘." },
     { id: "settings", label: "Settings" },
     { id: "account", label: "Account" },
     { id: "toggleInspector", label: "Inspector on / off", shortcut: "⌥1" },
@@ -383,6 +384,7 @@ export function paletteCommands(
     { id: "clearDefense", label: "Clear defense" },
     { id: "clearText", label: "Clear text" },
     { id: "clearField", label: "Clear the whole field" },
+    { id: "duplicatePlay", label: "Duplicate this Play" },
     { id: "newVariation", label: "New variation" },
     { id: "gamePlans", label: "Game plans" },
     { id: "playbooks", label: "Playbooks" },
@@ -427,13 +429,12 @@ export function paletteCommands(
 
 export const shortcutRows: readonly (readonly [string, string])[] = [
   ["Select", "V"],
-  ["Player", "P"],
   ["Route", "R"],
   ["Motion", "M"],
   ["Block", "B"],
   ["Zone drop", "Z"],
   ["Text", "T"],
-  ["Focus mode — both panels", "F"],
+  ["Focus mode — both panels", "⌘."],
   ["Inspector on / off", "⌥1"],
   ["Tools on / off", "⌥2"],
   ["Sidebar on / off", "⌥3"],
@@ -447,7 +448,7 @@ export const shortcutRows: readonly (readonly [string, string])[] = [
   ["Command palette", "⌘K"],
   ["This panel", "?"],
   ["Undo / redo", "⌘Z / ⇧⌘Z"],
-  ["Versions · variant · snapshot", "⌘S"],
+  ["Snapshots · variation", "⌘S"],
   ["Duplicate", "⌘D"],
   ["Select all", "⌘A"],
   ["Fit field", "⌘0"],

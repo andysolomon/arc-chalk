@@ -26,6 +26,7 @@ import { settleFonts } from "./two-devices";
  * 4. A tab still open for the first account sends its Plays under the second
  *    account's session.
  * 5. Removing one account's Plays from the device removes the other's.
+ * 6. One account closes its tabs, and the other opens on an empty editor.
  */
 
 const viewport = { width: 1440, height: 960 };
@@ -118,6 +119,9 @@ test("each account on a device has its own Plays, and the first one's wait for i
     await (await signOut(device, "Keep")).close();
     await expect(listed(device, "First, not sent")).toBeVisible();
     await contexts[1].unroute("**/api/sync/pushBatch");
+    const tabs = tabBar(device).locator(".next-tab-open");
+    const firstTabs = await tabs.allTextContents();
+    expect(firstTabs.join()).toContain("First two");
 
     // Failures 1 and 2.
     shared.account = OTHER_COACH;
@@ -130,6 +134,16 @@ test("each account on a device has its own Plays, and the first one's wait for i
     await expect(listed(device, "Mesh from elsewhere")).toBeVisible();
     await expect(listed(device, "First two")).toHaveCount(0);
     expect((await playsInCloud(device)).join()).not.toContain("First");
+    // Failure 6, one way: this account closes every tab it has.
+    await expect(tabs.filter({ hasText: "First" })).toHaveCount(0);
+    while ((await tabs.count()) > 0) {
+      const left = await tabs.count();
+      await tabBar(device)
+        .getByRole("button", { name: /^Close / })
+        .first()
+        .click();
+      await expect(tabs).toHaveCount(left - 1);
+    }
 
     // Failure 3.
     await (await signOut(device, "Keep")).close();
@@ -139,6 +153,8 @@ test("each account on a device has its own Plays, and the first one's wait for i
     await expect(listed(device, "First two")).toBeVisible();
     await expect(listed(device, "First, not sent")).toBeVisible();
     await expect(listed(device, "Mesh from elsewhere")).toHaveCount(0);
+    // Failure 6, the other way: the first account's are as he left them.
+    await expect(tabs).toHaveText(firstTabs);
     await expect
       .poll(() => playsInCloud(device), { timeout: 15_000 })
       .toContain("First, not sent");

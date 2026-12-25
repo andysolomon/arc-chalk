@@ -96,15 +96,18 @@ test("shows the Line calls alone behind their own row", async ({
   await expect(row(page, /Line call ›/)).toContainText("No line call yet");
 });
 
-test("says to put a formation on when there is nobody to call", async ({
+test("keeps the Concept and Line call rows off until there is somebody to call", async ({
   page,
 }, testInfo) => {
   await openBlankEditor(page);
-  await row(page, /Concept ›/).click();
-  const concepts = dialog(page, "Concepts");
-  await expect(concepts).toContainText("Put a formation on first.");
-  await expect(concepts.locator(".call-card")).toHaveCount(0);
-  await concepts.screenshot({
-    path: testInfo.outputPath("concepts-blank-field.png"),
-  });
+  for (const name of [/Concept ›/, /Line call ›/]) {
+    await expect(row(page, name)).toBeDisabled();
+    await expect(row(page, name)).toHaveAttribute(
+      "title",
+      /^Add a formation first/,
+    );
+  }
+  await page
+    .getByRole("complementary", { name: "Play inspector" })
+    .screenshot({ path: testInfo.outputPath("call-rows-blank-field.png") });
 });

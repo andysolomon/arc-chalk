@@ -467,9 +467,14 @@
   }
 }
 .next-sheet[data-height="man"] {
-  border-top: 0;
-  border-radius: 0;
   background: var(--color-chrome);
+}
+/* A man's rows end at the foot of the glass, so the last one scrolls into
+   view and a key that moves to it brings it there. */
+.next-sheet[data-height="man"] .next-sheet-body {
+  margin-bottom: var(--next-sheet-hidden, 0px);
+  padding-bottom: 0;
+  scroll-padding-bottom: 0;
 }
 .next-sheet-grabber {
   height: 14px;
@@ -634,13 +639,15 @@
 
 /* "All 11" and one man's rows scroll inside the sheet. The padding at the
    foot is the part of the sheet below the tools, so the last row comes up
-   into view. */
+   into view. The scroll padding keeps a row brought into view, by focus or
+   by a search, out of that hidden part. */
 .next-sheet-body {
   min-height: 0;
   flex: 1;
   overflow: hidden auto;
   overscroll-behavior: contain;
   padding-bottom: var(--next-sheet-hidden, 0px);
+  scroll-padding-bottom: var(--next-sheet-hidden, 0px);
   box-sizing: border-box;
 }
 .next-sheet-row {

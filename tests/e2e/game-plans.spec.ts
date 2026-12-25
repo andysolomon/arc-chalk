@@ -73,10 +73,11 @@ test("builds a game plan from the library, prepares it, and keeps it across relo
   await expect(sheet.locator("body")).toContainText("Stick — Thunder");
   await sheet.close();
 
+  // A reload comes back to Game Plans.
   await page.reload();
-  await expect(
-    page.getByRole("img", { name: "Stick — Thunder football play" }),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("main", { name: "Game Plans" })).toBeVisible({
+    timeout: 30_000,
+  });
   const again = await toGamePlans(page);
   await expect(again.getByRole("heading", { level: 1 })).toHaveText("Week 3");
   await expect(codes.first()).toHaveValue("12");
@@ -313,10 +314,11 @@ test.describe("Game Plans", () => {
       .press("Enter");
 
     // The plan is kept on the device: a reload finds the numbers and the note.
+    // A reload comes back to Game Plans.
     await page.reload();
-    await expect(
-      page.getByRole("img", { name: "Stick — Thunder football play" }),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("main", { name: "Game Plans" })).toBeVisible({
+      timeout: 30_000,
+    });
     await page
       .getByRole("banner", { name: "Tab bar" })
       .getByRole("button", { name: "Game Plans", exact: true })
@@ -407,10 +409,11 @@ test.describe("Game Plans", () => {
     );
 
     // Kept on the device.
+    // A reload comes back to Game Plans.
     await page.reload();
-    await expect(
-      page.getByRole("img", { name: "Stick — Thunder football play" }),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("main", { name: "Game Plans" })).toBeVisible({
+      timeout: 30_000,
+    });
     await page
       .getByRole("banner", { name: "Tab bar" })
       .getByRole("button", { name: "Game Plans", exact: true })
@@ -657,10 +660,11 @@ test.describe("Game Plans, boards 63 to 67", () => {
     ]);
 
     // The order is kept on the device.
+    // A reload comes back to Game Plans.
     await page.reload();
-    await expect(
-      page.getByRole("img", { name: "Stick — Thunder football play" }),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("main", { name: "Game Plans" })).toBeVisible({
+      timeout: 30_000,
+    });
     await toNextGamePlans(page);
     await expect(callNames(page, "1st & 10 Base")).toHaveText([
       "Stick — Thunder",
@@ -753,10 +757,11 @@ test.describe("Game Plans, boards 63 to 67", () => {
     ]);
 
     // After a reload the plan still lists every Call.
+    // A reload comes back to Game Plans.
     await page.reload();
-    await expect(
-      page.getByRole("img", { name: "Stick — Thunder football play" }),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("main", { name: "Game Plans" })).toBeVisible({
+      timeout: 30_000,
+    });
     await toNextGamePlans(page);
     await expect(callNames(page, "Unsectioned")).toHaveText(kept.slice(0, 2));
     await expect(main.locator(".gp-call")).toHaveCount(9);

@@ -1,4 +1,5 @@
 import {
+  assignRoles,
   classifyZoneCoverage,
   DEFAULT_ZONE_COVERAGE_RADII,
   LEGACY_FIELD_GEOMETRY,
@@ -8,6 +9,7 @@ import {
   type PathLine,
   type PathPoint,
   type PathStyle,
+  type Player,
 } from "@chalk/domain";
 
 import type { RenderScene, ScenePath } from "./index";
@@ -403,6 +405,8 @@ export interface SvgRouteCoaching {
 export interface SvgScenePath {
   readonly id: string;
   readonly kind: ScenePath["kind"];
+  /** The unit of the man whose line this is, when he is on the field. */
+  readonly unit?: Player["unit"];
   /** What this line is, said the way a Coach would say it aloud. */
   readonly ariaLabel: string;
   readonly variant?: ScenePath["variant"];
@@ -554,6 +558,8 @@ export interface SvgRenderScene {
   readonly lineWeight?: number;
   readonly viewport: SvgProjection;
   readonly field: SvgFieldScene;
+  /** The unit this Play is not about, which a screen sets back. */
+  readonly shadowUnit?: Player["unit"];
   readonly players: readonly (Omit<
     RenderScene["players"][number],
     "position" | "color" | "label" | "sublabel" | "fill" | "symbol"
@@ -595,12 +601,14 @@ export interface SvgRenderScene {
  * library's small pictures size their men from it, so men who stand clear of
  * each other on the field stand clear on a card (`play-thumbnail.ts`).
  */
-export const PLAYER_RADIUS = 13;
+export const PLAYER_RADIUS = 15;
 
 function buildSvgPlayer(
   player: RenderScene["players"][number],
   viewport: SvgProjection,
   flat: boolean,
+  /** Where he lines up, such as "LT", for a man with no letter of his own. */
+  spot?: string,
 ): SvgRenderScene["players"][number] {
   const color = paint(svgColors[player.color], flat);
   const base = player.fill === "solid" ? color : "#FFFFFF";
@@ -615,19 +623,19 @@ function buildSvgPlayer(
         r: PLAYER_RADIUS,
         fill: base,
         stroke: color,
-        strokeWidth: 1.6,
+        strokeWidth: 1.7,
       });
       break;
     case "square":
       shapes.push({
         kind: "rect",
-        x: -12,
-        y: -12,
-        width: 24,
-        height: 24,
+        x: -14,
+        y: -14,
+        width: 28,
+        height: 28,
         fill: base,
         stroke: color,
-        strokeWidth: 1.6,
+        strokeWidth: 1.7,
       });
       break;
     case "oval":
@@ -635,32 +643,32 @@ function buildSvgPlayer(
         kind: "ellipse",
         cx: 0,
         cy: 0,
-        rx: 16,
-        ry: 11,
+        rx: 18,
+        ry: 12.5,
         fill: base,
         stroke: color,
-        strokeWidth: 1.6,
+        strokeWidth: 1.7,
       });
       break;
     case "triangle":
       shapes.push({
         kind: "path",
-        d: "M0 -14 L14 11 L-14 11 Z",
+        d: "M0 -16 L16 12.5 L-16 12.5 Z",
         fill: base,
         stroke: color,
-        strokeWidth: 1.6,
+        strokeWidth: 1.7,
         strokeLinejoin: "round",
       });
       break;
     case "x":
       shapes.push(
-        { kind: "circle", cx: 0, cy: 0, r: 12, fill: "#FFFFFF" },
+        { kind: "circle", cx: 0, cy: 0, r: 14, fill: "#FFFFFF" },
         {
           kind: "path",
-          d: "M-9 -9 L9 9 M-9 9 L9 -9",
+          d: "M-10.5 -10.5 L10.5 10.5 M-10.5 10.5 L10.5 -10.5",
           fill: "none",
           stroke: color,
-          strokeWidth: 2.2,
+          strokeWidth: 2.4,
           strokeLinecap: "round",
         },
       );
@@ -678,8 +686,8 @@ function buildSvgPlayer(
       kind: "path",
       d:
         player.symbol === "square"
-          ? "M0 -12 L12 -12 L12 12 L0 12 Z"
-          : "M0 -13 A13 13 0 0 1 0 13 Z",
+          ? "M0 -14 L14 -14 L14 14 L0 14 Z"
+          : "M0 -15 A15 15 0 0 1 0 15 Z",
       fill: color,
     });
   }
@@ -690,15 +698,15 @@ function buildSvgPlayer(
     texts.push({
       text: player.label,
       x: 0,
-      y: isBare ? 6 : player.symbol === "triangle" ? 7 : 4.5,
+      y: isBare ? 6.5 : player.symbol === "triangle" ? 8.5 : 5.2,
       fill: isBare
         ? color
         : player.fill === "solid"
           ? "#FFFFFF"
           : svgColors.ink,
       fontFamily: "Geist, sans-serif",
-      fontSize: isBare ? 17 : 12.5,
-      fontWeight: isBare ? 600 : 500,
+      fontSize: isBare ? 19 : 15,
+      fontWeight: 600,
       letterSpacing: 0,
     });
   }
@@ -706,12 +714,12 @@ function buildSvgPlayer(
     texts.push({
       text: player.sublabel.toUpperCase(),
       x: 0,
-      y: 30,
+      y: 33,
       fill: paint("#4D4D4D", flat),
       fontFamily: "Geist Mono, monospace",
-      fontSize: 9,
-      fontWeight: 400,
-      letterSpacing: 0.8,
+      fontSize: 10.5,
+      fontWeight: 500,
+      letterSpacing: 0.7,
     });
   }
 
@@ -722,10 +730,10 @@ function buildSvgPlayer(
           ? `TRIPS #${player.groupDesignation.order}`
           : player.groupDesignation.name.toUpperCase(),
       x: 0,
-      y: player.sublabel ? 43 : 30,
+      y: player.sublabel ? 46 : 33,
       fill: paint("#4D4D4D", flat),
       fontFamily: "Geist Mono, monospace",
-      fontSize: 8,
+      fontSize: 8.5,
       fontWeight: 500,
       letterSpacing: 0,
     });
@@ -736,19 +744,19 @@ function buildSvgPlayer(
       text: mark,
       x: 0,
       y:
-        (player.sublabel ? 43 : 30) +
+        (player.sublabel ? 46 : 33) +
         (player.groupDesignation ? 12 : 0) +
         index * 10,
       fill: paint("#3267A8", flat),
       fontFamily: "Geist Mono, monospace",
-      fontSize: 7,
+      fontSize: 7.5,
       fontWeight: 500,
       letterSpacing: 0,
     });
   }
 
   const description =
-    player.label || player.sublabel || player.role || "player";
+    player.label || player.sublabel || player.role || spot || "player";
   return {
     id: player.id,
     unit: player.unit,
@@ -979,6 +987,8 @@ const FIELD_WORDS_MAX_WIDTH = 260 * MARK_SCALE;
 const PAPER_MARGIN = 6 * MARK_SCALE;
 /** How far words slide, either way, to get clear of a neighbour. */
 const SLIDE_STEPS = [4, 9, 14].map((step) => step * MARK_SCALE);
+/** How far words slide to get off a man, who is 30 px across. */
+const MAN_SLIDE_STEPS = [4, 9, 14, 20, 27, 34].map((step) => step * MARK_SCALE);
 /** A route is beside its words, not over or under them, past this slope. */
 const BESIDE = 0.5;
 
@@ -1400,6 +1410,28 @@ function settleFieldWords(
     });
   }
 
+  // Where the men stand. Words slide off a man as they slide off other
+  // words, and a little farther, because a man is wider than a line of type.
+  const men: WordsBox[] = scene.players
+    .filter(({ symbol }) => symbol !== "none")
+    .map((player) => {
+      const at = projectCoordinate(player.position, viewport);
+      return {
+        x0: at.x - PLAYER_RADIUS,
+        y0: at.y - PLAYER_RADIUS,
+        x1: at.x + PLAYER_RADIUS,
+        y1: at.y + PLAYER_RADIUS,
+      };
+    });
+  const offMen = (box: WordsBox): boolean =>
+    !men.some((man) => boxesOverlap(box, man));
+  // Words pushed off a man stay on the paper.
+  const onPaper = (box: WordsBox): boolean =>
+    box.x0 >= PAPER_MARGIN &&
+    box.y0 >= PAPER_MARGIN &&
+    box.x1 <= viewport.width - PAPER_MARGIN &&
+    box.y1 <= viewport.height - PAPER_MARGIN;
+
   const placed: WordsBox[] = [];
   const clear = (box: WordsBox): boolean =>
     !placed.some((other) => boxesOverlap(box, other));
@@ -1408,21 +1440,38 @@ function settleFieldWords(
     let box = slot.box;
     let dx = 0;
     let dy = 0;
-    if (slot.slide && !clear(box)) {
-      search: for (const step of SLIDE_STEPS) {
-        for (const sign of [1, -1]) {
-          const moved = shiftedBox(
-            slot.box,
-            slot.slide.x * step * sign,
-            slot.slide.y * step * sign,
-          );
-          if (clear(moved)) {
+    const slide = slot.slide;
+    if (slide && !(clear(box) && offMen(box))) {
+      const slid = (
+        steps: readonly number[],
+        fits: (moved: WordsBox) => boolean,
+      ): boolean => {
+        for (const step of steps) {
+          for (const sign of [1, -1]) {
+            const moved = shiftedBox(
+              slot.box,
+              slide.x * step * sign,
+              slide.y * step * sign,
+            );
+            if (!fits(moved)) continue;
             box = moved;
-            dx = slot.slide.x * step * sign;
-            dy = slot.slide.y * step * sign;
-            break search;
+            dx = slide.x * step * sign;
+            dy = slide.y * step * sign;
+            return true;
           }
         }
+        return false;
+      };
+      // Clear of words and men first. Words that cannot get off a man still
+      // get clear of other words, as they did before men were counted.
+      if (
+        !slid(
+          MAN_SLIDE_STEPS,
+          (moved) => clear(moved) && offMen(moved) && onPaper(moved),
+        ) &&
+        !clear(box)
+      ) {
+        slid(SLIDE_STEPS, clear);
       }
     }
     slot.settle(dx, dy, !clear(box));
@@ -1460,6 +1509,14 @@ export function buildSvgRenderScene(
     strokeColor
       ? { ...stroke, style: { ...stroke.style, color: strokeColor } }
       : stroke;
+  const unitOf = new Map(scene.players.map(({ id, unit }) => [id, unit]));
+  // A lineman carries no letter, so his spot on the line names him.
+  const offense = scene.players.filter(({ unit }) => unit === "offense");
+  const spots = new Map(
+    assignRoles(offense).flatMap((role, index) =>
+      role ? [[offense[index]!.id, role] as const] : [],
+    ),
+  );
   const paths: readonly SvgScenePath[] = scene.paths.map((path) => {
     const endpoint = path.points.at(-1);
     // A zone drop that was never sized still owns its default bubble, the
@@ -1508,6 +1565,9 @@ export function buildSvgRenderScene(
     return {
       id: path.id,
       kind: path.kind,
+      ...(unitOf.get(path.playerId) === undefined
+        ? {}
+        : { unit: unitOf.get(path.playerId)! }),
       ariaLabel: pathAriaLabel(path, scene),
       ...(path.variant === undefined ? {} : { variant: path.variant }),
       ...(path.trail ? {} : coaching === undefined ? {} : { coaching }),
@@ -1557,8 +1617,9 @@ export function buildSvgRenderScene(
     ...(scene.lineWeight === undefined ? {} : { lineWeight: scene.lineWeight }),
     viewport,
     field: buildSvgField(scene, viewport),
+    ...(scene.shadowUnit === undefined ? {} : { shadowUnit: scene.shadowUnit }),
     players: scene.players.map((player) =>
-      buildSvgPlayer(player, viewport, type.flat),
+      buildSvgPlayer(player, viewport, type.flat, spots.get(player.id)),
     ),
     paths: words.paths,
     labels: words.labels,

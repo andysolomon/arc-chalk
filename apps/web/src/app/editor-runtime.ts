@@ -67,6 +67,11 @@ import {
 import { forgetOpened, openedDatabase } from "./device-accounts";
 import { readPhonePlay } from "../shell/phone/phone-screen";
 import { createShareCloud, type ShareCloudPort } from "../share/convex-share";
+import {
+  forgetSavedPlace,
+  parseLocationPlace,
+  readSavedPlace,
+} from "./session-place";
 
 export const LIBRARY_OPEN_KEY = "libraryOpen.v1";
 export const LIBRARY_BROWSER_KEY = "library.browser.v1";
@@ -368,6 +373,11 @@ export interface ChalkRuntime {
   readonly recovery: SessionRecovery;
   readonly storage: StorageHealth;
   readonly library: ChalkLibrary;
+  /**
+   * This device had no Play and no second Playbook when Chalk opened, so the
+   * blank Play on screen is the Coach's first.
+   */
+  readonly opensOnFirstPlay?: boolean;
   /** What the Coach had saved and starred when this session opened. */
   readonly coachSets: CoachSets;
   /**
@@ -432,6 +442,13 @@ export interface ChalkRuntime {
    * other book goes.
    */
   undoPlayMove(move: PlayMove): Promise<void>;
+  /**
+   * Puts Plays in the Trash, in whichever books they are kept, and says
+   * which went so `restorePlays` can bring them back.
+   */
+  trashPlays(playIds: readonly string[]): Promise<readonly string[]>;
+  /** Brings Plays back out of the Trash, to the books they were in. */
+  restorePlays(playIds: readonly string[]): Promise<void>;
   /**
    * Names a Play that is not open in the editor, in whichever book it is
    * kept. The Play in the editor is named through its store, so its undo
@@ -595,6 +612,7 @@ interface InitialEditorDocument {
   readonly documentHash: string;
   readonly storedPlay?: StoredPlay;
   readonly playbookId: string;
+  readonly firstPlay?: boolean;
 }
 
 async function resolveInitialEditorDocument(
@@ -616,17 +634,43 @@ async function resolveInitialEditorDocument(
     };
   }
 
-  // A phone that was in a Play goes back to it (ADR 0096). After that, the
-  // book the Coach opened last wins; otherwise the Play he last changed says
-  // which book he was in.
   const chosen = (await repository.getPreference(OPEN_PLAYBOOK_KEY))?.value;
   const chosenId =
     typeof chosen === "string" && playbooks.some(({ id }) => id === chosen)
       ? chosen
       : undefined;
-  const storedPlay =
-    (await storedPhonePlay(repository)) ??
-    (await mostRecentStoredPlay(repository, chosenId));
+
+  // The Play in the address wins. A phone that was in a Play goes back to it
+  // (ADR 0096). Next comes the Play last on screen, when it is in the book
+  // the Coach opened last. Then that book's Play he last changed.
+  const resumeOf = (resumed: StoredPlay): InitialEditorDocument => ({
+    document: resumed.document,
+    documentHash: resumed.documentHash,
+    storedPlay: resumed,
+    playbookId: resumed.document.playbookId,
+  });
+  const inABook = async (
+    playId: string | undefined,
+  ): Promise<StoredPlay | undefined> => {
+    const resumed = playId ? await repository.getPlay(playId) : undefined;
+    if (!resumed || resumed.deletedAtMs !== undefined) return undefined;
+    const bookId = resumed.document.playbookId;
+    return playbooks.some(({ id }) => id === bookId) ? resumed : undefined;
+  };
+  const addressed = await inABook(
+    typeof globalThis.location?.pathname === "string"
+      ? parseLocationPlace(globalThis.location.pathname)?.playId
+      : undefined,
+  );
+  if (addressed) return resumeOf(addressed);
+  const onPhone = await storedPhonePlay(repository);
+  if (onPhone) return resumeOf(onPhone);
+  const lastShown = await inABook(readSavedPlace()?.playId);
+  if (lastShown && (!chosenId || lastShown.document.playbookId === chosenId)) {
+    return resumeOf(lastShown);
+  }
+
+  const storedPlay = await mostRecentStoredPlay(repository, chosenId);
   if (storedPlay) {
     return {
       document: storedPlay.document,
@@ -648,6 +692,7 @@ async function resolveInitialEditorDocument(
     document,
     documentHash: await canonicalSha256(document),
     playbookId,
+    firstPlay: playbooks.length <= 1,
   };
 }
 
@@ -1151,6 +1196,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   };
 
   return {
+    opensOnFirstPlay: initial.firstPlay === true,
     editorStore,
     repository,
     recovery,
@@ -1274,6 +1320,27 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       }
       for (const listener of localEditListeners) listener();
     },
+    async trashPlays(playIds) {
+      const gone: string[] = [];
+      for (const playId of new Set(playIds)) {
+        const stored = await repository.getPlay(playId);
+        if (!stored || stored.deletedAtMs !== undefined) continue;
+        await repository.movePlayToTrash(playId);
+        gone.push(playId);
+      }
+      if (gone.length > 0) {
+        for (const listener of localEditListeners) listener();
+      }
+      return gone;
+    },
+    async restorePlays(playIds) {
+      for (const playId of new Set(playIds)) {
+        const stored = await repository.getPlay(playId);
+        if (!stored || stored.deletedAtMs === undefined) continue;
+        await repository.restorePlayFromTrash(playId);
+      }
+      for (const listener of localEditListeners) listener();
+    },
     async renamePlay(playId, name) {
       const stored = await repository.getPlay(playId);
       if (!stored || stored.deletedAtMs !== undefined) {
@@ -1351,6 +1418,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     async destroyLocalData() {
       await repository.destroy();
       forgetOpened();
+      forgetSavedPlace();
       // Nothing on this page has a database any more. The next load opens
       // the one Chalk still keeps, or a new one.
       window.location.reload();

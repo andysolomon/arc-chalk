@@ -73,7 +73,7 @@ test("keeps a name the Coach typed, and says so", async ({ page }) => {
   await meshFromGunTripsRight(page);
 
   await inspector(page).getByRole("button", { name: "H: DIG — Slot" }).click();
-  await inspector(page).getByRole("button", { name: "Edit Route" }).click();
+  await inspector(page).getByRole("button", { name: "Edit Dig" }).click();
   await openFold(inspector(page), "Coaching note");
   const assignment = inspector(page).getByRole("textbox", {
     name: "Assignment",
@@ -111,7 +111,7 @@ test("takes a deleted route's name off the roster and the count", async ({
 
   // H's route, named by hand.
   await roster.getByRole("button", { name: /^H: / }).click();
-  await roster.getByRole("button", { name: "Edit Route" }).click();
+  await roster.getByRole("button", { name: "Edit Check slow" }).click();
   await openFold(roster, "Coaching note");
   const assignment = roster.getByRole("textbox", { name: "Assignment" });
   await assignment.fill("BUBBLE");
@@ -124,7 +124,7 @@ test("takes a deleted route's name off the roster and the count", async ({
   await roster.getByRole("button", { name: "Back to H" }).click();
   await backToRoster(page);
   await roster.getByRole("button", { name: "H: BUBBLE — Back" }).click();
-  await roster.getByRole("button", { name: "Delete Route" }).click();
+  await roster.getByRole("button", { name: "Delete Bubble" }).click();
   await expect(roster.getByText(/^No route yet/)).toBeVisible();
   await backToRoster(page);
 

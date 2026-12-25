@@ -138,6 +138,20 @@ export async function nextPlayAction(
     .click();
 }
 
+/**
+ * The Plays page's filters, shown. They sit behind one "Filter" button; the
+ * Sort beside it is always out.
+ */
+export async function openPlayFilters(main: Locator): Promise<Locator> {
+  const filters = main.getByRole("group", { name: "Filter plays" });
+  const toggle = filters.getByRole("button", { name: /^Filter\b/ }).first();
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
+    await toggle.click();
+  }
+  await expect(filters.getByRole("button", { name: "Unit" })).toBeVisible();
+  return filters;
+}
+
 /** Picks a choice from one of the Playbooks page's filter chips. */
 export async function nextPick(
   group: Locator,

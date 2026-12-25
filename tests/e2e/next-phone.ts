@@ -209,6 +209,9 @@ export async function phonePlaybooks(page: Page): Promise<Locator> {
 
 /** The Game Plans page from the list of Plays. */
 export async function phoneGamePlans(page: Page): Promise<Locator> {
+  // A reload on Game Plans comes back to it, with no list to go through.
+  const shown = page.getByRole("main", { name: "Game Plans" });
+  if (await shown.isVisible()) return shown;
   const plays = await backToPlays(page);
   await plays.getByRole("button", { name: "Game Plans", exact: true }).tap();
   const main = page.getByRole("main", { name: "Game Plans" });
