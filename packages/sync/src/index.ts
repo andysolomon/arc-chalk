@@ -39,4 +39,5 @@ export {
   PLAYBOOK_RECORDS_QUEUED_KEY,
   queuePlaybookRecordsOnce,
 } from "./playbook-records";
+export { CONCEPTS_QUEUED_KEY, queueConceptsOnce } from "./concept-records";
 export type { CombinePicks } from "./combine";

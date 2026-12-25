@@ -50,7 +50,7 @@ export interface SyncOrchestratorOptions {
   readonly currentPlayId?: () => string | undefined;
   readonly headWatcher?: SyncHeadWatcher;
   readonly onOpenPlayChanged?: (play: PlayDocument) => void;
-  /** Another device's record of a Playbook was stored on this one. */
+  /** Another device's record of a Playbook, or a Concept in it, was stored. */
   readonly onPlaybookChanged?: (playbookId: string) => void;
 }
 
@@ -388,6 +388,13 @@ export async function createSyncOrchestrator(
 
     if (change.payloadJson && change.entityKind !== "play") {
       const parsed: unknown = JSON.parse(change.payloadJson);
+      if (change.entityKind === "concept") {
+        const concept = parsed as Concept;
+        if (await repository.applyRemoteConcept(concept)) {
+          options.onPlaybookChanged?.(concept.playbookId);
+        }
+        return;
+      }
       // A change to this record that is still waiting to be sent will be the
       // newer one once it is. Storing the older one now would leave this
       // device showing a record the cloud no longer holds.
@@ -403,9 +410,6 @@ export async function createSyncOrchestrator(
       }
       if (change.entityKind === "formation" && isRecord(parsed)) {
         await repository.saveFormation(parsed as unknown as Formation);
-      }
-      if (change.entityKind === "concept" && isRecord(parsed)) {
-        await repository.saveConcept(parsed as unknown as Concept);
       }
     }
   };

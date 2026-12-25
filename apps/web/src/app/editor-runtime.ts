@@ -1,4 +1,4 @@
-import { queuePlaybookRecordsOnce } from "@chalk/sync";
+import { queueConceptsOnce, queuePlaybookRecordsOnce } from "@chalk/sync";
 import {
   blankPlaybook,
   canonicalSha256,
@@ -916,9 +916,10 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   await repository.upgradeLetterOnlyDefenders();
   await repository.purgeExpiredTrash();
   await rebuildStaleSearchProjections(repository);
-  // Playbooks changed before Chalk sent their records wait in the queue
-  // from here on, for the Coach's first sign-in (ADR 0102).
+  // Playbooks and Concepts changed before Chalk sent their records wait in
+  // the queue from here on, for the Coach's first sign-in (ADRs 0102, 0109).
   await queuePlaybookRecordsOnce(repository);
+  await queueConceptsOnce(repository);
 
   const initial = await resolveInitialEditorDocument(
     repository,
@@ -1083,7 +1084,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       updatedAtMs: Date.now(),
     });
     for (const concept of transfer.concepts) {
-      await repository.saveConcept(concept);
+      await repository.commitConcept(concept, createStableId("mutation"));
     }
     for (const formation of transfer.formations) {
       await repository.saveFormation(formation);
@@ -1120,7 +1121,10 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       return (await repository.loadPlaybook(playbookId))?.playbook;
     },
     savePlaybook: (playbook) => commitBook(playbook),
-    saveConcept: (concept) => repository.saveConcept(concept),
+    async saveConcept(concept) {
+      await repository.commitConcept(concept, createStableId("mutation"));
+      for (const listener of localEditListeners) listener();
+    },
     deleteConcept: (conceptId) => repository.deleteConcept(conceptId),
     async trashPlay(playId) {
       await repository.movePlayToTrash(playId);
@@ -1312,6 +1316,9 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         createStableId("mutation"),
       );
       for (const plan of copy.gamePlans) await repository.saveGamePlan(plan);
+      for (const concept of copy.envelope.concepts) {
+        await repository.commitConcept(concept, createStableId("mutation"));
+      }
       for (const formation of copy.envelope.formations) {
         await enqueuePut("formation", formation);
       }

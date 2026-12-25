@@ -271,7 +271,9 @@ test("organizes a library: empty books, saved fronts, copy and move, install ord
     "4-3 Base Defense copy",
   ]);
 
-  // Chalk opened again keeps the shelf's sort and the saved front.
+  // Chalk opened again keeps the shelf's sort and the saved front. The list
+  // sorts before the choice is written, so closing the tab at once loses it.
+  await expect.poll(() => storedShelfSort(page)).toBe("name");
   page = await reopenNext(page);
   shelf = await toNextShelf(page);
   await expect(
@@ -404,6 +406,27 @@ const storedOrderOfShown = async (page: Page): Promise<string[]> => {
     shown,
   );
 };
+
+const storedShelfSort = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<unknown>((resolve, reject) => {
+        const opening = indexedDB.open("chalk-production-beta");
+        opening.onerror = () => reject(opening.error!);
+        opening.onsuccess = () => {
+          const database = opening.result;
+          const reading = database
+            .transaction("preferences")
+            .objectStore("preferences")
+            .get("library.shelfSort.v1");
+          reading.onerror = () => reject(reading.error!);
+          reading.onsuccess = () => {
+            database.close();
+            resolve((reading.result as { value?: unknown } | undefined)?.value);
+          };
+        };
+      }),
+  );
 
 const reopenNext = async (page: Page): Promise<Page> => {
   const context = page.context();
