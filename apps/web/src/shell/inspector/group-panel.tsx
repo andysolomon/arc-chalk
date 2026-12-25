@@ -1,8 +1,9 @@
 /**
  * Two men or more picked out, in the new shell (W-000015), drawn from
- * board 06: how many and who, a strip that lines them up, their split and
- * depth in scrub wells, what can be done to them together, one colour for
- * all their lines, and Defensive adjustments for the defenders among them.
+ * board 06: how many and who, their split and depth in scrub wells, the ways
+ * to line them up, what can be done to them together, one colour for all
+ * their lines, and Defensive adjustments for the defenders among them. A way
+ * to line them up that is off says why on its row (ADR 0106).
  */
 import { ballPosition, coverageCalls } from "@chalk/domain";
 import {
@@ -18,7 +19,7 @@ import {
 
 import { routeColorChoices } from "../../components/inspector-choices";
 import type { GroupPanelProps } from "../chrome";
-import { AddRow, Picker } from "../kit/controls";
+import { Picker } from "../kit/controls";
 import {
   colorMenLinesCommand,
   manDepth,
@@ -30,7 +31,7 @@ import {
 } from "./panel-edits";
 import {
   ActionRow,
-  IconStrip,
+  ButtonRow,
   NextPanel,
   Section,
   SettledScrub,
@@ -65,15 +66,17 @@ export function GroupPanel({
       Math.max(1, men.length),
   );
   const designation = selectionDesignation(document, ids)?.name;
-  const color = men[0]?.color;
-  const sameColor =
-    color !== undefined && men.every((man) => man.color === color);
+  // The colours their lines are drawn in: one, when they all share it.
+  const lineColors = new Set(
+    document.paths
+      .filter(({ playerId }) => ids.includes(playerId))
+      .map(({ style }) => style.color),
+  );
+  const [lineColor] = lineColors;
+  const together = options.trips || options.doubleTeam || options.coverage;
 
   return (
-    <NextPanel
-      label="Selection panel"
-      {...(sameColor && color ? { color } : {})}
-    >
+    <NextPanel label="Selection panel">
       <Section label="Selection">
         <div className="next-head">
           <h2 className="next-head-name">
@@ -81,51 +84,6 @@ export function GroupPanel({
           </h2>
           {letters ? <span className="next-head-aside">{letters}</span> : null}
         </div>
-        <IconStrip
-          items={[
-            {
-              icon: "alignLeft",
-              label: depthLine.reason ?? "Align depth",
-              onPress: () =>
-                edit(
-                  (current) => arrangePlayers(current, ids, "depth").command,
-                ),
-              isDisabled: depthLine.command === undefined,
-            },
-            {
-              icon: "distribute",
-              label: spaced.reason ?? "Space evenly",
-              onPress: () =>
-                edit(
-                  (current) => arrangePlayers(current, ids, "splits").command,
-                ),
-              isDisabled: spaced.command === undefined,
-            },
-            {
-              icon: "mirror",
-              label: "Mirror selection",
-              onPress: () => edit((current) => mirrorMenCommand(current, ids)),
-            },
-            grouped
-              ? {
-                  icon: "group",
-                  label: "Ungroup",
-                  onPress: () =>
-                    edit((current) =>
-                      ungroupSelectionCommand(current, selection),
-                    ),
-                }
-              : {
-                  icon: "group",
-                  label: "Group",
-                  onPress: () =>
-                    edit((current, createId) =>
-                      groupSelectionCommand(current, selection, createId),
-                    ),
-                },
-          ]}
-          label="Line up"
-        />
         <div className="next-well-row">
           <SettledScrub
             fractionDigits={1}
@@ -154,11 +112,58 @@ export function GroupPanel({
             value={depth}
           />
         </div>
+        <div aria-label="Line up" className="next-stack" role="group">
+          <ActionRow
+            isDisabled={depthLine.command === undefined}
+            onPress={() =>
+              edit((current) => arrangePlayers(current, ids, "depth").command)
+            }
+            reason={depthLine.reason}
+          >
+            Same depth
+          </ActionRow>
+          <ActionRow
+            isDisabled={spaced.command === undefined}
+            onPress={() =>
+              edit((current) => arrangePlayers(current, ids, "splits").command)
+            }
+            reason={spaced.reason}
+          >
+            Even splits
+          </ActionRow>
+        </div>
+        <ButtonRow>
+          <ActionRow
+            onPress={() => edit((current) => mirrorMenCommand(current, ids))}
+          >
+            Mirror selection
+          </ActionRow>
+          {grouped ? (
+            <ActionRow
+              onPress={() =>
+                edit((current) => ungroupSelectionCommand(current, selection))
+              }
+            >
+              Ungroup
+            </ActionRow>
+          ) : (
+            <ActionRow
+              keys="⌘G"
+              onPress={() =>
+                edit((current, createId) =>
+                  groupSelectionCommand(current, selection, createId),
+                )
+              }
+            >
+              Group
+            </ActionRow>
+          )}
+        </ButtonRow>
       </Section>
-      {options.trips || options.doubleTeam || options.coverage ? (
+      {together ? (
         <Section title="Combination actions">
           {options.trips ? (
-            <>
+            <ButtonRow>
               <ActionRow
                 isSelected={designation === "Trips left"}
                 onPress={() =>
@@ -179,7 +184,7 @@ export function GroupPanel({
               >
                 Trips right
               </ActionRow>
-            </>
+            </ButtonRow>
           ) : null}
           {options.doubleTeam ? (
             <ActionRow
@@ -211,15 +216,18 @@ export function GroupPanel({
           ) : null}
         </Section>
       ) : null}
-      <AddRow title="Batch route color">
-        <Swatches
-          colors={routeColorChoices}
-          label="Route color"
-          onPick={(picked) =>
-            edit((current) => colorMenLinesCommand(current, ids, picked))
-          }
-        />
-      </AddRow>
+      {lineColors.size > 0 ? (
+        <Section title="Route color">
+          <Swatches
+            colors={routeColorChoices}
+            label="Route color"
+            onPick={(picked) =>
+              edit((current) => colorMenLinesCommand(current, ids, picked))
+            }
+            value={lineColors.size === 1 ? lineColor : undefined}
+          />
+        </Section>
+      ) : null}
       {adjustments}
     </NextPanel>
   );

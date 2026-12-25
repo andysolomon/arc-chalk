@@ -5,6 +5,7 @@ import {
   drawLine,
   manPanel,
   openFold,
+  runPanelMore,
 } from "./next-inspector";
 import { openFormations } from "./next-chrome";
 
@@ -205,9 +206,7 @@ test("a quarterback under center is offered drops, fakes and runs, not routes", 
 
   // Turned over, it is a boot left, named and lit as one; turned back, a
   // boot right again.
-  await openFold(panel, "Flip, move or clear");
-  const flip = panel.getByRole("button", { name: "Flip his assignments" });
-  await flip.click();
+  await runPanelMore(page, "Flip his assignments");
   const flipped = await lineFrom(page, SPOT.qUnder);
   expect(flipped.at(-1)!.x).toBeLessThan(SPOT.lt.x);
   await expect(
@@ -217,7 +216,7 @@ test("a quarterback under center is offered drops, fakes and runs, not routes", 
     "aria-pressed",
     "true",
   );
-  await flip.click();
+  await runPanelMore(page, "Flip his assignments");
   await expect(
     page.getByRole("img", { name: "Q route: Boot right" }),
   ).toHaveCount(1);
@@ -268,7 +267,6 @@ test("a call's own name turns over with it, and the Coach's words stay his", asy
     await pick(page, SPOT.qUnder);
     // Picked again with a call on him, his rows are folded.
     await openFold(panel, "Call");
-    await openFold(panel, "Flip, move or clear");
   };
 
   // His boot, named for its call the way a concept names its routes.
@@ -277,7 +275,7 @@ test("a call's own name turns over with it, and the Coach's words stay his", asy
 
   // Flipped, the name goes over with it rather than reading right over a
   // boot going left …
-  await panel.getByRole("button", { name: "Flip his assignments" }).click();
+  await runPanelMore(page, "Flip his assignments");
   await expect(named("BOOT LEFT")).toHaveCount(1);
   await expect(named("BOOT RIGHT")).toHaveCount(0);
 
@@ -302,7 +300,7 @@ test("a call's own name turns over with it, and the Coach's words stay his", asy
   // call under them changes sides.
   await pick(page, SPOT.qUnder);
   await nameHisLine("Roll and throw");
-  await panel.getByRole("button", { name: "Flip his assignments" }).click();
+  await runPanelMore(page, "Flip his assignments");
   await expect(named("Roll and throw")).toHaveCount(1);
   await expect(callButton(panel, "Boot left")).toHaveAttribute(
     "aria-pressed",

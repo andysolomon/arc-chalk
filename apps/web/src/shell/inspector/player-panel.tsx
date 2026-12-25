@@ -1,12 +1,12 @@
 /**
- * A man's panel in the new shell (W-000015). A man on offense opens on what he
- * is asked to do now, then a "+" row for each thing he can be given: a route,
- * a motion or a block for a receiver or back, a block for a lineman, one call
- * for the quarterback. A row holds its quick calls and the way to draw one.
- * Once he has a job those rows are folded each time he is picked. A defender's
- * assignments are drawn from board 27. How he looks, and flipping, moving or
- * clearing him, fold at the foot. Every edit goes through the panel's `edit`,
- * so each is one undo.
+ * A man's panel in the new shell (W-000015). A man on offense opens on the
+ * words under him and what he is asked to do now, then a row that folds for
+ * each thing he can be given: a route, a motion or a block for a receiver or
+ * back, a block for a lineman, one call for the quarterback. A row holds its
+ * quick calls and the way to draw one. A defender's assignments are drawn from
+ * board 27. The three dots at the head hold how he looks, and flipping, moving
+ * or clearing him (ADR 0106). Every edit goes through the panel's `edit`, so
+ * each is one undo.
  */
 import {
   ballPosition,
@@ -53,6 +53,7 @@ import { readWords, techniqueWords } from "./defense-words";
 import {
   ActionRow,
   CallGrid,
+  More,
   NextPanel,
   PanelHead,
   PlainButton,
@@ -63,8 +64,12 @@ import {
   TextWell,
 } from "./panel-parts";
 
-/** What a man on offense can be given, each under a "+" row of its own. */
+/** What a man on offense can be given, each under a row of its own. */
 type Job = "route" | "motion" | "block";
+
+/** A row of his panel that folds. */
+type Row =
+  Job | "cover" | "other-assignments" | "alignment" | "technique" | "reads";
 
 /** A defender's Assign rows: what he is given by hand, or a man to cover. */
 type DefenderJob = FieldDrawingKind | "man";
@@ -119,8 +124,6 @@ export function PlayerPanel(props: PlayerPanelProps) {
     onSelectLine,
     onText,
     onTextCommitted,
-    onToggle,
-    open,
     otherAssignmentCalls,
     pickingCover,
     player,
@@ -138,34 +141,36 @@ export function PlayerPanel(props: PlayerPanelProps) {
   // The quarterback is given one call: a route drawn by hand would be a
   // second one beside it (ADR 0086).
   const hasCall = quarterback && routes.length > 0;
-  // The job rows are folded when he is picked with an assignment on him, and
-  // the first of them is open when he has none. That is settled as he is
-  // picked, so his first quick route does not fold the grid under the Coach's
-  // pointer. Taking his last assignment off him opens the row again.
-  const working = assigned.length > 0;
+  // Which rows are open is settled as he is picked, so his panel opens the
+  // same way however the last man's was left. A defender's rows are all folded
+  // under his assignment. On offense the job rows are folded for a man with an
+  // assignment on him, and the first of them is open for a man with none. His
+  // first quick route then does not fold the grid under the Coach's pointer.
+  // Taking his last assignment off him opens the row again.
+  const working = defense || assigned.length > 0;
   const firstJob: Job = lineman ? "block" : "route";
-  const jobsOnPick = (): ReadonlySet<Job> => new Set(working ? [] : [firstJob]);
-  const [jobs, setJobs] = useState({
+  const rowsOnPick = (): ReadonlySet<Row> => new Set(working ? [] : [firstJob]);
+  const [rows, setRows] = useState({
     playerId: player.id,
     working,
-    open: jobsOnPick(),
+    open: rowsOnPick(),
   });
-  if (jobs.playerId !== player.id) {
-    setJobs({ playerId: player.id, working, open: jobsOnPick() });
-  } else if (jobs.working !== working) {
-    setJobs({
-      ...jobs,
+  if (rows.playerId !== player.id) {
+    setRows({ playerId: player.id, working, open: rowsOnPick() });
+  } else if (rows.working !== working) {
+    setRows({
+      ...rows,
       working,
-      open: working ? jobs.open : new Set([...jobs.open, firstJob]),
+      open: working ? rows.open : new Set([...rows.open, firstJob]),
     });
   }
-  const jobRow = (job: Job) => ({
-    isExpanded: jobs.open.has(job),
+  const fold = (row: Row) => ({
+    isExpanded: rows.open.has(row),
     onExpandedChange: (isExpanded: boolean) => {
-      const open = new Set(jobs.open);
-      if (isExpanded) open.add(job);
-      else open.delete(job);
-      setJobs({ ...jobs, open });
+      const open = new Set(rows.open);
+      if (isExpanded) open.add(row);
+      else open.delete(row);
+      setRows({ ...rows, open });
     },
   });
   const choices = drawChoicesFor(player);
@@ -179,15 +184,6 @@ export function PlayerPanel(props: PlayerPanelProps) {
   const ids = [player.id];
   // Which of a defender's rows his position has: nobody's, for the offense.
   const targets = defensiveAdjustmentTargets(next.document, ids);
-  // A "+" row folds the way the Coach left it on this device. Board 27 draws
-  // one open, so that one remembers being closed instead.
-  const fold = (id: string, openFirst = false) => {
-    const key = openFirst ? `${id}-closed` : id;
-    return {
-      isExpanded: openFirst ? !open[key] : (open[key] ?? false),
-      onExpandedChange: () => onToggle(key),
-    };
-  };
   // Folded, the other positions' calls say the one he runs from them, so a
   // corner sent through a gap still reads as sent; otherwise what is there.
   const otherRunning = otherAssignmentCalls.filter(({ key }) =>
@@ -202,6 +198,24 @@ export function PlayerPanel(props: PlayerPanelProps) {
       : lineman
         ? "Flip his block"
         : "Flip his routes";
+  // A coach writes a man's job under him, so on offense the Tag is the first
+  // field of his panel. A defender's Tag is beside his letter.
+  const tagWell = (
+    <TextWell
+      label="Tag under"
+      onChange={(value) => onText("sublabel", value)}
+      onCommit={() => onTextCommitted("sublabel")}
+      placeholder={
+        lineman && !defense
+          ? "REACH, PULL…"
+          : quarterback
+            ? "BOOT, READ…"
+            : "FLAT, STICK…"
+      }
+      prefix="Tag"
+      value={text.sublabel}
+    />
+  );
   const drawRow = (kind: Job) => (
     <ActionRow
       isDisabled={hasCall && kind === "route"}
@@ -222,7 +236,71 @@ export function PlayerPanel(props: PlayerPanelProps) {
           name={role || "Player"}
           onBack={onDeselect}
           unit={player.unit}
-        />
+        >
+          <More name={letter || role || "this player"}>
+            {(close) => (
+              <>
+                <div className="next-well-row">
+                  <TextWell
+                    label="Letter"
+                    narrow={defense}
+                    onChange={(value) => onText("label", value)}
+                    onCommit={() => onTextCommitted("label")}
+                    onEnter={close}
+                    placeholder="X"
+                    prefix="Letter"
+                    value={text.label}
+                  />
+                  {defense ? tagWell : null}
+                </div>
+                <Appearance onAppearance={onAppearance} player={player} />
+                <div className="next-more-acts">
+                  <ActionRow
+                    isDisabled={lines.length === 0}
+                    onPress={() => {
+                      close();
+                      onFlip();
+                    }}
+                  >
+                    {flipLabel}
+                  </ActionRow>
+                  <ActionRow
+                    onPress={() => {
+                      close();
+                      next.edit((document) => mirrorMenCommand(document, ids));
+                    }}
+                  >
+                    Mirror him across the ball
+                  </ActionRow>
+                  <ActionRow
+                    onPress={() => {
+                      close();
+                      next.edit((document) =>
+                        resetManCommand(document, player.id),
+                      );
+                    }}
+                  >
+                    Put him back on his spot
+                  </ActionRow>
+                  <ActionRow
+                    isDisabled={lines.length === 0}
+                    onPress={() => {
+                      close();
+                      next.edit((document) =>
+                        buildDeleteCommand(document, [
+                          { kind: "player", id: player.id },
+                        ]),
+                      );
+                    }}
+                  >
+                    Clear his lines
+                  </ActionRow>
+                </div>
+              </>
+            )}
+          </More>
+        </PanelHead>
+        {defense ? null : <div className="next-well-row">{tagWell}</div>}
       </Section>
       {defense ? (
         <Section title="Assignment">
@@ -275,7 +353,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
       )}
       {runner ? (
         <AddRow
-          {...jobRow("route")}
+          {...fold("route")}
           summary={namesOf(routePresetNames.slice(0, 4))}
           title="Route"
         >
@@ -303,7 +381,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
       ) : null}
       {quarterback && !defense ? (
         <AddRow
-          {...jobRow("route")}
+          {...fold("route")}
           summary={namesOf(quarterbackPassCalls.slice(0, 3))}
           title="Call"
         >
@@ -330,7 +408,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
       ) : null}
       {defense || lineman ? null : (
         <AddRow
-          {...jobRow("motion")}
+          {...fold("motion")}
           summary={runner ? namesOf(motionCalls.slice(0, 4)) : undefined}
           title="Motion"
         >
@@ -347,7 +425,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
       )}
       {defense ? null : (
         <AddRow
-          {...jobRow("block")}
+          {...fold("block")}
           summary={quarterback ? undefined : namesOf(blockCalls.slice(0, 4))}
           title="Block"
         >
@@ -363,7 +441,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
         </AddRow>
       )}
       {defense ? (
-        <AddRow {...fold("next-player-cover")} title="Picking his man">
+        <AddRow {...fold("cover")} title="Picking his man">
           {coverage ? (
             <label className="next-select">
               <span className="next-well-prefix">Covers</span>
@@ -395,7 +473,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
       ) : null}
       {defense && otherAssignmentCalls.length > 0 ? (
         <AddRow
-          {...fold("next-player-other-assignments")}
+          {...fold("other-assignments")}
           summary={otherSummary}
           title="Other assignments"
         >
@@ -408,7 +486,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
         </AddRow>
       ) : null}
       {defense ? (
-        <AddRow {...fold("next-player-alignment")} title="Alignment and depth">
+        <AddRow {...fold("alignment")} title="Alignment and depth">
           <div className="next-well-row">
             <SettledScrub
               fractionDigits={1}
@@ -441,7 +519,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
       ) : null}
       {targets.coverage.length > 0 ? (
         <AddRow
-          {...fold("next-player-technique")}
+          {...fold("technique")}
           summary={techniqueWords(targets.coverage) || "Zone shade · leverage"}
           title="Technique"
         >
@@ -450,7 +528,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
       ) : null}
       {defense ? (
         <AddRow
-          {...fold("next-player-reads")}
+          {...fold("reads")}
           summary={readWords(next.document, player) || "Read keys · plaster"}
           title="Reads"
         >
@@ -463,57 +541,6 @@ export function PlayerPanel(props: PlayerPanelProps) {
           />
         </AddRow>
       ) : null}
-      <AddRow {...fold("next-player-look")} title="Appearance">
-        <div className="next-well-row">
-          <TextWell
-            label="Letter"
-            narrow
-            onChange={(value) => onText("label", value)}
-            onCommit={() => onTextCommitted("label")}
-            placeholder="X"
-            prefix="ID"
-            value={text.label}
-          />
-          <TextWell
-            label="Tag under"
-            onChange={(value) => onText("sublabel", value)}
-            onCommit={() => onTextCommitted("sublabel")}
-            placeholder="FLAT, STICK…"
-            prefix="Tag"
-            value={text.sublabel}
-          />
-        </div>
-        <Appearance onAppearance={onAppearance} player={player} />
-      </AddRow>
-      <AddRow {...fold("next-player-actions")} title="Flip, move or clear">
-        <ActionRow isDisabled={lines.length === 0} onPress={onFlip}>
-          {flipLabel}
-        </ActionRow>
-        <ActionRow
-          onPress={() =>
-            next.edit((document) => mirrorMenCommand(document, ids))
-          }
-        >
-          Mirror him across the ball
-        </ActionRow>
-        <ActionRow
-          onPress={() =>
-            next.edit((document) => resetManCommand(document, player.id))
-          }
-        >
-          Put him back on his spot
-        </ActionRow>
-        <ActionRow
-          isDisabled={lines.length === 0}
-          onPress={() =>
-            next.edit((document) =>
-              buildDeleteCommand(document, [{ kind: "player", id: player.id }]),
-            )
-          }
-        >
-          Clear his lines
-        </ActionRow>
-      </AddRow>
     </NextPanel>
   );
 }

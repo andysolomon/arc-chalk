@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, pinClock, test } from "./fixtures";
 import { openFieldControls } from "./next-chrome";
-import { openFold } from "./next-inspector";
+import { openPanelMore } from "./next-inspector";
 
 /**
  * W-000017 (#291): the new shell's editor on an iPad, from the Paper kit's
@@ -295,8 +295,7 @@ test.describe("sideways", () => {
     await bar.getByRole("button", { name: "Play details" }).tap();
     await expect(details).toHaveCount(0);
     await tapMan(page, "y");
-    await openFold(inspector(page), "Appearance");
-    const swatches = inspector(page)
+    const swatches = (await openPanelMore(page))
       .getByRole("group", { name: "Color" })
       .getByRole("button");
     await expect(swatches.first()).toBeVisible();

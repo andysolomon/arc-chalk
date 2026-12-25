@@ -44,7 +44,11 @@ test("opens the sheet on the Text panel for a note placed and for a note tapped"
   await expect(text).toHaveValue("5 Yds");
   // The sheet rose under the finger, and the tap that placed the note did
   // not go on to pick a meaning there.
-  await expect(sheet.locator(".button-grid .active")).toHaveCount(0);
+  await expect(
+    sheet
+      .getByRole("group", { name: "Meaning" })
+      .getByRole("button", { pressed: true }),
+  ).toHaveCount(0);
   await text.fill("MAX SPLIT");
   await expect(page.locator("svg.field-diagram")).toContainText("MAX SPLIT");
 

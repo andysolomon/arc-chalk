@@ -510,9 +510,6 @@ button.play-type.open {
 .classify-notice {
   color: var(--red, var(--red-text));
 }
-.top-spacer {
-  flex: 1;
-}
 .menu > button {
   height: 32px;
   flex: none;
@@ -1382,9 +1379,7 @@ button.play-type.open {
 .inspector-section {
   padding: 17px 16px 0 20px;
 }
-/* The inspector's own thin bar: what is drawn on the field, and the way
-   out. The sections below fold; their headings and a one-line summary stay
-   (issue #64). */
+/* The inspector's own thin bar: how many of the men have a job. */
 .inspector-bar {
   position: sticky;
   top: 0;
@@ -1396,28 +1391,6 @@ button.play-type.open {
   padding: 0 10px 0 16px;
   background: var(--canvas);
   box-shadow: 0 1px 0 0 rgb(var(--shade) / 0.06);
-}
-.inspector-bar-button {
-  height: 24px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-.inspector-bar-button:hover,
-.inspector-bar-button.open {
-  background: var(--wash);
-  color: var(--ink);
-}
-.inspector-collapse {
-  width: 24px;
-  padding: 0;
-  font-size: 16px;
-  line-height: 1;
 }
 .disclosure-heading {
   margin-bottom: 0;
@@ -1732,28 +1705,6 @@ button.play-type.open {
   font-size: 11px;
   line-height: 15px;
 }
-.button-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-}
-.button-grid.pairs {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-/* The five motion types, on one line (ADR 0080). */
-.button-grid button {
-  min-width: 0;
-  height: 29px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--ink-soft);
-  font-size: 12px;
-  cursor: pointer;
-}
-.button-grid button:hover,
 .wide-picker:hover {
   background: var(--raised);
 }
@@ -2854,8 +2805,6 @@ button.library-dot.target.small {
   .inspector-bar {
     height: 44px;
   }
-  .inspector-bar-button,
-  .inspector-collapse,
   .segments button,
   .disclosure-toggle,
   .scope-bar button,
@@ -2952,27 +2901,6 @@ button.library-dot.target.small {
   background: var(--hover);
   color: var(--ink);
 }
-.label-text {
-  width: 100%;
-  height: 32px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px rgb(var(--shade) / 0.08);
-  font-size: 13px;
-  color: var(--ink);
-  outline: none;
-  margin-bottom: 6px;
-}
-.label-text:focus {
-  box-shadow: 0 0 0 1px var(--blue-strong);
-}
-.label-inspector .field-label {
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 6px;
-}
 /* The Coaching fields, at the original's own metrics. */
 .label-inspector > input {
   min-width: 0;
@@ -2994,25 +2922,6 @@ button.library-dot.target.small {
   color: var(--muted);
   line-height: 16px;
   margin: 12px 0 0;
-}
-.color-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.color-row .swatch {
-  width: 20px;
-  height: 20px;
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  box-shadow: 0 0 0 1px rgb(var(--shade) / 0.12);
-}
-.color-row .swatch.active {
-  box-shadow:
-    0 0 0 2px var(--paper),
-    0 0 0 4px var(--blue);
 }
 .help-row button.danger {
   color: var(--red-text);
@@ -3667,16 +3576,6 @@ button.library-dot.target.small {
   color: var(--ink-soft);
   cursor: pointer;
   font-size: 11px;
-}
-.button-grid button[aria-pressed="true"],
-.button-grid button.active {
-  background: var(--ink);
-  box-shadow: 0 0 0 1px var(--ink);
-  color: var(--paper);
-}
-.button-grid button:disabled {
-  color: var(--disabled);
-  cursor: not-allowed;
 }
 /* Said to a screen reader, and to nobody else. */
 .visually-hidden {
@@ -4349,14 +4248,25 @@ button.library-dot.target.small {
 .roster-summary.empty {
   color: var(--muted);
 }
-/* A zone the coverage plays that nobody is in (ADR 0075): said, not picked. */
-.roster-open {
-  margin: 0;
-  color: var(--warn);
-  cursor: default;
+/* The zones the coverage plays that nobody is in (ADR 0075), over the play
+   call (ADR 0106): said, not picked. */
+.roster-opens {
+  display: grid;
+  gap: 4px;
+  margin: 12px 16px 0;
+  padding: 0;
+  list-style: none;
 }
-.roster-open:hover {
-  background: transparent;
+.roster-open {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 8px;
+  border-radius: 8px;
+  background: var(--warn-tint);
+  color: var(--warn);
+  font-size: 13px;
 }
 .roster-open .roster-symbol {
   box-shadow: inset 0 0 0 1.4px var(--warn);

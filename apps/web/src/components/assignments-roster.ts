@@ -170,9 +170,38 @@ function offenseRows(play: PlayDocument): readonly RosterRow[] {
 
 function defenseRows(play: PlayDocument): readonly RosterRow[] {
   const positions = defensivePositions(play);
-  return defensivePlayers(play).map((player, index) =>
-    row(play, player, positions[index]!.group, positions[index]!.name, ""),
+  return withSides(
+    defensivePlayers(play).map((player, index) =>
+      row(play, player, positions[index]!.group, positions[index]!.name, ""),
+    ),
   );
+}
+
+/** Positions that are a man's name, so they keep their capital mid-phrase. */
+const NAMED_POSITIONS: ReadonlySet<string> = new Set(["Mike", "Will", "Sam"]);
+
+/**
+ * Two corners in thirds read the same in a list, letter and all. Of the men
+ * who share a letter and a position, the one farthest left and the one
+ * farthest right say which side, as the field is drawn: "Left corner" plays
+ * "Deep 1/3 left". A man between them keeps the plain name.
+ */
+function withSides(rows: readonly RosterRow[]): readonly RosterRow[] {
+  const alike = (entry: RosterRow) =>
+    rows
+      .filter(({ mark, role }) => mark === entry.mark && role === entry.role)
+      .sort((left, right) => byLateral(left.player, right.player));
+  return rows.map((entry) => {
+    const men = alike(entry);
+    if (men.length < 2) return entry;
+    const side =
+      men[0] === entry ? "Left" : men.at(-1) === entry ? "Right" : undefined;
+    if (!side) return entry;
+    const position = NAMED_POSITIONS.has(entry.role)
+      ? entry.role
+      : entry.role.charAt(0).toLowerCase() + entry.role.slice(1);
+    return { ...entry, role: `${side} ${position}` };
+  });
 }
 
 function row(

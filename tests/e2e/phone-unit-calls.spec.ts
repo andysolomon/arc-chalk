@@ -5,6 +5,7 @@ import { assignmentGrid, storedPlay } from "./next-inspector";
 import {
   phonePlaybooks,
   phoneSheet,
+  sheetSettled,
   sheetToRows,
   tapManOnPhone,
   toastGone,
@@ -19,8 +20,8 @@ import {
  *
  * A defensive Play starts from the Playbooks page's "+ New", which opens
  * on the Defenses browser. Its sheet's peek names the
- * coverage after the count, and "All 11" heads its list with the unit
- * calls, then the zones nobody is in (ADR 0093).
+ * coverage after the count, and "All 11" heads its list with the zones
+ * nobody is in, then the unit calls (ADR 0106).
  */
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -133,7 +134,7 @@ test("names the zone a man's own call leaves open, and moves nobody else", async
     .tap();
   await expect.poll(jobs).toEqual({ ...called, [mike.id]: ["agap"] });
 
-  // "All 11" names the hook he left under the calls, in sight at once.
+  // "All 11" names the hook he left over the calls, in sight at once.
   await expect(sheet).toHaveAttribute("data-height", "peek");
   await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
   await expect(sheet).toHaveAttribute("data-height", "all");
@@ -141,6 +142,12 @@ test("names the zone a man's own call leaves open, and moves nobody else", async
   await expect(open).toHaveCount(1);
   await expect(open).toHaveAccessibleName("Open: Hook middle");
   await expect(open).toBeInViewport({ ratio: 1 });
+  await sheetSettled(page);
+  const openBox = (await open.boundingBox())!;
+  const callBox = (await sheet
+    .locator('[data-unit-call="coverage"]')
+    .boundingBox())!;
+  expect(openBox.y + openBox.height).toBeLessThanOrEqual(callBox.y);
   await toastGone(page);
   await page.screenshot({ path: testInfo.outputPath("phone-open-hook.png") });
 });

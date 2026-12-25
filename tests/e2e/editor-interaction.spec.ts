@@ -10,6 +10,8 @@ import {
   linePanelNamed,
   manPanel,
   openFold,
+  openPanelMore,
+  runPanelMore,
   startLine,
 } from "./next-inspector";
 import {
@@ -346,8 +348,7 @@ test("brings the folded inspector back on the man clicked, not the man dragged",
   const inspector = page.getByRole("complementary", {
     name: "Play inspector",
   });
-  const fold = () =>
-    inspector.getByRole("button", { name: "Hide the inspector" }).click();
+  const fold = () => panelButton(page, "Inspector").click();
   await fold();
   await expect(inspector).toHaveCount(0);
 
@@ -365,7 +366,6 @@ test("brings the folded inspector back on the man clicked, not the man dragged",
   await fieldItem.focus();
   await page.keyboard.press("Enter");
   await expect(fieldItem).toHaveAttribute("aria-pressed", "true");
-  await openFold(inspector, "Appearance");
   await expect(
     inspector.getByRole("textbox", { name: "Tag under" }),
   ).toHaveValue(/^thunder$/i);
@@ -831,7 +831,7 @@ test("gives a note its meaning and takes it away again", async ({ page }) => {
   await page.getByRole("button", { name: "Alert", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Alert", exact: true }),
-  ).toHaveClass(/active/);
+  ).toHaveAttribute("aria-pressed", "true");
   // An Alert is red, boxed, and shouted.
   await expect(page.locator('[data-scene-label="l2"] text')).toHaveAttribute(
     "fill",
@@ -908,9 +908,8 @@ test("restyles a route, then one segment of it on its own", async ({
   // "Route" is both the panel's heading and one of its kind buttons.
   await expect(linePanel(page)).toBeVisible();
 
-  // Line, ending and color fold under Appearance (issue #64); once opened it
-  // stays open through the narrowing below. They sit under Line style and
-  // ending.
+  // The line's style and color fold under Line style and ending (issue #64);
+  // once opened it stays open through the narrowing below.
   await openFold(inspector(page), "Line style and ending");
   // Restyling with nothing picked out takes the whole line.
   await page.getByRole("button", { name: "Dashed" }).click();
@@ -1297,8 +1296,7 @@ test("turns every line a man has the other way, in one step", async ({
 
   const x = await playerCenter(page, "x");
   await page.mouse.click(x.x, x.y);
-  await openFold(inspector(page), "Flip, move or clear");
-  await page.getByRole("button", { name: "Flip his routes" }).click();
+  await runPanelMore(page, "Flip his routes");
 
   // X breaks in to the middle of the field; flipped, the same route breaks out.
   const flipped = await tipOf();
@@ -2056,8 +2054,10 @@ test("keeps the field under the pointer once the Coach has zoomed in", async ({
   const zoomedQ = await playerCenter(page, "q");
   await page.mouse.click(zoomedQ.x, zoomedQ.y);
   await expect(manPanel(page)).toBeVisible();
-  await openFold(inspector(page), "Appearance");
-  await expect(page.getByRole("textbox", { name: "Letter" })).toHaveValue("Q");
+  const more = await openPanelMore(page);
+  await expect(more.getByRole("textbox", { name: "Letter" })).toHaveValue("Q");
+  await page.keyboard.press("Escape");
+  await expect(more).toBeHidden();
 
   // And how near his own drawn edge a press has to be does not grow with the
   // picture. Ten frame units off his middle is well outside the seventeen

@@ -177,7 +177,7 @@ function AddRows() {
   const [read, setRead] = useState("#1");
   const [alternate, setAlternate] = useState("vs Zone");
   return (
-    <Panel title="Rows that open with +">
+    <Panel title="Rows that fold">
       <AddRow title="Alternate route">
         <SegmentedControl
           label="Alternate route"

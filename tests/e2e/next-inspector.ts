@@ -37,8 +37,29 @@ export function linePanel(page: Page): Locator {
 }
 
 /**
+ * Opens the three dots at the head of the open panel. A man's hold his letter,
+ * shape and color, and the ways to flip, move or clear him. While they are
+ * open, the rest of the page is out of reach of a role query.
+ */
+export async function openPanelMore(page: Page): Promise<Locator> {
+  await inspector(page)
+    .getByRole("button", { name: /^More for / })
+    .click();
+  const more = page.getByRole("dialog", { name: /^More for / });
+  await expect(more).toBeVisible();
+  return more;
+}
+
+/** Does one of the things in the panel's three dots, which close on it. */
+export async function runPanelMore(page: Page, name: string): Promise<void> {
+  const more = await openPanelMore(page);
+  await more.getByRole("button", { name, exact: true }).click();
+  await expect(more).toBeHidden();
+}
+
+/**
  * The button that draws a line off the picked man: "Draw route", "Draw
- * motion" or "Draw block". Each is at the foot of its own "+" row.
+ * motion" or "Draw block". Each is at the foot of its own row.
  */
 export function drawLine(
   page: Page,
@@ -51,8 +72,8 @@ export function drawLine(
 }
 
 /**
- * Starts a line off the picked man, opening the "+" row its button is in: a
- * man with an assignment on him has them folded. The quarterback's route is
+ * Starts a line off the picked man, opening the row its button is in: a man
+ * with an assignment on him has them folded. The quarterback's route is
  * in his Call row.
  */
 export async function startLine(
@@ -129,8 +150,9 @@ export function quickCallButton(
 }
 
 /**
- * Opens one of a panel's "+" rows, such as "Route", if
- * it is closed. A row remembers how the Coach left it on the device.
+ * Opens one of a panel's rows that fold, such as "Route", if it is closed. A
+ * line's rows remember how the Coach left them on the device. A man's start
+ * over each time he is picked.
  */
 export async function openFold(
   scope: Locator,

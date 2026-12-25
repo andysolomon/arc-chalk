@@ -772,6 +772,23 @@
   align-items: center;
   gap: 8px;
 }
+.next-sheet-man .next-sheet-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The panel's three dots, then the way out. */
+.next-sheet-ends {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.next-sheet-dots {
+  display: flex;
+}
+.next-sheet-dots .kit-tile.next-more {
+  margin: 0;
+}
 .next-sheet[data-height="man"] .next-sheet-body > .inspector-section,
 .next-sheet[data-height="man"] .next-sheet-body > * {
   border-radius: 0;
@@ -823,7 +840,8 @@
   outline-offset: -2px;
 }
 
-/* The Share panel as a sheet from More (board 69). */
+/* A sheet of its own from the foot of the glass: the Share panel from More
+   (board 69), and the three dots at the head of a man's rows. */
 .kit-sheet-scrim {
   position: fixed;
   inset: 0;
@@ -883,7 +901,10 @@
   outline: 2px solid var(--color-accent-text);
   outline-offset: -2px;
 }
-.nm-share-sheet .nm-share-body {
+.kit-sheet .kit-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   padding: 0 16px 8px;
   outline: none;
 }
@@ -896,10 +917,10 @@
 .next-sheet[data-height="man"] .next-sheet-body .next-head {
   display: none;
 }
-/* A man's first section holds only that head. */
+/* With nothing under that head, its section stands down too. */
 .next-sheet[data-height="man"]
   .next-sheet-body
-  .next-section[aria-label="Player"] {
+  .next-section:has(> .next-head:only-child) {
   padding: 0;
   border: 0;
 }

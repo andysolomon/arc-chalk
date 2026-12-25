@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 import {
   openLibraryControls,
   openPlayDetails,
+  panelButton,
   tabBar,
   toPlaybooksPage,
 } from "./next-chrome";
@@ -140,7 +141,8 @@ for (const [label, viewport] of VIEWPORTS) {
       } else {
         // Under 1024 px nothing covers the field to begin with. A man picked
         // slides his panel over it (board 10); Escape puts the man down and
-        // leaves the Play's Assignments there, which the panel's › hides.
+        // leaves the Play's Assignments there, which the tab bar's button
+        // hides.
         await expect(inspector).toHaveCount(0);
         await page
           .getByRole("list", { name: "Everything on the field" })
@@ -151,9 +153,7 @@ for (const [label, viewport] of VIEWPORTS) {
         expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width + 1);
         await page.keyboard.press("Escape");
         await expect(inspector.getByText("Assignments")).toBeVisible();
-        await inspector
-          .getByRole("button", { name: "Hide the inspector" })
-          .click();
+        await panelButton(page, "Inspector").click();
         await expect(inspector).toHaveCount(0);
       }
       await noHorizontalOverflow(page);
