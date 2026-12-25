@@ -66,7 +66,7 @@ GH_TOKEN=$(gh auth token) bun run release:dry-run
 
 ## Cloudflare
 
-Chalk is moving to Cloudflare in four steps (ADR 0099). The first step is in: `alchemy.run.ts` is an Alchemy stack with one Worker that serves the web app's build. Vercel stays the production address until the last step.
+Chalk is moving to Cloudflare in four steps (ADR 0099). `alchemy.run.ts` is an Alchemy stack with one Worker. It serves the web app's build, and it answers `/api/*` with Chalk's cloud from `apps/cloud`, where each Coach's cloud copy is a Durable Object (ADR 0100). The app does not sync with that Worker yet. Vercel stays the production address until the last step.
 
 The stack keeps its state in the Cloudflare account's shared state store and reads the Infisical project `platform`, folder `/arc-chalk`. Sign this machine in to both first, as `profiles.md` in `andysolomon/platform` describes:
 
@@ -84,9 +84,10 @@ bun run cf:deploy    # build, then deploy the prod stage
 
 Any other stage gets its own Worker with a generated name, for a trial that leaves `prod` alone: `bunx alchemy deploy alchemy.run.ts --stage <name>`, and `bunx alchemy destroy alchemy.run.ts --stage <name>` to take it down.
 
-| Infisical key                     | Passed to the build as       | Notes                                                         |
-| --------------------------------- | ---------------------------- | ------------------------------------------------------------- |
-| `ARC_CHALK_CONVEX_URL`            | `VITE_CONVEX_URL`            | Public. Leave it out and the build edits on this device only. |
-| `ARC_CHALK_CLERK_PUBLISHABLE_KEY` | `VITE_CLERK_PUBLISHABLE_KEY` | Public. Sign-in needs both keys.                              |
+| Infisical key                       | Passed to the build as                       | Notes                                                                  |
+| ----------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------- |
+| `ARC_CHALK_CONVEX_URL`              | `VITE_CONVEX_URL`                            | Public. Leave it out and the build edits on this device only.          |
+| `ARC_CHALK_CLERK_PUBLISHABLE_KEY`   | `VITE_CLERK_PUBLISHABLE_KEY`                 | Public. Sign-in needs both keys.                                       |
+| `ARC_CHALK_CLERK_JWT_ISSUER_DOMAIN` | the Worker binding `CLERK_JWT_ISSUER_DOMAIN` | Public. Clerk's issuer. Without it the Worker refuses every sync call. |
 
 The names carry the app's prefix because `andysolomon/platform` reads every folder as one list of names.

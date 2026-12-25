@@ -104,14 +104,15 @@ export const inboxPaper = (page: Page) =>
  * Both devices open the starter Play. The second goes offline; the first
  * adds a defense and syncs it; the second drops Z's route and comes back
  * online, so its push meets the first device's and the cloud records a
- * conflict. Hands back the second device, where the conflict shows.
+ * conflict. Hands back the second device, where the conflict shows. A spec
+ * may hand in its own cloud in place of the one in memory.
  */
 export async function conflictOnSecondDevice(
   browser: Browser,
   viewport: { readonly width: number; readonly height: number },
   device: { readonly isMobile?: boolean; readonly hasTouch?: boolean } = {},
+  cloud: CloudReplica = sharedCloud(),
 ): Promise<{ first: Page; second: Page; close: () => Promise<void> }> {
-  const cloud = sharedCloud();
   const contexts = await Promise.all(
     [0, 1].map(() =>
       browser.newContext({ viewport, deviceScaleFactor: 1, ...device }),
