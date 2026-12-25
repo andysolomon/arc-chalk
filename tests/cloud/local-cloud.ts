@@ -47,6 +47,11 @@ export interface LocalCloudOptions {
   readonly googleClientId?: string;
   /** The key set the Worker finds at Google's address. */
   readonly googleKeys?: unknown;
+  /**
+   * Answers for the model the Worker runs, given the input it was sent. A
+   * Worker started without one has no model.
+   */
+  readonly model?: (input: unknown) => unknown;
   /** A folder to keep storage in, so a second cloud can open the first's. */
   readonly persistTo?: string;
 }
@@ -55,6 +60,23 @@ export interface LocalCloudOptions {
 export const cookieOf = (setCookie: string) => setCookie.split(";")[0] ?? "";
 
 const GOOGLE_KEYS = "https://www.googleapis.com/oauth2/v3/certs";
+
+/** Stands in for Workers AI: `env.AI.run` asks the test for its answer. */
+const MODEL_ADDRESS = "https://model.test/run";
+const modelWorker = `
+import { WorkerEntrypoint } from "cloudflare:workers";
+export class Model extends WorkerEntrypoint {
+  async run(model, input) {
+    const answer = await fetch("${MODEL_ADDRESS}", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    if (!answer.ok) throw new Error(await answer.text());
+    return answer.json();
+  }
+}
+export default { fetch: () => new Response(null, { status: 404 }) };
+`;
 
 let bundled: Promise<string> | undefined;
 
@@ -91,33 +113,70 @@ async function migrations(): Promise<readonly string[]> {
 export async function startLocalCloud(
   options: LocalCloudOptions = {},
 ): Promise<LocalCloud> {
-  const { googleClientId, googleKeys, persistTo } = options;
+  const { googleClientId, googleKeys, model, persistTo } = options;
   const miniflare = new Miniflare(
     convertV4MiniflareOptions({
-      // A Durable Object's storage is filed under its Worker's name.
-      name: "chalk-cloud",
-      modules: [
-        { type: "ESModule", path: "worker.mjs", contents: await bundle() },
-      ],
-      compatibilityDate: "2026-10-01",
-      durableObjects: {
-        COACH_REPLICA: { className: "CoachReplica", useSQLite: true },
-      },
-      d1Databases: { DB: "chalk-cloud" },
-      bindings: {
-        ...(options.testAuth === false ? {} : { CHALK_TEST_AUTH: "on" }),
-        ...(googleClientId === undefined
-          ? {}
-          : { GOOGLE_CLIENT_ID: googleClientId }),
-      },
       ...(persistTo === undefined
         ? {}
         : { resourcePersistencePath: persistTo }),
-      // The only address the Worker asks for is Google's key set.
-      outboundService: (request: { url: string }) =>
-        googleKeys !== undefined && request.url === GOOGLE_KEYS
-          ? Response.json(googleKeys)
-          : new Response("No such address.", { status: 404 }),
+      workers: [
+        {
+          // A Durable Object's storage is filed under its Worker's name.
+          name: "chalk-cloud",
+          modules: [
+            { type: "ESModule", path: "worker.mjs", contents: await bundle() },
+          ],
+          compatibilityDate: "2026-10-01",
+          durableObjects: {
+            COACH_REPLICA: { className: "CoachReplica", useSQLite: true },
+          },
+          d1Databases: { DB: "chalk-cloud" },
+          ratelimits: {
+            NAMING_LIMIT: {
+              namespace_id: "1040",
+              simple: { limit: 20, period: 60 },
+            },
+          },
+          ...(model === undefined
+            ? {}
+            : {
+                serviceBindings: { AI: { name: "model", entrypoint: "Model" } },
+              }),
+          bindings: {
+            ...(options.testAuth === false ? {} : { CHALK_TEST_AUTH: "on" }),
+            ...(googleClientId === undefined
+              ? {}
+              : { GOOGLE_CLIENT_ID: googleClientId }),
+          },
+          // The only address the Worker asks for is Google's key set.
+          outboundService: (request: { url: string }) =>
+            googleKeys !== undefined && request.url === GOOGLE_KEYS
+              ? Response.json(googleKeys)
+              : new Response("No such address.", { status: 404 }),
+        },
+        ...(model === undefined
+          ? []
+          : [
+              {
+                name: "model",
+                modules: [
+                  {
+                    type: "ESModule" as const,
+                    path: "model.mjs",
+                    contents: modelWorker,
+                  },
+                ],
+                compatibilityDate: "2026-10-01",
+                outboundService: async (request: Request) => {
+                  try {
+                    return Response.json(model(await request.json()));
+                  } catch (error) {
+                    return new Response(String(error), { status: 500 });
+                  }
+                },
+              },
+            ]),
+      ],
     }),
   );
   const database = await miniflare.getD1Database("DB");

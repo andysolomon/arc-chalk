@@ -53,6 +53,15 @@ export function isSyncCallName(name: string): name is SyncCallName {
   return Object.hasOwn(syncCalls, name);
 }
 
+/** What a Coach's device tells the model about a Play (ADR 0105). */
+export const playNameBody = z.strictObject({
+  unit: z.string().min(1).max(20),
+  look: z.string().min(1).max(80).optional(),
+  jobs: z.array(z.string().min(1).max(80)).min(1).max(16),
+});
+
+export type PlayNameBody = z.infer<typeof playNameBody>;
+
 const existingCoachId = z
   .string()
   .regex(/^coach_[A-Za-z0-9_]{1,64}$/)

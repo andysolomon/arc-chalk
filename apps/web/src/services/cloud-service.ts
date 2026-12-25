@@ -1,4 +1,4 @@
-import { canonicalSha256 } from "@chalk/domain";
+import { canonicalSha256, type PlayNameBrief } from "@chalk/domain";
 import {
   createSyncOrchestrator,
   type CloudReplica,
@@ -9,12 +9,18 @@ import {
 import { Context, Effect, Layer, SubscriptionRef } from "effect";
 
 import type { ChalkRuntime } from "../app/editor-runtime";
+import { startPlayNamer } from "../app/play-namer";
 
 /** What one cloud hands sync: who is signed in, where Plays go, and news of the head. */
 export interface CloudConnection {
   readonly identity: IdentityPort;
   readonly replica: CloudReplica;
   readonly headWatcher?: SyncHeadWatcher;
+  /**
+   * What a model calls the routes the Coach drew by hand, or null when it has
+   * no name for them (ADR 0105). Absent on a device with no cloud.
+   */
+  readonly nameIdea?: (brief: PlayNameBrief) => Promise<string | null>;
 }
 
 /**
@@ -63,7 +69,11 @@ export class CloudService extends Context.Service<
               const unsubscribe = runtime.subscribeLocalEdit(() => {
                 orchestrator.notifyLocalEdit();
               });
+              const stopNaming = cloud.nameIdea
+                ? startPlayNamer(runtime, orchestrator, cloud.nameIdea)
+                : undefined;
               halt = () => {
+                stopNaming?.();
                 unsubscribe();
                 stopOrchestrator();
               };

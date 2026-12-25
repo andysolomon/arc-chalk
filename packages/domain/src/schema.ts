@@ -440,6 +440,11 @@ const currentPlayDocumentSchema = z.object({
   id: entityIdSchema,
   playbookId: entityIdSchema,
   name: nameSchema,
+  /**
+   * The last name Chalk gave this Play (ADR 0105). While `name` still equals
+   * it, the name is Chalk's to change. Any other name is the Coach's.
+   */
+  autoName: z.optional(nameSchema),
   unit: playUnitSchema,
   playType: z.optional(playTypeReferenceSchema),
   personnelLabel: z.optional(z.string()),
