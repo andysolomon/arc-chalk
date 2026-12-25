@@ -1,3 +1,4 @@
+import { COACH_HEADER } from "@chalk/contracts";
 import type { ChalkLocalRepository } from "@chalk/local-db";
 import { UnauthenticatedError, type CloudReplica } from "@chalk/sync";
 
@@ -24,13 +25,21 @@ async function reason(response: Response): Promise<string> {
 function createWorkerReplica(identity: WorkerIdentity): CloudReplica {
   const call = async <Result>(name: string, body: unknown): Promise<Result> => {
     const asked = identity.getSession();
+    if (asked.status !== "signed_in") {
+      throw new UnauthenticatedError("Not signed in.");
+    }
     const response = await fetch(`/api/sync/${name}`, {
       method: "POST",
       credentials: "same-origin",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        [COACH_HEADER]: asked.identity.coachId,
+      },
       body: JSON.stringify(body),
     });
-    if (response.status === 401) {
+    // 409: another tab signed in to another account, so the browser's session
+    // is no longer this page's.
+    if (response.status === 401 || response.status === 409) {
       identity.sessionEnded(asked);
       throw new UnauthenticatedError("Not signed in.");
     }

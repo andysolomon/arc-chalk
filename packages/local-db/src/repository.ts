@@ -158,6 +158,15 @@ function positiveLimit(limit: number): number {
 }
 
 const OPEN_SESSION_PREFERENCE = "session.open";
+
+/**
+ * A note about the device that wrote a backup, not the one that reads it:
+ * its open session, and sync's Coach, device id and place in that Coach's
+ * list of changes. A device that took over another's place would skip every
+ * change before it.
+ */
+const belongsToDevice = (key: string) =>
+  key === OPEN_SESSION_PREFERENCE || key.startsWith("sync.");
 /** Set once this device has drawn its letter-only defenders as triangles. */
 const DEFENDERS_AS_TRIANGLES_PREFERENCE = "upgrade.defendersAsTriangles";
 const STORAGE_WATCH_FRACTION = 0.8;
@@ -756,11 +765,7 @@ class DexieLocalRepository implements ChalkLocalRepository {
       formations,
       plays,
       revisions,
-      // A session marker describes the device that wrote the backup, not the
-      // device that will read it.
-      preferences: preferences.filter(
-        ({ key }) => key !== OPEN_SESSION_PREFERENCE,
-      ),
+      preferences: preferences.filter(({ key }) => !belongsToDevice(key)),
       gamePlans,
       gamePlanRevisions,
     });
@@ -867,7 +872,11 @@ class DexieLocalRepository implements ChalkLocalRepository {
           importedRevisions += 1;
         }
 
-        for (const preference of backup.preferences) {
+        // A file an earlier release wrote can hold the other device's notes.
+        const kept = backup.preferences.filter(
+          ({ key }) => !belongsToDevice(key),
+        );
+        for (const preference of kept) {
           await this.#database.preferences.put({
             key: preference.key,
             value: preference.value as LocalPreference["value"],
@@ -897,7 +906,7 @@ class DexieLocalRepository implements ChalkLocalRepository {
           formations: backup.formations.length,
           plays: importedPlays,
           revisions: importedRevisions,
-          preferences: backup.preferences.length,
+          preferences: kept.length,
           gamePlans: importedGamePlans,
           gamePlanRevisions: importedGamePlanRevisions,
           skippedPlays: skippedPlays.sort(),

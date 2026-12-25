@@ -7,6 +7,7 @@ import {
 } from "react";
 import { Button } from "react-aria-components";
 
+import { keepsAnotherAccount } from "../../app/device-accounts";
 import { drawGoogleButton } from "../../app/google-identity";
 import { resolveTheme, useThemePreference } from "../../app/theme";
 import type { SettingsDialogProps } from "../../components/settings-overlay";
@@ -189,6 +190,12 @@ function SignedIn({
       <p className="ns-text">
         Signed in{email ? ` as ${email}` : ""}. Cloud sync is {snapshot.status}.
       </p>
+      {keepsAnotherAccount() ? (
+        <p className="ns-muted">
+          This device also keeps the Playbooks of another account. Sign in to
+          that account to open them.
+        </p>
+      ) : null}
       <div className="ns-row">
         <Button className="ns-button" onPress={() => void sync?.syncNow()}>
           Sync now

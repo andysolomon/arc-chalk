@@ -1,13 +1,16 @@
-import type { BrowserContext, Page } from "@playwright/test";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import type { Page } from "@playwright/test";
 
-import { startLocalCloud, type LocalCloud } from "../cloud/local-cloud";
 import { expect, startNewPlay, test } from "./fixtures";
-import { answerGoogle } from "./google-sign-in";
-import { openSettingsPage, tabBar } from "./next-chrome";
+import {
+  COACH,
+  openAccount,
+  openDevice,
+  signIn,
+  startChalk,
+} from "./google-accounts";
+import { tabBar } from "./next-chrome";
 import { openPlayByName, renameOpenPlay } from "./next-library";
 import { settleFonts } from "./two-devices";
-import { startWorkerApp } from "./worker-app";
 
 /**
  * A Coach signs in with Google and his Plays sync, through the app's own
@@ -17,8 +20,7 @@ import { startWorkerApp } from "./worker-app";
  * key the Worker was told is Google's.
  */
 
-const CLIENT_ID = "chalk-spec.apps.googleusercontent.com";
-const EMAIL = "coach@example.com";
+const EMAIL = COACH.email;
 const SESSION = "__Host-chalk_session";
 
 const saveState = (page: Page) => tabBar(page).getByRole("status");
@@ -30,76 +32,6 @@ test.skip(
 
 // One after the other, because each starts an app server on the same cache.
 test.describe.configure({ mode: "default" });
-
-/** Chalk with its Worker, and the credential Google gives this Coach. */
-async function startChalk() {
-  const { publicKey, privateKey } = await generateKeyPair("RS256");
-  const cloud: LocalCloud = await startLocalCloud({
-    testAuth: false,
-    googleClientId: CLIENT_ID,
-    googleKeys: {
-      keys: [{ ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256" }],
-    },
-  });
-  const app = await startWorkerApp(cloud, CLIENT_ID);
-  /** Google's answer for this Coach, for the client the page named. */
-  const credential = (clientId: string) =>
-    new SignJWT({ email: EMAIL, email_verified: true, name: "Coach Example" })
-      .setProtectedHeader({ alg: "RS256", kid: "k1" })
-      .setSubject("1000001")
-      .setIssuer("https://accounts.google.com")
-      .setAudience(clientId)
-      .setIssuedAt()
-      .setExpirationTime("5m")
-      .sign(privateKey);
-  return {
-    cloud,
-    origin: app.origin,
-    credential,
-    close: async () => {
-      await app.close();
-      await cloud.dispose();
-    },
-  };
-}
-
-type Chalk = Awaited<ReturnType<typeof startChalk>>;
-
-async function openDevice(context: BrowserContext, chalk: Chalk) {
-  await context.addInitScript(() => {
-    if (window !== window.top) return;
-    // Thanksgiving week tints the shell (ADR 0082); pin it off.
-    sessionStorage.setItem("chalk.season", "none");
-  });
-  await answerGoogle(context, chalk.credential);
-  const page = await context.newPage();
-  await page.goto(`${chalk.origin}/?seed=starter`);
-  await expect(
-    page.getByRole("img", { name: "Stick — Thunder football play" }),
-  ).toBeVisible({ timeout: 60_000 });
-  return page;
-}
-
-async function openAccount(page: Page) {
-  const settings = await openSettingsPage(page, "Account");
-  return {
-    sync: settings.getByRole("region", { name: "Cloud sync" }),
-    close: async () => {
-      await page.keyboard.press("Escape");
-      await expect(settings).toBeHidden();
-    },
-  };
-}
-
-async function signIn(page: Page) {
-  const { sync, close } = await openAccount(page);
-  await sync.getByRole("button", { name: "Sign in with Google" }).click();
-  await expect(sync).toContainText(
-    `Signed in as ${EMAIL}. Cloud sync is synced.`,
-    { timeout: 15_000 },
-  );
-  await close();
-}
 
 test("a Play saved on one device reaches another signed in to the same Google account", async ({
   browser,

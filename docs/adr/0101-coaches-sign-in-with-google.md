@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0099-chalk-moves-to-cloudflare, 0100-a-coachs-cloud-copy-is-a-durable-object
+amended_by: 0103-each-account-has-its-own-database-on-a-device
 ---
 
 # Coaches sign in with Google, and the Worker keeps the session (amends ADRs 0099 and 0100)

@@ -1,3 +1,4 @@
+import { COACH_HEADER } from "@chalk/contracts";
 import type { z } from "zod";
 
 import { coachById, coachFor, type Identity } from "./coaches";
@@ -34,6 +35,9 @@ export { CoachReplica } from "./coach-replica";
  *   POST /api/sync/getRevision       {revisionId} -> CloudRevision | null
  *   POST /api/sync/resolveConflict   ResolveConflictRequest -> ResolveConflictResult
  *   POST /api/sync/readHead          {} -> {cursor}
+ *
+ * A sync call names the Coach its page is open for, and gets 409 when the
+ * session is another Coach's.
  *
  * A POST must come from Chalk's own pages: its `Origin` is this Worker's
  * address. Any address outside /api/ is the web app's.
@@ -141,6 +145,11 @@ async function api(
   if (path === "/api/auth/sign-out-everywhere") {
     await endEverySession(env.DB, session.coachId);
     return withCookie(json({}), clearedCookie);
+  }
+
+  const openFor = request.headers.get(COACH_HEADER);
+  if (openFor !== null && openFor !== session.coachId) {
+    throw new HttpError(409, "Signed in to another account.");
   }
 
   const body = await readBody(request);

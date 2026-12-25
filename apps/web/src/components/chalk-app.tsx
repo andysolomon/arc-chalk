@@ -277,6 +277,7 @@ import {
   type ChromeState,
   type PlayMove,
 } from "../app/editor-runtime";
+import { accountSwitched } from "../app/device-accounts";
 import { useFieldPreference, useThemePreference } from "../app/theme";
 import {
   FieldProfileSection,
@@ -1892,7 +1893,9 @@ export function ChalkApp({
   };
   const [activeTool, setActiveTool] = useState<Tool>("select");
   const [openMenu, setOpenMenu] = useState<Menu>(null);
-  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [overlay, setOverlay] = useState<Overlay>(
+    accountSwitched ? "settings" : null,
+  );
   // The original gives each panel its own toggle and calls hiding both "Focus
   // mode"; it does not carry a third piece of state for focus.
   const [railOpen, setRailOpen] = useState(true);
@@ -1925,7 +1928,9 @@ export function ChalkApp({
    * (W-000018).
    */
   const [sheetSnap, setSheetSnap] = useState<"peek" | "all" | "full">("peek");
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>("field");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(
+    accountSwitched ? "account" : "field",
+  );
   const [themePreference, setThemePreference] = useThemePreference();
   const [fieldPreference, setFieldPreference] = useFieldPreference();
   /**

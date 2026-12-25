@@ -24,8 +24,9 @@ export async function startWorkerApp(
   const server = await createServer({
     root: web,
     logLevel: "error",
-    // Its own cache, so it never rewrites the one the suite's server is on.
-    cacheDir: "node_modules/.vite-worker-app",
+    // Its own cache, so it never rewrites the one the suite's server is on,
+    // nor the one a spec beside this one is on.
+    cacheDir: `node_modules/.vite-worker-app-${process.env.TEST_PARALLEL_INDEX ?? "0"}`,
     define: {
       "import.meta.env.VITE_GOOGLE_CLIENT_ID": JSON.stringify(googleClientId),
     },
