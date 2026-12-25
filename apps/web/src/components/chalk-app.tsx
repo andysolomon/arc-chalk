@@ -8796,12 +8796,18 @@ function BackupPanel({ runtime }: { runtime: ChalkRuntime }) {
           />
         </label>
         <button
+          className="ns-button"
           disabled={!passphrase || state.phase === "working"}
           onClick={backUp}
           type="button"
         >
           Back up my Playbooks
         </button>
+        {state.phase === "done" || state.phase === "error" ? (
+          <p className={`backup-status ${state.phase}`} role="status">
+            {state.message}
+          </p>
+        ) : null}
         <label className="backup-field backup-restore">
           <span>Restore a backup</span>
           <input
@@ -8815,11 +8821,6 @@ function BackupPanel({ runtime }: { runtime: ChalkRuntime }) {
             type="file"
           />
         </label>
-        {state.phase === "done" || state.phase === "error" ? (
-          <p className={`backup-status ${state.phase}`} role="status">
-            {state.message}
-          </p>
-        ) : null}
       </div>
     </div>
   );

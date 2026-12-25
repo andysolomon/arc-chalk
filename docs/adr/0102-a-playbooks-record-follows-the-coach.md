@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0098-a-coach-groups-plays-in-the-list
+amended_by: 0107-a-restored-backup-syncs
 ---
 
 # A Playbook's record follows the Coach to his other devices (amends ADR 0098)
