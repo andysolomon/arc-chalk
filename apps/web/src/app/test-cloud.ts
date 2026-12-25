@@ -1,54 +1,52 @@
-import type { CloudReplica, IdentityPort } from "@chalk/sync";
+import { MemoryIdentity } from "@chalk/sync";
 
-import { BridgedIdentity, signedIn } from "./identity-bridge";
+import type { CloudConnection } from "../services/cloud-service";
 
 /**
  * A cloud for the end-to-end specs, on the dev server only: `?cloud=test`
  * signs a Coach in and sends each sync call to `/__test-cloud/<call>` as a
  * POST, where a spec answers it with `page.route`. `?cloud=signed-out`
- * starts signed out and sends the emailed code's two calls there too, as
- * `sendEmailCode` and `verifyEmailCode`. A production build never reaches
- * it; see `pickCloud` in `cloud-connection.ts`.
+ * starts signed out and sends the credential from Google's button there too,
+ * as `signInWithGoogle`. A production build never reaches it; see
+ * `pickCloud` in `cloud-connection.ts`.
  */
 export function testCloudAsked(location: Pick<Location, "search">): boolean {
   const cloud = new URLSearchParams(location.search).get("cloud");
   return cloud === "test" || cloud === "signed-out";
 }
 
-export function createTestCloud(location: Pick<Location, "search">): {
-  readonly identity: IdentityPort;
-  readonly replica: CloudReplica;
-} {
-  const call = async <Result>(name: string, body: unknown) => {
-    const response = await fetch(`/__test-cloud/${name}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(`Sync failed: ${response.status}`);
-    return (await response.json()) as Result;
-  };
-  const coach = signedIn({ coachId: "coach_test", email: "coach@example.com" });
+const COACH = { coachId: "coach_test", email: "coach@example.com" };
+
+async function call<Result>(name: string, body: unknown): Promise<Result> {
+  const response = await fetch(`/__test-cloud/${name}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`Sync failed: ${response.status}`);
+  return (await response.json()) as Result;
+}
+
+class TestIdentity extends MemoryIdentity {
+  readonly googleClientId = "chalk-test.apps.googleusercontent.com";
+
+  override async signInWithGoogle(credential: string): Promise<void> {
+    try {
+      await call("signInWithGoogle", { credential });
+    } catch {
+      throw new Error("Chalk could not sign you in. Try again.");
+    }
+    this.signIn(COACH);
+  }
+}
+
+export function createTestCloud(
+  location: Pick<Location, "search">,
+): CloudConnection {
   const signedOut =
     new URLSearchParams(location.search).get("cloud") === "signed-out";
-  const identity = new BridgedIdentity(
-    true,
-    signedOut ? { status: "signed_out" } : coach,
-  );
-  // A refused code answers with the words Clerk would give, as text.
-  const auth = async (name: string, body: unknown) => {
-    const response = await fetch(`/__test-cloud/${name}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(await response.text());
-  };
-  identity.sendEmailCodeImpl = (email) => auth("sendEmailCode", { email });
-  identity.verifyEmailCodeImpl = async (code) => {
-    await auth("verifyEmailCode", { code });
-    identity.setSession(coach);
-  };
+  const identity = new TestIdentity();
+  if (!signedOut) identity.signIn(COACH);
   return {
     identity,
     replica: {

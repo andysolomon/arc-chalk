@@ -54,7 +54,7 @@ Beta excludes teams, organizations, shared editing, roster management, comments,
 | Local durability | IndexedDB/Dexie repositories, atomic current state, mutations, history, and recovery | `packages/local-db` |
 | Editor | Responsive SVG workspace with unified pointer, Pencil, touch, and keyboard input | `apps/web`, `packages/editor` |
 | Library | Virtualized, metadata-first navigation, local search, lazy derived thumbnails | `apps/web`, `packages/local-db` |
-| Cloud | Clerk identity, Convex replica/functions, durable cursor sync, branch conflicts | `convex`, `packages/sync` |
+| Cloud | Google sign-in, one Durable Object per Coach, durable cursor sync, branch conflicts (ADRs 0100 and 0101) | `apps/cloud`, `packages/sync` |
 | Assets | Sanitized local images synchronized to private content-addressed R2 objects | `apps/web`, `convex`, R2 |
 | Sharing | Immutable sanitized publications behind revocable fragment-capability URLs | `apps/web`, `convex` |
 | Outputs | Offline-capable SVG/PNG/PDF/print generated from the shared scene | `packages/exports`, `packages/render` |
@@ -396,7 +396,7 @@ Deliverables:
 
 - `alchemy.run.ts`, a stack with a Worker that serves the web app's build, the share page's security headers and the `/s/<id>` address.
 - Sync in one Durable Object per Coach: a `ReplicaStore` over the object's SQLite and a `CloudReplica` adapter in the app.
-- Sign-in with Google, with a session the Worker keeps in D1 (ADR 0101). No Clerk.
+- Sign-in with Google, with a session the Worker keeps in D1 (ADR 0101). No Clerk. The app has the button and syncs with the Worker once a build has a client ID.
 - Play groups as a synced record of their Playbook.
 - Share Links in D1 and images through an R2 binding.
 - A Release workflow that deploys the stack with a Cloudflare token scoped to Chalk.

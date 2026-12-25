@@ -28,7 +28,7 @@ Each `Bug*.cfg` replays a sync bug a commit fixed, with a constant that puts the
 ## 1. Find out whether your change is covered
 
 ```sh
-git diff d703c75 -- packages/sync/src/orchestrator.ts packages/sync/src/engine.ts convex/sync.ts convex/lib/store.ts apps/cloud/src/coach-replica.ts apps/cloud/src/sql-store.ts packages/local-db/src/repository.ts apps/web/src/shell/conflict-inbox.tsx apps/web/src/services/cloud-service.ts apps/web/src/app/clerk-session.tsx
+git diff d703c75 -- packages/sync/src/orchestrator.ts packages/sync/src/engine.ts convex/sync.ts convex/lib/store.ts apps/cloud/src/coach-replica.ts apps/cloud/src/sql-store.ts packages/local-db/src/repository.ts apps/web/src/shell/conflict-inbox.tsx apps/web/src/services/cloud-service.ts apps/web/src/app/worker-cloud.ts
 ```
 
 `d703c75` is the sync commit, the last commit at which someone confirmed that the model describes this code. Read each changed function against its row in the action map below. Your change is covered when it alters what one of those functions reads, writes, waits on or hands to another. In `repository.ts`, only the functions the action map names count. A change to copy, styling or how a payload is parsed is not covered.
@@ -94,7 +94,7 @@ After the check matches every expected line on a model that you confirmed descri
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Init`                 | Both devices hold `p1` and `p2` at one cloud revision, the cursor is 0, and `start()` has queued a drain.                                                                                               |
 | `CoachEdits(p)`        | The editor's `persist` or `library.renamePlay` in `apps/web/src/app/editor-runtime.ts` calls `repository.commitPlay` with a mutation. Its base is the stored `cloudRevisionId`. Then `notifyLocalEdit`. |
-| `OtherDevicePushes(p)` | The other device's push lands on the head, and the `sync:head` query in `clerk-session.tsx` advances the head channel in `services/cloud-service.ts`, whose subscriber in `orchestrator.ts` calls `queueDrain`.                                                                                              |
+| `OtherDevicePushes(p)` | The other device's push lands on the head, and the poll in `worker-cloud.ts` advances the head channel in `services/cloud-service.ts`, whose subscriber in `orchestrator.ts` calls `queueDrain`.                                                                                              |
 | `BackoffEndsOne`       | `Date.now()` passes a mutation's `nextAttemptAtMs`. Nothing queues a drain when it does.                                                                                                                |
 | `Wake`                 | The `online` or `focus` listener in `start()` after a drain ended in `catch`.                                                                                                                           |
 | `Crash`                | The tab closes or reloads. IndexedDB and Convex keep their data, and the next `start()` queues a drain.                                                                                                 |

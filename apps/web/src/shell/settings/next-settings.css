@@ -426,131 +426,27 @@
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
-/* A quiet button or "Sign out" is its words alone, at a control's height. */
-.ns-button[data-kind="quiet"],
+/* "Sign out" is its words alone, at a control's height. */
 .ns-button[data-kind="danger"] {
   padding: 0;
   border-color: transparent;
   background: transparent;
-  color: var(--color-accent-text);
-}
-.ns-button[data-kind="danger"] {
   color: var(--color-status-error);
-}
-.ns-links {
-  gap: 20px;
 }
 .ns-button[data-disabled] {
   opacity: 0.55;
-}
-.ns-wide {
-  width: 100%;
 }
 [data-layout="phone"] .ns-row > .ns-button:not([data-kind]) {
   flex: 1;
 }
 
-.ns-email {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-}
-.ns-field {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.ns-field-label {
-  color: var(--color-muted);
-  font-size: var(--dim-small);
-  font-weight: 500;
-}
-.ns-input {
-  height: var(--dim-ctl);
-  min-width: 0;
-  padding: 0 9px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-well);
-  color: var(--color-ink);
-  font: inherit;
-  font-size: var(--dim-body);
-  box-sizing: border-box;
-}
-[data-density="touch"] .ns-input {
-  padding: 0 12px;
-}
-.ns-input[data-focus-visible],
-.ns-input:focus {
-  outline: 2px solid var(--color-accent-text);
-  outline-offset: 2px;
-}
-
-/* Board 42: the code as six boxes over one input. */
-.ns-code-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.ns-code {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.ns-code-label {
-  font-size: var(--dim-body);
-}
-.ns-code-boxes {
-  position: relative;
-  display: flex;
-  gap: 8px;
-}
-.ns-code-box {
-  height: var(--spacing-touch);
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-well);
-  box-sizing: border-box;
-  font-family: var(--font-mono);
-  font-size: var(--text-lg);
-}
-.ns-code-box[data-here] {
-  border-color: var(--color-accent-text);
-}
-.ns-code[data-invalid] .ns-code-box {
-  border-color: var(--color-status-error);
-}
-.ns-code-caret {
-  width: 1px;
-  height: 18px;
-  background: var(--color-accent-text);
-}
-.ns-code-input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: transparent;
-  caret-color: transparent;
-  font-size: 16px;
-  outline: none;
-}
-.ns-code-input:focus,
-.ns-code-input:focus-visible {
-  outline: none;
-}
-.ns-code-input::selection {
-  background: transparent;
+/*
+ * Google draws its button in here, in a frame of its own. The frame is light,
+ * and a dark page would paint a white box behind it.
+ */
+.ns-google {
+  min-height: 40px;
+  color-scheme: light;
 }
 
 .ns-problem {
@@ -564,16 +460,6 @@
 .ns-problem .kit-icon {
   width: 13px;
   height: 13px;
-}
-.ns-passkey {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--color-muted);
-  font-size: var(--dim-small);
-}
-.ns-passkey .kit-icon {
-  color: var(--color-status-ready);
 }
 .ns-confirm {
   display: flex;

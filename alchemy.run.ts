@@ -2,8 +2,8 @@
  * Chalk on Cloudflare, as an Alchemy stack: one Worker that serves the web
  * app's build from `apps/web/dist` and answers `/api/*` with Chalk's cloud
  * (`apps/cloud`). Each Coach's cloud copy is a Durable Object, and D1 holds
- * the table of Coaches. Share Links and images still run on Convex, and
- * Clerk signs a Coach in (ADR 0099).
+ * the table of Coaches. A Coach signs in with Google (ADR 0101). Share Links
+ * and images still run on Convex (ADR 0099).
  *
  *   bun run cf:plan      show what would change (needs Cloudflare + Infisical access)
  *   bun run cf:deploy    build, then deploy the `prod` stage
@@ -86,6 +86,12 @@ export default Alchemy.Stack(
       migrations: "./apps/cloud/migrations",
     });
 
+    // The OAuth client a Coach's Google token must be made for. It is public.
+    // Without it the page has no sign-in button and the Worker signs no one in.
+    const googleClientId = Config.String("ARC_CHALK_GOOGLE_CLIENT_ID").pipe(
+      Config.withDefault(""),
+    );
+
     const web = yield* Cloudflare.Website.StaticSite("Web", {
       // A Coach's Plays live in the browser under this address. Renaming the
       // Worker strands them.
@@ -99,11 +105,10 @@ export default Alchemy.Stack(
         // CHALK_TEST_AUTH is never set here: only a test's Worker has it.
         DB: coaches,
         COACH_REPLICA: Cloudflare.DurableObject("CoachReplica"),
-        // The OAuth client a Coach's Google token must be made for. It is
-        // public. Without it the Worker signs no one in.
-        GOOGLE_CLIENT_ID: Config.String("ARC_CHALK_GOOGLE_CLIENT_ID").pipe(
-          Config.withDefault(""),
-        ),
+        GOOGLE_CLIENT_ID: googleClientId,
+        // StaticSite hands these to the build command too, where Vite reads
+        // this one. The Worker does not use it.
+        VITE_GOOGLE_CLIENT_ID: googleClientId,
       },
       assets: {
         // An address that is not a file opens the app, which reads the address itself.

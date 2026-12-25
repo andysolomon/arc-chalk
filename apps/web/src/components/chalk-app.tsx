@@ -2258,14 +2258,17 @@ export function ChalkApp({
     if (activeView !== "Playbooks") return;
     void refreshLibrary();
   }, [activeView, refreshLibrary]);
-  // A phone's list is where the Coach looks for what he drew on another
-  // device, so it is read again when it comes up and after each sync.
+  // The list of Plays is where the Coach looks for what he drew on another
+  // device, so it is read again after each sync. A phone's list is also read
+  // when it comes up. A wider screen's is in the sidebar, always there.
   const listSync = syncSnapshot.status;
   const listConflicts = syncSnapshot.conflictCount;
+  const listShows =
+    phoneListsPlays || (!phoneWorkspace && listSync !== "local");
   useEffect(() => {
-    if (!phoneListsPlays || listSync === "syncing") return;
+    if (!listShows || listSync === "syncing") return;
     void refreshLibrary();
-  }, [listConflicts, listSync, phoneListsPlays, refreshLibrary]);
+  }, [listConflicts, listShows, listSync, refreshLibrary]);
   // What the shelf last did is said once, then goes, as a toast does.
   useEffect(() => {
     if (!libraryNotice) return;
