@@ -395,13 +395,14 @@ Goal: run Chalk's web app, sync, Share Links and images on Cloudflare from one A
 Deliverables:
 
 - `alchemy.run.ts`, a stack with a Worker that serves the web app's build, the share page's security headers and the `/s/<id>` address.
-- Sync in one Durable Object per Coach: a `ReplicaStore` over the object's SQLite, a Worker that checks the Coach's Clerk token, and a `CloudReplica` adapter in the app.
+- Sync in one Durable Object per Coach: a `ReplicaStore` over the object's SQLite and a `CloudReplica` adapter in the app.
+- Sign-in with Google, with a session the Worker keeps in D1 (ADR 0101). No Clerk.
 - Play groups as a synced record of their Playbook.
 - Share Links in D1 and images through an R2 binding.
 - A Release workflow that deploys the stack with a Cloudflare token scoped to Chalk.
-- A way for a Coach to carry his device's data to the new address, then a copy of every cloud record from Convex.
+- A way for a Coach to carry his device's data to the new address.
 
-Dependencies: a Cloudflare sign-in and an Infisical sign-in on the machine that deploys; the Infisical folder `/arc-chalk`; an entry for Chalk in `andysolomon/platform`.
+Dependencies: a Cloudflare sign-in and an Infisical sign-in on the machine that deploys; the Infisical folder `/arc-chalk`; an entry for Chalk in `andysolomon/platform`; an OAuth client for Chalk in the owner's Google Cloud account.
 
 Risks: a Coach's Plays are stored under the address he opened Chalk at, so a new address starts empty on his device. The Convex copy and the Cloudflare copy can differ while both run.
 

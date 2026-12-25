@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
@@ -11,30 +11,50 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
  * Cloudflare runs: the same Durable Object, SQLite and D1, with nothing sent
  * to Cloudflare. The specs and tests talk to it over HTTP.
  */
+/** Who a call is from: a test Coach's name, a cookie, or null for no one. */
+export type Who = string | null | { readonly cookie: string };
+
+export interface Answer {
+  readonly status: number;
+  readonly body: unknown;
+  /** Each `Set-Cookie` the Worker answered with. */
+  readonly setCookies: readonly string[];
+}
+
 export interface LocalCloud {
-  /** The address the Worker answers at, as a token's `azp` names it. */
+  /** The address the Worker answers at, which a page's `Origin` names. */
   readonly origin: string;
-  /** POSTs a call. `token` is a Coach's bearer token, or null for none. */
-  call(
-    path: string,
-    body: unknown,
-    token?: string | null,
-  ): Promise<{ readonly status: number; readonly body: unknown }>;
+  /** Runs SQL on the Worker's D1 database, for a test that must look at or change what is stored. */
+  sql<Row>(query: string, ...values: readonly unknown[]): Promise<Row[]>;
+  /**
+   * POSTs a call from one of Chalk's pages. A test Coach named here is
+   * signed in at /api/auth/test the first time, and his cookie is kept.
+   */
+  call(path: string, body: unknown, who?: Who): Promise<Answer>;
+  /** Signs a test Coach in again, as a new device would. */
+  signIn(
+    subject?: string,
+    body?: { readonly existingCoachId?: string },
+  ): Promise<Answer & { readonly cookie: string }>;
   fetch(path: string, init?: RequestInit): Promise<Response>;
   dispose(): Promise<void>;
 }
 
 export interface LocalCloudOptions {
-  /** Lets `Bearer test.<subject>` sign in. On unless a test turns it off. */
+  /** Gives the Worker /api/auth/test. On unless a test turns it off. */
   readonly testAuth?: boolean;
-  /** Clerk's issuer, and the key set the Worker finds at its address. */
-  readonly issuer?: string;
-  readonly keys?: unknown;
-  /** An audience every token must name. */
-  readonly audience?: string;
+  /** The OAuth client a Google token must be made for. */
+  readonly googleClientId?: string;
+  /** The key set the Worker finds at Google's address. */
+  readonly googleKeys?: unknown;
   /** A folder to keep storage in, so a second cloud can open the first's. */
   readonly persistTo?: string;
 }
+
+/** The value a `Set-Cookie` sets, as a `Cookie` header sends it back. */
+export const cookieOf = (setCookie: string) => setCookie.split(";")[0] ?? "";
+
+const GOOGLE_KEYS = "https://www.googleapis.com/oauth2/v3/certs";
 
 let bundled: Promise<string> | undefined;
 
@@ -55,11 +75,13 @@ function bundle(): Promise<string> {
 }
 
 async function migrations(): Promise<readonly string[]> {
-  const sql = await readFile(
-    `${root}apps/cloud/migrations/0001_coaches.sql`,
-    "utf8",
+  const folder = `${root}apps/cloud/migrations/`;
+  const files = (await readdir(folder)).filter((name) => name.endsWith(".sql"));
+  const sql = await Promise.all(
+    files.sort().map((name) => readFile(`${folder}${name}`, "utf8")),
   );
   return sql
+    .join("\n")
     .replace(/^--.*$/gm, "")
     .split(";")
     .map((statement) => statement.replace(/\s+/g, " ").trim())
@@ -69,7 +91,7 @@ async function migrations(): Promise<readonly string[]> {
 export async function startLocalCloud(
   options: LocalCloudOptions = {},
 ): Promise<LocalCloud> {
-  const { issuer, keys, persistTo } = options;
+  const { googleClientId, googleKeys, persistTo } = options;
   const miniflare = new Miniflare(
     convertV4MiniflareOptions({
       // A Durable Object's storage is filed under its Worker's name.
@@ -84,18 +106,17 @@ export async function startLocalCloud(
       d1Databases: { DB: "chalk-cloud" },
       bindings: {
         ...(options.testAuth === false ? {} : { CHALK_TEST_AUTH: "on" }),
-        ...(issuer === undefined ? {} : { CLERK_JWT_ISSUER_DOMAIN: issuer }),
-        ...(options.audience === undefined
+        ...(googleClientId === undefined
           ? {}
-          : { CLERK_JWT_AUDIENCE: options.audience }),
+          : { GOOGLE_CLIENT_ID: googleClientId }),
       },
       ...(persistTo === undefined
         ? {}
         : { resourcePersistencePath: persistTo }),
-      // The only address the Worker asks for is the issuer's key set.
+      // The only address the Worker asks for is Google's key set.
       outboundService: (request: { url: string }) =>
-        issuer !== undefined && request.url.startsWith(issuer)
-          ? Response.json(keys)
+        googleKeys !== undefined && request.url === GOOGLE_KEYS
+          ? Response.json(googleKeys)
           : new Response("No such address.", { status: 404 }),
     }),
   );
@@ -110,24 +131,62 @@ export async function startLocalCloud(
   }
   const base = await miniflare.ready;
 
+  const origin = new URL(base).origin;
   const send = (path: string, init?: RequestInit) =>
     fetch(new URL(path, base), init);
+  const cookies = new Map<string, string>();
+
+  const post = async (
+    path: string,
+    body: unknown,
+    cookie: string | undefined,
+  ): Promise<Answer> => {
+    const response = await send(path, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin,
+        ...(cookie === undefined ? {} : { cookie }),
+      },
+      body: JSON.stringify(body),
+    });
+    return {
+      status: response.status,
+      body: (await response.json()) as unknown,
+      setCookies: response.headers.getSetCookie(),
+    };
+  };
+
+  const signIn: LocalCloud["signIn"] = async (
+    subject = "coach_a",
+    body = {},
+  ) => {
+    const answer = await post(
+      "/api/auth/test",
+      { subject, ...body },
+      undefined,
+    );
+    const cookie = cookieOf(answer.setCookies[0] ?? "");
+    if (answer.status === 200) cookies.set(subject, cookie);
+    return { ...answer, cookie };
+  };
+
   return {
-    origin: new URL(base).origin,
+    origin,
+    async sql<Row>(query: string, ...values: readonly unknown[]) {
+      const answer = await database
+        .prepare(query)
+        .bind(...values)
+        .all();
+      return answer.results as Row[];
+    },
     fetch: send,
-    async call(path, body, token = "test.coach_a") {
-      const response = await send(path, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          ...(token === null ? {} : { authorization: `Bearer ${token}` }),
-        },
-        body: JSON.stringify(body),
-      });
-      return {
-        status: response.status,
-        body: (await response.json()) as unknown,
-      };
+    signIn,
+    async call(path, body, who = "coach_a") {
+      if (who === null) return post(path, body, undefined);
+      if (typeof who !== "string") return post(path, body, who.cookie);
+      const cookie = cookies.get(who) ?? (await signIn(who)).cookie;
+      return post(path, body, cookie);
     },
     dispose: () => miniflare.dispose(),
   };

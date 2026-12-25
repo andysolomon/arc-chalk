@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0099-chalk-moves-to-cloudflare
+amended_by: 0101-coaches-sign-in-with-google
 ---
 
 # A Coach's cloud copy is a Durable Object (amends ADR 0099)

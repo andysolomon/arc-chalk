@@ -1,29 +1,42 @@
 import type { z } from "zod";
 
-import { authenticate } from "./auth";
-import { coachOf, storeCoach } from "./coaches";
+import { coachById, coachFor, type Identity } from "./coaches";
 import { HttpError, type Env } from "./env";
+import { googleIdentity } from "./google";
 import {
+  googleSignInBody,
   isSyncCallName,
-  storeCoachBody,
   syncCalls,
+  testSignInBody,
   type SyncCall,
 } from "./requests";
+import {
+  clearedCookie,
+  endEverySession,
+  endSession,
+  sessionOf,
+  startSession,
+} from "./sessions";
 
 export { CoachReplica } from "./coach-replica";
 
 /**
- * Chalk's cloud. Every call is a POST with a JSON body and a Coach's Clerk
- * token as "Authorization: Bearer <token>".
+ * Chalk's cloud. A Coach signs in with Google once, and the Worker gives
+ * his device a session cookie. Every call after that is a POST with a JSON
+ * body and that cookie.
  *
- *   POST /api/coach                  {existingCoachId?} -> {coachId, email?}
+ *   POST /api/auth/google            {credential, existingCoachId?} -> Coach
+ *   GET  /api/auth/session           -> Coach, or 401
+ *   POST /api/auth/sign-out          {} -> {}
+ *   POST /api/auth/sign-out-everywhere {} -> {}
  *   POST /api/sync/pushBatch         PushBatchRequest -> PushBatchResult
  *   POST /api/sync/pullAfter         {cursor, limit} -> PullPage
  *   POST /api/sync/getRevision       {revisionId} -> CloudRevision | null
  *   POST /api/sync/resolveConflict   ResolveConflictRequest -> ResolveConflictResult
  *   POST /api/sync/readHead          {} -> {cursor}
  *
- * Any other address is the web app's.
+ * A POST must come from Chalk's own pages: its `Origin` is this Worker's
+ * address. Any address outside /api/ is the web app's.
  */
 
 /** Fifty revisions of 512 KiB fit, with room for their envelopes. */
@@ -64,29 +77,85 @@ function parsed<Schema extends z.ZodType>(
   return result.data;
 }
 
+const withCookie = (response: Response, setCookie: string | undefined) => {
+  if (setCookie !== undefined) response.headers.append("set-cookie", setCookie);
+  return response;
+};
+
+/**
+ * A browser sends `Origin` with every POST a page makes. One that is not
+ * this Worker's own address came from another site, or from no page at all.
+ */
+function fromChalk(request: Request) {
+  if (request.headers.get("origin") !== new URL(request.url).origin) {
+    throw new HttpError(403, "Not from Chalk.");
+  }
+}
+
+async function signIn(
+  request: Request,
+  env: Env,
+  identity: Identity,
+  existingCoachId: string | undefined,
+): Promise<Response> {
+  const nowMs = Date.now();
+  const coach = await coachFor(env.DB, identity, existingCoachId, nowMs);
+  const cookie = await startSession(env.DB, coach.coachId, request, nowMs);
+  return withCookie(json(coach), cookie);
+}
+
 async function api(
   request: Request,
   env: Env,
   path: string,
 ): Promise<Response> {
+  if (path === "/api/auth/session" && request.method === "GET") {
+    const session = await sessionOf(env.DB, request, Date.now());
+    const coach = await coachById(env.DB, session.coachId);
+    if (coach === null) throw new HttpError(401, "Not authenticated");
+    return withCookie(json(coach), session.renewedCookie);
+  }
   if (request.method !== "POST") throw new HttpError(405, "Use POST.");
-  const caller = await authenticate(request, env);
-  const body = await readBody(request);
+  fromChalk(request);
 
-  if (path === "/api/coach") {
-    const { existingCoachId } = parsed(storeCoachBody, body);
-    return json(await storeCoach(env.DB, caller, existingCoachId, Date.now()));
+  if (path === "/api/auth/google") {
+    const body = parsed(googleSignInBody, await readBody(request));
+    const identity = await googleIdentity(body.credential, env);
+    return signIn(request, env, identity, body.existingCoachId);
+  }
+  if (path === "/api/auth/test" && env.CHALK_TEST_AUTH === "on") {
+    const body = parsed(testSignInBody, await readBody(request));
+    const identity: Identity = {
+      provider: "test",
+      subject: body.subject,
+      emailVerified: false,
+    };
+    return signIn(request, env, identity, body.existingCoachId);
+  }
+  if (path === "/api/auth/sign-out") {
+    await endSession(env.DB, request);
+    return withCookie(json({}), clearedCookie);
   }
 
+  const session = await sessionOf(env.DB, request, Date.now());
+  if (path === "/api/auth/sign-out-everywhere") {
+    await endEverySession(env.DB, session.coachId);
+    return withCookie(json({}), clearedCookie);
+  }
+
+  const body = await readBody(request);
   const name = /^\/api\/sync\/([A-Za-z]+)$/.exec(path)?.[1];
   if (name === undefined || !isSyncCallName(name)) {
     throw new HttpError(404, "No such call.");
   }
   const call = { name, body: parsed(syncCalls[name], body) } as SyncCall;
-  const { coachId } = await coachOf(env.DB, caller);
+  const { coachId } = session;
   const replica = env.COACH_REPLICA.get(env.COACH_REPLICA.idFromName(coachId));
   const answer = await replica.sync(coachId, call);
-  return answer.ok ? sent(answer.json) : json({ error: answer.message }, 400);
+  return withCookie(
+    answer.ok ? sent(answer.json) : json({ error: answer.message }, 400),
+    session.renewedCookie,
+  );
 }
 
 export default {

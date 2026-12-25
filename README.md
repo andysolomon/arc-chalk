@@ -84,10 +84,8 @@ bun run cf:deploy    # build, then deploy the prod stage
 
 Any other stage gets its own Worker with a generated name, for a trial that leaves `prod` alone: `bunx alchemy deploy alchemy.run.ts --stage <name>`, and `bunx alchemy destroy alchemy.run.ts --stage <name>` to take it down.
 
-| Infisical key                       | Passed to the build as                       | Notes                                                                  |
-| ----------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------- |
-| `ARC_CHALK_CONVEX_URL`              | `VITE_CONVEX_URL`                            | Public. Leave it out and the build edits on this device only.          |
-| `ARC_CHALK_CLERK_PUBLISHABLE_KEY`   | `VITE_CLERK_PUBLISHABLE_KEY`                 | Public. Sign-in needs both keys.                                       |
-| `ARC_CHALK_CLERK_JWT_ISSUER_DOMAIN` | the Worker binding `CLERK_JWT_ISSUER_DOMAIN` | Public. Clerk's issuer. Without it the Worker refuses every sync call. |
+| Infisical key                | Passed to the Worker as | Notes                                                                                                 |
+| ---------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| `ARC_CHALK_GOOGLE_CLIENT_ID` | `GOOGLE_CLIENT_ID`      | Public. The OAuth client a Coach's Google sign-in is made for. Without it the Worker signs no one in. |
 
 The names carry the app's prefix because `andysolomon/platform` reads every folder as one list of names.

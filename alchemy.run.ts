@@ -80,7 +80,7 @@ export default Alchemy.Stack(
     const stage = yield* Alchemy.Stage;
     const prod = stage === "prod";
 
-    // The table of Coaches (apps/cloud/migrations).
+    // Coaches, their sign-ins and their sessions (apps/cloud/migrations).
     const coaches = yield* Cloudflare.D1.Database("Coaches", {
       ...(prod ? { name: "arc-chalk-coaches" } : {}),
       migrations: "./apps/cloud/migrations",
@@ -95,21 +95,15 @@ export default Alchemy.Stack(
       main: "./apps/cloud/src/worker.ts",
       compatibility: { date: "2026-10-01" },
       env: {
-        // Public identifiers that Vite writes into the bundle. Both are
-        // optional: without them the build edits on this device only.
-        VITE_CONVEX_URL: Config.String("ARC_CHALK_CONVEX_URL").pipe(
-          Config.withDefault(""),
-        ),
-        VITE_CLERK_PUBLISHABLE_KEY: Config.String(
-          "ARC_CHALK_CLERK_PUBLISHABLE_KEY",
-        ).pipe(Config.withDefault("")),
         // The Worker's bindings, under the names apps/cloud/src/env.ts reads.
         // CHALK_TEST_AUTH is never set here: only a test's Worker has it.
         DB: coaches,
         COACH_REPLICA: Cloudflare.DurableObject("CoachReplica"),
-        CLERK_JWT_ISSUER_DOMAIN: Config.String(
-          "ARC_CHALK_CLERK_JWT_ISSUER_DOMAIN",
-        ).pipe(Config.withDefault("")),
+        // The OAuth client a Coach's Google token must be made for. It is
+        // public. Without it the Worker signs no one in.
+        GOOGLE_CLIENT_ID: Config.String("ARC_CHALK_GOOGLE_CLIENT_ID").pipe(
+          Config.withDefault(""),
+        ),
       },
       assets: {
         // An address that is not a file opens the app, which reads the address itself.

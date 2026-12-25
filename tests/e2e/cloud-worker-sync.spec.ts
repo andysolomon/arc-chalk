@@ -21,12 +21,12 @@ import {
  * Cloudflare will run (ADR 0099).
  */
 
-const TOKEN = "test.coach_test";
+const COACH = "coach_test";
 
 /** The app's sync calls, sent to the local Worker as a signed-in Coach. */
 function workerCloud(local: LocalCloud): CloudReplica {
   const call = async <Result>(name: string, body: unknown) => {
-    const answer = await local.call(`/api/sync/${name}`, body, TOKEN);
+    const answer = await local.call(`/api/sync/${name}`, body, COACH);
     if (answer.status !== 200) {
       throw new Error(`${name} answered ${answer.status}`);
     }
@@ -64,7 +64,7 @@ test("Two devices meet a conflict and settle it through Chalk's cloud Worker", a
   test.setTimeout(120_000);
   const local = await startLocalCloud();
   try {
-    const stored = await local.call("/api/coach", {}, TOKEN);
+    const stored = await local.signIn(COACH);
     expect(stored.status).toBe(200);
 
     const { first, second, close } = await conflictOnSecondDevice(

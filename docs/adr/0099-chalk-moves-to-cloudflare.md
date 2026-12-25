@@ -1,7 +1,7 @@
 ---
 status: accepted
 amends: 0019-convex-cloud-backend
-amended_by: 0100-a-coachs-cloud-copy-is-a-durable-object
+amended_by: 0100-a-coachs-cloud-copy-is-a-durable-object, 0101-coaches-sign-in-with-google
 ---
 
 # Chalk moves to Cloudflare (amends ADR 0019)
