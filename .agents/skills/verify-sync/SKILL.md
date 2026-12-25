@@ -1,6 +1,6 @@
 ---
 name: verify-sync
-description: Model-check cloud sync with TLA+, the path from a Play saved on this device to Convex and from the Coach's other device back to this one. Use when a diff touches packages/sync/src/orchestrator.ts, packages/sync/src/engine.ts, convex/sync.ts, convex/lib/store.ts, the sync functions in packages/local-db/src/repository.ts (commitPlay's mutation, readSyncMutationBatch, setPlayCloudHead, applyRemotePlay, scheduleSyncMutationRetry, acknowledgeSyncMutations, putConflict), or the resolution buttons in apps/web/src/shell/conflict-inbox.tsx. Use when `bun run check:models` fails on a config in models/sync.
+description: Model-check cloud sync with TLA+, the path from a Play saved on this device to Convex and from the Coach's other device back to this one. Use when a diff touches packages/sync/src/orchestrator.ts, packages/sync/src/engine.ts, convex/sync.ts, convex/lib/store.ts, apps/cloud/src/coach-replica.ts, apps/cloud/src/sql-store.ts, the sync functions in packages/local-db/src/repository.ts (commitPlay's mutation, readSyncMutationBatch, setPlayCloudHead, applyRemotePlay, scheduleSyncMutationRetry, acknowledgeSyncMutations, putConflict), or the resolution buttons in apps/web/src/shell/conflict-inbox.tsx. Use when `bun run check:models` fails on a config in models/sync.
 ---
 
 # Verify cloud sync
@@ -28,7 +28,7 @@ Each `Bug*.cfg` replays a sync bug a commit fixed, with a constant that puts the
 ## 1. Find out whether your change is covered
 
 ```sh
-git diff d703c75 -- packages/sync/src/orchestrator.ts packages/sync/src/engine.ts convex/sync.ts convex/lib/store.ts packages/local-db/src/repository.ts apps/web/src/shell/conflict-inbox.tsx apps/web/src/services/cloud-service.ts apps/web/src/app/clerk-session.tsx
+git diff d703c75 -- packages/sync/src/orchestrator.ts packages/sync/src/engine.ts convex/sync.ts convex/lib/store.ts apps/cloud/src/coach-replica.ts apps/cloud/src/sql-store.ts packages/local-db/src/repository.ts apps/web/src/shell/conflict-inbox.tsx apps/web/src/services/cloud-service.ts apps/web/src/app/clerk-session.tsx
 ```
 
 `d703c75` is the sync commit, the last commit at which someone confirmed that the model describes this code. Read each changed function against its row in the action map below. Your change is covered when it alters what one of those functions reads, writes, waits on or hands to another. In `repository.ts`, only the functions the action map names count. A change to copy, styling or how a payload is parsed is not covered.
@@ -135,6 +135,8 @@ A pass covers the model within these bounds: two Plays, two edits on this device
 - `MaxCrashes = 0` and `MaxDrops = 0`.
 
 The model also takes these facts as given. The Conflict Inbox covers the editor, so no edit lands while a resolution runs. Convex runs each mutation and query as one serializable transaction, and every push and resolution reads and writes the one `syncHeads` row for the Coach. So `advanceHead` hands out sequence numbers in commit order, and a pull never sees a later change without the earlier ones. Each `pullAfter` page reads one snapshot and moves the cursor only to the last change it returned, so the model reads every change in one page.
+
+Chalk's cloud Worker in `apps/cloud` runs the same engine and must give it the same facts. A Coach's Durable Object serves one request at a time, `CoachReplica` runs each push and each resolution in one storage transaction, and `SqlReplicaStore` keeps one head for the Coach. `tests/cloud/cloud-worker.test.ts` checks those against the Worker in workerd. A change to either file that lets two calls interleave, or lets half a write stay, breaks what the model assumes.
 
 Left out: the specs' test cloud in `apps/web/src/app/test-cloud.ts`, which `CloudService` syncs with on the dev server under `?cloud=test` and a spec answers with `page.route`. Also left out: Playbooks, Concepts, Formations and tombstones, the "keep-both" and "combine" resolutions, the other device's own conflicts, sign-in and revocation, `MAX_PUSH_BATCH` and `MAX_PULL_PAGE`, and the save queue in the editor, which `verify-save-queue` covers. The other device always pushes on top of the head. A conflict that `applyChange` records for the open Play gets one id per revision, where the code makes a new id each time.
 
