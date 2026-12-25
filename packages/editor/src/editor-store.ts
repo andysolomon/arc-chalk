@@ -22,6 +22,7 @@ import { createStore } from "zustand/vanilla";
 
 import { describeFailure } from "./describe-failure";
 import {
+  joinLastUndoEntry,
   recordUndoEntry,
   redoStep,
   restoreUndoHistory,
@@ -193,6 +194,17 @@ export interface EditorStore {
     build: (document: PlayDocument) => PlayCommand | undefined,
     options?: ApplyCommandOptions,
   ): Promise<EditorCommitOutcome | undefined>;
+  /**
+   * Gives the open Play a name Chalk chose, once the edit it is about has
+   * landed (ADR 0105). The name joins that edit's undo step. `build` gets the
+   * Play as it stands when the turn runs, and names nothing by returning
+   * undefined. Nothing is named while the Coach is typing a name, has a Redo
+   * to take, or has a save that failed.
+   */
+  nameByChalk(
+    this: void,
+    build: (document: PlayDocument) => string | undefined,
+  ): Promise<EditorCommitOutcome | undefined>;
   commitDocument(
     this: void,
     document: PlayDocument,
@@ -267,6 +279,14 @@ export interface CreateEditorStoreOptions {
   readonly wallClockNow?: () => number;
   readonly saveBudgetMs?: number;
   readonly coalesceWindowMs?: number;
+  /**
+   * The name Chalk reads off the Play after an edit, or undefined to leave
+   * the name as it is (ADR 0105). It is put on in the same save as the edit.
+   */
+  readonly nameAfterEdit?: (
+    before: PlayDocument,
+    after: PlayDocument,
+  ) => string | undefined;
 }
 
 /**
@@ -279,17 +299,21 @@ export interface CreateEditorStoreOptions {
  * matched against the offense it leaves, and in Cover 0 lined up on their men
  * (ADR 0061). One undo takes the edit and what it moved back together. An
  * edit that changes no unit call and touches neither the offense nor a man
- * call comes back as it was.
+ * call comes back as it was. A Play nobody has named takes the name Chalk
+ * reads off it here too (ADR 0105).
  */
 function withManCoverageSettled(
   before: PlayDocument,
   asked: PlayCommand,
+  nameAfterEdit?: CreateEditorStoreOptions["nameAfterEdit"],
 ): { readonly command: PlayCommand; readonly settled: boolean } {
   const edited = applyPlayCommand(before, asked);
   const refilled = settleZoneShell(edited, settleRefills(before, edited));
+  const covered = settleDefensiveCoaching(settleManCoverage(before, refilled));
+  const name = nameAfterEdit?.(before, covered);
   const settling = diffPlayDocuments(
     edited,
-    settleDefensiveCoaching(settleManCoverage(before, refilled)),
+    name === undefined ? covered : { ...covered, name, autoName: name },
   );
   if (settling.commands.length === 0) return { command: asked, settled: false };
   return {
@@ -360,6 +384,7 @@ export function createEditorStore({
   wallClockNow = Date.now,
   saveBudgetMs = LOCAL_SAVE_BUDGET_MS,
   coalesceWindowMs,
+  nameAfterEdit,
 }: CreateEditorStoreOptions): EditorStore {
   const document = playDocumentSchema.parse(initialDocument);
   if (!Number.isFinite(saveBudgetMs) || saveBudgetMs <= 0) {
@@ -538,6 +563,7 @@ export function createEditorStore({
       const { command, settled } = withManCoverageSettled(
         before,
         build(before),
+        nameAfterEdit,
       );
       const { document: next, inverse } = applyPlayCommandWithInverse(
         before,
@@ -591,6 +617,44 @@ export function createEditorStore({
       return command ?? { kind: "batch", commands: [] };
     }, options).then((outcome) => (asked ? outcome : undefined));
   };
+
+  const nameByChalk = (
+    build: (document: PlayDocument) => string | undefined,
+  ): Promise<EditorCommitOutcome | undefined> =>
+    enqueueSave(async (save) => {
+      const { document: before, draftPlayName } = state.getState();
+      const joins =
+        settledSave.phase === "saved" &&
+        history.redo.length === 0 &&
+        history.undo.at(-1)?.afterHash === documentHash &&
+        draftPlayName === before.name;
+      const name = joins ? build(before) : undefined;
+      if (name === undefined || name === before.name) {
+        // Nothing to write, so the status goes back to the save before it.
+        settleSave(settledSave, save.sequence);
+        return undefined;
+      }
+      const forward: PlayCommand = {
+        kind: "set-play-name",
+        name,
+        autoName: name,
+      };
+      const { document: next, inverse } = applyPlayCommandWithInverse(
+        before,
+        forward,
+      );
+      const beforeHash = documentHash;
+      const afterHash = await canonicalSha256(next);
+      history = joinLastUndoEntry(
+        history,
+        { beforeHash, afterHash, forward, inverse },
+        wallClockNow(),
+      );
+      documentHash = afterHash;
+      showDocument(next);
+      publishUndo();
+      return persist(next, save, history);
+    });
 
   const publishVersions = (
     versions: readonly EditorVersionSummary[],
@@ -750,6 +814,7 @@ export function createEditorStore({
     },
     applyCommand,
     applyEdit,
+    nameByChalk,
     commitDocument,
     adoptPlay,
     showUnsavedPlay,

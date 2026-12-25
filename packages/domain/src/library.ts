@@ -11,6 +11,9 @@ import type {
 /** The original composes a variation as `concept — distinguishing name`. */
 export const VARIATION_NAME_SEPARATOR = " — ";
 
+/** The name of a Play nobody has named, and nothing on it to read one from. */
+export const UNTITLED_PLAY_NAME = "Untitled play";
+
 export type LibraryEditScope = "play" | "concept" | "pick";
 
 export interface LibraryPlayMember {
@@ -74,7 +77,7 @@ export function emptyPlayDocument(input: {
     schemaVersion: 3,
     id: input.id ?? createStableId("play"),
     playbookId: input.playbookId,
-    name: input.name?.trim() || "Untitled play",
+    name: input.name?.trim() || UNTITLED_PLAY_NAME,
     unit: input.unit ?? "offense",
     ...(input.playType === undefined ? {} : { playType: input.playType }),
     tags: [],

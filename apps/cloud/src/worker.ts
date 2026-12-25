@@ -4,9 +4,11 @@ import type { z } from "zod";
 import { coachById, coachFor, type Identity } from "./coaches";
 import { HttpError, type Env } from "./env";
 import { googleIdentity } from "./google";
+import { nameIdea } from "./play-names";
 import {
   googleSignInBody,
   isSyncCallName,
+  playNameBody,
   syncCalls,
   testSignInBody,
   type SyncCall,
@@ -30,14 +32,15 @@ export { CoachReplica } from "./coach-replica";
  *   GET  /api/auth/session           -> Coach, or 401
  *   POST /api/auth/sign-out          {} -> {}
  *   POST /api/auth/sign-out-everywhere {} -> {}
+ *   POST /api/plays/name             PlayNameBody -> {idea: string | null}
  *   POST /api/sync/pushBatch         PushBatchRequest -> PushBatchResult
  *   POST /api/sync/pullAfter         {cursor, limit} -> PullPage
  *   POST /api/sync/getRevision       {revisionId} -> CloudRevision | null
  *   POST /api/sync/resolveConflict   ResolveConflictRequest -> ResolveConflictResult
  *   POST /api/sync/readHead          {} -> {cursor}
  *
- * A sync call names the Coach its page is open for, and gets 409 when the
- * session is another Coach's.
+ * A call for a name or for sync names the Coach its page is open for, and gets
+ * 409 when the session is another Coach's.
  *
  * A POST must come from Chalk's own pages: its `Origin` is this Worker's
  * address. Any address outside /api/ is the web app's.
@@ -150,6 +153,18 @@ async function api(
   const openFor = request.headers.get(COACH_HEADER);
   if (openFor !== null && openFor !== session.coachId) {
     throw new HttpError(409, "Signed in to another account.");
+  }
+
+  if (path === "/api/plays/name") {
+    const body = parsed(playNameBody, await readBody(request));
+    const { success } = (await env.NAMING_LIMIT?.limit({
+      key: session.coachId,
+    })) ?? { success: true };
+    if (!success) throw new HttpError(429, "Too many names at once.");
+    return withCookie(
+      json({ idea: await nameIdea(env.AI, body) }),
+      session.renewedCookie,
+    );
   }
 
   const body = await readBody(request);

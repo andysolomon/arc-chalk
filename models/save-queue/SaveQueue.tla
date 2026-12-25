@@ -50,6 +50,12 @@ CONSTANTS
     \* it calls enqueueSave. "at once" is the code before it: shown in the
     \* step that asked, under whatever turn was running.
     RevealRuns,
+    \* The name a model gives the Play, as one more thing the Play carries.
+    ChalkName,
+    \* Which undo step a name joins. "last edit" is main: joinLastUndoEntry
+    \* puts it in the entry on top. "its own" is runCommand's way, where the
+    \* first Undo takes off the name and leaves the edit.
+    NameJoins,
     MaxFailures,  \* writes IndexedDB may refuse (quota, aborted transaction)
     MaxQueue,     \* turns that may wait on saveTail at once
     MaxUndoSteps  \* Undo and Redo presses
@@ -69,12 +75,14 @@ VARIABLES
     undone,     \* edits an undo took off and no redo put back
     abandoned,  \* edits made before the Coach took the other device's Play
     failures,
-    undoSteps
+    undoSteps,
+    named       \* whether a model has been asked to name the Play
 
 vars == <<doc, persisted, disk, status, settled, queue, turn, undoStack,
-          redoStack, sync, made, undone, abandoned, failures, undoSteps>>
+          redoStack, sync, made, undone, abandoned, failures, undoSteps,
+          named>>
 
-Plays == SUBSET (Edits \cup {Theirs})
+Plays == SUBSET (Edits \cup {Theirs, ChalkName})
 
 -----------------------------------------------------------------------------
 (* A turn is one task passed to enqueue. `newest` is                      *)
@@ -119,7 +127,7 @@ CoachEdits(e) ==
     /\ made' = made \cup {e}
     /\ AskToSave(NewTurn("edit", e, EditBuild = "in queue", doc \cup {e}, TRUE))
     /\ UNCHANGED <<doc, persisted, disk, settled, undoStack, redoStack, sync,
-                   undone, abandoned, failures, undoSteps>>
+                   undone, abandoned, failures, undoSteps, named>>
 
 \* undo() / redo() -> stepHistory -> enqueueSave. Before, it was enqueued
 \* with no sequence yet ("when run").
@@ -133,7 +141,7 @@ CoachSteps(kind) ==
        ELSE /\ queue' = Append(queue, NewTurn(kind, NoMark, TRUE, {}, FALSE))
             /\ UNCHANGED <<status, turn>>
     /\ UNCHANGED <<doc, persisted, disk, settled, undoStack, redoStack, sync,
-                   made, undone, abandoned, failures>>
+                   made, undone, abandoned, failures, named>>
 
 \* retryLocalSave(): only while localSave says "error".
 CoachRetries ==
@@ -141,6 +149,18 @@ CoachRetries ==
     /\ status = "error"
     /\ Len(queue) < MaxQueue
     /\ AskToSave(NewTurn("retry", NoMark, TRUE, {}, TRUE))
+    /\ UNCHANGED <<doc, persisted, disk, settled, undoStack, redoStack, sync,
+                   made, undone, abandoned, failures, undoSteps, named>>
+
+\* startPlayNamer: a model answered about the Play on screen. nameByChalk
+\* calls enqueueSave. One name is enough: a second would join the same way.
+ChalkNames ==
+    /\ Settled
+    /\ made /= {}
+    /\ ~named
+    /\ Len(queue) < MaxQueue
+    /\ named' = TRUE
+    /\ AskToSave(NewTurn("name", ChalkName, TRUE, {}, TRUE))
     /\ UNCHANGED <<doc, persisted, disk, settled, undoStack, redoStack, sync,
                    made, undone, abandoned, failures, undoSteps>>
 
@@ -151,6 +171,9 @@ CoachRetries ==
 \*   runCommand: before = state.getState().document; build(before); then
 \*     await canonicalSha256(next).
 \*   retryLocalSave: persist(state.getState().document, ...) at once.
+\*   nameByChalk: names the Play only when the last save landed, nothing
+\*     waits to be redone and the entry on top ends at the Play on screen.
+\*     Otherwise the turn ends as an empty undo does.
 \*   stepHistory: undoStep/redoStep. Empty, or a top entry that does not
 \*     start from documentHash (quarantine), ends the turn, and the newest
 \*     save shows how the last save to finish ended (settleSave); otherwise
@@ -169,6 +192,16 @@ StartTurn ==
                                    !.next = IF t.inQueue THEN doc \cup {t.mark}
                                                          ELSE t.snapshot]
               /\ UNCHANGED <<status, undoStack, redoStack>>
+         [] t.kind = "name" ->
+              /\ IF /\ settled = "saved"
+                    /\ redoStack = <<>>
+                    /\ undoStack /= <<>>
+                    /\ undoStack[Len(undoStack)][2] = doc
+                 THEN /\ turn' = [t EXCEPT !.pc = "hashing", !.before = doc,
+                                           !.next = doc \cup {t.mark}]
+                      /\ UNCHANGED status
+                 ELSE Ends
+              /\ UNCHANGED <<undoStack, redoStack>>
          [] t.kind = "retry" ->
               /\ turn' = Send(t, doc)
               /\ UNCHANGED <<status, undoStack, redoStack>>
@@ -189,11 +222,12 @@ StartTurn ==
                                                    !.entry = entry]
                               /\ UNCHANGED <<status, undoStack, redoStack>>
     /\ UNCHANGED <<doc, persisted, disk, settled, sync, made, undone,
-                   abandoned, failures, undoSteps>>
+                   abandoned, failures, undoSteps, named>>
 
 \* The hash resolves.
 \*   runCommand: recordUndoEntry (a no-op edit records nothing);
 \*     documentHash = afterHash; showDocument(next); persist(...).
+\*   nameByChalk: joinLastUndoEntry, then the same.
 \*   stepHistory: history = result.history; showDocument(result.document);
 \*     persist(...). "when run" called startSaving only here.
 ShowAndSend ==
@@ -206,6 +240,14 @@ ShowAndSend ==
                       /\ redoStack' = <<>>
               /\ turn' = Send(turn, turn.next)
               /\ UNCHANGED <<status, queue, undone>>
+         [] turn.kind = "name" ->
+              /\ LET last == Len(undoStack)
+                 IN undoStack' = IF NameJoins = "last edit"
+                      THEN [undoStack EXCEPT ![last] =
+                              <<undoStack[last][1], turn.next>>]
+                      ELSE Append(undoStack, <<turn.before, turn.next>>)
+              /\ turn' = Send(turn, turn.next)
+              /\ UNCHANGED <<status, queue, redoStack, undone>>
          [] turn.kind \in {"undo", "redo"} ->
               /\ IF turn.kind = "undo"
                  THEN /\ undoStack' = SubSeq(undoStack, 1, Len(undoStack) - 1)
@@ -221,7 +263,7 @@ ShowAndSend ==
                       /\ queue' = Demoted(queue)
                       /\ turn' = [Send(turn, turn.next) EXCEPT !.newest = TRUE]
     /\ UNCHANGED <<persisted, disk, settled, sync, made, abandoned, failures,
-                   undoSteps>>
+                   undoSteps, named>>
 
 \* repository.commitPlay's transaction, then persist() handling the outcome.
 \* A stale expected hash throws StaleLocalPlayError; no expected hash skips
@@ -247,7 +289,7 @@ Commit ==
              /\ UNCHANGED <<disk, persisted>>
     /\ turn' = NoTurn
     /\ UNCHANGED <<doc, queue, undoStack, redoStack, sync, made, undone,
-                   abandoned, undoSteps>>
+                   abandoned, undoSteps, named>>
 
 -----------------------------------------------------------------------------
 (* Sync, when the Coach takes the other device's branch of the open Play  *)
@@ -263,7 +305,7 @@ SyncWritesTheirs ==
     /\ turn' = IF turn.pc = "committing" THEN [turn EXCEPT !.excused = TRUE]
                                          ELSE turn
     /\ UNCHANGED <<doc, persisted, status, settled, queue, undoStack, redoStack,
-                   made, undone, abandoned, failures, undoSteps>>
+                   made, undone, abandoned, failures, undoSteps, named>>
 
 \* onOpenPlayChanged -> canonicalSha256(play).then(revealPersistedPlay),
 \* which calls enqueueSave ("in queue"). The edits made so far are on the
@@ -277,7 +319,7 @@ AskToReveal ==
     /\ abandoned' = made
     /\ AskToSave(NewTurn("reveal", NoMark, TRUE, {}, TRUE))
     /\ UNCHANGED <<doc, persisted, disk, settled, undoStack, redoStack, made,
-                   undone, failures, undoSteps>>
+                   undone, failures, undoSteps, named>>
 
 \* The reveal's turn runs: same Play id, so the history stays. It shows the
 \* Play sync wrote and settles its save as saved (settleSave). One step: it
@@ -293,7 +335,7 @@ RevealTurn ==
     /\ settled' = "saved"
     /\ status' = IF Head(queue).newest THEN "saved" ELSE status
     /\ UNCHANGED <<disk, turn, undoStack, redoStack, made, undone, abandoned,
-                   failures, undoSteps>>
+                   failures, undoSteps, named>>
 
 \* "at once": revealPersistedPlay showed the Play in the step that asked,
 \* even while a turn waited on its hash.
@@ -308,7 +350,7 @@ RevealAtOnce ==
     /\ settled' = "saved"
     /\ abandoned' = made
     /\ UNCHANGED <<disk, queue, turn, undoStack, redoStack, made, undone,
-                   failures, undoSteps>>
+                   failures, undoSteps, named>>
 
 Finished == Idle /\ UNCHANGED vars
 
@@ -332,12 +374,14 @@ Init ==
     /\ abandoned = {}
     /\ failures = 0
     /\ undoSteps = 0
+    /\ named = FALSE
 
 Next ==
     \/ \E e \in Edits : CoachEdits(e)
     \/ CoachSteps("undo")
     \/ CoachSteps("redo")
     \/ CoachRetries
+    \/ ChalkNames
     \/ StartTurn
     \/ ShowAndSend
     \/ Commit
@@ -391,6 +435,12 @@ CommitExpectsStoredHash ==
 \* Between sync's write and revealPersistedPlay the screen is behind.
 SavedMeansStored ==
     (Idle /\ made /= {} /\ sync /= "written" /\ status = "saved") => disk = doc
+
+\* An Undo is worth pressing: every step takes an edit off or puts the other
+\* device's Play back, never the name alone.
+UndoTakesAnEdit ==
+    \A i \in DOMAIN undoStack :
+        undoStack[i][2] \ undoStack[i][1] /= {ChalkName}
 
 \* "Saving on this device" ends: once every save has run, the status says
 \* saved or failed, even when the newest turn found nothing to write.

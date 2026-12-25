@@ -21,14 +21,14 @@ async function reason(response: Response): Promise<string> {
     : `Sync failed: ${response.status}`;
 }
 
-/** Sync's calls, each a POST to the Worker that serves this page. */
-function createWorkerReplica(identity: WorkerIdentity): CloudReplica {
-  const call = async <Result>(name: string, body: unknown): Promise<Result> => {
+/** A POST to the Worker that serves this page, as the signed-in Coach. */
+function workerCall(identity: WorkerIdentity) {
+  return async <Result>(path: string, body: unknown): Promise<Result> => {
     const asked = identity.getSession();
     if (asked.status !== "signed_in") {
       throw new UnauthenticatedError("Not signed in.");
     }
-    const response = await fetch(`/api/sync/${name}`, {
+    const response = await fetch(`/api/${path}`, {
       method: "POST",
       credentials: "same-origin",
       headers: {
@@ -46,6 +46,13 @@ function createWorkerReplica(identity: WorkerIdentity): CloudReplica {
     if (!response.ok) throw new Error(await reason(response));
     return (await response.json()) as Result;
   };
+}
+
+type WorkerCall = ReturnType<typeof workerCall>;
+
+/** Sync's calls. */
+function createWorkerReplica(post: WorkerCall): CloudReplica {
+  const call: WorkerCall = (name, body) => post(`sync/${name}`, body);
   return {
     pushBatch: (request) => call("pushBatch", request),
     pullAfter: (cursor, limit) => call("pullAfter", { cursor, limit }),
@@ -102,9 +109,16 @@ export function createWorkerCloud(
   repository: ChalkLocalRepository,
 ): CloudConnection {
   const identity = new WorkerIdentity(googleClientId, repository);
-  const replica = createWorkerReplica(identity);
+  const post = workerCall(identity);
+  const replica = createWorkerReplica(post);
   const head = createHeadChannel();
   identity.start();
   pollHead(identity, () => replica.readHead(), head.advance);
-  return { identity, replica, headWatcher: head };
+  return {
+    identity,
+    replica,
+    headWatcher: head,
+    nameIdea: async (brief) =>
+      (await post<{ idea: string | null }>("plays/name", brief)).idea,
+  };
 }
