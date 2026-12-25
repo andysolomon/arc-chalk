@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+  COACH_HEADER,
   formatSyncCursor,
   MAX_PUSH_BATCH,
   type PullPage,
@@ -59,6 +60,11 @@ interface Coach {
  * 19. The session cookie can be read by script, or is sent over plain http.
  * 20. A session near its end is not renewed, so a Coach who opens Chalk every
  *     day is signed out after a month.
+ *
+ * Two accounts on one device (ADR 0103):
+ *
+ * 21. A page still open for one Coach sends or reads Plays under the session
+ *     of the Coach who signed in on that device after him.
  */
 
 const clouds: LocalCloud[] = [];
@@ -326,6 +332,30 @@ describe("Chalk's cloud Worker", () => {
     const given = (asked.body as Coach).coachId;
     expect(given).not.toBe(held);
     expect((await pull(started, null, 100, "coach_b")).changes).toEqual([]);
+  });
+
+  it("refuses a page that is open for another Coach than the session's", async () => {
+    const started = await cloud();
+    const first = await signIn(started, "coach_a");
+    const { cookie, body } = await started.signIn("coach_b");
+    const second = (body as Coach).coachId;
+    const send = (path: string, coachId: string, sent: unknown) =>
+      started.fetch(path, {
+        method: "POST",
+        headers: { origin: started.origin, cookie, [COACH_HEADER]: coachId },
+        body: JSON.stringify(sent),
+      });
+    const mutations = { mutations: [await put()], deviceId: "device_a" };
+
+    const pushed = await send("/api/sync/pushBatch", first, mutations);
+    expect(pushed.status).toBe(409);
+    const read = await send("/api/sync/readHead", first, {});
+    expect(read.status).toBe(409);
+    expect((await pull(started, null, 100, "coach_b")).changes).toEqual([]);
+
+    expect((await send("/api/sync/pushBatch", second, mutations)).status).toBe(
+      200,
+    );
   });
 
   it("lets a device keep the Coach id it remembers", async () => {

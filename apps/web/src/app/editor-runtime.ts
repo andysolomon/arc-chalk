@@ -64,10 +64,10 @@ import {
   type OutputPreset,
   type WristbandConfig,
 } from "@chalk/exports";
+import { forgetOpened, openedDatabase } from "./device-accounts";
 import { readPhonePlay } from "../shell/phone/phone-screen";
 import { createShareCloud, type ShareCloudPort } from "../share/convex-share";
 
-const DATABASE_NAME = "chalk-production-beta";
 export const LIBRARY_OPEN_KEY = "libraryOpen.v1";
 export const LIBRARY_BROWSER_KEY = "library.browser.v1";
 /** The book the Coach opened from the shelf, so a reload opens it again (ADR 0060). */
@@ -469,7 +469,7 @@ export interface ChalkRuntime {
   markImageUploaded(hash: string, uploadedAtMs: number): Promise<void>;
   /** Present when a Convex deployment URL is configured. */
   readonly shareCloud?: ShareCloudPort;
-  /** Sign-out path that discards this device's IndexedDB. */
+  /** Sign-out path that discards this account's IndexedDB and reloads. */
   destroyLocalData(): Promise<void>;
 }
 
@@ -845,7 +845,7 @@ export function createMemoryLibrary(
 
 export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   const repository: ChalkLocalRepository = createDexieLocalRepository({
-    databaseName: DATABASE_NAME,
+    databaseName: openedDatabase,
   });
   await repository.open();
 
@@ -1350,6 +1350,10 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     },
     async destroyLocalData() {
       await repository.destroy();
+      forgetOpened();
+      // Nothing on this page has a database any more. The next load opens
+      // the one Chalk still keeps, or a new one.
+      window.location.reload();
     },
   };
 }

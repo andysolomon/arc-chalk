@@ -141,6 +141,50 @@ describe("encrypted backup round trip", () => {
     ).resolves.toBeDefined();
   });
 
+  /**
+   * A restored file that named the Coach and the place in his cloud's list of
+   * changes would make the device skip every change before that place.
+   */
+  it("leaves sync's own notes out of the file, and out of a device that restores an older file", async () => {
+    const notes = [
+      ["sync.cursor.v1", "00000000000000000042"],
+      ["sync.coachId.v1", "coach_of_the_file"],
+      ["sync.deviceId.v1", "device_of_the_file"],
+    ] as const;
+    const source = await seededDevice();
+    for (const [key, value] of notes) {
+      await source.setPreference({ key, value, updatedAtMs: FIXED_TIME });
+    }
+    const payload = await source.exportBackup();
+    expect(payload.preferences.map(({ key }) => key)).toEqual([
+      "editor.snap.enabled",
+    ]);
+
+    const older = {
+      ...payload,
+      preferences: [
+        ...payload.preferences,
+        ...notes.map(([key, value]) => ({
+          key,
+          value,
+          updatedAtMs: FIXED_TIME,
+        })),
+      ],
+    };
+    const device = open();
+    await device.setPreference({
+      key: "sync.coachId.v1",
+      value: "coach_of_this_device",
+      updatedAtMs: FIXED_TIME,
+    });
+    await device.importBackup(older);
+    expect((await device.getPreference("sync.coachId.v1"))?.value).toBe(
+      "coach_of_this_device",
+    );
+    expect(await device.getPreference("sync.cursor.v1")).toBeUndefined();
+    expect(await device.getPreference("sync.deviceId.v1")).toBeUndefined();
+  });
+
   it("leaves device-local records out of the file", async () => {
     const source = await seededDevice();
 

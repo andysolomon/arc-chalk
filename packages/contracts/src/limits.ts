@@ -20,3 +20,10 @@ export const SYNC_BACKOFF_MS = [
 export const SYNC_BACKOFF_JITTER = 0.2;
 
 export const CURRENT_WIRE_SCHEMA_VERSION = 1;
+
+/**
+ * Names the Coach a page is open for on each sync call. The browser shares
+ * one session cookie between tabs, so a tab left open for one Coach would
+ * otherwise read and write the cloud of the Coach who signed in after him.
+ */
+export const COACH_HEADER = "x-chalk-coach";
