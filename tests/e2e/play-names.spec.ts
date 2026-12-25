@@ -6,6 +6,7 @@ import { startLocalCloud, type LocalCloud } from "../cloud/local-cloud";
 import {
   expect,
   openBlankEditor,
+  openSeededEditor,
   savedOnDevice,
   startNewPlay,
   test,
@@ -18,6 +19,7 @@ import {
   putDownSet,
   renamePlay,
 } from "./next-inspector";
+import { nextPlayAction, nextPlayNames, toPlaybooks } from "./next-library";
 import { settleFonts } from "./two-devices";
 import { startWorkerApp } from "./worker-app";
 
@@ -92,6 +94,37 @@ test("a defensive play is named for its front and the coverage it is changed to"
   await settleFonts(page);
   await page.screenshot({
     path: testInfo.outputPath("named-for-the-coverage.png"),
+  });
+});
+
+test("a play brought back from the Trash keeps its name to itself", async ({
+  page,
+}, testInfo) => {
+  await openSeededEditor(page);
+  await pick(await newPlayInBrowser(page, "offensive"), "Gun Doubles Right");
+  await expectPlayName(page, "Gun Doubles Right");
+  await pick(await newPlayInBrowser(page, "offensive"), "Gun Trips Right");
+  await expect(savedOnDevice(page)).toBeVisible();
+
+  await toPlaybooks(page);
+  await nextPlayAction(page, "Gun Doubles Right", "Delete…");
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete play" })
+    .click();
+  await expect(
+    nextPlayNames(page).getByText("Gun Doubles Right", { exact: true }),
+  ).toHaveCount(0);
+  await page.locator(".pb-toast").getByRole("button", { name: "Undo" }).click();
+  await expect(
+    nextPlayNames(page).getByText("Gun Doubles Right", { exact: true }),
+  ).toBeVisible();
+
+  await pick(await newPlayInBrowser(page, "offensive"), "Gun Doubles Right");
+  await expectPlayName(page, "Gun Doubles Right 2");
+  await settleFonts(page);
+  await page.screenshot({
+    path: testInfo.outputPath("named-beside-a-restored-play.png"),
   });
 });
 

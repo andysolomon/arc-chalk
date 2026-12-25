@@ -1335,6 +1335,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     async movePlayTo(playId, target) {
       const copy = await copyPlay(playId, target);
       await repository.movePlayToTrash(playId);
+      readBookNames();
       return copy;
     },
     async movePlaysTo(playIds, target) {
@@ -1350,6 +1351,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         await repository.movePlayToTrash(playId);
         moved.push({ from: playId, to: copy.document.id });
       }
+      readBookNames();
       const concepts = (await bookOrThrow(target)).concepts
         .filter(({ id }) => !before.has(id))
         .map(({ id }) => id);
@@ -1360,6 +1362,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         await repository.movePlayToTrash(to);
         await repository.restorePlayFromTrash(from);
       }
+      readBookNames();
       for (const conceptId of move.concepts) {
         await repository.deleteConcept(conceptId);
       }
@@ -1384,6 +1387,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         if (!stored || stored.deletedAtMs === undefined) continue;
         await repository.restorePlayFromTrash(playId);
       }
+      readBookNames();
       for (const listener of localEditListeners) listener();
     },
     async renamePlay(playId, name) {
