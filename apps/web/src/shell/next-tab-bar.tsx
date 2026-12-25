@@ -353,6 +353,16 @@ export function NextTabBar({
   );
   return (
     <TabBar>
+      {parts.showPlays ? (
+        // A phone's other pages lead back to its first screen (ADR 0096).
+        <Button
+          aria-label="Back to plays"
+          className="kit-tile"
+          onPress={parts.showPlays}
+        >
+          <Icon name="back" />
+        </Button>
+      ) : null}
       <AppMenu parts={parts} />
       {nav("Playbooks", "playbooks", parts.actions.playbooks)}
       {nav("Game Plans", "game-plans", parts.actions.gamePlans)}

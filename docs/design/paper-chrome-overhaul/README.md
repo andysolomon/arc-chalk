@@ -72,8 +72,11 @@ Every control takes `POINTER` or `TOUCH`, so one definition draws the desktop, i
 ## Where the chrome lives
 
 - The tab bar's right end holds the save state, Zoom, Share, the panels' buttons and the avatar, so they stay put when the right panel closes, on Playbooks and Game Plans, and on the iPad. Zoom, Share and the panels' buttons show only while a Play is open.
-- The sidebar lists the Plays, and "Play details" holds the open Play's settings (ADR 0094). The iPhone's drawer has both, as its pages "Plays" and "Play details" (ADR 0095). The boards still draw the sidebar's old "Play" and "Field" pages.
-- "Playbooks" is in the app menu, and in a phone's drawer (ADR 0095). The boards still draw it as a tab.
+- The sidebar lists the Plays, and "Play details" holds the open Play's settings (ADR 0094). An iPhone opens on the list of Plays, and "Play details" is a drawer that More opens (ADR 0096). The boards still draw the sidebar's old "Play" and "Field" pages.
+- The editor's sidebar is 300 px wide under a mouse, and a drag on its edge changes that (ADR 0097). The boards draw it 244 px wide.
+- The list of Plays can hold Play groups, each a heading over its Plays (ADR 0098). No board draws one.
+- On an iPhone the bar of an open Play starts with "Back to plays" (ADR 0096). The boards still draw a menu there.
+- "Playbooks" is in the app menu, and on a phone's list of Plays (ADR 0095, ADR 0096). The boards still draw it as a tab.
 - The save state has six words: "Saving…", "Saved", "save failed", "Synced", "Sync failed" and "Offline". "Saved" means stored on this device. "Synced" means it reached the cloud. Under 1024 px "Saved" is a check, and the other five keep their words. On a touch screen under 960 px, and in a window under 744 px, each state is its mark alone and "Saving…" is three dots, because the panels' buttons need the room. "save failed" always keeps its words, and Zoom and the panels' buttons step out for it and its "Retry" (ADR 0094). On an iPhone the state sits after the Play's name. Boards 46 to 48 draw each one.
 - While a Play differs between two devices, "Conflict Inbox (2)" sits before the save state, in amber with the cloud. Under 1024 px it is the cloud alone, and on a touch screen under 900 px it takes Zoom's place. It opens the Conflict Inbox: a dialog on a desktop and a full sheet on an iPhone, with both copies of the Play and a button under each that keeps it. Board 49 draws it.
 - The offline notice, a toast, and the playback pill or the drawing capsule stack at the bottom of the field, in that order from the top, and none covers another.
@@ -127,7 +130,7 @@ The build stops, and writes nothing, when:
 | 13 | 1496×480 | The tab bar at 1440, 1194, 834 and 390 px |
 | 14 | 1194×834 | iPad sideways, player selected |
 | 15 | 834×1194 | iPad upright, nothing selected, inspector closed |
-| 16 | 390×844 | iPhone, drawer open |
+| 16 | 390×844 | iPhone, drawer open. The shell shows the list of Plays in its place (ADR 0096) |
 | 17 | 390×844 | iPhone, drawing a route |
 | 18 | 390×844 | Playbooks on iPhone, with the library button before search |
 | 19 | 834×1194 | Playbooks on iPad |

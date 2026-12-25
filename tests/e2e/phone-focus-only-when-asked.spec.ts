@@ -2,11 +2,11 @@ import { type Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test } from "./fixtures";
 import { openPlayFilters } from "./next-library";
-import { openPhoneDrawer, phonePlaybooks } from "./next-phone";
+import { openPhoneDetails, phonePlaybooks } from "./next-phone";
 
 /**
  * On a phone, focus raises the keyboard over half the glass. Opening the
- * Formations browser from the drawer's Formation row, the Playbooks page or
+ * Formations browser from Play details' Formation row, the Playbooks page or
  * a filter leaves every text field alone (#59, #87). A filter opens as a
  * list whose first row takes the focus, so a screen reader lands in it. The
  * open filter sheet is the artifact.
@@ -26,7 +26,7 @@ test("a phone opens browsers and filters without raising the keyboard", async ({
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  const drawer = await openPhoneDrawer(page, "Play details");
+  const drawer = await openPhoneDetails(page);
   await drawer.getByRole("button", { name: /^Formation, / }).tap();
   const browser = page.getByRole("dialog", { name: "Formations" });
   await expect(

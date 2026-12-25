@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import { renamePlay } from "./next-inspector";
-import { openPhoneDrawer, phoneBar, phonePlaybooks } from "./next-phone";
+import { openPhoneDetails, phoneBar, phonePlaybooks } from "./next-phone";
 
 const VIEWPORTS = [
   { width: 360, height: 800 },
@@ -15,14 +15,14 @@ test.use({ hasTouch: true, isMobile: true });
  * The phone bar (W-000018) at four sizes: one row a finger tall, every
  * control on the glass and on the row's middle. A tap on the Play's name
  * renames it in place, and Undo and Redo on the row take the rename back
- * and forth. The drawer's Play type row opens the Play's classification.
+ * and forth. Play details' Play type row opens the Play's classification.
  * Off the editor the narrow tab bar takes its place, and a press on the
  * Play's card goes back.
  */
 test("keeps one row through portrait, destinations and rotation", async ({
   page,
 }, info) => {
-  // Four sizes, each renaming through the drawer.
+  // Four sizes, each renaming the Play.
   test.setTimeout(90_000);
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
@@ -65,12 +65,12 @@ test("keeps one row through portrait, destinations and rotation", async ({
     await expect(title).toHaveText(name);
     await check();
 
-    const drawer = await openPhoneDrawer(page, "Play details");
+    const drawer = await openPhoneDetails(page);
     await drawer.locator('[data-row="play-type"] > button').tap();
     await expect(
       drawer.getByRole("group", { name: "Play classification" }),
     ).toBeVisible();
-    await drawer.getByRole("button", { name: "Close the sidebar" }).tap();
+    await drawer.getByRole("button", { name: "Close Play details" }).tap();
     await expect(drawer).toBeHidden();
 
     const lines = page.locator("[data-scene-path]");

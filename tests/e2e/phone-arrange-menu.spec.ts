@@ -1,7 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
-import { newPlayFromDrawer } from "./next-phone";
+import { newPhonePlay } from "./next-phone";
 
 /**
  * The Arrange menu on a phone (ADR 0073). With all eleven of Gun Doubles
@@ -17,8 +17,8 @@ test.use({ viewport: { width: 390, height: 844 } });
 /** All eleven of Gun Doubles Right picked, and the Arrange menu open. */
 async function openArrange(page: Page) {
   await openBlankEditor(page);
-  // A Play starts from the "+" in the drawer.
-  await newPlayFromDrawer(page);
+  // A Play starts from the "+" on the list of Plays.
+  await newPhonePlay(page);
   const browser = page.getByRole("dialog", { name: "Formations" });
   await browser.getByText("Gun Doubles Right", { exact: true }).tap();
   await expect(browser).toBeHidden();

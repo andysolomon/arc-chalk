@@ -1,10 +1,13 @@
 # The plays sidebar
 
-The left sidebar lists every Play on the device, the newest edit first, with its Playbook's badge and name over its own. A search and a filter narrow the list, and "New play" starts a Play in the Playbook it shows. Three buttons at the tab bar's right end show and hide "Play details" and the inspector, and keep the playback bar open (ADR 0094).
+The left sidebar lists every Play on the device, the newest edit first, on two lines, with its Playbook's badge beside its name (ADR 0097). A mouse can drag the sidebar's edge to set its width. A search and a filter narrow the list, and "New play" starts a Play in the Playbook it shows. Three buttons at the tab bar's right end show and hide "Play details" and the inspector, and keep the playback bar open (ADR 0094).
 
 ## Sub-features
 
-- `plays-list` shows a row for each Play and marks the open one.
+- `plays-list` shows a row of two lines for each Play and marks the open one.
+- `plays-badge` gives each Playbook a badge of its own colour.
+- `plays-width` sets the sidebar's width from a drag on its edge, and keeps it over a reload.
+- `plays-groups` keeps Plays of one Playbook together under a heading the Coach names (ADR 0098).
 - `plays-open` opens a Play from any Playbook beside the tabs already open.
 - `plays-search` narrows the list by what a Play is called and what is on it.
 - `plays-filter` narrows the list to one Playbook, one unit, or both, and is there after a reload.
@@ -29,18 +32,23 @@ Preconditions:
 `tests/e2e/plays-sidebar.spec.ts` drives every sub-feature. Run it with `$V drive tests/e2e/plays-sidebar.spec.ts`.
 
 - **A row.** `getByRole("navigation", { name: "Sidebar" }).locator("[data-play]")` counts 8. The open one has `aria-current="page"`. A row's name reads `Four Verticals, Chalk Starter Playbook, edited 14 days ago`.
+- **Width.** `getByRole("separator", { name: "Sidebar width" })` is the edge. The sidebar starts 300 px wide. ArrowRight and ArrowLeft move it 16 px between 220 and 480 px, and a double click goes back to 300 px. An iPad has no edge.
+- **Groups.** `tests/e2e/play-groups.spec.ts` drives these. Hover a row, then `getByRole("button", { name: "More for Four Verticals" })` opens a menu headed "Add to group" with "New group…". `getByRole("form", { name: "New group" })` takes the name. The heading is `.next-group-head`, and its name reads `Red zone, group of 2 plays`. A press folds it, and `aria-expanded` says which way it is. A Play under it has `data-member="true"`. `getByRole("button", { name: "More for the group Red zone" })` has "Rename group…" and "Ungroup plays". The spec saves `play-groups.png` and `play-groups-folded.png`.
 - **Open.** Click a row. `getByRole("img", { name: "Four Verticals football play" })` appears, and the tab bar keeps the first Play's tab.
 - **Keys.** With a row focused, ArrowDown and ArrowUp move along the list and Enter opens a Play.
 - **Search.** Fill `getByRole("searchbox", { name: "Search plays" })`. "zzqx" leaves `No play matches "zzqx"`.
 - **Filter.** `getByRole("button", { name: "Filter plays" })` opens `getByRole("dialog", { name: "Filter plays" })`. It lists "New playbook", "All playbooks" and each Playbook, over the choice All, Offense or Defense.
 - **New play.** The Sidebar's `getByRole("button", { name: "New play" })` opens a menu headed `New in <Playbook>`.
 - **Panels.** `panelButton(page, "Play details")` in `tests/e2e/next-chrome.ts` finds a button. `aria-pressed` says whether its panel shows.
-- **Proof.** The spec saves `plays-sidebar.png`, `panels-hidden.png` and `panels-shown.png`.
+- **Proof.** The spec saves `plays-sidebar.png`, `plays-sidebar-wide.png`, `panels-hidden.png` and `panels-shown.png`.
 
 ## Gotchas
 
+- A row no longer shows its Playbook's name. Read it from the row's accessible name, or from the badge's `title`.
 - The tab bar has a "New play" button too. Scope a locator to the Sidebar or to the "Tab bar" banner.
 - The list says how long ago each Play was edited. Call `pinClock(page)` before you take a picture to compare.
 - The starter Plays' names are in the list, so `getByText("Gun Doubles Left")` matches several places. Scope it.
 - "Playback bar" is disabled on a Play with no lines, because there is nothing to run.
-- A phone has the same list on the "Plays" page of its drawer (ADR 0095). `tests/e2e/phone-plays-list.spec.ts` drives it.
+- A row's "⋯" has no opacity under a mouse until the row is hovered. Hover the row first.
+- The device writes a folded group a moment after the press. Wait for it in the `chrome.v1` preference before a reload, as the spec's `storedFolds` does.
+- A phone opens on the same list, on a screen of its own (ADR 0096). `tests/e2e/phone-plays-list.spec.ts` drives it.

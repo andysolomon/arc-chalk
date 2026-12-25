@@ -1,3 +1,4 @@
+import type { PlayGroup } from "@chalk/domain";
 import type { PlaybookSummary, PlaySearchProjection } from "@chalk/local-db";
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -7,8 +8,11 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
 } from "react";
 import {
   Autocomplete,
@@ -36,10 +40,10 @@ import { ChromeIcon } from "./chrome-icons";
 import { SegmentedControl } from "./kit/controls";
 import { Icon } from "./kit/icons";
 import { MenuIcon, type MenuIconName } from "./menus/menu-icons";
-import { KeepKeys, MenuHead, MenuRow } from "./menus/menu-parts";
+import { KeepKeys, MenuHead, MenuRow, MenuRule } from "./menus/menu-parts";
 import { allTabsClosedAtom, openBeside, openTabsAtom } from "./open-tabs";
 
-/** Chalk's mark, at the head of the sidebar and of the iPhone's drawer. */
+/** Chalk's mark, at the head of the sidebar and of the iPhone's Plays. */
 function ChalkMark() {
   return (
     <span aria-hidden="true" className="next-sidebar-mark">
@@ -64,22 +68,46 @@ function badgeLetters(name: string): string {
   ).toUpperCase();
 }
 
-/** A Playbook's hue. It comes from the id, so a renamed book keeps it. */
-function badgeHue(playbookId: string): number {
-  let hash = 0;
-  for (const letter of playbookId) {
-    hash = (hash * 31 + (letter.codePointAt(0) ?? 0)) >>> 0;
+/** Eight hues a Coach can tell apart at a badge's size. */
+const BADGE_HUES = [25, 70, 110, 150, 195, 245, 290, 335] as const;
+
+/**
+ * A hue for each Playbook. It starts from the id, so a renamed book keeps
+ * it. Two books that start on one hue do not share it: the second moves
+ * three places round, far enough to look like another colour. Past eight
+ * books the hues come round again.
+ */
+function badgeHues(
+  playbooks: readonly PlaybookSummary[],
+): ReadonlyMap<string, number> {
+  const taken = new Set<number>();
+  const hues = new Map<string, number>();
+  const ids = playbooks.map(({ id }) => id).sort();
+  for (const id of ids) {
+    let slot = 0;
+    for (const letter of id) {
+      slot = (slot * 31 + (letter.codePointAt(0) ?? 0)) >>> 0;
+    }
+    slot %= BADGE_HUES.length;
+    if (taken.size === BADGE_HUES.length) taken.clear();
+    while (taken.has(slot)) slot = (slot + 3) % BADGE_HUES.length;
+    taken.add(slot);
+    hues.set(id, BADGE_HUES[slot] ?? 0);
   }
-  return (hash % 12) * 30;
+  return hues;
 }
 
-/** The square that marks a Playbook wherever the sidebar names one. */
-function PlaybookBadge({ id, name }: { id: string; name: string }) {
+/**
+ * The square that marks a Playbook wherever the sidebar names one. In a row
+ * it stands for the name, so a pointer held on it says the name.
+ */
+function PlaybookBadge({ hue, name }: { hue: number; name: string }) {
   return (
     <span
       aria-hidden="true"
       className="next-badge"
-      style={{ "--badge-hue": badgeHue(id) } as CSSProperties}
+      style={{ "--badge-hue": hue } as CSSProperties}
+      title={name}
     >
       {badgeLetters(name)}
     </span>
@@ -111,37 +139,153 @@ function PlayName({ name }: { name: string }) {
   );
 }
 
+/** A Play group as the list shows it (ADR 0098). */
+interface ShownGroup {
+  readonly id: string;
+  readonly name: string;
+  readonly playbookId: string;
+  /** How many of its Plays the list holds, the ones folded away included. */
+  readonly count: number;
+  readonly closed: boolean;
+}
+
+/** One row of the list: a Play, or the heading over a group's Plays. */
+type ListRow =
+  | {
+      readonly kind: "play";
+      readonly play: PlaySearchProjection;
+      /** Where the Play comes among every Play the list holds. */
+      readonly position: number;
+      readonly group?: ShownGroup;
+      /** The last of its group's rows, where the rail ends. */
+      readonly last?: boolean;
+    }
+  | { readonly kind: "group"; readonly group: ShownGroup };
+
 /**
- * One Play in the list: its Playbook and when it was last edited, its name,
- * then its unit, type and Formation.
+ * The list's rows (ADR 0098). Every group stays at the top of the list,
+ * ordered by its newest Play first, with its heading over its Plays. Every
+ * ungrouped Play follows below the groups, newest edit first. A folded group
+ * keeps its heading, and the open Play's row if the open Play is in it.
+ */
+function listRows(
+  plays: readonly PlaySearchProjection[],
+  playbooks: ReadonlyMap<string, PlaybookSummary>,
+  closed: readonly string[],
+  currentId: string | undefined,
+): readonly ListRow[] {
+  const groupOf = new Map<string, PlayGroup>();
+  for (const { playGroups } of playbooks.values()) {
+    for (const group of playGroups ?? []) {
+      for (const playId of group.playIds) groupOf.set(playId, group);
+    }
+  }
+  // A Play moved to another book has left its group, whatever the group says.
+  const groupFor = ({ playId, playbookId }: PlaySearchProjection) => {
+    const group = groupOf.get(playId);
+    return group && playbooks.get(playbookId)?.playGroups?.includes(group)
+      ? group
+      : undefined;
+  };
+  const groups: PlayGroup[] = [];
+  const members = new Map<string, PlaySearchProjection[]>();
+  const ungrouped: PlaySearchProjection[] = [];
+  for (const play of plays) {
+    const group = groupFor(play);
+    if (!group) {
+      ungrouped.push(play);
+      continue;
+    }
+    const list = members.get(group.id);
+    if (list) list.push(play);
+    else {
+      groups.push(group);
+      members.set(group.id, [play]);
+    }
+  }
+  const rows: ListRow[] = [];
+  let position = 0;
+  for (const group of groups) {
+    const inGroup = members.get(group.id) ?? [];
+    const first = inGroup[0];
+    if (!first) continue;
+    const shown: ShownGroup = {
+      id: group.id,
+      name: group.name,
+      playbookId: first.playbookId,
+      count: inGroup.length,
+      closed: closed.includes(group.id),
+    };
+    rows.push({ kind: "group", group: shown });
+    const from = position;
+    position += inGroup.length;
+    const drawn = inGroup
+      .map((member, index) => ({ member, position: from + index + 1 }))
+      .filter(({ member }) => !shown.closed || member.playId === currentId);
+    drawn.forEach(({ member, position: at }, index) =>
+      rows.push({
+        kind: "play",
+        play: member,
+        position: at,
+        group: shown,
+        last: index === drawn.length - 1,
+      }),
+    );
+  }
+  for (const play of ungrouped) {
+    position += 1;
+    rows.push({ kind: "play", play, position });
+  }
+  return rows;
+}
+
+/**
+ * One Play in the list: two lines (ADR 0097) with its Playbook's badge and
+ * its name, then its unit, type, Formation and when it was last edited.
+ * Under a group's heading it keeps the same badge and indicators beside the
+ * rail that ties the group together (ADR 0098).
  */
 function PlayRow({
   play,
   playbook,
+  hue,
+  group,
+  last,
   current,
   formationName,
   now,
   onOpen,
+  onMenu,
 }: {
   play: PlaySearchProjection;
   playbook: PlaybookSummary;
+  hue: number;
+  group: ShownGroup | undefined;
+  last: boolean;
   current: boolean;
   formationName: string | undefined;
   now: number;
   onOpen: () => void;
+  /** A right click, which opens the row's menu where "⋯" would. */
+  onMenu: (() => void) | undefined;
 }) {
   // A Play with nothing on it yet is stored with its first edit.
   const stored = play.updatedAtMs > 0;
   const about = [play.playTypeName, formationName].filter(Boolean).join(" · ");
+  const time = stored ? (
+    <span className="next-play-time">{agoShort(play.updatedAtMs, now)}</span>
+  ) : null;
   return (
     <button
       aria-current={current ? "page" : undefined}
       aria-label={[
         play.name,
         playbook.name,
+        ...(group ? [`in ${group.name}`] : []),
         ...(stored ? [`edited ${agoStamp(play.updatedAtMs, now)}`] : []),
       ].join(", ")}
       className="next-play-row"
+      data-member={group ? "true" : undefined}
       data-play={play.playId}
       onClick={(event) => {
         onOpen();
@@ -149,66 +293,353 @@ function PlayRow({
         // was just opened. A key press leaves the row in hand.
         if (event.detail > 0) event.currentTarget.blur();
       }}
+      onContextMenu={
+        onMenu &&
+        ((event) => {
+          event.preventDefault();
+          onMenu();
+        })
+      }
       title={play.name}
       type="button"
     >
-      <span className="next-play-book">
-        <PlaybookBadge id={playbook.id} name={playbook.name} />
-        <span className="next-play-book-name">{playbook.name}</span>
-        {stored ? (
-          <span className="next-play-time">
-            {agoShort(play.updatedAtMs, now)}
-          </span>
-        ) : null}
-      </span>
+      {group ? (
+        <span
+          aria-hidden="true"
+          className="next-group-rail"
+          data-last={last ? "true" : undefined}
+        />
+      ) : null}
+      <PlaybookBadge hue={hue} name={playbook.name} />
       <span className="next-play-name">
         <PlayName name={play.name} />
       </span>
+      <UnitLetter size={12} unit={play.unit} />
       <span className="next-play-about">
-        <UnitLetter size={12} unit={play.unit} />
         <span className="next-play-about-words">
           {about || (play.unit === "defense" ? "Defense" : "Offense")}
         </span>
         {play.personnelLabel ? (
           <span className="next-play-personnel">{play.personnelLabel}</span>
         ) : null}
+        {time}
       </span>
     </button>
   );
 }
 
-/** Every row is this tall, so a book of 2,000 Plays scrolls without measuring (ADR 0037). */
-const ROW_HEIGHT = 68;
+/**
+ * A name for a Play group, in a panel under the button that asked for it:
+ * a new group's, or a group's new one.
+ */
+function GroupName({
+  anchor,
+  open,
+  onOpenChange,
+  label,
+  initial,
+  taken,
+  onSave,
+}: {
+  anchor: { readonly current: HTMLElement | null };
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  label: string;
+  initial?: string;
+  /** The book's other groups, so no two answer to one name. */
+  taken: readonly string[];
+  onSave: (name: string) => Promise<void>;
+}) {
+  return (
+    <Popover
+      className="kit-popover next-filter next-group-name"
+      isOpen={open}
+      offset={4}
+      onOpenChange={onOpenChange}
+      placement="bottom end"
+      triggerRef={anchor}
+    >
+      <KeepKeys>
+        <Dialog aria-label={label} className="next-filter-body">
+          <p className="next-group-note">
+            <strong>{label}</strong>
+            {initial === undefined
+              ? "Plays in a group list together."
+              : "Its plays stay in it."}
+          </p>
+          <PlaybookNameForm
+            className="next-filter-name"
+            field="group-name"
+            label={label}
+            onCancel={() => onOpenChange(false)}
+            onSave={async (name) => {
+              await onSave(name);
+              onOpenChange(false);
+            }}
+            placeholder="Name the group"
+            taken={taken}
+            {...(initial === undefined ? {} : { initial })}
+          />
+        </Dialog>
+      </KeepKeys>
+    </Popover>
+  );
+}
+
+/** A row's "⋯": the group the Play goes in, and the way out of one. */
+function PlayMenu({
+  parts,
+  play,
+  playbook,
+  group,
+  open,
+  onOpenChange,
+}: {
+  parts: SidebarParts;
+  play: PlaySearchProjection;
+  playbook: PlaybookSummary;
+  group: ShownGroup | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [naming, setNaming] = useState(false);
+  const groups = playbook.playGroups ?? [];
+  const put = (to: Parameters<SidebarParts["groups"]["put"]>[1]) =>
+    parts.groups.put(play, to);
+  return (
+    <>
+      <MenuTrigger isOpen={open} onOpenChange={onOpenChange}>
+        <Button
+          aria-label={`More for ${play.name}`}
+          className="kit-tile next-row-more"
+          ref={button}
+        >
+          <Icon name="more" />
+        </Button>
+        <Popover
+          className="kit-popover nm-popover"
+          offset={4}
+          placement="bottom end"
+        >
+          <KeepKeys>
+            <Menu
+              aria-label={`More for ${play.name}`}
+              className="kit-list nm-menu"
+              onAction={(key) => {
+                if (key === "new") {
+                  askToType("group-name");
+                  setNaming(true);
+                } else if (key === "leave") void put(undefined);
+                else if (key !== group?.id) void put({ id: String(key) });
+              }}
+            >
+              <MenuSection>
+                <MenuHead>Add to group</MenuHead>
+                {groups.map(({ id, name }) => (
+                  <MenuRow
+                    id={id}
+                    key={id}
+                    label={name}
+                    on={id === group?.id}
+                  />
+                ))}
+                <MenuRow icon="plus" id="new" label="New group…" />
+              </MenuSection>
+              {group ? <MenuRule /> : null}
+              {group ? (
+                <MenuSection>
+                  <MenuRow id="leave" label="Remove from group" />
+                </MenuSection>
+              ) : null}
+            </Menu>
+          </KeepKeys>
+        </Popover>
+      </MenuTrigger>
+      <GroupName
+        anchor={button}
+        label="New group"
+        onOpenChange={setNaming}
+        onSave={(name) => put({ name })}
+        open={naming}
+        taken={groups.map(({ name }) => name)}
+      />
+    </>
+  );
+}
+
+/**
+ * The heading over a group's Plays (ADR 0098): a press folds the group, and
+ * "⋯" names it again or ends it.
+ */
+function GroupHead({
+  parts,
+  group,
+  playbook,
+}: {
+  parts: SidebarParts;
+  group: ShownGroup;
+  playbook: PlaybookSummary;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [naming, setNaming] = useState(false);
+  const { closed, onClosed } = parts.groups;
+  const plays = `${group.count} ${group.count === 1 ? "play" : "plays"}`;
+  return (
+    <>
+      <button
+        aria-expanded={!group.closed}
+        aria-label={`${group.name}, group of ${plays}`}
+        className="next-group-head"
+        onClick={() =>
+          onClosed(
+            group.closed
+              ? closed.filter((id) => id !== group.id)
+              : [...closed, group.id],
+          )
+        }
+        title={`${group.name} — ${playbook.name}`}
+        type="button"
+      >
+        <svg aria-hidden="true" className="next-group-fold" viewBox="0 0 10 10">
+          <path d="M2 3.5 5 6.5 8 3.5" />
+        </svg>
+        <span className="next-group-title">{group.name}</span>
+        <span aria-hidden="true" className="next-group-count">
+          {group.count}
+        </span>
+      </button>
+      <MenuTrigger>
+        <Button
+          aria-label={`More for the group ${group.name}`}
+          className="kit-tile next-row-more"
+          ref={button}
+        >
+          <Icon name="more" />
+        </Button>
+        <Popover
+          className="kit-popover nm-popover"
+          offset={4}
+          placement="bottom end"
+        >
+          <KeepKeys>
+            <Menu
+              aria-label={`More for the group ${group.name}`}
+              className="kit-list nm-menu"
+              onAction={(key) => {
+                if (key === "rename") {
+                  askToType("group-name");
+                  setNaming(true);
+                } else void parts.groups.remove(group.playbookId, group.id);
+              }}
+            >
+              <MenuSection>
+                <MenuHead>{group.name}</MenuHead>
+                <MenuRow id="rename" label="Rename group…" />
+                <MenuRow id="ungroup" label="Ungroup plays" />
+              </MenuSection>
+            </Menu>
+          </KeepKeys>
+        </Popover>
+      </MenuTrigger>
+      <GroupName
+        anchor={button}
+        initial={group.name}
+        label="Rename group"
+        onOpenChange={setNaming}
+        onSave={(name) => parts.groups.rename(group.playbookId, group.id, name)}
+        open={naming}
+        taken={(playbook.playGroups ?? [])
+          .filter(({ id }) => id !== group.id)
+          .map(({ name }) => name)}
+      />
+    </>
+  );
+}
+
+/**
+ * Each kind of row is one height, so a book of 2,000 Plays scrolls without
+ * measuring (ADR 0037). A row under a finger is taller. A group's heading
+ * has one line; every Play row, grouped or not, has two (ADR 0097, 0098).
+ */
+const ROW_HEIGHT = {
+  pointer: { play: 48, group: 32 },
+  touch: { play: 56, group: 44 },
+} as const;
+
+const coarsePointer = () => globalThis.matchMedia?.("(pointer: coarse)");
+
+/** Whether a finger works this screen, as `tokens.css` asks it. */
+function useTouch(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      const query = coarsePointer();
+      query?.addEventListener("change", listener);
+      return () => query?.removeEventListener("change", listener);
+    },
+    () => coarsePointer()?.matches ?? false,
+    () => false,
+  );
+}
 
 /** The rows in view, and the arrow keys that walk them. */
 function PlayList({
   parts,
   plays,
   playbooks,
+  hues,
+  grouped,
   currentId,
   onOpen,
 }: {
   parts: SidebarParts;
   plays: readonly PlaySearchProjection[];
   playbooks: ReadonlyMap<string, PlaybookSummary>;
+  hues: ReadonlyMap<string, number>;
+  /** A search lists what it found in one run, out of the groups. */
+  grouped: boolean;
   currentId: string | undefined;
   onOpen: (playId: string) => void;
 }) {
   const now = useNow();
+  const heights = ROW_HEIGHT[useTouch() ? "touch" : "pointer"];
   const scroller = useRef<HTMLDivElement>(null);
+  const [menuFor, setMenuFor] = useState<string>();
+  const { closed } = parts.groups;
+  const rows = useMemo(
+    () =>
+      grouped
+        ? listRows(plays, playbooks, closed, currentId)
+        : plays.map((play, index): ListRow => ({
+            kind: "play",
+            play,
+            position: index + 1,
+          })),
+    [closed, currentId, grouped, playbooks, plays],
+  );
   // TanStack Virtual returns functions the compiler cannot memoize.
   // eslint-disable-next-line react-hooks/incompatible-library -- virtualizer API
   const virtualizer = useVirtualizer({
-    count: plays.length,
+    count: rows.length,
     getScrollElement: () => scroller.current,
-    estimateSize: () => ROW_HEIGHT,
-    getItemKey: (index) => plays[index]?.playId ?? index,
+    estimateSize: (index) =>
+      rows[index]?.kind === "group" ? heights.group : heights.play,
+    getItemKey: (index) => {
+      const row = rows[index];
+      if (!row) return index;
+      return row.kind === "play" ? row.play.playId : `group:${row.group.id}`;
+    },
     overscan: 4,
   });
+  // A mouse plugged into an iPad changes the height of every row, and a
+  // Play that joins a group changes its own.
+  useEffect(() => virtualizer.measure(), [heights, rows, virtualizer]);
   // The open Play's row comes into view as the Play opens, whichever way it
   // was opened. An edit that moves the row leaves the list where it is.
   const showRow = useEffectEvent((playId: string) => {
-    const index = plays.findIndex((play) => play.playId === playId);
+    const index = rows.findIndex(
+      (row) => row.kind === "play" && row.play.playId === playId,
+    );
     if (index >= 0) virtualizer.scrollToIndex(index, { align: "auto" });
   });
   useEffect(() => {
@@ -219,6 +650,8 @@ function PlayList({
     const step =
       event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (step === 0 || !(event.target instanceof HTMLElement)) return;
+    // A row's menu is drawn outside the list, and its keys are its own.
+    if (!event.currentTarget.contains(event.target)) return;
     const from = event.target.closest("li");
     // The arrows walk the list here. On the field they nudge what is picked.
     event.preventDefault();
@@ -237,19 +670,42 @@ function PlayList({
         style={{ height: virtualizer.getTotalSize() }}
       >
         {virtualizer.getVirtualItems().map((item) => {
-          const play = plays[item.index];
-          const playbook = play && playbooks.get(play.playbookId);
-          if (!play || !playbook) return null;
+          const row = rows[item.index];
+          const playbook =
+            row &&
+            playbooks.get(
+              row.kind === "play" ? row.play.playbookId : row.group.playbookId,
+            );
+          if (!row || !playbook) return null;
+          const place = {
+            height: item.size,
+            transform: `translateY(${item.start}px)`,
+          };
+          if (row.kind === "group") {
+            return (
+              <li
+                className="next-plays-item next-group-item"
+                key={item.key}
+                style={place}
+              >
+                <GroupHead
+                  group={row.group}
+                  parts={parts}
+                  playbook={playbook}
+                />
+              </li>
+            );
+          }
+          const { play } = row;
+          // A Play joins a group once it is stored, which its first edit does.
+          const stored = play.updatedAtMs > 0;
           return (
             <li
-              aria-posinset={item.index + 1}
+              aria-posinset={row.position}
               aria-setsize={plays.length}
               className="next-plays-item"
               key={item.key}
-              style={{
-                height: item.size,
-                transform: `translateY(${item.start}px)`,
-              }}
+              style={place}
             >
               <PlayRow
                 current={play.playId === currentId}
@@ -258,11 +714,27 @@ function PlayList({
                     ? parts.formationName(play.formationId)
                     : play.defenseCallName
                 }
+                group={row.group}
+                hue={hues.get(playbook.id) ?? 0}
+                last={row.last === true}
                 now={now}
+                onMenu={stored ? () => setMenuFor(play.playId) : undefined}
                 onOpen={() => onOpen(play.playId)}
                 play={play}
                 playbook={playbook}
               />
+              {stored ? (
+                <PlayMenu
+                  group={row.group}
+                  onOpenChange={(open) =>
+                    setMenuFor(open ? play.playId : undefined)
+                  }
+                  open={menuFor === play.playId}
+                  parts={parts}
+                  play={play}
+                  playbook={playbook}
+                />
+              ) : null}
             </li>
           );
         })}
@@ -288,10 +760,12 @@ const EVERY_BOOK = "every-playbook";
 function PlayFilter({
   parts,
   playbooks,
+  hues,
   filter,
 }: {
   parts: SidebarParts;
   playbooks: readonly PlaybookSummary[];
+  hues: ReadonlyMap<string, number>;
   filter: PlayListFilter;
 }) {
   const [query, setQuery] = useState("");
@@ -427,7 +901,10 @@ function PlayFilter({
                             key={id}
                             textValue={name}
                           >
-                            <PlaybookBadge id={id} name={name} />
+                            <PlaybookBadge
+                              hue={hues.get(id) ?? 0}
+                              name={name}
+                            />
                             <Text className="nm-label" slot="label">
                               {name}
                             </Text>
@@ -538,6 +1015,8 @@ function usePlayShelf(parts: SidebarParts) {
     () => new Map(shelf.map((book) => [book.id, book])),
     [shelf],
   );
+  // An archived Playbook keeps its hue, so the others keep theirs.
+  const hues = useMemo(() => badgeHues(parts.playbooks), [parts.playbooks]);
   // A Playbook deleted or archived since narrows nothing.
   const filter = useMemo((): PlayListFilter => {
     const { playbookId, unit } = parts.filter;
@@ -550,11 +1029,20 @@ function usePlayShelf(parts: SidebarParts) {
   }, [books, parts.filter]);
   const filtered =
     filter.playbookId === undefined ? undefined : books.get(filter.playbookId);
-  return { shelf, books, filter, filtered };
+  return { shelf, books, hues, filter, filtered };
 }
 
-/** Chalk's mark, what the list shows, and the button that puts it away. */
-export function SidebarTop({ parts }: { parts: SidebarParts }) {
+/**
+ * Chalk's mark, what the list shows, and the button that puts it away. The
+ * iPhone's list is a screen of its own, so it ends the line another way.
+ */
+export function SidebarTop({
+  parts,
+  end,
+}: {
+  parts: SidebarParts;
+  end?: ReactNode;
+}) {
   const { shelf, filtered } = usePlayShelf(parts);
   return (
     <div className="next-sidebar-top">
@@ -563,21 +1051,25 @@ export function SidebarTop({ parts }: { parts: SidebarParts }) {
         {filtered?.name ??
           (shelf.length === 1 ? shelf[0]?.name : "All playbooks")}
       </span>
-      <Button
-        aria-label={parts.drawer ? "Close the sidebar" : "Fold the sidebar"}
-        className="kit-tile next-sidebar-fold"
-        onPress={parts.fold}
-      >
-        <ChromeIcon name={parts.drawer ? "close" : "sidebar"} />
-      </Button>
+      {end === undefined ? (
+        <Button
+          aria-label={parts.drawer ? "Close the sidebar" : "Fold the sidebar"}
+          className="kit-tile next-sidebar-fold"
+          onPress={parts.fold}
+        >
+          <ChromeIcon name={parts.drawer ? "close" : "sidebar"} />
+        </Button>
+      ) : (
+        end
+      )}
     </div>
   );
 }
 
 /**
  * Every Play on this device, the newest edit first, under a search, a filter
- * by Playbook and unit, and "New play". The iPhone's drawer has it too
- * (ADR 0095).
+ * by Playbook and unit, and "New play". It is the iPhone's first screen too
+ * (ADR 0096).
  */
 export function SidebarPlays({ parts }: { parts: SidebarParts }) {
   const { current, openPlaybookId, plays } = parts;
@@ -585,7 +1077,7 @@ export function SidebarPlays({ parts }: { parts: SidebarParts }) {
   const setAllClosed = useAtomSet(allTabsClosedAtom);
   const allClosed = useAtomValue(allTabsClosedAtom);
   const [query, setQuery] = useState("");
-  const { shelf, books, filter, filtered } = usePlayShelf(parts);
+  const { shelf, books, hues, filter, filtered } = usePlayShelf(parts);
 
   // The open Play reads as it stands in the editor: by the name it has now,
   // and in the list before its first edit stores it.
@@ -658,7 +1150,12 @@ export function SidebarPlays({ parts }: { parts: SidebarParts }) {
             spellCheck={false}
           />
         </SearchField>
-        <PlayFilter filter={filter} parts={parts} playbooks={shelf} />
+        <PlayFilter
+          filter={filter}
+          hues={hues}
+          parts={parts}
+          playbooks={shelf}
+        />
         {newIn ? (
           <NewPlayButton
             onNew={(unit) => {
@@ -672,6 +1169,8 @@ export function SidebarPlays({ parts }: { parts: SidebarParts }) {
       {shown.length > 0 ? (
         <PlayList
           currentId={allClosed ? undefined : current.id}
+          grouped={!text}
+          hues={hues}
           onOpen={open}
           parts={parts}
           playbooks={books}
@@ -692,17 +1191,104 @@ export function SidebarPlays({ parts }: { parts: SidebarParts }) {
   );
 }
 
+/** How narrow and how wide the Coach can drag the sidebar. */
+const SIDEBAR_WIDTH = { min: 220, max: 480, step: 16 } as const;
+
+const withinSidebar = (width: number) =>
+  Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
+
+/**
+ * The sidebar's right edge (ADR 0097). A drag sets the width, the arrow
+ * keys move it a step, and a double click or Home goes back to the width
+ * it came with. The device keeps the width.
+ */
+function SidebarEdge({
+  nav,
+  parts,
+  onDrag,
+}: {
+  nav: { readonly current: HTMLElement | null };
+  parts: SidebarParts;
+  onDrag: (width: number | undefined) => void;
+}) {
+  const from = useRef<{ x: number; width: number; now: number }>(undefined);
+  const shown = () => nav.current?.getBoundingClientRect().width ?? 0;
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const start = from.current;
+    if (!start) return;
+    start.now = withinSidebar(start.width + event.clientX - start.x);
+    onDrag(start.now);
+  };
+  const end = (event: PointerEvent<HTMLDivElement>) => {
+    const start = from.current;
+    if (!start) return;
+    from.current = undefined;
+    event.currentTarget.releasePointerCapture(event.pointerId);
+    if (start.now !== start.width) parts.onWidth(start.now);
+    onDrag(undefined);
+  };
+  return (
+    <div
+      aria-label="Sidebar width"
+      aria-orientation="vertical"
+      aria-valuemax={SIDEBAR_WIDTH.max}
+      aria-valuemin={SIDEBAR_WIDTH.min}
+      aria-valuenow={parts.width}
+      className="next-sidebar-edge"
+      onDoubleClick={() => parts.onWidth(undefined)}
+      onKeyDown={(event) => {
+        const step =
+          event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+        if (step === 0 && event.key !== "Home") return;
+        // The arrows size the sidebar here. On the field they nudge.
+        event.preventDefault();
+        event.nativeEvent.stopPropagation();
+        parts.onWidth(
+          step === 0
+            ? undefined
+            : withinSidebar(shown() + step * SIDEBAR_WIDTH.step),
+        );
+      }}
+      onPointerCancel={end}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        const width = Math.round(shown());
+        from.current = { x: event.clientX, width, now: width };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={move}
+      onPointerUp={end}
+      role="separator"
+      tabIndex={0}
+      title="Drag to resize. Double click to reset."
+    />
+  );
+}
+
 /**
  * The left sidebar (ADR 0094): every Play on this device, the way T3 Code
  * lists its threads, with Settings, Shortcuts and Demo under it.
  */
 export function NextSidebar({ parts }: { parts: SidebarParts }) {
+  const nav = useRef<HTMLElement>(null);
+  // The width under the pointer while the edge is dragged.
+  const [dragged, setDragged] = useState<number>();
+  const width = dragged ?? parts.width;
   return (
     <nav
       aria-label="Sidebar"
       className="next-sidebar"
       data-drawer={parts.drawer ? "true" : undefined}
+      ref={nav}
+      style={
+        parts.drawer || width === undefined
+          ? undefined
+          : ({ "--next-sidebar-width": `${width}px` } as CSSProperties)
+      }
     >
+      {parts.drawer ? null : (
+        <SidebarEdge nav={nav} onDrag={setDragged} parts={parts} />
+      )}
       <SidebarTop parts={parts} />
       <SidebarPlays parts={parts} />
       <div className="next-sidebar-foot">

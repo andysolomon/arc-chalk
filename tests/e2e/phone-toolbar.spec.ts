@@ -2,7 +2,7 @@ import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
 import {
-  newPlayFromDrawer,
+  newPhonePlay,
   sheetSettled,
   sheetToRows,
   toastGone,
@@ -13,7 +13,7 @@ import {
  * carries Select and Hand, the Formation button, the shadow, the concept
  * (ADR 0078), Text, Clear every line, Clear every player and the trash, each
  * a finger's 44 px tall, at least 32 px wide, and all of them on the glass
- * at 390 px. A new play from the drawer's "+" opens on the Formations
+ * at 390 px. A new play from the list's "+" opens on the Formations
  * browser; the rail adds a shadow defense, takes every man off, and puts a
  * set back on. A line is drawn from the Draw buttons in the man's rows and
  * finished from the capsule over the field. The field with the last set on
@@ -56,8 +56,8 @@ test("the phone's tool row puts men on and takes them off", async ({
     expect(box.x + box.width, name).toBeLessThanOrEqual(390);
   }
 
-  // A new play from the drawer's plus opens on the set to start from.
-  await newPlayFromDrawer(page);
+  // A new play from the list's plus opens on the set to start from.
+  await newPhonePlay(page);
   await pick(page, "Formations", "Gun Doubles Right");
   await expect(men).toHaveCount(11);
 

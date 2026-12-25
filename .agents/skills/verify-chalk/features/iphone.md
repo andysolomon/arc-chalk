@@ -1,15 +1,16 @@
 # The iPhone editor
 
-On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17, 44, 45 and 69. The bar holds the menu, the Play's name with its save state, Undo, Redo and More. The menu opens the drawer, which lists every Play and holds the open Play's settings (ADR 0095). One sheet sits over the tools and never leaves the screen: it peeks, opens to "All 11", opens to one man's rows, and keeps one row while a line is drawn. Playback is a round button in the field's bottom right corner that opens into a pill. The field runs edge to edge between the bar and the sheet, and nothing sits in the insets the phone reports (ADR 0090).
+On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17, 44, 45 and 69. Chalk opens on the list of Plays, and a tap opens one (ADR 0096). The Play's bar holds "Back to plays", the Play's name with its save state, Undo, Redo and More. One sheet sits over the tools and never leaves the screen: it peeks, opens to "All 11", opens to one man's rows, and keeps one row while a line is drawn. Playback is a round button in the field's bottom right corner that opens into a pill. The field runs edge to edge between the bar and the sheet, and nothing sits in the insets the phone reports (ADR 0090).
 
 ## Sub-features
 
-- `next-iphone-bar` draws the bar with "Menu", the Play's name, "Undo", "Redo" and "More", and no tabs (board 11).
-- `next-iphone-drawer` opens the drawer from "Menu": "Playbooks" and "Game Plans", then the pages "Plays" and "Play details" (board 16, amended by ADR 0095).
-- `next-iphone-plays` lists every Play on the "Plays" page, with the search, the filter and "New play" of the [plays sidebar](./plays-sidebar.md). Opening or starting a Play closes the drawer.
+- `next-iphone-bar` draws the bar with "Back to plays", the Play's name, "Undo", "Redo" and "More", and no tabs (board 11).
+- `next-iphone-details` opens "Play details" from More: the open Play's Formation, its ball and the rest of its settings, in a drawer from the right.
+- `next-iphone-plays` opens Chalk on every Play, with the search, the filter and "New play" of the [plays sidebar](./plays-sidebar.md), with "Playbooks" and "Game Plans" on its title's line (board 16, amended by ADR 0096 and ADR 0097). A tap opens a Play, and "Back to plays" returns. A row's "⋯" puts its Play in a Play group (ADR 0098), and `tests/e2e/phone-play-groups.spec.ts` drives that.
+- `next-iphone-same-place` returns to the open Play after a reload, and starts a new tab on the list.
 - `next-iphone-sheet-heights` moves the sheet between one row while drawing (board 17), the peek, one row with a chip for each man with a job, the count and the call (board 11, amended by ADR 0090), "All 11" (board 44) and one man's rows with a pager (board 12).
 - `next-iphone-sheet-scroll` scrolls the sheet's list under a drag, and moves the sheet down a height once the list is at its top.
-- `next-iphone-more` lists "Share…", "Present", "Print & export", "Zoom to fit", "Zoom to selection" and "Account" in More (board 45).
+- `next-iphone-more` lists "Play details", "Share…", "Present", "Print & export", "Zoom to fit", "Zoom to selection" and "Account" in More (board 45).
 - `next-iphone-share-sheet` opens the Share panel as a sheet from "Share…" in More, with "Done" to put it away (board 69).
 - `next-iphone-playback` plays the Play from the round button in the field's bottom right corner. The button opens leftward into a pill with the phase, the speed and the clock. The pill folds 2.5 seconds after the Play ends. Paused part way, it stays open until a tap elsewhere.
 - `next-iphone-whole-glass` starts the bar at the top of the page and ends the tools at its foot when the phone reports no insets, as in Safari.
@@ -19,7 +20,8 @@ On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17,
 ## How to get to it (user POV)
 
 - Open Chalk on an iPhone, or on any screen under 668 px wide.
-- Tap the menu at the left of the bar for the drawer. Tap its × or the dimmed field to close it.
+- Tap a Play in the list. Tap the arrow at the left of its bar to go back.
+- Tap "More", then "Play details". Tap its × or the dimmed field to close it.
 - Drag the sheet's grabber up or down. Tap a man's chip or his row in "All 11" for his rows. "Done" lowers the sheet to its peek, and "All 11" goes back to the list.
 - Tap "More" at the right of the bar, then "Share…".
 - Tap the round play button in the field's bottom right corner. Tap the speed in the open pill to change it.
@@ -33,17 +35,18 @@ Preconditions:
 
 `tests/e2e/phone-man-jobs.spec.ts` drives the rows of a receiver, a lineman and the quarterback. `tests/e2e/phone-shell-editor.spec.ts` drives every sub-feature on `phone-chromium` and `phone-webkit`. Run it with `$V drive tests/e2e/phone-shell-editor.spec.ts --project all`.
 
-- **The bar.** `getByRole("banner", { name: "Tab bar" })` holds the heading `Stick — Thunder` and the buttons "Menu", "Undo", "Redo" and "More", and no navigation.
-- **The drawer.** Tap "Menu". `getByRole("navigation", { name: "Sidebar" })` holds 8 `[data-play]` rows, and the one with `aria-current="page"` is titled `Stick — Thunder`. The radio "Play details" turns to the settings. `tests/e2e/phone-plays-list.spec.ts` drives both pages and saves `phone-plays.png`, `phone-play-details.png` and `phone-plays-sideways.png`.
+- **The bar.** `getByRole("banner", { name: "Tab bar" })` holds the heading `Stick — Thunder` and the buttons "Back to plays", "Undo", "Redo" and "More", and no navigation.
+- **The list.** `getByRole("main", { name: "Plays" })` holds a `[data-play]` row for each Play, and the one with `aria-current="page"` is titled `Stick — Thunder`. Sideways it draws only the rows near the screen, so read `aria-setsize`, which is 8. `tests/e2e/phone-plays-list.spec.ts` drives the list and "Play details" and saves `phone-plays.png`, `phone-play-details.png`, `phone-plays-offline.png` and `phone-plays-sideways.png`.
 - **The sheet.** `getByRole("complementary", { name: "Play inspector" })` carries `data-height`: `drawing`, `peek`, `all` or `man`. Tap the chip named `Y, Over` for `man`, then open "Route" and press "Draw route" for `drawing`. Drag `.next-sheet-grabber` up 280 px from the peek for `all`. Hold still before lifting, or the drag reads as a fling.
 - **The scroll.** At `all`, drag up inside `getByRole("list", { name: "All 11" })`: its `scrollTop` grows and the grabber stays put. Drag down 400 px from the list's top: `data-height` reads `peek`.
-- **More and Share.** Tap "More". `getByRole("menu", { name: "More" })` lists the six rows. Tap "Share…": `getByRole("dialog", { name: "Share" })` is 390 px wide and holds the heading "Share Link".
+- **More and Share.** Tap "More". `getByRole("menu", { name: "More" })` lists "Play details" and the six rows under it. Tap "Share…": `getByRole("dialog", { name: "Share" })` is 390 px wide and holds the heading "Share Link".
 - **Playback.** `getByRole("group", { name: "Playback" })` has `data-open="false"` and is 44 px wide. Tap its "Play": `data-open` reads `true`, the pill is 214 px wide, the status reads `Phase 1` or later, and `[data-scene-player="x"]` moves.
-- **Proof.** The spec keeps the baselines `phone-shell-board-11.png`, `-12`, `-16`, `-17`, `-44`, `-45` and `-69` for each project, and saves `phone-drawer.png`, `phone-man-rows.png`, `phone-list-scrolled.png`, `phone-sheet-lowered.png`, `phone-share-sheet.png`, `phone-play-rest.png`, `phone-playing.png`, `phone-whole-glass-<size>.png` and `phone-insets.png`, with every control's box in `insets.json`.
+- **Proof.** The spec keeps the baselines `phone-shell-board-11.png`, `-12`, `-16`, `-17`, `-44`, `-45` and `-69` for each project, and saves `phone-plays.png`, `phone-man-rows.png`, `phone-list-scrolled.png`, `phone-sheet-lowered.png`, `phone-share-sheet.png`, `phone-play-rest.png`, `phone-playing.png`, `phone-whole-glass-<size>.png` and `phone-insets.png`, with every control's box in `insets.json`.
 - **Calls.** `tests/e2e/phone-concept-cards.spec.ts` drives `phone-concept-cards` and saves `phone-concepts.png` and `phone-line-call-row.png`.
 
 ## Gotchas
 
+- The `page` fixture in `tests/e2e/fixtures.ts` starts a phone in a Play. A spec about the list sets `test.use({ phoneStartsInPlay: false })`.
 - WebKit may lack system libraries on this machine. The `mcr.microsoft.com/playwright` image of the repo's Playwright version runs `phone-webkit`; the WebKit baselines were taken there.
 - The sheet springs to each height. Wait until `getAnimations()` on the sheet is empty before you measure it or drag it again.
 - The field refits when the sheet changes height, so a man moves on the screen. Read his point again after each change.

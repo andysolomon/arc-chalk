@@ -14,11 +14,12 @@ import { CommandPalette } from "./menus/command-palette";
 import { PrintExport } from "./print/print-export";
 import { NextPresent } from "./present/next-present";
 import { NextRail, NextSidebar } from "./next-sidebar";
-import { NextTabBar, NoPlayOpen } from "./next-tab-bar";
+import { ConflictEntry, NextTabBar, NoPlayOpen } from "./next-tab-bar";
 import { PlayDetails } from "./play-details";
 import { NextPhoneBar } from "./phone/phone-bar";
-import { PhoneDrawer } from "./phone/phone-drawer";
+import { PhoneDetails } from "./phone/phone-details";
 import { PhonePlayback } from "./phone/phone-playback";
+import { PhonePlays } from "./phone/phone-plays";
 import { PhoneSheet } from "./phone/phone-sheet";
 import { allTabsClosedAtom } from "./open-tabs";
 import { DefenseAdjustments } from "./inspector/defense-adjustments";
@@ -161,7 +162,18 @@ function NextShellBody(props: NextShellProps) {
               sync={syncAtom(sync)}
             />
           ),
-          phoneDrawer: (parts) => <PhoneDrawer parts={parts} />,
+          phonePlays: (parts) => (
+            <PhonePlays
+              conflicts={
+                <ConflictEntry
+                  onOpen={() => setInboxOpen(true)}
+                  sync={syncAtom(sync)}
+                />
+              }
+              parts={parts}
+            />
+          ),
+          phoneDetails: (parts) => <PhoneDetails parts={parts} />,
           phoneSheet: ({ ref, ...parts }) => (
             <PhoneSheet parts={parts} sheetRef={ref} />
           ),

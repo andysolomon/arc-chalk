@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test } from "./fixtures";
 import {
-  openPhoneDrawer,
+  backToPlays,
   openPhoneMore,
   phoneBar,
   phonePlaybooks,
@@ -10,10 +10,10 @@ import {
 
 /**
  * ADR 0074 on a phone (W-000018): each control has exactly one home. The
- * drawer's "+" starts a Play, More carries Share, Present, Print & export,
- * Zoom and Account, and the drawer's foot carries Settings, Shortcuts and
- * Demo. Off the editor the narrow tab bar's Menu is the app menu, which
- * carries Settings. The test ends on a screenshot of the drawer at a fixed
+ * list's "New play" starts a Play, More carries Play details, Share, Present,
+ * Print & export, Zoom and Account, and the list's foot carries Settings,
+ * Shortcuts and Demo. Off the editor the narrow tab bar's Menu is the app menu, which
+ * carries Settings. The test ends on a screenshot of the list at a fixed
  * 390×844.
  */
 test.use({ viewport: { width: 390, height: 844 } });
@@ -23,7 +23,7 @@ test("a phone reaches each control from one place", async ({
 }, testInfo) => {
   await openSeededEditor(page);
   const more = await openPhoneMore(page);
-  for (const name of ["Present", "Print & export"]) {
+  for (const name of ["Play details", "Present", "Print & export"]) {
     await expect(more.getByRole("menuitem", { name })).toBeVisible();
   }
   for (const name of [/^New play/, /^Settings/, /^Game Plans/, /^Undo/]) {
@@ -32,19 +32,18 @@ test("a phone reaches each control from one place", async ({
   await page.keyboard.press("Escape");
   await expect(more).toBeHidden();
 
-  const drawer = await openPhoneDrawer(page);
-  const plus = drawer.getByRole("button", { name: "New play", exact: true });
+  const plays = await backToPlays(page);
+  const plus = plays.getByRole("button", { name: "New play", exact: true });
   await expect(plus).toBeVisible();
   await expect(plus).toHaveText("");
   for (const name of ["Settings", "Shortcuts", "Demo"]) {
-    const button = drawer.getByRole("button", { name, exact: true });
+    const button = plays.getByRole("button", { name, exact: true });
     await expect(button).toBeVisible();
     expect((await button.boundingBox())!.height, name).toBeGreaterThanOrEqual(
       44,
     );
   }
-  await page.screenshot({ path: testInfo.outputPath("phone-drawer.png") });
-  await drawer.getByRole("button", { name: "Close the sidebar" }).tap();
+  await page.screenshot({ path: testInfo.outputPath("phone-plays.png") });
 
   await phonePlaybooks(page);
   await phoneBar(page).getByRole("button", { name: "Menu", exact: true }).tap();
@@ -73,6 +72,14 @@ test.describe("held sideways", () => {
       await last.scrollIntoViewIfNeeded();
       const box = (await last.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(390);
+      // The panel behind the rows holds the last one and keeps its own top
+      // on the glass: the menu scrolled, and the page under it did not.
+      const panel = (await page
+        .locator(".kit-popover")
+        .filter({ has: menu })
+        .boundingBox())!;
+      expect(panel.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(panel.y + panel.height);
     };
     const more = await openPhoneMore(page);
     await onGlass(more);

@@ -110,7 +110,7 @@ test("a defender's panel puts Assignment in one section with Alignment folded, a
   // Open the seeded defensive Play ("Cover 3 — Fire Zone") and open Defensive adjustments.
   await page
     .getByRole("navigation", { name: "Sidebar" })
-    .getByRole("button", { name: /Cover 3 — Fire Zone/ })
+    .locator('[data-play="play_cover_3_fire_zone"]')
     .click();
   await expect(
     page.getByRole("img", { name: "Cover 3 — Fire Zone football play" }),

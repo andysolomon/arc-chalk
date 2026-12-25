@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { openLibraryControls, tabBar } from "./next-chrome";
-import { openPhoneDrawer } from "./next-phone";
+import { openPhoneDetails } from "./next-phone";
 
 /**
  * Overlay formation, defense, and play cards on a phone. The desktop books
@@ -16,7 +16,7 @@ const box = async (locator: Locator) => {
   return rect!;
 };
 
-/** Opens the editor and the sidebar drawer, where formations and the library are (ADR 0058). */
+/** Opens the editor and Play details, where formations and the library are (ADR 0096). */
 const enterEditorOnPhone = async (page: Page) => {
   await page.goto("/");
   // The phone bar names the Play where the tabs would be.
@@ -26,7 +26,7 @@ const enterEditorOnPhone = async (page: Page) => {
   await expect(
     page.getByRole("navigation", { name: "Drawing tools" }),
   ).toBeVisible();
-  await openPhoneDrawer(page, "Play details");
+  await openPhoneDetails(page);
 };
 
 test.describe("phone overlay cards", () => {

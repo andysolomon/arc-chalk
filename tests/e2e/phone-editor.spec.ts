@@ -3,10 +3,12 @@ import { type Page, test as blankTest } from "@playwright/test";
 import { closeFirstStep, expect, headerCommand, test } from "./fixtures";
 import {
   expectSheetHeight,
-  openPhoneDrawer,
+  backToPlays,
+  openPhoneDetails,
   openPhoneMore,
   phoneBar,
-  phoneDrawer,
+  phoneDetails,
+  phonePlays,
   phoneSheet,
   sheetSettled,
   sheetToPeek,
@@ -194,8 +196,8 @@ for (const viewport of VIEWPORTS) {
 
     test("fits the Play inside the stage", async ({ page }) => {
       await enterEditor(page);
-      // A formation comes from the sidebar drawer (ADR 0058).
-      const drawer = await openPhoneDrawer(page, "Play details");
+      // A formation comes from Play details (ADR 0096).
+      const drawer = await openPhoneDetails(page);
       await drawer.getByRole("button", { name: /^Formation, / }).click();
       await page
         .getByRole("dialog", { name: "Formations" })
@@ -203,9 +205,7 @@ for (const viewport of VIEWPORTS) {
         .click();
       await expect(page.locator("[data-scene-player]")).toHaveCount(11);
       // The pick was the errand: the drawer puts itself away.
-      await expect(
-        page.getByRole("navigation", { name: "Sidebar" }),
-      ).toHaveCount(0);
+      await expect(phoneDetails(page)).toHaveCount(0);
 
       // More fits the Play: the field is cut to the men, so its edges may
       // run past the stage while every man stays on it.
@@ -532,14 +532,14 @@ test.describe("phone workspace at 400×496", () => {
       page.getByRole("button", { name: "Edit on this screen" }),
     ).toHaveCount(0);
     const viewport = { width: 400, height: 496 };
-    // The phone bar, and the drawer's Playbooks, Game Plans and "New play".
+    // The phone bar, and the list's Playbooks, Game Plans and "New play".
     await insideViewport(page, phoneBar(page), viewport);
     await expectSavedOnThisDevice(page);
-    const drawer = await openPhoneDrawer(page);
+    const plays = await backToPlays(page);
     for (const name of ["Playbooks", "Game Plans", "New play"]) {
       await insideViewport(
         page,
-        drawer.getByRole("button", { name, exact: true }),
+        plays.getByRole("button", { name, exact: true }),
         viewport,
       );
     }
@@ -569,8 +569,11 @@ blankTest.describe("first launch on a phone at 390×844", () => {
       page.on("console", (message) => {
         if (message.type() === "error") failures.push(message.text());
       });
-      await enterEditor(page);
-      // A new device opens Formations over its first Play. This test names
+      await page.goto("/");
+      // A new device lists the one Play it has, not drawn on yet.
+      await phonePlays(page).locator("[data-play]").tap();
+      await waitForPhoneWorkspace(page);
+      // Formations comes up over a new device's first Play. This test names
       // the Play first, so it puts the browser away and comes back to it.
       await closeFirstStep(page);
       await saveFirstPlay(page);
@@ -583,9 +586,9 @@ blankTest.describe("first launch on a phone at 390×844", () => {
 const barTitle = (page: Page) =>
   phoneBar(page).getByRole("heading", { level: 1 });
 
-/** A formation from the drawer, its set put down after. */
+/** A formation from Play details, its set put down after. */
 async function formationFromDrawer(page: Page): Promise<void> {
-  const drawer = await openPhoneDrawer(page, "Play details");
+  const drawer = await openPhoneDetails(page);
   await drawer.getByRole("button", { name: /^Formation, / }).tap();
   await page
     .getByRole("dialog", { name: "Formations" })
@@ -593,7 +596,7 @@ async function formationFromDrawer(page: Page): Promise<void> {
     .tap();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
   // The pick was the errand: the drawer puts itself away.
-  await expect(phoneDrawer(page)).toHaveCount(0);
+  await expect(phoneDetails(page)).toHaveCount(0);
   // A set put on picks every man in it; Escape puts the pick down.
   await page.keyboard.press("Escape");
   await expect(page.locator(".toast")).toHaveCount(0, { timeout: 15_000 });
@@ -634,8 +637,8 @@ async function lineByTaps(page: Page, breaks: number): Promise<void> {
 
 /**
  * Every action within reach (#280, W-000018): the phone
- * bar, the tool row, the sheet's peek, the drawer's "+" and More, and the
- * field with most of the glass, and the drawer's Play type row.
+ * bar, the tool row, the sheet's peek, the list's "New play" and More, and
+ * the field with most of the glass, and Play details' Play type row.
  */
 async function withinReach(
   page: Page,
@@ -645,7 +648,7 @@ async function withinReach(
   expect(
     (await insideViewport(page, bar, viewport)).height,
   ).toBeLessThanOrEqual(60);
-  for (const name of ["Menu", "Undo", "Redo", "More"]) {
+  for (const name of ["Back to plays", "Undo", "Redo", "More"]) {
     await insideViewport(page, bar.getByRole("button", { name }), viewport);
   }
   // The row's own buttons. Select and Hand are held to 40 px in
@@ -666,20 +669,21 @@ async function withinReach(
     viewport,
   );
 
-  // The drawer's "New play" starts a Play; Present rides in More.
-  const drawer = await openPhoneDrawer(page);
+  // The list's "New play" starts a Play; Present rides in More.
+  const plays = await backToPlays(page);
   await insideViewport(
     page,
-    drawer.getByRole("button", { name: "New play", exact: true }),
+    plays.getByRole("button", { name: "New play", exact: true }),
     viewport,
   );
-  await drawer.getByRole("radio", { name: "Play details" }).click();
+  await plays.locator("[data-play][aria-current=page]").tap();
+  const drawer = await openPhoneDetails(page);
   await insideViewport(
     page,
     drawer.locator('[data-row="play-type"] > button'),
     viewport,
   );
-  await drawer.getByRole("button", { name: "Close the sidebar" }).tap();
+  await drawer.getByRole("button", { name: "Close Play details" }).tap();
   const more = await openPhoneMore(page);
   await expect(more.getByRole("menuitem", { name: /^New play/ })).toHaveCount(
     0,

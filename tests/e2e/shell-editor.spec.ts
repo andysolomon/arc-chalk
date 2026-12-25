@@ -165,7 +165,8 @@ test("folds the sidebar to the rail with ⇧. and opens it again", async ({
 }, testInfo) => {
   await openEditor(page);
   const sizes = (await coarsePointer(page)) ? TOUCH : POINTER;
-  const sidebarWidth = sizes === TOUCH ? 300 : 244;
+  // The editor's sidebar is 300 px under a mouse too (ADR 0097).
+  const sidebarWidth = 300;
   const rail = page.getByRole("navigation", { name: "Drawing tools" });
   const field = page.locator(".field-wrap");
 

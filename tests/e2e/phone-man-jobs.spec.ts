@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, openBlankEditor, test } from "./fixtures";
 import {
   expectSheetHeight,
-  newPlayFromDrawer,
+  newPhonePlay,
   phoneSheet,
   sheetSettled,
   sheetToRows,
@@ -116,7 +116,7 @@ test("a lineman is offered a block and nothing else, and the quarterback his cal
   page,
 }, testInfo) => {
   await openBlankEditor(page);
-  const browser = await newPlayFromDrawer(page);
+  const browser = await newPhonePlay(page);
   await browser.getByText("Gun Doubles Right", { exact: true }).tap();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
   // A set put on picks every man in it; Escape puts the pick down.

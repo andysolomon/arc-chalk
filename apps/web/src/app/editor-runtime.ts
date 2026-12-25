@@ -9,12 +9,18 @@ import {
   emptyPlayDocument,
   encryptBackup,
   highSchoolFieldProfile,
+  keepLivePlaysInGroups,
   parseEncryptedBackup,
+  putPlayInGroup,
+  removePlayGroup,
+  renamePlayGroup,
   serializeEncryptedBackup,
   searchPlays,
   gamePlanRevisionSummary,
   starterPlaybookEnvelope,
+  startPlayGroup,
   stickThunderPlay,
+  takePlayFromGroup,
   type Concept,
   type Formation,
   type GamePlan,
@@ -57,6 +63,7 @@ import {
   type OutputPreset,
   type WristbandConfig,
 } from "@chalk/exports";
+import { readPhonePlay } from "../shell/phone/phone-screen";
 import { createShareCloud, type ShareCloudPort } from "../share/convex-share";
 import { parseLocationPlace, readSavedPlace } from "./session-place";
 
@@ -150,6 +157,10 @@ export interface ChromeState {
   readonly playbackOpen?: boolean;
   /** What the sidebar's list of Plays is narrowed to. */
   readonly playList?: PlayListFilter;
+  /** How wide the Coach dragged the sidebar (ADR 0097); unset is its own width. */
+  readonly sidebarWidth?: number;
+  /** The Play groups folded in the list of Plays (ADR 0098). */
+  readonly closedGroups?: readonly string[];
   /**
    * Whether the tool rail shows each tool's name beside its glyph (issue
    * #65). Unset until the Coach chooses: a touch screen shows them, a desk
@@ -221,6 +232,13 @@ export function readChromeState(value: unknown): ChromeState {
       ? { playbackOpen: record.playbackOpen }
       : {}),
     ...(playList ? { playList } : {}),
+    ...(typeof record.sidebarWidth === "number" &&
+    Number.isFinite(record.sidebarWidth)
+      ? { sidebarWidth: record.sidebarWidth }
+      : {}),
+    ...(Array.isArray(record.closedGroups)
+      ? { closedGroups: readIds(record.closedGroups) }
+      : {}),
     ...(typeof record.railLabels === "boolean"
       ? { railLabels: record.railLabels }
       : {}),
@@ -367,6 +385,23 @@ export interface ChalkRuntime {
   /** Names a book on this device, whether or not it is the open one. */
   renamePlaybook(playbookId: string, name: string): Promise<void>;
   /**
+   * Puts a stored Play in a Play group of its book (ADR 0098): one named by
+   * its id, or a new one under a name. With no group the Play leaves the one
+   * it is in.
+   */
+  groupPlay(
+    playbookId: string,
+    playId: string,
+    group: { readonly id: string } | { readonly name: string } | undefined,
+  ): Promise<void>;
+  renamePlayGroup(
+    playbookId: string,
+    groupId: string,
+    name: string,
+  ): Promise<void>;
+  /** Ends a Play group. Its Plays stay in the book. */
+  removePlayGroup(playbookId: string, groupId: string): Promise<void>;
+  /**
    * Copies a whole book under a new name — its Plays, Concepts, saved sets
    * and fronts, install order and Game plans — and returns the copy's id.
    */
@@ -493,6 +528,21 @@ async function mostRecentStoredPlay(
   return best ? repository.getPlay(best.playId) : undefined;
 }
 
+/** The Play a phone's tab had open, unless it has left its Playbook since. */
+async function storedPhonePlay(
+  repository: ChalkLocalRepository,
+): Promise<StoredPlay | undefined> {
+  const playId = readPhonePlay();
+  const stored = playId ? await repository.getPlay(playId) : undefined;
+  if (!stored) return undefined;
+  const members = await repository.listPlaySummaries(
+    stored.document.playbookId,
+  );
+  return members.some((member) => member.playId === stored.id)
+    ? stored
+    : undefined;
+}
+
 /** Where the device notes which release built its search projections. */
 const SEARCH_PROJECTION_VERSION_KEY = "searchProjections.version.v1";
 
@@ -573,26 +623,34 @@ async function resolveInitialEditorDocument(
       ? chosen
       : undefined;
 
-  // The Play in the address wins. Next comes the Play last on screen, when it
-  // is in the book the Coach opened last. Then that book's Play he last
-  // changed.
-  const addressed =
+  // The Play in the address wins. A phone that was in a Play goes back to it
+  // (ADR 0096). Next comes the Play last on screen, when it is in the book
+  // the Coach opened last. Then that book's Play he last changed.
+  const resumeOf = (resumed: StoredPlay): InitialEditorDocument => ({
+    document: resumed.document,
+    documentHash: resumed.documentHash,
+    storedPlay: resumed,
+    playbookId: resumed.document.playbookId,
+  });
+  const inABook = async (
+    playId: string | undefined,
+  ): Promise<StoredPlay | undefined> => {
+    const resumed = playId ? await repository.getPlay(playId) : undefined;
+    if (!resumed || resumed.deletedAtMs !== undefined) return undefined;
+    const bookId = resumed.document.playbookId;
+    return playbooks.some(({ id }) => id === bookId) ? resumed : undefined;
+  };
+  const addressed = await inABook(
     typeof globalThis.location?.pathname === "string"
       ? parseLocationPlace(globalThis.location.pathname)?.playId
-      : undefined;
-  const lastShown = readSavedPlace()?.playId;
-  for (const playId of [addressed, lastShown]) {
-    const resumed = playId ? await repository.getPlay(playId) : undefined;
-    if (!resumed || resumed.deletedAtMs !== undefined) continue;
-    const bookId = resumed.document.playbookId;
-    if (!playbooks.some(({ id }) => id === bookId)) continue;
-    if (playId !== addressed && chosenId && bookId !== chosenId) continue;
-    return {
-      document: resumed.document,
-      documentHash: resumed.documentHash,
-      storedPlay: resumed,
-      playbookId: bookId,
-    };
+      : undefined,
+  );
+  if (addressed) return resumeOf(addressed);
+  const onPhone = await storedPhonePlay(repository);
+  if (onPhone) return resumeOf(onPhone);
+  const lastShown = await inABook(readSavedPlace()?.playId);
+  if (lastShown && (!chosenId || lastShown.document.playbookId === chosenId)) {
+    return resumeOf(lastShown);
   }
 
   const storedPlay = await mostRecentStoredPlay(repository, chosenId);
@@ -910,6 +968,27 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     return envelope;
   };
 
+  /**
+   * Writes a book's Play groups. A Play that has left the book or gone to
+   * the Trash since leaves its group here, so no group is kept by a Play the
+   * list cannot show.
+   */
+  const writePlayGroups = async (
+    id: string,
+    change: (book: Playbook) => Playbook,
+  ): Promise<void> => {
+    const [{ playbook }, plays] = await Promise.all([
+      bookOrThrow(id),
+      repository.listPlaySummaries(id),
+    ]);
+    await repository.savePlaybookRecord(
+      keepLivePlaysInGroups(
+        change(playbook),
+        new Set(plays.map(({ playId }) => playId)),
+      ),
+    );
+  };
+
   const copyPlay = async (
     playId: string,
     target: string,
@@ -1120,6 +1199,24 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         updatedAtMs: Date.now(),
       });
     },
+    groupPlay: (id, playId, group) =>
+      writePlayGroups(id, (book) =>
+        group === undefined
+          ? takePlayFromGroup(book, playId)
+          : "id" in group
+            ? putPlayInGroup(book, playId, group.id)
+            : startPlayGroup(
+                book,
+                { id: createStableId("group"), name: group.name.trim() },
+                playId,
+              ),
+      ),
+    renamePlayGroup: (id, groupId, name) =>
+      writePlayGroups(id, (book) =>
+        renamePlayGroup(book, groupId, name.trim()),
+      ),
+    removePlayGroup: (id, groupId) =>
+      writePlayGroups(id, (book) => removePlayGroup(book, groupId)),
     async duplicatePlaybook(id, name) {
       const [envelope, gamePlans] = await Promise.all([
         bookOrThrow(id),

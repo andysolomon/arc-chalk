@@ -11,13 +11,15 @@ import { pillSettled, playbackBar } from "./playback-dock";
 
 /**
  * The left sidebar lists the Plays (ADR 0094). Every Play of every Playbook
- * is a row, the newest edit first, with its Playbook's badge and name over
- * its own. A search and a filter by Playbook and unit narrow the list, "New
+ * is a row of two lines, the newest edit first, with its Playbook's badge
+ * beside its name (ADR 0097). A drag on the sidebar's edge sets its width. A
+ * search and a filter by Playbook and unit narrow the list, "New
  * play" starts a Play in the Playbook it shows, and a click opens a Play
  * from any of them. The three buttons at the tab bar's right end show and
  * hide the Play's details and the inspector, and keep the playback bar open.
  *
- * Ends on plays-sidebar.png, two Playbooks' Plays in the list, and on
+ * Ends on plays-sidebar.png, two Playbooks' Plays in the list, on
+ * plays-sidebar-wide.png, the sidebar dragged wider, and on
  * panels-hidden.png and panels-shown.png, the editor with every panel off
  * and on. Every run starts from the Stick starter Playbook with the clock
  * pinned.
@@ -132,10 +134,141 @@ test("lists every Play, opens one on a click, and moves an edited Play to the to
   await expect(row(page, "Four Verticals switch")).toContainText("now");
 });
 
+test("draws a row on two lines with the whole name, and gives each Playbook its own colour", async ({
+  page,
+}, testInfo) => {
+  // An iPad's rows are taller and its letters bigger, for a finger.
+  const touch = testInfo.project.name === "webkit-ipad";
+  await openEditor(page);
+  await expect(rows(page)).toHaveCount(8);
+
+  // Two lines: the name, then what the Play is and when it was edited.
+  const longest = row(page, "Stick — Thunder").filter({
+    hasText: "Gun Doubles Right",
+  });
+  const lines = await longest.evaluate((node) => {
+    const top = (part: string) =>
+      node.querySelector(part)?.getBoundingClientRect().top ?? -1;
+    return {
+      height: node.getBoundingClientRect().height,
+      name: top(".next-play-name"),
+      badge: top(".next-badge"),
+      about: top(".next-play-about-words"),
+      time: top(".next-play-time"),
+    };
+  });
+  expect(lines.height).toBe(touch ? 54 : 46);
+  expect(Math.abs(lines.badge - lines.name)).toBeLessThan(4);
+  expect(lines.about).toBeGreaterThan(lines.name + 12);
+  expect(Math.abs(lines.time - lines.about)).toBeLessThan(2);
+  // The Playbook's name is its badge now, and a pointer held there says it.
+  await expect(longest.locator(".next-badge")).toHaveAttribute(
+    "title",
+    "Chalk Starter Playbook",
+  );
+  await expect(longest).not.toContainText("Chalk Starter Playbook");
+
+  // At its own width the sidebar cuts no name of the starter Playbook
+  // under a mouse.
+  const cut = await rows(page).evaluateAll((all) =>
+    all
+      .filter((node) =>
+        [...node.querySelectorAll(".next-play-name > span")].some(
+          (part) => part.scrollWidth > part.clientWidth,
+        ),
+      )
+      .map((node) => node.getAttribute("title")),
+  );
+  if (!touch) expect(cut).toEqual([]);
+
+  // Five Playbooks, five colours. Their ids are random, so the same two
+  // would not clash on every run without the rule that keeps them apart.
+  const filter = page.getByRole("dialog", { name: "Filter plays" });
+  for (const name of ["Red Zone", "Two Minute", "Goal Line", "Third Down"]) {
+    await sidebar(page).getByRole("button", { name: "Filter plays" }).click();
+    await filter.getByRole("menuitem", { name: "New playbook" }).click();
+    const field = filter.getByRole("textbox", { name: "New playbook" });
+    await field.fill(name);
+    await field.press("Enter");
+    await expect(filter).toBeHidden();
+  }
+  await sidebar(page).getByRole("button", { name: "Filter plays" }).click();
+  const colours = await filter
+    .locator(".next-badge")
+    .evaluateAll((all) =>
+      all.map((node) => getComputedStyle(node).backgroundColor),
+    );
+  expect(colours).toHaveLength(5);
+  expect(new Set(colours).size).toBe(5);
+});
+
+test("drags the sidebar wider, keeps the width over a reload, and goes back to its own", async ({
+  page,
+}, testInfo) => {
+  await openEditor(page);
+  const edge = sidebar(page).getByRole("separator", { name: "Sidebar width" });
+  const width = async () => (await sidebar(page).boundingBox())?.width;
+  const field = async () => (await drawn(page, PLAY).boundingBox())?.x ?? 0;
+  expect(await width()).toBe(300);
+  if (testInfo.project.name === "webkit-ipad") {
+    // The edge is a mouse's to drag. A finger has no edge.
+    await expect(edge).toBeHidden();
+    return;
+  }
+  const fieldAt = await field();
+
+  const box = (await edge.boundingBox())!;
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, 400);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, 410, { steps: 4 });
+  await page.mouse.move(x + 80, 420, { steps: 4 });
+  // The sidebar follows the pointer before the button is let go.
+  expect(await width()).toBe(380);
+  await page.mouse.up();
+  expect(await width()).toBe(380);
+  // The field gives up the room, and stays whole beside the sidebar.
+  await expect.poll(field).toBeGreaterThan(fieldAt);
+  await expect
+    .poll(() => storedChrome(page))
+    .toMatchObject({
+      sidebarWidth: 380,
+    });
+  await page.screenshot({
+    path: testInfo.outputPath("plays-sidebar-wide.png"),
+    animations: "disabled",
+  });
+
+  await page.reload();
+  await expect(drawn(page, PLAY)).toBeVisible({ timeout: 30_000 });
+  await expect.poll(width).toBe(380);
+
+  // The arrow keys move the edge a step, and it stops at its ends.
+  await edge.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(width).toBe(364);
+  for (let press = 0; press < 12; press += 1) {
+    await page.keyboard.press("ArrowLeft");
+  }
+  await expect.poll(width).toBe(220);
+  await expect(edge).toHaveAttribute("aria-valuenow", "220");
+  // The keys sized the sidebar, and nudged nothing on the field.
+  await expect(
+    page.getByRole("banner", { name: "Tab bar" }).getByRole("status"),
+  ).toHaveText("Saved");
+
+  await edge.dblclick();
+  await expect.poll(width).toBe(300);
+  await expect
+    .poll(async () => (await storedChrome(page)) as { sidebarWidth?: number })
+    .not.toHaveProperty("sidebarWidth", expect.any(Number));
+});
+
 test("walks the list with the arrow keys and opens a Play with Enter", async ({
   page,
 }) => {
   await openEditor(page);
+  await expect(rows(page)).toHaveCount(8);
   const order = await names(page);
   await rows(page).first().focus();
   await page.keyboard.press("ArrowDown");
