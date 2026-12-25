@@ -54,6 +54,7 @@ export class CloudService extends Context.Service<
                   runtime.editorStore.revealPersistedPlay(play, hash),
                 );
               },
+              onPlaybookChanged: () => runtime.notifyPlaybookChanged(),
               ...(cloud.headWatcher ? { headWatcher: cloud.headWatcher } : {}),
             }).then((orchestrator) => {
               if (cancelled) return;

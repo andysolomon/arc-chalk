@@ -1,3 +1,4 @@
+import { queuePlaybookRecordsOnce } from "@chalk/sync";
 import {
   blankPlaybook,
   canonicalSha256,
@@ -439,6 +440,12 @@ export interface ChalkRuntime {
   renamePlay(playId: string, name: string): Promise<void>;
   /** Fires after a local commit so background sync can drain. */
   subscribeLocalEdit(listener: () => void): () => void;
+  /**
+   * Sync stored another device's record of a Playbook. The app reads its
+   * list of Plays again, since a Playbook's name and Play groups are in it.
+   */
+  notifyPlaybookChanged(): void;
+  subscribePlaybookChanged(listener: () => void): () => void;
   /** Keeps a set the Coach named, so it is there the next time he opens Chalk. */
   saveCoachFormation(formation: Formation): Promise<void>;
   removeCoachFormation(formationId: string): Promise<void>;
@@ -859,6 +866,9 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   await repository.upgradeLetterOnlyDefenders();
   await repository.purgeExpiredTrash();
   await rebuildStaleSearchProjections(repository);
+  // Playbooks changed before Chalk sent their records wait in the queue
+  // from here on, for the Coach's first sign-in (ADR 0102).
+  await queuePlaybookRecordsOnce(repository);
 
   const initial = await resolveInitialEditorDocument(
     repository,
@@ -867,10 +877,20 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   // Reassigned by openPlaybook; every closure below reads it when it runs.
   let playbookId = initial.playbookId;
   const localEditListeners = new Set<() => void>();
+  const playbookChangedListeners = new Set<() => void>();
 
   const persistence = repositoryPersistence(repository, () => {
     for (const listener of localEditListeners) listener();
   });
+
+  /**
+   * Stores a Playbook the Coach changed and queues its record for his other
+   * devices: its name, install order, Play groups and settings.
+   */
+  const commitBook = async (book: Playbook): Promise<void> => {
+    await repository.commitPlaybookRecord(book, createStableId("mutation"));
+    for (const listener of localEditListeners) listener();
+  };
 
   const editorStore = createEditorStore({
     initialDocument: initial.document,
@@ -947,7 +967,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       bookOrThrow(id),
       repository.listPlaySummaries(id),
     ]);
-    await repository.savePlaybookRecord(
+    await commitBook(
       keepLivePlaysInGroups(
         change(playbook),
         new Set(plays.map(({ playId }) => playId)),
@@ -974,7 +994,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       id: createStableId("play"),
       createId: createStableId,
     });
-    await repository.savePlaybookRecord({
+    await commitBook({
       ...(transfer.playbook ?? to.playbook),
       updatedAtMs: Date.now(),
     });
@@ -1015,7 +1035,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     async getPlaybook() {
       return (await repository.loadPlaybook(playbookId))?.playbook;
     },
-    savePlaybook: (playbook) => repository.savePlaybookRecord(playbook),
+    savePlaybook: (playbook) => commitBook(playbook),
     saveConcept: (concept) => repository.saveConcept(concept),
     deleteConcept: (conceptId) => repository.deleteConcept(conceptId),
     trashPlay: (playId) => repository.movePlayToTrash(playId),
@@ -1154,12 +1174,12 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         ...blankPlaybook(createStableId("playbook"), Date.now()),
         name: name.trim(),
       };
-      await repository.savePlaybookRecord(book);
+      await commitBook(book);
       return book.id;
     },
     async renamePlaybook(id, name) {
       const { playbook } = await bookOrThrow(id);
-      await repository.savePlaybookRecord({
+      await commitBook({
         ...playbook,
         name: name.trim(),
         updatedAtMs: Date.now(),
@@ -1196,6 +1216,10 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         nowMs: Date.now(),
       });
       await repository.savePlaybook(copy.envelope);
+      await repository.commitPlaybookRecord(
+        copy.envelope.playbook,
+        createStableId("mutation"),
+      );
       for (const plan of copy.gamePlans) await repository.saveGamePlan(plan);
       for (const formation of copy.envelope.formations) {
         await enqueuePut("formation", formation);
@@ -1208,9 +1232,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       const { playbook } = await bookOrThrow(id);
       const { archivedAtMs: _was, ...rest } = playbook;
       void _was;
-      await repository.savePlaybookRecord(
-        archived ? { ...rest, archivedAtMs: Date.now() } : rest,
-      );
+      await commitBook(archived ? { ...rest, archivedAtMs: Date.now() } : rest);
     },
     async deletePlaybook(id) {
       if (id === playbookId) {
@@ -1318,6 +1340,13 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     subscribeLocalEdit(listener) {
       localEditListeners.add(listener);
       return () => localEditListeners.delete(listener);
+    },
+    notifyPlaybookChanged() {
+      for (const listener of playbookChangedListeners) listener();
+    },
+    subscribePlaybookChanged(listener) {
+      playbookChangedListeners.add(listener);
+      return () => playbookChangedListeners.delete(listener);
     },
     async destroyLocalData() {
       await repository.destroy();
