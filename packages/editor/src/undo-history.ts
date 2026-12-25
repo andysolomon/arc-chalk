@@ -85,6 +85,43 @@ export function recordUndoEntry(
   );
 }
 
+/**
+ * Joins a name Chalk gave the Play to the edit it is about, so one undo takes
+ * both (ADR 0105). The entry on top must end at the Play the name was put on.
+ * It stops coalescing: the next keystroke would replace the forward command
+ * that now carries the name.
+ */
+export function joinLastUndoEntry(
+  history: UndoHistory,
+  input: Pick<
+    RecordUndoEntryInput,
+    "beforeHash" | "afterHash" | "forward" | "inverse"
+  >,
+  nowMs: number,
+): UndoHistory {
+  const sealed = sealUndoCoalescing(history);
+  const last = sealed.undo.at(-1);
+  if (last?.afterHash !== input.beforeHash) return history;
+  const steps = (command: PlayCommand) =>
+    command.kind === "batch" ? command.commands : [command];
+  const joined: UndoEntry = {
+    ...last,
+    afterHash: input.afterHash,
+    forward: {
+      kind: "batch",
+      commands: [...steps(last.forward), ...steps(input.forward)],
+    },
+    inverse: {
+      kind: "batch",
+      commands: [...steps(input.inverse), ...steps(last.inverse)],
+    },
+  };
+  return boundUndoHistory(
+    { ...sealed, undo: [...sealed.undo.slice(0, -1), joined] },
+    nowMs,
+  );
+}
+
 /** Blurring a field, or moving to another one, ends the coalescing run. */
 export function sealUndoCoalescing(history: UndoHistory): UndoHistory {
   const previous = history.undo.at(-1);

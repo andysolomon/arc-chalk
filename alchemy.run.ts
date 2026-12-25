@@ -106,6 +106,13 @@ export default Alchemy.Stack(
         DB: coaches,
         COACH_REPLICA: Cloudflare.DurableObject("CoachReplica"),
         GOOGLE_CLIENT_ID: googleClientId,
+        // Names the routes a Coach drew by hand (ADR 0105). One Coach may ask
+        // 20 times a minute, so a page in a loop cannot run up a bill.
+        AI: Cloudflare.Workers.AI(),
+        NAMING_LIMIT: Cloudflare.RateLimit("NAMING_LIMIT", {
+          namespaceId: 1040,
+          simple: { limit: 20, period: 60 },
+        }),
         // StaticSite hands these to the build command too, where Vite reads
         // this one. The Worker does not use it.
         VITE_GOOGLE_CLIENT_ID: googleClientId,

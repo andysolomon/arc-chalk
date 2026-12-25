@@ -6,6 +6,10 @@ export interface Env {
   readonly COACH_REPLICA: DurableObjectNamespace<CoachReplica>;
   /** Coaches, the ways they sign in, and their signed-in devices. */
   readonly DB: D1Database;
+  /** Workers AI, which names a Play's routes (ADR 0105). Without it nothing is named here. */
+  readonly AI?: Pick<Ai, "run">;
+  /** How often one Coach may ask for a name. */
+  readonly NAMING_LIMIT?: RateLimit;
   /** The web app's build. Absent when the Worker runs without it, as in tests. */
   readonly ASSETS?: Fetcher;
   /**

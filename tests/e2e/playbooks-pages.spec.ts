@@ -272,7 +272,7 @@ test("starts a play in a set from the Formations page, and the shelf reopens the
     .getByRole("button", { name: "Start a play in Gun Bunch Right" })
     .click();
   await expect(
-    page.getByRole("img", { name: "Untitled play football play" }),
+    page.getByRole("img", { name: "Gun Bunch Right football play" }),
   ).toBeVisible();
   await expect(
     page.getByRole("status").filter({ hasText: "Gun Bunch Right" }),
@@ -284,7 +284,7 @@ test("starts a play in a set from the Formations page, and the shelf reopens the
   await chooseInLibrary(page, /^Chalk Starter Playbook/);
   await nextPage(page)
     .getByRole("searchbox", { name: "Search plays" })
-    .fill("Untitled");
+    .fill("Gun Bunch Right");
   const card = nextPage(page).locator("[data-play-id]").first();
   await expect(card).toBeVisible();
   await expect(card.locator(".pb-card-set")).toContainText("Gun Bunch Right");

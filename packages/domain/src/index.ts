@@ -38,6 +38,7 @@ export * from "./play-classification";
 export * from "./play-propagation";
 export * from "./play-search";
 export * from "./play-groups";
+export * from "./play-naming";
 export * from "./playbook-organize";
 export * from "./positions";
 export * from "./product";

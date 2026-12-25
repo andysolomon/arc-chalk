@@ -30,6 +30,10 @@ _Avoid_: Parent play, folder
 A callable implementation of an optional Concept with specific personnel, formation, motion, assignments, adjustments, and diagram. A Play keeps its own copy of everything on it and is not silently rewritten when a reusable source changes.
 _Avoid_: Drawing, concept variation, canvas document
 
+**Chalk's name**:
+The name Chalk gives a Play the Coach has not named. It is made of the Concept and the Formation on the field, or the front and the coverage. It changes with the Play until the Coach types a name of his own.
+_Avoid_: Auto-name, generated name, AI name
+
 **Variation**:
 Another Play of the same Concept, made from a Play and kept as its own Play in the Playbook. "Save as variant" makes one.
 _Avoid_: Variant, version, copy
