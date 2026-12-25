@@ -185,9 +185,9 @@ export function NewPlayMenu({ parts }: { parts: TabBarParts }) {
             <MenuRule />
             <MenuSection>
               <MenuRow
-                isDisabled={!playOpen || !actions.newVariation}
+                isDisabled={!playOpen || !actions.duplicatePlay}
                 label="Duplicate this Play"
-                onAction={afterFocusReturns(actions.newVariation)}
+                onAction={run(actions.duplicatePlay)}
               />
             </MenuSection>
           </Menu>

@@ -272,6 +272,13 @@ import {
   type LibrarySnapshot,
   type PlayMove,
 } from "../app/editor-runtime";
+import {
+  parseLocationPlace,
+  placePath,
+  readSavedPlace,
+  writeSavedPlace,
+  type PlaceView,
+} from "../app/session-place";
 import { useFieldPreference, useThemePreference } from "../app/theme";
 import {
   FieldProfileSection,
@@ -446,6 +453,8 @@ const TALL_STAGE_ASPECT = EDITOR_FRAME.height / EDITOR_FRAME.width + 0.002;
 const TALLEST_STAGE_ASPECT = 4;
 /** How long the original leaves what just happened on screen. */
 const TOAST_MS = 4200;
+/** How long after the editor opens its Play still counts as the same step. */
+const PLACE_SETTLE_MS = 400;
 /** How long what the shelf just did stays said (issue #166). */
 const NOTICE_MS = 6000;
 /** What the status bar says while a defender's man is picked on the field. */
@@ -1754,8 +1763,13 @@ function Inspector({
       </div>
       <button
         className="wide-picker preset-summary"
+        disabled={roster.total === 0}
         onClick={() => onOpenPresets("concept")}
-        title="Concepts — draw the whole distribution by role"
+        title={
+          roster.total === 0
+            ? "Add a formation first to pick a concept"
+            : "Concepts — draw the whole distribution by role"
+        }
         type="button"
       >
         <span>{currentConcept ?? "No concept yet"}</span>
@@ -1763,8 +1777,13 @@ function Inspector({
       </button>
       <button
         className="wide-picker preset-summary"
+        disabled={linemanCount === 0}
         onClick={() => onOpenPresets("line")}
-        title={`Line calls — give all ${linemanCount} linemen the same call`}
+        title={
+          linemanCount === 0
+            ? "Add a formation first to give a line call"
+            : `Line calls — give all ${linemanCount} linemen the same call`
+        }
         type="button"
       >
         <span>{currentLineCall ?? "No line call yet"}</span>
@@ -1905,16 +1924,32 @@ export function ChalkApp({
     lifecycle?.subscribe ?? noLifecycle,
     () => (lifecycle ? installQuiet(lifecycle.getSnapshot()) : false),
   );
-  const [activeView, setActiveView] = useState<View>(
-    initialView === "Game Plans" ? "Playbooks" : initialView,
+  /** The screen Chalk opens on: the one asked for, or the one in the address. */
+  const [resolvedInitialPlace] = useState(
+    (): { readonly view: View; readonly bookTab: "plays" | "plans" } => {
+      if (initialView === "Game Plans") {
+        return { view: "Playbooks", bookTab: "plans" };
+      }
+      if (initialView !== "Editor") {
+        return { view: initialView, bookTab: "plays" };
+      }
+      const target =
+        typeof globalThis.location?.pathname === "string"
+          ? (parseLocationPlace(globalThis.location.pathname)?.view ?? "Editor")
+          : "Editor";
+      if (target === "GamePlans")
+        return { view: "Playbooks", bookTab: "plans" };
+      return { view: target, bookTab: "plays" };
+    },
   );
+  const [activeView, setActiveView] = useState<View>(resolvedInitialPlace.view);
   const [presentation, setPresentation] =
     useState<Presentation>(defaultPresentation);
   /** Which tour Help opened; the Demo tabs take over from there. */
   const [demoTourId, setDemoTourId] = useState<DemoTour["id"]>("tools");
   /** Inside the open book: its Plays or its Game plans. */
   const [bookTab, setBookTab] = useState<"plays" | "plans">(
-    initialView === "Game Plans" ? "plans" : "plays",
+    resolvedInitialPlace.bookTab,
   );
   /** The shelf shows the open book's pages until the Coach steps out to the books. */
   const [bookOpen, setBookOpen] = useState(true);
@@ -1954,7 +1989,18 @@ export function ChalkApp({
   };
   const [activeTool, setActiveTool] = useState<Tool>("select");
   const [openMenu, setOpenMenu] = useState<Menu>(null);
-  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [overlay, setOverlay] = useState<Overlay>(() => {
+    // On a Coach's very first blank Play, open Formations right away just as
+    // every later "+ New play" does.
+    const doc = editorStore.getSnapshot().document;
+    return resolvedInitialPlace.view === "Editor" &&
+      doc.players.length === 0 &&
+      doc.name === "Untitled play"
+      ? doc.unit === "defense"
+        ? "defenses"
+        : "formations"
+      : null;
+  });
   // The original gives each panel its own toggle and calls hiding both "Focus
   // mode"; it does not carry a third piece of state for focus.
   const [railOpen, setRailOpen] = useState(true);
@@ -5037,6 +5083,15 @@ export function ChalkApp({
       startVariation();
       setOpenMenu(null);
     },
+    duplicatePlay: () => {
+      setOpenMenu(null);
+      void playbook.duplicatePlay().then((name) => {
+        if (!name) return;
+        goToView("Editor");
+        void refreshLibrary();
+        setToast({ name, text: "— copy made" });
+      });
+    },
     newVariation: () => {
       startVariation();
       setOpenMenu(null);
@@ -5179,6 +5234,136 @@ export function ChalkApp({
     query.addEventListener("change", read);
     return () => query.removeEventListener("change", read);
   }, []);
+
+  // The address names the screen and the Play, so a reload comes back to
+  // both and the browser's Back and Forward move between them. The Play last
+  // on screen is also kept on this device, for opening Chalk at its bare
+  // address.
+  const currentPlaceView: PlaceView =
+    activeView === "Playbooks"
+      ? bookTab === "plans"
+        ? "GamePlans"
+        : "Playbooks"
+      : activeView === "Print" ||
+          activeView === "Present" ||
+          activeView === "Demo"
+        ? activeView
+        : "Editor";
+  /** The address history holds for where the Coach is. */
+  const lastPlacePathRef = useRef<string | undefined>(undefined);
+  const lastPlaceViewRef = useRef(currentPlaceView);
+  /** When history took a move into the editor from another screen. */
+  const reachedEditorAtRef = useRef(0);
+  /** The address Back or Forward is on its way to, until the screen gets there. */
+  const awaitedPlacePathRef = useRef<string | undefined>(undefined);
+  const loadPlayRef = useRef(playbook.loadPlay);
+  useEffect(() => {
+    loadPlayRef.current = playbook.loadPlay;
+  });
+  useEffect(() => {
+    const existing = readSavedPlace();
+    writeSavedPlace({
+      playId: editor.document.id,
+      openTabs: existing?.openTabs ?? [],
+      ...(existing?.allClosed ? { allClosed: true } : {}),
+    });
+    if (
+      typeof globalThis.history?.pushState !== "function" ||
+      typeof globalThis.location?.pathname !== "string"
+    ) {
+      return;
+    }
+    const nextPath = placePath({
+      view: currentPlaceView,
+      playId: editor.document.id,
+    });
+    if (lastPlacePathRef.current === undefined) {
+      lastPlacePathRef.current = nextPath;
+      if (globalThis.location.pathname !== nextPath) {
+        globalThis.history.replaceState(
+          null,
+          "",
+          `${nextPath}${globalThis.location.search}`,
+        );
+      }
+      return;
+    }
+    const fromAnotherScreen = lastPlaceViewRef.current !== currentPlaceView;
+    lastPlaceViewRef.current = currentPlaceView;
+    // Back and Forward already moved history; this is the screen catching up.
+    if (awaitedPlacePathRef.current !== undefined) {
+      if (awaitedPlacePathRef.current === nextPath) {
+        awaitedPlacePathRef.current = undefined;
+      }
+      return;
+    }
+    if (lastPlacePathRef.current === nextPath) return;
+    // A card on Playbooks shows the editor, then its Play a moment later.
+    // The Play takes the editor's place in history, so that is one step
+    // back and not two.
+    const now = performance.now();
+    const sameStep =
+      !fromAnotherScreen &&
+      currentPlaceView === "Editor" &&
+      now - reachedEditorAtRef.current < PLACE_SETTLE_MS;
+    reachedEditorAtRef.current =
+      fromAnotherScreen && currentPlaceView === "Editor" ? now : 0;
+    lastPlacePathRef.current = nextPath;
+    const address = `${nextPath}${globalThis.location.search}`;
+    if (sameStep) globalThis.history.replaceState(null, "", address);
+    else globalThis.history.pushState(null, "", address);
+  }, [currentPlaceView, editor.document.id]);
+
+  useEffect(() => {
+    if (typeof globalThis.addEventListener !== "function") return;
+    const onPopState = () => {
+      const target = parseLocationPlace(globalThis.location.pathname) ?? {
+        view: "Editor" as const,
+      };
+      const openId = editorStore.getSnapshot().document.id;
+      const wanted = target.view === "Editor" ? target.playId : undefined;
+      const settleOn = (playId: string) => {
+        const path = placePath({ view: target.view, playId });
+        lastPlacePathRef.current = path;
+        if (globalThis.location.pathname !== path) {
+          globalThis.history.replaceState(
+            null,
+            "",
+            `${path}${globalThis.location.search}`,
+          );
+        }
+        return path;
+      };
+      awaitedPlacePathRef.current = settleOn(wanted ?? openId);
+      if (target.view === "GamePlans") {
+        setBookOpen(true);
+        setBookTab("plans");
+        setActiveView("Playbooks");
+      } else if (target.view === "Playbooks") {
+        setBookOpen(true);
+        setBookTab("plays");
+        setActiveView("Playbooks");
+      } else {
+        setActiveView(target.view);
+      }
+      if (!wanted || wanted === openId) {
+        // Nothing to load. The screen follows in this render, if it moves.
+        globalThis.setTimeout(() => {
+          awaitedPlacePathRef.current = undefined;
+        }, PLACE_SETTLE_MS);
+        return;
+      }
+      void loadPlayRef.current(wanted).then((opened) => {
+        if (opened) return;
+        // The Play is gone, or the open one could not be left: the address
+        // goes back to the Play on screen.
+        settleOn(editorStore.getSnapshot().document.id);
+        awaitedPlacePathRef.current = undefined;
+      });
+    };
+    globalThis.addEventListener("popstate", onPopState);
+    return () => globalThis.removeEventListener("popstate", onPopState);
+  }, [editorStore]);
 
   // On a phone the Playbooks pages scroll the document, so the browser can
   // fold its toolbar away. Each page opens at its top rather

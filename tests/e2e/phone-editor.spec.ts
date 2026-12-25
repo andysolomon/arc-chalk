@@ -1,6 +1,6 @@
 import { type Page, test as blankTest } from "@playwright/test";
 
-import { expect, headerCommand, test } from "./fixtures";
+import { closeFirstStep, expect, headerCommand, test } from "./fixtures";
 import {
   expectSheetHeight,
   openPhoneDrawer,
@@ -192,7 +192,7 @@ for (const viewport of VIEWPORTS) {
       deviceScaleFactor: 2,
     });
 
-    test("fits the whole field inside the stage", async ({ page }) => {
+    test("fits the Play inside the stage", async ({ page }) => {
       await enterEditor(page);
       // A formation comes from the sidebar drawer (ADR 0058).
       const drawer = await openPhoneDrawer(page, "Play details");
@@ -207,7 +207,8 @@ for (const viewport of VIEWPORTS) {
         page.getByRole("navigation", { name: "Sidebar" }),
       ).toHaveCount(0);
 
-      // More fits the field.
+      // More fits the Play: the field is cut to the men, so its edges may
+      // run past the stage while every man stays on it.
       const more = await openPhoneMore(page);
       await more.getByRole("menuitem", { name: "Zoom to fit" }).tap();
       await expect(more).toBeHidden();
@@ -216,10 +217,20 @@ for (const viewport of VIEWPORTS) {
       const stage = await stageRect(page);
       const field = await renderedFieldRect(page);
       const slack = 1;
-      expect(field.left).toBeGreaterThanOrEqual(stage.left - slack);
-      expect(field.top).toBeGreaterThanOrEqual(stage.top - slack);
-      expect(field.right).toBeLessThanOrEqual(stage.right + slack);
-      expect(field.bottom).toBeLessThanOrEqual(stage.bottom + slack);
+      const men = await page
+        .locator("[data-scene-player]")
+        .evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const box = node.getBoundingClientRect();
+            return { left: box.left, right: box.right };
+          }),
+        );
+      expect(Math.min(...men.map(({ left }) => left))).toBeGreaterThanOrEqual(
+        stage.left - slack,
+      );
+      expect(Math.max(...men.map(({ right }) => right))).toBeLessThanOrEqual(
+        stage.right + slack,
+      );
 
       // Fit is a fit, not a sliver: the drawing fills one axis of the stage.
       const stageWidth = stage.right - stage.left;
@@ -455,7 +466,8 @@ for (const viewport of WORKSPACES) {
       await page.touchscreen.tap(start.x + 40, start.y - 50);
       await page.getByRole("button", { name: "Finish the route — ⏎" }).tap();
       await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
-      await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 1);
+      // The new route takes the place of the one he had.
+      await expect(page.locator("[data-scene-path]")).toHaveCount(routes);
 
       // A tap on bare grass puts everything down, the dot with it: a finger
       // never hovered him, so nothing is left offering it. The low corner,
@@ -558,6 +570,9 @@ blankTest.describe("first launch on a phone at 390×844", () => {
         if (message.type() === "error") failures.push(message.text());
       });
       await enterEditor(page);
+      // A new device opens Formations over its first Play. This test names
+      // the Play first, so it puts the browser away and comes back to it.
+      await closeFirstStep(page);
       await saveFirstPlay(page);
       expect(failures).toEqual([]);
     },

@@ -75,7 +75,12 @@ import { SegmentedControl } from "../kit/controls";
 import { Icon } from "../kit/icons";
 import { playCount, savedSets } from "./library-counts";
 import { CardBones, ConceptsSection, FormationsSection } from "./library-pages";
-import { FilterPicker, SearchBox, type Option } from "./pb-controls";
+import {
+  FilterPicker,
+  PageDialog,
+  SearchBox,
+  type Option,
+} from "./pb-controls";
 import { PickerSheet } from "./picker-sheet";
 import {
   ConfirmDelete,
@@ -288,6 +293,7 @@ function LibraryList({
   counts,
   loading,
   onChoose,
+  onNewBook,
 }: {
   readonly books: readonly PlaybookSummary[];
   readonly place: Place;
@@ -296,6 +302,7 @@ function LibraryList({
   >;
   readonly loading: boolean;
   readonly onChoose: (place: Place) => void;
+  readonly onNewBook: () => void;
 }) {
   const count = (value: number | undefined) =>
     loading || value === undefined ? (
@@ -342,14 +349,23 @@ function LibraryList({
       </div>
       <div className="pb-library-rule" />
       <div className="pb-library-group">
-        <Button
-          aria-current={place === "shelf" ? "page" : undefined}
-          aria-label="Playbooks on this device"
-          className="pb-library-head pb-library-shelf"
-          onPress={() => onChoose("shelf")}
-        >
-          Playbooks
-        </Button>
+        <div className="pb-library-head-row">
+          <Button
+            aria-current={place === "shelf" ? "page" : undefined}
+            aria-label="Playbooks on this device"
+            className="pb-library-head pb-library-shelf"
+            onPress={() => onChoose("shelf")}
+          >
+            Playbooks
+          </Button>
+          <Button
+            aria-label="New Playbook"
+            className="pb-tile pb-library-add"
+            onPress={onNewBook}
+          >
+            <Icon name="plus" />
+          </Button>
+        </div>
         {loading
           ? (["long", "mid", "short"] as const).map((size) => (
               <span aria-hidden="true" className="pb-library-bone" key={size}>
@@ -442,8 +458,13 @@ export function PlaybooksPage({
   const [query, setQuery] = useState("");
   const [values, setValues] = useState<PlayFilterValues>(emptyPlayFilters);
   const chosenSort: Sort = storedSort ?? "recent";
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [advanced, setAdvanced] = useState(false);
-  useEscapeFolds(advanced, () => setAdvanced(false));
+  useEscapeFolds(advanced || filtersOpen, () => {
+    if (advanced) setAdvanced(false);
+    else setFiltersOpen(false);
+  });
+  const [creatingBook, setCreatingBook] = useState(false);
   /** The picked Plays, while the page asks before deleting them. */
   const [deletingPicked, setDeletingPicked] = useState(false);
   const [renamingBook, setRenamingBook] = useState(false);
@@ -763,115 +784,151 @@ export function PlaybooksPage({
         go(to);
         then?.();
       }}
+      onNewBook={() => {
+        then?.();
+        askToType("playbook-name");
+        setCreatingBook(true);
+      }}
       place={place}
     />
   );
   const drawer =
     layout === "desk" ? null : <LibraryDrawer>{libraryList}</LibraryDrawer>;
   const sortOptions = ordered ? [...SORT_OPTIONS, ORDER_OPTION] : SORT_OPTIONS;
-  const filters = (
-    <div aria-label="Filter plays" className="pb-filters" role="group">
-      <FilterPicker
-        label="Unit"
-        onChange={(unit) =>
-          setValues((current) => ({
-            ...current,
-            unit: unit === "offense" || unit === "defense" ? unit : ANY,
-            // A Type belongs to its Unit, so the Type opens back up.
-            playType: ANY,
-          }))
-        }
-        options={UNIT_OPTIONS}
-        value={values.unit}
-      />
-      <FilterPicker
-        label="Type"
-        onChange={(type) => setValue("playType", type)}
-        options={typeOptions}
-        value={values.playType}
-      />
-      <FilterPicker
-        label="Playbook"
-        onChange={(id) => setValue("playbookId", id)}
-        options={optionsOf(playbookOptions)}
-        value={values.playbookId}
-      />
-      <FilterPicker
-        label="Formation"
-        onChange={(group) => setValue("formationGroup", group)}
-        options={formationOptions}
-        value={values.formationGroup}
-      />
-      <FilterPicker
-        label="Set"
-        onChange={(set) => setValue("set", set)}
-        options={optionsOf(choices.sets)}
-        value={values.set}
-      />
-      <FilterPicker
-        label="Personnel"
-        onChange={(label) => setValue("personnel", label)}
-        options={optionsOf(choices.personnel)}
-        value={values.personnel}
-      />
-      <Button
-        aria-expanded={advanced}
-        className="pb-chip"
-        data-lit={
-          values.conceptId !== ANY ||
-          values.tag !== ANY ||
-          values.motion !== ANY
-            ? "true"
-            : undefined
-        }
-        onPress={() => setAdvanced((open) => !open)}
-      >
-        Advanced
-        <Icon name="chevronDown" />
-      </Button>
-      <FilterPicker
-        label="Sort"
-        onChange={(next) =>
-          setSort(next === "name" || next === "order" ? next : "recent")
-        }
-        options={sortOptions}
-        value={sort}
-      />
-    </div>
-  );
-  const moreFilters = advanced ? (
-    <div aria-label="More filters" className="pb-filters" role="group">
-      <FilterPicker
-        label="Concept"
-        onChange={(id) => setValue("conceptId", id)}
-        options={optionsOf(choices.concepts)}
-        value={values.conceptId}
-      />
-      <FilterPicker
-        label="Tag"
-        onChange={(tag) => setValue("tag", tag)}
-        options={optionsOf(choices.tags)}
-        value={values.tag}
-      />
-      <FilterPicker
-        label="Motion"
-        onChange={(motion) =>
-          setValue(
-            "motion",
-            motion === "with" || motion === "without" ? motion : ANY,
-          )
-        }
-        options={[...MOTION_OPTIONS, ...choices.motion]}
-        value={values.motion}
-      />
-    </div>
-  ) : null;
   // How many of the Plays in view the filters leave, and a way back to all.
   const placeTotal =
     values.playbookId === ANY
       ? shelf.length
       : shelf.filter(({ playbookId }) => playbookId === values.playbookId)
           .length;
+  const activeFilterCount = [
+    values.unit !== ANY,
+    values.playType !== ANY,
+    section === "plays" && !chosenBook && values.playbookId !== ANY,
+    values.formationGroup !== ANY,
+    values.set !== ANY,
+    values.personnel !== ANY,
+    values.conceptId !== ANY,
+    values.tag !== ANY,
+    values.motion !== ANY,
+  ].filter(Boolean).length;
+  const filters =
+    placeTotal === 0 ? null : (
+      <div aria-label="Filter plays" className="pb-filters" role="group">
+        <Button
+          aria-expanded={filtersOpen}
+          className="pb-chip"
+          data-lit={activeFilterCount > 0 ? "true" : undefined}
+          onPress={() =>
+            setFiltersOpen((open) => {
+              if (open) setAdvanced(false);
+              return !open;
+            })
+          }
+        >
+          {activeFilterCount > 0 ? `Filter (${activeFilterCount})` : "Filter"}
+          <Icon name="chevronDown" />
+        </Button>
+        {filtersOpen ? (
+          <>
+            <FilterPicker
+              label="Unit"
+              onChange={(unit) =>
+                setValues((current) => ({
+                  ...current,
+                  unit: unit === "offense" || unit === "defense" ? unit : ANY,
+                  // A Type belongs to its Unit, so the Type opens back up.
+                  playType: ANY,
+                }))
+              }
+              options={UNIT_OPTIONS}
+              value={values.unit}
+            />
+            <FilterPicker
+              label="Type"
+              onChange={(type) => setValue("playType", type)}
+              options={typeOptions}
+              value={values.playType}
+            />
+            <FilterPicker
+              label="Playbook"
+              onChange={(id) => setValue("playbookId", id)}
+              options={optionsOf(playbookOptions)}
+              value={values.playbookId}
+            />
+            <FilterPicker
+              label="Formation"
+              onChange={(group) => setValue("formationGroup", group)}
+              options={formationOptions}
+              value={values.formationGroup}
+            />
+            <FilterPicker
+              label="Set"
+              onChange={(set) => setValue("set", set)}
+              options={optionsOf(choices.sets)}
+              value={values.set}
+            />
+            <FilterPicker
+              label="Personnel"
+              onChange={(label) => setValue("personnel", label)}
+              options={optionsOf(choices.personnel)}
+              value={values.personnel}
+            />
+            <Button
+              aria-expanded={advanced}
+              className="pb-chip"
+              data-lit={
+                values.conceptId !== ANY ||
+                values.tag !== ANY ||
+                values.motion !== ANY
+                  ? "true"
+                  : undefined
+              }
+              onPress={() => setAdvanced((open) => !open)}
+            >
+              Advanced
+              <Icon name="chevronDown" />
+            </Button>
+          </>
+        ) : null}
+        <FilterPicker
+          label="Sort"
+          onChange={(next) =>
+            setSort(next === "name" || next === "order" ? next : "recent")
+          }
+          options={sortOptions}
+          value={sort}
+        />
+      </div>
+    );
+  const moreFilters =
+    placeTotal > 0 && filtersOpen && advanced ? (
+      <div aria-label="More filters" className="pb-filters" role="group">
+        <FilterPicker
+          label="Concept"
+          onChange={(id) => setValue("conceptId", id)}
+          options={optionsOf(choices.concepts)}
+          value={values.conceptId}
+        />
+        <FilterPicker
+          label="Tag"
+          onChange={(tag) => setValue("tag", tag)}
+          options={optionsOf(choices.tags)}
+          value={values.tag}
+        />
+        <FilterPicker
+          label="Motion"
+          onChange={(motion) =>
+            setValue(
+              "motion",
+              motion === "with" || motion === "without" ? motion : ANY,
+            )
+          }
+          options={[...MOTION_OPTIONS, ...choices.motion]}
+          value={values.motion}
+        />
+      </div>
+    ) : null;
   const layoutChoice =
     layout === "phone" ? null : (
       <div className="pb-layout-choice">
@@ -1202,6 +1259,26 @@ export function PlaybooksPage({
                     : `Delete ${playCount(pickedIds.length)}?`
                 }
               />
+            ) : null}
+            {creatingBook ? (
+              <PageDialog
+                onClose={() => setCreatingBook(false)}
+                title="New Playbook"
+              >
+                <PlaybookNameForm
+                  className="pb-name-form"
+                  field="playbook-name"
+                  label="Playbook name"
+                  onCancel={() => setCreatingBook(false)}
+                  onSave={async (name) => {
+                    const id = await onCreateBook(name);
+                    setCreatingBook(false);
+                    if (id) go({ book: id });
+                  }}
+                  placeholder="Name this playbook…"
+                  taken={playbooks.map(({ name }) => name)}
+                />
+              </PageDialog>
             ) : null}
           </main>
         </div>

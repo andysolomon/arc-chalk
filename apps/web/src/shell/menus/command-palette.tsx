@@ -73,6 +73,7 @@ function actionIcon(id: ActionId): MenuIconName | undefined {
     ungroup: "group",
     newOffensivePlay: "plus",
     newDefensivePlay: "plus",
+    duplicatePlay: "plus",
     newVariation: "plus",
     playbooks: "book",
     gamePlans: "book",

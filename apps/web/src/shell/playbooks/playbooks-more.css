@@ -7,6 +7,29 @@
  */
 
 /* "Playbooks" in the library list opens the shelf; it reads as the heading. */
+.pb-library-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.pb-library-add.pb-tile {
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  color: var(--color-muted);
+}
+@media (pointer: coarse) {
+  .pb-library-add.pb-tile {
+    width: var(--dim-ctl);
+    height: var(--dim-ctl);
+    margin: -6px 0 -6px 0;
+  }
+}
+.pb-library-add.pb-tile .kit-icon {
+  width: 13px;
+  height: 13px;
+}
 .pb-library-shelf {
   margin: 0;
   border: 0;

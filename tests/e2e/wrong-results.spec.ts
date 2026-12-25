@@ -26,6 +26,7 @@ import {
   nextPlayAction,
   nextPlayNames,
   nextTitle,
+  openPlayFilters,
   toNextShelf,
 } from "./next-library";
 import { playbackBar } from "./playback-dock";
@@ -160,12 +161,12 @@ test.describe("on the Playbooks page, with an empty Playbook open", () => {
     const main = await openTwoBooks(page);
     const print = main.getByRole("button", { name: "Print playbook" });
 
-    // The empty book says there is nothing to print, and its chip names it.
-    await expect(
-      main
-        .getByRole("group", { name: "Filter plays" })
-        .getByRole("button", { name: "Playbook: Red Zone" }),
-    ).toBeVisible();
+    // The empty book says there is nothing to print, and has no Plays to
+    // filter.
+    await expect(nextTitle(page)).toHaveText("Red Zone");
+    await expect(main.getByRole("group", { name: "Filter plays" })).toHaveCount(
+      0,
+    );
     await print.click();
     await expect(
       main.getByRole("status").filter({ hasText: "no plays to print" }),
@@ -260,14 +261,16 @@ test.describe("on the Playbooks page, with an empty Playbook open", () => {
     const main = await openTwoBooks(page);
     await chooseInLibrary(page, new RegExp(`^${STARTER}`));
     const more = main.getByRole("group", { name: "More filters" });
-    await main
-      .getByRole("group", { name: "Filter plays" })
-      .getByRole("button", { name: "Advanced" })
-      .click();
+    const filters = await openPlayFilters(main);
+    await filters.getByRole("button", { name: "Advanced" }).click();
     await expect(more).toBeVisible();
 
     await page.keyboard.press("Escape");
     await expect(more).toHaveCount(0);
+    await expect(main).toBeVisible();
+    // The next Escape folds the filters themselves, and still stays.
+    await page.keyboard.press("Escape");
+    await expect(filters.getByRole("button", { name: "Unit" })).toHaveCount(0);
     await expect(main).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath("advanced-folded-still-on-playbooks.png"),

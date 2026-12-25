@@ -58,6 +58,7 @@ import {
   type WristbandConfig,
 } from "@chalk/exports";
 import { createShareCloud, type ShareCloudPort } from "../share/convex-share";
+import { parseLocationPlace, readSavedPlace } from "./session-place";
 
 const DATABASE_NAME = "chalk-production-beta";
 export const LIBRARY_OPEN_KEY = "libraryOpen.v1";
@@ -566,13 +567,34 @@ async function resolveInitialEditorDocument(
     };
   }
 
-  // The book the Coach opened last wins; otherwise the Play he last changed
-  // says which book he was in.
   const chosen = (await repository.getPreference(OPEN_PLAYBOOK_KEY))?.value;
   const chosenId =
     typeof chosen === "string" && playbooks.some(({ id }) => id === chosen)
       ? chosen
       : undefined;
+
+  // The Play in the address wins. Next comes the Play last on screen, when it
+  // is in the book the Coach opened last. Then that book's Play he last
+  // changed.
+  const addressed =
+    typeof globalThis.location?.pathname === "string"
+      ? parseLocationPlace(globalThis.location.pathname)?.playId
+      : undefined;
+  const lastShown = readSavedPlace()?.playId;
+  for (const playId of [addressed, lastShown]) {
+    const resumed = playId ? await repository.getPlay(playId) : undefined;
+    if (!resumed || resumed.deletedAtMs !== undefined) continue;
+    const bookId = resumed.document.playbookId;
+    if (!playbooks.some(({ id }) => id === bookId)) continue;
+    if (playId !== addressed && chosenId && bookId !== chosenId) continue;
+    return {
+      document: resumed.document,
+      documentHash: resumed.documentHash,
+      storedPlay: resumed,
+      playbookId: bookId,
+    };
+  }
+
   const storedPlay = await mostRecentStoredPlay(repository, chosenId);
   if (storedPlay) {
     return {

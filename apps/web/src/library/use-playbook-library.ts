@@ -33,6 +33,7 @@ import {
   createUntitledPlay,
   deleteLibraryPlay,
   detachLibraryPlay,
+  duplicateLibraryPlay,
   openLibraryPlay,
   pushFamilyAlignment,
   saveConceptMeta,
@@ -169,6 +170,16 @@ export function usePlaybookLibrary(
     },
     [editorStore, library, refresh],
   );
+
+  /** Makes a standalone copy of the open Play and opens it right away. */
+  const duplicatePlay = useCallback(async (): Promise<string | undefined> => {
+    const copy = await duplicateLibraryPlay({
+      editorStore,
+      snapshot: snapshotRef.current,
+    });
+    void refresh();
+    return copy.name;
+  }, [editorStore, refresh]);
 
   const detach = useCallback(
     (playId: string) => {
@@ -438,6 +449,7 @@ export function usePlaybookLibrary(
     commitVariation,
     setVariationDraft,
     newPlay,
+    duplicatePlay,
     detach,
     removePlay,
     push,

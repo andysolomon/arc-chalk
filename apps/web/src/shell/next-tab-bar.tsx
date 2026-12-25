@@ -337,6 +337,7 @@ export function NextTabBar({
   return (
     <TabBar>
       <AppMenu parts={parts} />
+      {nav("Playbooks", "playbooks", parts.actions.playbooks)}
       {nav("Game Plans", "game-plans", parts.actions.gamePlans)}
       <TabBarSeparator />
       <PlayTabs parts={parts} />

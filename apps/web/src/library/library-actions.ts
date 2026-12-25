@@ -60,6 +60,42 @@ export async function createUntitledPlay(
   return play;
 }
 
+/** Picks "<name> copy", then "<name> copy 2", "<name> copy 3", ... so every copy gets its own name. */
+export function duplicatePlayName(
+  name: string,
+  takenNames: readonly string[],
+): string {
+  const base = name.trim() || "Untitled play";
+  const taken = new Set(takenNames.map((entry) => entry.trim().toLowerCase()));
+  const first = `${base} copy`;
+  if (!taken.has(first.toLowerCase())) return first;
+  for (let n = 2; n < 10_000; n += 1) {
+    const candidate = `${base} copy ${n}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  return `${base} copy ${Date.now()}`;
+}
+
+/** Makes a standalone copy of the open Play in the same Playbook and opens it. */
+export async function duplicateLibraryPlay(input: {
+  readonly editorStore: EditorStore;
+  readonly snapshot: LibrarySnapshot;
+}): Promise<PlayDocument> {
+  const current = input.editorStore.getSnapshot().document;
+  const { conceptSource: _detached, ...rest } = current;
+  void _detached;
+  const copy: PlayDocument = {
+    ...structuredClone(rest),
+    id: createStableId("play"),
+    name: duplicatePlayName(
+      current.name,
+      input.snapshot.members.map(({ name }) => name),
+    ),
+  };
+  await input.editorStore.adoptPlay(copy);
+  return copy;
+}
+
 export async function createLibraryVariation(input: {
   readonly library: ChalkLibrary;
   readonly editorStore: EditorStore;

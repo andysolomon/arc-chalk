@@ -1,6 +1,6 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 
-import { savedOnDevice, startNewPlay } from "./fixtures";
+import { closeFirstStep, savedOnDevice, startNewPlay } from "./fixtures";
 import { expectPlayName, renamePlay } from "./next-inspector";
 import { openPlayDetails } from "./next-chrome";
 
@@ -27,6 +27,7 @@ async function openUntitledPlay(page: Page): Promise<void> {
     page.getByRole("img", { name: "Untitled play football play" }),
   ).toBeVisible({ timeout: 30_000 });
   await expectPlayName(page, "Untitled play");
+  await closeFirstStep(page);
 }
 
 /** A new defensive play, empty until a call is put on. */

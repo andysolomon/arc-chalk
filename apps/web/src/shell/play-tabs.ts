@@ -1,6 +1,7 @@
-import { useAtom, useAtomSet } from "@effect/atom-react";
+import { useAtom } from "@effect/atom-react";
 import { useEffect, useRef } from "react";
 
+import { updateSavedTabs } from "../app/session-place";
 import type { ChromePage, ChromePlay, TabBarParts } from "./chrome";
 import {
   allTabsClosedAtom,
@@ -15,8 +16,8 @@ import {
  * that stands in its place (W-000018).
  */
 export function useTrackOpenTabs(parts: TabBarParts): void {
-  const setTabs = useAtomSet(openTabsAtom);
-  const setAllClosed = useAtomSet(allTabsClosedAtom);
+  const [tabs, setTabs] = useAtom(openTabsAtom);
+  const [allClosed, setAllClosed] = useAtom(allTabsClosedAtom);
   const seen = useRef<{ page?: ChromePage; id?: string }>({});
   const { page, play } = parts;
 
@@ -25,9 +26,15 @@ export function useTrackOpenTabs(parts: TabBarParts): void {
     seen.current = { page, id: play.id };
     if (page !== "editor") return;
     if (was.page === "editor" && was.id === play.id) return;
+    // Keep the empty-tabs state after a reload until the Coach opens a Play.
+    if (was.page === undefined && allClosed) return;
     setAllClosed(false);
     setTabs((current) => openBeside(current, play.id, was.id));
-  }, [page, play.id, setAllClosed, setTabs]);
+  }, [allClosed, page, play.id, setAllClosed, setTabs]);
+
+  useEffect(() => {
+    updateSavedTabs(tabs, allClosed);
+  }, [allClosed, tabs]);
 }
 
 /**
@@ -45,7 +52,10 @@ export function usePlayTabs(parts: TabBarParts) {
   const close = (tab: ChromePlay) => {
     const index = shown.findIndex(({ id }) => id === tab.id);
     const rest = shown.filter(({ id }) => id !== tab.id);
-    setTabs(rest.map(({ id }) => id));
+    const nextIds = rest.map(({ id }) => id);
+    const closedAll = tab.id === active && nextIds.length === 0;
+    setTabs(nextIds);
+    updateSavedTabs(nextIds, closedAll);
     if (tab.id !== active) return;
     const next = rest[Math.min(index, rest.length - 1)];
     if (next) parts.openPlay(next.id);

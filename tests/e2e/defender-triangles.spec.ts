@@ -12,7 +12,7 @@ import { manPanel } from "./next-inspector";
  */
 
 /** The renderer's triangle, in the man's own frame: apex up, base below. */
-const TRIANGLE = "M0 -14 L14 11 L-14 11 Z";
+const TRIANGLE = "M0 -16 L16 12.5 L-16 12.5 Z";
 
 const STOCK_CALLS = [
   "4-3 Cover 3",

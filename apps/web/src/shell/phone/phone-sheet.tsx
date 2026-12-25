@@ -42,9 +42,8 @@ const FLING_REST_MS = 50;
 
 type Shown = PhoneSheetHeight | "drawing";
 
-/** Half-height cap for one man's rows on a phone, keeping the field visible above it. */
+/** One man's rows take about half the room, so the Play stays in view above them. */
 const MAN_SHARE = 0.54;
-const MAN_MIN_FIELD = 220;
 
 function heightPx(shown: Shown, room: number): number {
   switch (shown) {
@@ -54,10 +53,7 @@ function heightPx(shown: Shown, room: number): number {
     case "all":
       return Math.min(ALL_HEIGHT, Math.round(room * ALL_SHARE));
     case "man":
-      return Math.max(
-        ROW_HEIGHT,
-        Math.min(Math.round(room * MAN_SHARE), room - MAN_MIN_FIELD),
-      );
+      return Math.max(ROW_HEIGHT, Math.round(room * MAN_SHARE));
   }
 }
 

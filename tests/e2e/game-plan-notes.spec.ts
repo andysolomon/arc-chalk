@@ -133,10 +133,11 @@ test("keeps a note typed a moment before the call moves, prepares or the plan cl
   await expect(await opponent()).toHaveValue(HEADER_NOTE);
 
   // Everything above survives a reload: it was written, not just shown.
+  // A reload comes back to Game Plans.
   await page.reload();
-  await expect(
-    page.getByRole("img", { name: "Stick — Thunder football play" }),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("main", { name: "Game Plans" })).toBeVisible({
+    timeout: 30_000,
+  });
   main = await toGamePlans(page);
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Week 3");
   await expect(note("Openers", "Stick — Thunder")).toHaveValue(NOTE_ONE);

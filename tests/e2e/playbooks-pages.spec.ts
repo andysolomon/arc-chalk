@@ -10,6 +10,7 @@ import {
   chooseInLibrary,
   nextPick,
   nextTitle,
+  openPlayFilters,
   toNextShelf,
   toPlaybooks,
 } from "./next-library";
@@ -90,7 +91,7 @@ test("filters the book's plays by formation and personnel from a picker", async 
   page,
 }, testInfo) => {
   const main = await nextBook(page);
-  const filters = main.getByRole("group", { name: "Filter plays" });
+  const filters = await openPlayFilters(main);
   const scroller = main.locator(".pb-scroll");
   await expect(main.locator("[data-play-id]").nth(1)).toBeVisible();
   const total = Number(await scroller.getAttribute("data-count"));
@@ -208,7 +209,13 @@ test("the Plays page carries every axis and an Advanced row", async ({
 }, testInfo) => {
   await openSeededEditor(page);
   const main = await toPlaybooks(page);
-  const filters = main.getByRole("group", { name: "Filter plays" });
+  // One "Filter" button holds the axes until the Coach asks for them.
+  await expect(
+    main
+      .getByRole("group", { name: "Filter plays" })
+      .getByRole("button", { name: "Unit" }),
+  ).toHaveCount(0);
+  const filters = await openPlayFilters(main);
   for (const name of ["Type", "Playbook", "Formation", "Set", "Personnel"]) {
     await expect(filters.getByRole("button", { name })).toBeVisible();
   }

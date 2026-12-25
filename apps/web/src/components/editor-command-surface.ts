@@ -83,6 +83,7 @@ export type ActionId =
   | "clearDefense"
   | "clearText"
   | "clearField"
+  | "duplicatePlay"
   | "newVariation"
   | "group"
   | "ungroup"
@@ -383,6 +384,7 @@ export function paletteCommands(
     { id: "clearDefense", label: "Clear defense" },
     { id: "clearText", label: "Clear text" },
     { id: "clearField", label: "Clear the whole field" },
+    { id: "duplicatePlay", label: "Duplicate this Play" },
     { id: "newVariation", label: "New variation" },
     { id: "gamePlans", label: "Game plans" },
     { id: "playbooks", label: "Playbooks" },

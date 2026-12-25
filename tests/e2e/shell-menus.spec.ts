@@ -324,7 +324,7 @@ test("keeps Snapshots… in the app menu, where a Snapshot is taken and listed",
   await expect(panel).toBeVisible();
 });
 
-test('names a Variation from "Duplicate this Play" and from "Save as variation"', async ({
+test('copies the Play from "Duplicate this Play" and names a Variation from "Save as variation"', async ({
   page,
 }) => {
   await openEditor(page);
@@ -333,16 +333,18 @@ test('names a Variation from "Duplicate this Play" and from "Save as variation"'
     name: "Variation name",
   });
 
-  // The closing menu gives focus back to "+", and the name field keeps it.
+  // A copy opens at once, with no name to type.
   await bar.getByRole("button", { name: "New play", exact: true }).click();
   await page
     .getByRole("menu", { name: "New play" })
     .getByRole("menuitem", { name: "Duplicate this Play" })
     .click();
-  await expect(name).toBeFocused();
-  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("img", { name: "Stick — Thunder copy football play" }),
+  ).toBeVisible();
   await expect(name).toHaveCount(0);
 
+  // The closing popover gives focus back, and the name field keeps it.
   await bar.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Snapshots…" }).click();
   await page

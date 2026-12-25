@@ -617,13 +617,15 @@
 
 /* "All 11" and one man's rows scroll inside the sheet. The padding at the
    foot is the part of the sheet below the tools, so the last row comes up
-   into view. */
+   into view. The scroll padding keeps a row brought into view, by focus or
+   by a search, out of that hidden part. */
 .next-sheet-body {
   min-height: 0;
   flex: 1;
   overflow: hidden auto;
   overscroll-behavior: contain;
   padding-bottom: var(--next-sheet-hidden, 0px);
+  scroll-padding-bottom: var(--next-sheet-hidden, 0px);
   box-sizing: border-box;
 }
 .next-sheet-row {
