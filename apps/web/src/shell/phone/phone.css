@@ -399,20 +399,23 @@
   z-index: 14;
   background: var(--color-scrim);
 }
-/* Playbooks and Game Plans share a line, so the list keeps the height. */
-.next-phone-places {
-  display: flex;
+/* Playbooks and Game Plans end the title's line (ADR 0097), so the list
+   keeps the height. */
+.next-phone .next-phone-plays > .next-sidebar-top {
+  height: auto;
+  min-height: var(--dim-row);
   gap: 2px;
-  padding: 0 10px 8px;
+  padding: 0 6px 4px 12px;
+}
+.next-phone .next-phone-plays .next-sidebar-title {
+  margin-left: 6px;
 }
 .next-phone-nav {
-  min-width: 0;
   height: var(--dim-ctl);
-  flex: 1;
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 6px;
+  padding: 0 8px;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
@@ -421,12 +424,6 @@
   font-size: var(--dim-body);
   text-align: left;
   white-space: nowrap;
-}
-.next-phone-nav .nm-icon {
-  width: var(--dim-icon);
-  height: var(--dim-icon);
-  flex: none;
-  color: var(--color-muted);
 }
 
 /*

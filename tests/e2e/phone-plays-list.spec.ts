@@ -14,7 +14,8 @@ import {
 /**
  * A phone opens on its list of Plays (ADR 0096). A tap opens a Play over the
  * whole glass, and the bar's "Back to plays" leads back. The list has the
- * search, the filter and "New play" of a wider screen's sidebar. The open
+ * search, the filter and "New play" of a wider screen's sidebar, and
+ * "Playbooks" and "Game Plans" end its title's line (ADR 0097). The open
  * Play's settings are behind More. A reload stays on the Play, and a new tab
  * starts on the list.
  *
@@ -61,6 +62,26 @@ test("opens on the list, opens a Play with a tap, and goes back", async ({
     expect(box.height, name).toBeGreaterThanOrEqual(44);
     expect(box.width, name).toBeGreaterThanOrEqual(44);
   }
+  // The two other pages share the title's line, so the first Play starts
+  // under two rows of controls and not three.
+  const heading = (await phonePlays(page)
+    .locator(".next-sidebar-title")
+    .boundingBox())!;
+  for (const name of ["Playbooks", "Game Plans"]) {
+    const box = (await phonePlays(page)
+      .getByRole("button", { name, exact: true })
+      .boundingBox())!;
+    expect(box.height, name).toBeGreaterThanOrEqual(44);
+    expect(
+      Math.abs(box.y + box.height / 2 - (heading.y + heading.height / 2)),
+      name,
+    ).toBeLessThan(2);
+    expect(box.x, name).toBeGreaterThan(heading.x + heading.width - 1);
+  }
+  const first = (await rows(page).first().boundingBox())!;
+  expect(first.y).toBeLessThan(120);
+  // A row is two lines, and tall enough for a finger.
+  expect(first.height).toBe(54);
 
   await row(page, "Four Verticals").tap();
   await expect(phonePlays(page)).toHaveCount(0);
@@ -158,7 +179,7 @@ test("narrows the list, and starts a Play in the Playbook it shows", async ({
   await browser.getByTitle("Close — esc").tap();
   await backToPlays(page);
   await expect(rows(page)).toHaveCount(1);
-  await expect(current(page)).toContainText("Red Zone");
+  await expect(current(page)).toHaveAccessibleName(/, Red Zone(,|$)/);
 
   await plays.getByRole("button", { name: "Filter plays" }).tap();
   await page

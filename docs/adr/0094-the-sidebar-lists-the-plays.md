@@ -1,6 +1,6 @@
 ---
 status: accepted
-amended_by: 0095-the-phone-lists-the-plays
+amended_by: 0095-the-phone-lists-the-plays, 0097-a-play-is-a-row-of-two-lines
 ---
 
 # The sidebar lists the Plays
@@ -9,7 +9,7 @@ The left sidebar held the open Play's settings on two pages, "Play" and "Field".
 
 ## Decision
 
-**A row for each Play.** The sidebar lists every Play of every Playbook that is not archived, the newest edit first. A row has the Playbook's badge and name and the time of the last edit, then the Play's name, then its type and Formation. The open Play's row carries a blue edge. A Play of another Playbook opens that Playbook first (ADR 0060), and the tabs already open stay.
+**A row for each Play.** The sidebar lists every Play of every Playbook that is not archived, the newest edit first. A row has the Playbook's badge and name and the time of the last edit, then the Play's name, then its type and Formation. The open Play's row carries a blue edge. (Since [ADR 0097](0097-a-play-is-a-row-of-two-lines.md), a row is two lines and the badge stands for the Playbook's name.) A Play of another Playbook opens that Playbook first (ADR 0060), and the tabs already open stay.
 
 **One filter for the Playbook and the unit.** The filter narrows the list and nothing else. The open Play and its Playbook stay as they are, and the device remembers the choice. "New playbook" is in the same place. "New play" beside it starts a Play in the Playbook the list shows, or in the open one when it shows them all.
 

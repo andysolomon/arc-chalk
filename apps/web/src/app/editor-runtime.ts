@@ -150,6 +150,8 @@ export interface ChromeState {
   readonly playbackOpen?: boolean;
   /** What the sidebar's list of Plays is narrowed to. */
   readonly playList?: PlayListFilter;
+  /** How wide the Coach dragged the sidebar (ADR 0097); unset is its own width. */
+  readonly sidebarWidth?: number;
   /**
    * Whether the tool rail shows each tool's name beside its glyph (issue
    * #65). Unset until the Coach chooses: a touch screen shows them, a desk
@@ -221,6 +223,10 @@ export function readChromeState(value: unknown): ChromeState {
       ? { playbackOpen: record.playbackOpen }
       : {}),
     ...(playList ? { playList } : {}),
+    ...(typeof record.sidebarWidth === "number" &&
+    Number.isFinite(record.sidebarWidth)
+      ? { sidebarWidth: record.sidebarWidth }
+      : {}),
     ...(typeof record.railLabels === "boolean"
       ? { railLabels: record.railLabels }
       : {}),

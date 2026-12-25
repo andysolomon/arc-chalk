@@ -7,8 +7,10 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
 } from "react";
 import {
@@ -65,22 +67,46 @@ function badgeLetters(name: string): string {
   ).toUpperCase();
 }
 
-/** A Playbook's hue. It comes from the id, so a renamed book keeps it. */
-function badgeHue(playbookId: string): number {
-  let hash = 0;
-  for (const letter of playbookId) {
-    hash = (hash * 31 + (letter.codePointAt(0) ?? 0)) >>> 0;
+/** Eight hues a Coach can tell apart at a badge's size. */
+const BADGE_HUES = [25, 70, 110, 150, 195, 245, 290, 335] as const;
+
+/**
+ * A hue for each Playbook. It starts from the id, so a renamed book keeps
+ * it. Two books that start on one hue do not share it: the second moves
+ * three places round, far enough to look like another colour. Past eight
+ * books the hues come round again.
+ */
+function badgeHues(
+  playbooks: readonly PlaybookSummary[],
+): ReadonlyMap<string, number> {
+  const taken = new Set<number>();
+  const hues = new Map<string, number>();
+  const ids = playbooks.map(({ id }) => id).sort();
+  for (const id of ids) {
+    let slot = 0;
+    for (const letter of id) {
+      slot = (slot * 31 + (letter.codePointAt(0) ?? 0)) >>> 0;
+    }
+    slot %= BADGE_HUES.length;
+    if (taken.size === BADGE_HUES.length) taken.clear();
+    while (taken.has(slot)) slot = (slot + 3) % BADGE_HUES.length;
+    taken.add(slot);
+    hues.set(id, BADGE_HUES[slot] ?? 0);
   }
-  return (hash % 12) * 30;
+  return hues;
 }
 
-/** The square that marks a Playbook wherever the sidebar names one. */
-function PlaybookBadge({ id, name }: { id: string; name: string }) {
+/**
+ * The square that marks a Playbook wherever the sidebar names one. In a row
+ * it stands for the name, so a pointer held on it says the name.
+ */
+function PlaybookBadge({ hue, name }: { hue: number; name: string }) {
   return (
     <span
       aria-hidden="true"
       className="next-badge"
-      style={{ "--badge-hue": badgeHue(id) } as CSSProperties}
+      style={{ "--badge-hue": hue } as CSSProperties}
+      title={name}
     >
       {badgeLetters(name)}
     </span>
@@ -113,12 +139,14 @@ function PlayName({ name }: { name: string }) {
 }
 
 /**
- * One Play in the list: its Playbook and when it was last edited, its name,
- * then its unit, type and Formation.
+ * One Play in the list, on two lines (ADR 0097): its Playbook's badge and
+ * its name, then its unit, type and Formation and when it was last edited.
+ * The name has the first line to itself, so a long one is cut less.
  */
 function PlayRow({
   play,
   playbook,
+  hue,
   current,
   formationName,
   now,
@@ -126,6 +154,7 @@ function PlayRow({
 }: {
   play: PlaySearchProjection;
   playbook: PlaybookSummary;
+  hue: number;
   current: boolean;
   formationName: string | undefined;
   now: number;
@@ -153,59 +182,79 @@ function PlayRow({
       title={play.name}
       type="button"
     >
-      <span className="next-play-book">
-        <PlaybookBadge id={playbook.id} name={playbook.name} />
-        <span className="next-play-book-name">{playbook.name}</span>
-        {stored ? (
-          <span className="next-play-time">
-            {agoShort(play.updatedAtMs, now)}
-          </span>
-        ) : null}
-      </span>
+      <PlaybookBadge hue={hue} name={playbook.name} />
       <span className="next-play-name">
         <PlayName name={play.name} />
       </span>
+      <UnitLetter size={12} unit={play.unit} />
       <span className="next-play-about">
-        <UnitLetter size={12} unit={play.unit} />
         <span className="next-play-about-words">
           {about || (play.unit === "defense" ? "Defense" : "Offense")}
         </span>
         {play.personnelLabel ? (
           <span className="next-play-personnel">{play.personnelLabel}</span>
         ) : null}
+        {stored ? (
+          <span className="next-play-time">
+            {agoShort(play.updatedAtMs, now)}
+          </span>
+        ) : null}
       </span>
     </button>
   );
 }
 
-/** Every row is this tall, so a book of 2,000 Plays scrolls without measuring (ADR 0037). */
-const ROW_HEIGHT = 68;
+/**
+ * Every row is one height, so a book of 2,000 Plays scrolls without
+ * measuring (ADR 0037). A row under a finger is taller.
+ */
+const ROW_HEIGHT = { pointer: 48, touch: 56 } as const;
+
+const coarsePointer = () => globalThis.matchMedia?.("(pointer: coarse)");
+
+/** Whether a finger works this screen, as `tokens.css` asks it. */
+function useTouch(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      const query = coarsePointer();
+      query?.addEventListener("change", listener);
+      return () => query?.removeEventListener("change", listener);
+    },
+    () => coarsePointer()?.matches ?? false,
+    () => false,
+  );
+}
 
 /** The rows in view, and the arrow keys that walk them. */
 function PlayList({
   parts,
   plays,
   playbooks,
+  hues,
   currentId,
   onOpen,
 }: {
   parts: SidebarParts;
   plays: readonly PlaySearchProjection[];
   playbooks: ReadonlyMap<string, PlaybookSummary>;
+  hues: ReadonlyMap<string, number>;
   currentId: string | undefined;
   onOpen: (playId: string) => void;
 }) {
   const now = useNow();
+  const rowHeight = ROW_HEIGHT[useTouch() ? "touch" : "pointer"];
   const scroller = useRef<HTMLDivElement>(null);
   // TanStack Virtual returns functions the compiler cannot memoize.
   // eslint-disable-next-line react-hooks/incompatible-library -- virtualizer API
   const virtualizer = useVirtualizer({
     count: plays.length,
     getScrollElement: () => scroller.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     getItemKey: (index) => plays[index]?.playId ?? index,
     overscan: 4,
   });
+  // A mouse plugged into an iPad changes the height of every row.
+  useEffect(() => virtualizer.measure(), [rowHeight, virtualizer]);
   // The open Play's row comes into view as the Play opens, whichever way it
   // was opened. An edit that moves the row leaves the list where it is.
   const showRow = useEffectEvent((playId: string) => {
@@ -259,6 +308,7 @@ function PlayList({
                     ? parts.formationName(play.formationId)
                     : undefined
                 }
+                hue={hues.get(playbook.id) ?? 0}
                 now={now}
                 onOpen={() => onOpen(play.playId)}
                 play={play}
@@ -289,10 +339,12 @@ const EVERY_BOOK = "every-playbook";
 function PlayFilter({
   parts,
   playbooks,
+  hues,
   filter,
 }: {
   parts: SidebarParts;
   playbooks: readonly PlaybookSummary[];
+  hues: ReadonlyMap<string, number>;
   filter: PlayListFilter;
 }) {
   const [query, setQuery] = useState("");
@@ -428,7 +480,10 @@ function PlayFilter({
                             key={id}
                             textValue={name}
                           >
-                            <PlaybookBadge id={id} name={name} />
+                            <PlaybookBadge
+                              hue={hues.get(id) ?? 0}
+                              name={name}
+                            />
                             <Text className="nm-label" slot="label">
                               {name}
                             </Text>
@@ -539,6 +594,8 @@ function usePlayShelf(parts: SidebarParts) {
     () => new Map(shelf.map((book) => [book.id, book])),
     [shelf],
   );
+  // An archived Playbook keeps its hue, so the others keep theirs.
+  const hues = useMemo(() => badgeHues(parts.playbooks), [parts.playbooks]);
   // A Playbook deleted or archived since narrows nothing.
   const filter = useMemo((): PlayListFilter => {
     const { playbookId, unit } = parts.filter;
@@ -551,7 +608,7 @@ function usePlayShelf(parts: SidebarParts) {
   }, [books, parts.filter]);
   const filtered =
     filter.playbookId === undefined ? undefined : books.get(filter.playbookId);
-  return { shelf, books, filter, filtered };
+  return { shelf, books, hues, filter, filtered };
 }
 
 /**
@@ -599,7 +656,7 @@ export function SidebarPlays({ parts }: { parts: SidebarParts }) {
   const setAllClosed = useAtomSet(allTabsClosedAtom);
   const allClosed = useAtomValue(allTabsClosedAtom);
   const [query, setQuery] = useState("");
-  const { shelf, books, filter, filtered } = usePlayShelf(parts);
+  const { shelf, books, hues, filter, filtered } = usePlayShelf(parts);
 
   // The open Play reads as it stands in the editor: by the name it has now,
   // and in the list before its first edit stores it.
@@ -672,7 +729,12 @@ export function SidebarPlays({ parts }: { parts: SidebarParts }) {
             spellCheck={false}
           />
         </SearchField>
-        <PlayFilter filter={filter} parts={parts} playbooks={shelf} />
+        <PlayFilter
+          filter={filter}
+          hues={hues}
+          parts={parts}
+          playbooks={shelf}
+        />
         {newIn ? (
           <NewPlayButton
             onNew={(unit) => {
@@ -686,6 +748,7 @@ export function SidebarPlays({ parts }: { parts: SidebarParts }) {
       {shown.length > 0 ? (
         <PlayList
           currentId={allClosed ? undefined : current.id}
+          hues={hues}
           onOpen={open}
           parts={parts}
           playbooks={books}
@@ -706,17 +769,104 @@ export function SidebarPlays({ parts }: { parts: SidebarParts }) {
   );
 }
 
+/** How narrow and how wide the Coach can drag the sidebar. */
+const SIDEBAR_WIDTH = { min: 220, max: 480, step: 16 } as const;
+
+const withinSidebar = (width: number) =>
+  Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
+
+/**
+ * The sidebar's right edge (ADR 0097). A drag sets the width, the arrow
+ * keys move it a step, and a double click or Home goes back to the width
+ * it came with. The device keeps the width.
+ */
+function SidebarEdge({
+  nav,
+  parts,
+  onDrag,
+}: {
+  nav: { readonly current: HTMLElement | null };
+  parts: SidebarParts;
+  onDrag: (width: number | undefined) => void;
+}) {
+  const from = useRef<{ x: number; width: number; now: number }>(undefined);
+  const shown = () => nav.current?.getBoundingClientRect().width ?? 0;
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const start = from.current;
+    if (!start) return;
+    start.now = withinSidebar(start.width + event.clientX - start.x);
+    onDrag(start.now);
+  };
+  const end = (event: PointerEvent<HTMLDivElement>) => {
+    const start = from.current;
+    if (!start) return;
+    from.current = undefined;
+    event.currentTarget.releasePointerCapture(event.pointerId);
+    if (start.now !== start.width) parts.onWidth(start.now);
+    onDrag(undefined);
+  };
+  return (
+    <div
+      aria-label="Sidebar width"
+      aria-orientation="vertical"
+      aria-valuemax={SIDEBAR_WIDTH.max}
+      aria-valuemin={SIDEBAR_WIDTH.min}
+      aria-valuenow={parts.width}
+      className="next-sidebar-edge"
+      onDoubleClick={() => parts.onWidth(undefined)}
+      onKeyDown={(event) => {
+        const step =
+          event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+        if (step === 0 && event.key !== "Home") return;
+        // The arrows size the sidebar here. On the field they nudge.
+        event.preventDefault();
+        event.nativeEvent.stopPropagation();
+        parts.onWidth(
+          step === 0
+            ? undefined
+            : withinSidebar(shown() + step * SIDEBAR_WIDTH.step),
+        );
+      }}
+      onPointerCancel={end}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        const width = Math.round(shown());
+        from.current = { x: event.clientX, width, now: width };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={move}
+      onPointerUp={end}
+      role="separator"
+      tabIndex={0}
+      title="Drag to resize. Double click to reset."
+    />
+  );
+}
+
 /**
  * The left sidebar (ADR 0094): every Play on this device, the way T3 Code
  * lists its threads, with Settings, Shortcuts and Demo under it.
  */
 export function NextSidebar({ parts }: { parts: SidebarParts }) {
+  const nav = useRef<HTMLElement>(null);
+  // The width under the pointer while the edge is dragged.
+  const [dragged, setDragged] = useState<number>();
+  const width = dragged ?? parts.width;
   return (
     <nav
       aria-label="Sidebar"
       className="next-sidebar"
       data-drawer={parts.drawer ? "true" : undefined}
+      ref={nav}
+      style={
+        parts.drawer || width === undefined
+          ? undefined
+          : ({ "--next-sidebar-width": `${width}px` } as CSSProperties)
+      }
     >
+      {parts.drawer ? null : (
+        <SidebarEdge nav={nav} onDrag={setDragged} parts={parts} />
+      )}
       <SidebarTop parts={parts} />
       <SidebarPlays parts={parts} />
       <div className="next-sidebar-foot">

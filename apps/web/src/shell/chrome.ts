@@ -223,6 +223,9 @@ export interface SidebarParts {
   /** Makes a Playbook, and returns its id. The open one stays open. */
   readonly createPlaybook: (name: string) => Promise<string>;
   readonly fold: () => void;
+  /** The width the Coach dragged the sidebar to, or none for its own (ADR 0097). */
+  readonly width: number | undefined;
+  readonly onWidth: (width: number | undefined) => void;
   /** Upright on an iPad: a drawer over the field, which closes in place of folding (W-000017). */
   readonly drawer: boolean;
   readonly settings: (tab?: SettingsTab) => void;
