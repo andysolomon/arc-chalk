@@ -16,7 +16,6 @@
     "@chalk/local-db": "workspace:*",
     "@chalk/render": "workspace:*",
     "@chalk/sync": "workspace:*",
-    "@clerk/react": "latest",
     "@effect/atom-react": "4.1.7",
     "@tanstack/react-router": "*",
     "@tanstack/react-virtual": "*",

@@ -16,7 +16,9 @@ bun run dev
 
 The editor is then available at `http://127.0.0.1:4173` and does not require a network service to open.
 
-Clerk and Convex are optional. Leave `VITE_CLERK_PUBLISHABLE_KEY` and `VITE_CONVEX_URL` empty to edit entirely on this device. When both are set, Account in the More menu offers invitation-only email codes and optional passkeys; local save and undo keep working signed out or offline. Cloud coding agents should set `CONVEX_AGENT_MODE=anonymous` and use `npx convex dev` for an isolated development deployment. Never use `npx convex deploy` during development — that command is for production only.
+The cloud is optional. Leave `VITE_GOOGLE_CLIENT_ID` empty to edit entirely on this device. A build that sets it shows Google's sign-in button under Settings, Account, and syncs with Chalk's Worker at its own address (ADR 0101). Local save and undo keep working signed out or offline. `bun run dev` serves no `/api/*`. `tests/e2e/worker-app.ts` starts the app with the Worker behind it.
+
+Share Links still run on Convex. They need `VITE_CONVEX_URL` and stay off without it. Cloud coding agents should set `CONVEX_AGENT_MODE=anonymous` and use `npx convex dev` for an isolated development deployment. Never use `npx convex deploy` during development — that command is for production only.
 
 Useful checks:
 
@@ -37,7 +39,7 @@ bun run test:parity
 - `packages/editor` — tools, selection, gestures, and playback coordination
 - `packages/render` — yard geometry, path sampling, and deterministic scenes
 - `packages/local-db` — IndexedDB/Dexie repositories and migrations
-- `packages/sync` — durable Convex synchronization orchestration
+- `packages/sync` — durable cloud synchronization orchestration
 - `packages/exports` — authoritative coaching outputs
 - `packages/test-fixtures` — representative, migration, output, and scale fixtures
 - `convex` — cloud replica and server functions
@@ -66,7 +68,7 @@ GH_TOKEN=$(gh auth token) bun run release:dry-run
 
 ## Cloudflare
 
-Chalk is moving to Cloudflare in four steps (ADR 0099). `alchemy.run.ts` is an Alchemy stack with one Worker. It serves the web app's build, and it answers `/api/*` with Chalk's cloud from `apps/cloud`, where each Coach's cloud copy is a Durable Object (ADR 0100). The app does not sync with that Worker yet. Vercel stays the production address until the last step.
+Chalk is moving to Cloudflare in four steps (ADR 0099). `alchemy.run.ts` is an Alchemy stack with one Worker. It serves the web app's build, and it answers `/api/*` with Chalk's cloud from `apps/cloud`, where each Coach's cloud copy is a Durable Object (ADR 0100). A build with a Google client ID signs a Coach in and syncs with that Worker (ADR 0101). The Vercel build has no client ID, so it has no cloud. Vercel stays the production address until the last step.
 
 The stack keeps its state in the Cloudflare account's shared state store and reads the Infisical project `platform`, folder `/arc-chalk`. Sign this machine in to both first, as `profiles.md` in `andysolomon/platform` describes:
 
@@ -84,8 +86,8 @@ bun run cf:deploy    # build, then deploy the prod stage
 
 Any other stage gets its own Worker with a generated name, for a trial that leaves `prod` alone: `bunx alchemy deploy alchemy.run.ts --stage <name>`, and `bunx alchemy destroy alchemy.run.ts --stage <name>` to take it down.
 
-| Infisical key                | Passed to the Worker as | Notes                                                                                                 |
-| ---------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------- |
-| `ARC_CHALK_GOOGLE_CLIENT_ID` | `GOOGLE_CLIENT_ID`      | Public. The OAuth client a Coach's Google sign-in is made for. Without it the Worker signs no one in. |
+| Infisical key                | Passed as                                                              | Notes                                                                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `ARC_CHALK_GOOGLE_CLIENT_ID` | `GOOGLE_CLIENT_ID` to the Worker, `VITE_GOOGLE_CLIENT_ID` to the build | Public. The OAuth client a Coach's Google sign-in is made for. Without it the app shows no sign-in button and the Worker signs no one in. |
 
 The names carry the app's prefix because `andysolomon/platform` reads every folder as one list of names.

@@ -6,7 +6,6 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { CloudProviders } from "./app/cloud-providers";
 import { lockPageZoom } from "./app/page-zoom";
 import { router } from "./app/router";
 import { followTheme } from "./app/theme";
@@ -20,8 +19,6 @@ followTheme();
 
 createRoot(root).render(
   <StrictMode>
-    <CloudProviders>
-      <RouterProvider router={router} />
-    </CloudProviders>
+    <RouterProvider router={router} />
   </StrictMode>,
 );

@@ -36,5 +36,6 @@ ADR 0099 kept Clerk for sign-in. The build at arc-chalk.vercel.app carries no Cl
 - Somebody must create the OAuth client by hand in the Google Cloud console and list each address Chalk is served at as an authorised JavaScript origin.
 - Chalk now owns what Clerk would have: ending sessions, deleting an account, and joining two sign-ins to one Coach when there are two.
 - The stack no longer reads the Clerk keys or the Convex address. A build on Cloudflare never talks to either. ADR 0099's fourth step loses its copy from Convex, since Convex holds no Coach's data.
-- `/api/coach` and the bearer token of ADR 0100 are gone. The app's Clerk and Convex code stays until the change that points the app at the Worker.
+- `/api/coach` and the bearer token of ADR 0100 are gone. The change that points the app at the Worker removes the app's Clerk code and its Convex sync client. Share Links stay on Convex until ADR 0099's third step.
+- A device learns of another device's change by asking the Worker for its head, about every 15 seconds while Chalk is on screen. A head the Worker pushes is later work.
 - `andysolomon/arc-auth` is being built from this design for the owner's other apps. Chalk can move onto it when it is ready, since the tables and the cookie are the same shape.

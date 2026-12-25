@@ -3,9 +3,10 @@
  * Chalk's service worker caches exactly one thing: the versioned application
  * shell — the HTML, the hashed scripts and styles, the icons and the
  * manifest that Vite emits. Plays, revisions, preferences, and the sync queue
- * live in IndexedDB and never pass through here; Convex, Clerk, and any other
- * network traffic go straight to the network untouched. A new deploy installs
- * in the background and waits until the Coach says so, because switching
+ * live in IndexedDB and never pass through here; calls to the cloud, Google's
+ * sign-in script, and any other network traffic go straight to the network
+ * untouched. A new deploy installs in the background and waits until the
+ * Coach says so, because switching
  * shells mid-edit is the one way an update could cost work.
  */
 import { clientsClaim } from "workbox-core";
