@@ -278,6 +278,7 @@ import {
   type LibrarySnapshot,
   type PlayMove,
 } from "../app/editor-runtime";
+import { accountSwitched } from "../app/device-accounts";
 import {
   parseLocationPlace,
   placePath,
@@ -2009,15 +2010,12 @@ export function ChalkApp({
   const [activeTool, setActiveTool] = useState<Tool>("select");
   const [openMenu, setOpenMenu] = useState<Menu>(null);
   const [overlay, setOverlay] = useState<Overlay>(() => {
+    if (accountSwitched) return "settings";
     // On a Coach's very first blank Play, open Formations right away just as
-    // every later "+ New play" does.
-    const doc = editorStore.getSnapshot().document;
-    return resolvedInitialPlace.view === "Editor" &&
-      doc.players.length === 0 &&
-      doc.name === "Untitled play"
-      ? doc.unit === "defense"
-        ? "defenses"
-        : "formations"
+    // every later "+ New play" does. An empty Playbook he comes back to is
+    // not that: the browser would cover the page he reopened.
+    return runtime.opensOnFirstPlay && resolvedInitialPlace.view === "Editor"
+      ? "formations"
       : null;
   });
   // The original gives each panel its own toggle and calls hiding both "Focus
@@ -2057,7 +2055,9 @@ export function ChalkApp({
    * (W-000018).
    */
   const [sheetSnap, setSheetSnap] = useState<"peek" | "all" | "full">("peek");
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>("field");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(
+    accountSwitched ? "account" : "field",
+  );
   const [themePreference, setThemePreference] = useThemePreference();
   const [fieldPreference, setFieldPreference] = useFieldPreference();
   /**
@@ -2394,14 +2394,23 @@ export function ChalkApp({
     if (activeView !== "Playbooks") return;
     void refreshLibrary();
   }, [activeView, refreshLibrary]);
-  // A phone's list is where the Coach looks for what he drew on another
-  // device, so it is read again when it comes up and after each sync.
+  // The list of Plays is where the Coach looks for what he drew on another
+  // device, so it is read again after each sync. A phone's list is also read
+  // when it comes up. A wider screen's is in the sidebar, always there.
   const listSync = syncSnapshot.status;
   const listConflicts = syncSnapshot.conflictCount;
+  const listShows =
+    phoneListsPlays || (!phoneWorkspace && listSync !== "local");
   useEffect(() => {
-    if (!phoneListsPlays || listSync === "syncing") return;
+    if (!listShows || listSync === "syncing") return;
     void refreshLibrary();
-  }, [listConflicts, listSync, phoneListsPlays, refreshLibrary]);
+  }, [listConflicts, listShows, listSync, refreshLibrary]);
+  // A Playbook's name and Play groups can change on the Coach's other
+  // device. Sync says when it stored such a change, on any screen.
+  useEffect(
+    () => runtime.subscribePlaybookChanged(() => void refreshLibrary()),
+    [runtime, refreshLibrary],
+  );
   // What the shelf last did is said once, then goes, as a toast does.
   useEffect(() => {
     if (!libraryNotice) return;

@@ -18,8 +18,8 @@ export interface CloudConnection {
 }
 
 /**
- * The cloud behind an Effect service: none, the specs' test cloud, or Clerk
- * and Convex. It starts the app's one sync orchestrator and hands it on
+ * The cloud behind an Effect service: none, the specs' test cloud, or
+ * Chalk's Worker. It starts the app's one sync orchestrator and hands it on
  * through a SubscriptionRef that atoms read. The orchestrator runs
  * unchanged; it is undefined until it has opened.
  */
@@ -54,6 +54,7 @@ export class CloudService extends Context.Service<
                   runtime.editorStore.revealPersistedPlay(play, hash),
                 );
               },
+              onPlaybookChanged: () => runtime.notifyPlaybookChanged(),
               ...(cloud.headWatcher ? { headWatcher: cloud.headWatcher } : {}),
             }).then((orchestrator) => {
               if (cancelled) return;
@@ -79,7 +80,7 @@ export class CloudService extends Context.Service<
     );
 }
 
-/** Head news pushed in from outside the service, such as a Convex query. */
+/** Head news pushed in from outside the service, by whatever asks the Worker. */
 export interface HeadChannel extends SyncHeadWatcher {
   readonly advance: (cursor: string) => void;
 }

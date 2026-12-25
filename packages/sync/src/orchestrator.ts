@@ -50,6 +50,8 @@ export interface SyncOrchestratorOptions {
   readonly currentPlayId?: () => string | undefined;
   readonly headWatcher?: SyncHeadWatcher;
   readonly onOpenPlayChanged?: (play: PlayDocument) => void;
+  /** Another device's record of a Playbook was stored on this one. */
+  readonly onPlaybookChanged?: (playbookId: string) => void;
 }
 
 export interface SyncSnapshot {
@@ -385,7 +387,16 @@ export async function createSyncOrchestrator(
     if (change.payloadJson && change.entityKind !== "play") {
       const parsed: unknown = JSON.parse(change.payloadJson);
       if (change.entityKind === "playbook" && isRecord(parsed)) {
+        // A change to this Playbook that is still waiting to be sent will be
+        // the newer record once it is. Storing the older one now would leave
+        // this device showing a record the cloud no longer holds.
+        if (
+          await repository.hasQueuedSyncMutation("playbook", change.entityId)
+        ) {
+          return;
+        }
         await repository.savePlaybookFromRemote(parsed as unknown as Playbook);
+        options.onPlaybookChanged?.(change.entityId);
       }
       if (change.entityKind === "formation" && isRecord(parsed)) {
         await repository.saveFormation(parsed as unknown as Formation);

@@ -44,11 +44,11 @@ test("the Playbooks page carries Help and Settings in the app menu", async ({
   await expect(settings).toHaveCount(0);
   await expect(page.getByRole("main", { name: "Playbooks" })).toBeVisible();
 
-  // Playbooks has its home there too, and no tab (ADR 0095). Help is the
-  // shortcuts and the tour.
+  // The top bar says which page this is, beside Game Plans. The app menu
+  // has it too, with Help: the shortcuts and the tour.
   await expect(
     tabBar(page).getByRole("button", { name: "Playbooks", exact: true }),
-  ).toHaveCount(0);
+  ).toHaveAttribute("aria-current", "page");
   const menu = await openTabBarMenu(page, "Menu");
   for (const name of ["Playbooks", "Shortcuts", "Demo"]) {
     await expect(menu.getByRole("menuitem", { name })).toBeVisible();

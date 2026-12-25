@@ -4,11 +4,10 @@ import type { AuthSession, CoachIdentity } from "@chalk/contracts";
 import type { IdentityPort } from "./ports";
 
 /**
- * Used when Clerk is not configured. Local editing stays available; cloud
- * operations stay gated.
+ * Used in a build that names no Google client. Local editing stays available;
+ * cloud operations stay gated.
  */
 export class UnavailableIdentity implements IdentityPort {
-  readonly configured = false;
   readonly #session: AuthSession = { status: "unavailable" };
 
   getSession(): AuthSession {
@@ -19,24 +18,8 @@ export class UnavailableIdentity implements IdentityPort {
     return () => undefined;
   }
 
-  async sendEmailCode(): Promise<void> {
+  async signInWithGoogle(): Promise<void> {
     throw new Error("Cloud sign-in is not configured on this device.");
-  }
-
-  async verifyEmailCode(): Promise<void> {
-    throw new Error("Cloud sign-in is not configured on this device.");
-  }
-
-  async signInWithPasskey(): Promise<void> {
-    throw new Error("Cloud sign-in is not configured on this device.");
-  }
-
-  async enrollPasskey(): Promise<void> {
-    throw new Error("Cloud sign-in is not configured on this device.");
-  }
-
-  hasPasskey(): boolean {
-    return false;
   }
 
   async signOut(): Promise<void> {
@@ -45,7 +28,6 @@ export class UnavailableIdentity implements IdentityPort {
 }
 
 export class MemoryIdentity implements IdentityPort {
-  readonly configured = true;
   #session: AuthSession;
   readonly #listeners = new Set<() => void>();
 
@@ -67,33 +49,14 @@ export class MemoryIdentity implements IdentityPort {
     this.#emit();
   }
 
-  async sendEmailCode(): Promise<void> {
-    return;
-  }
-
-  async verifyEmailCode(): Promise<void> {
-    return;
-  }
-
-  async signInWithPasskey(): Promise<void> {
-    return;
-  }
-
-  async enrollPasskey(): Promise<void> {
-    this.#passkey = true;
-    this.#emit();
-  }
-
-  hasPasskey(): boolean {
-    return this.#passkey;
+  async signInWithGoogle(credential: string): Promise<void> {
+    void credential;
   }
 
   async signOut(): Promise<void> {
     this.#session = { status: "signed_out" };
     this.#emit();
   }
-
-  #passkey = false;
 
   #emit(): void {
     for (const listener of this.#listeners) listener();

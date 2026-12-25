@@ -70,6 +70,11 @@ async function manAt(
   return { x: Number(match[1]), y: Number(match[2]) };
 }
 
+/** Where he landed. The view is cropped to the Play, so a drop can carry a rounding error far below a pixel. */
+async function expectDepth(page: Page, id: string, y: number): Promise<void> {
+  expect((await manAt(page, id)).y).toBeCloseTo(y, 6);
+}
+
 /** Presses a man and carries him to a frame point, still held. */
 async function pickUp(
   page: Page,
@@ -188,7 +193,7 @@ test("calls a covered receiver and a fifth back as the line changes", async ({
   await expect(chip(page)).toHaveAttribute("data-line-count", "legal");
   await expect(chip(page)).toContainText("7 on the line · 4 backs");
   await putDown(page);
-  expect((await manAt(page, "z")).y).toBe(OFF_THE_LINE_Y);
+  await expectDepth(page, "z", OFF_THE_LINE_Y);
   await expectLineStatus(page, "LINE 7 · BACKS 4");
   await expect(chip(page)).toHaveCount(0);
 
@@ -201,7 +206,7 @@ test("calls a covered receiver and a fifth back as the line changes", async ({
     "Same depth as Z",
   );
   await putDown(page);
-  expect((await manAt(page, "x")).y).toBe(OFF_THE_LINE_Y);
+  await expectDepth(page, "x", OFF_THE_LINE_Y);
   await expect(chip(page)).toHaveAttribute("data-line-count", "illegal");
   await expect(chip(page)).toHaveAttribute(
     "data-line-faults",
@@ -264,7 +269,7 @@ test("fixes an illegal formation from the call, and undoes the fix", async ({
   expect((await manAt(page, "y")).y).toBe(y.y);
   await expect(chip(page)).toHaveAttribute("data-line-faults", "covered");
   await fix.click();
-  expect((await manAt(page, "y")).y).toBe(OFF_THE_LINE_Y);
+  await expectDepth(page, "y", OFF_THE_LINE_Y);
   await expect(chip(page)).toHaveCount(0);
 
   // X off the line too is a fifth back. X, a step off, is called back up:
@@ -273,7 +278,7 @@ test("fixes an illegal formation from the call, and undoes the fix", async ({
   const x = await manAt(page, "x");
   await pickUp(page, "x", { x: x.x - 4, y: OFF_THE_LINE_Y + 3 });
   await putDown(page);
-  expect((await manAt(page, "x")).y).toBe(OFF_THE_LINE_Y);
+  await expectDepth(page, "x", OFF_THE_LINE_Y);
   await expect(chip(page)).toHaveAttribute(
     "data-line-faults",
     "too-many-backs",
@@ -281,7 +286,7 @@ test("fixes an illegal formation from the call, and undoes the fix", async ({
   await expect(fix).toContainText("X steps up on the line");
   await fix.click();
   expect((await manAt(page, "x")).y).toBe(LINE_Y);
-  expect((await manAt(page, "y")).y).toBe(OFF_THE_LINE_Y);
+  await expectDepth(page, "y", OFF_THE_LINE_Y);
   await expect(chip(page)).toHaveCount(0);
   await expectLineStatus(page, "LINE 7 · BACKS 4");
   await page

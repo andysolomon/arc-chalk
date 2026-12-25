@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0097-a-play-is-a-row-of-two-lines
+amended_by: 0102-a-playbooks-record-follows-the-coach
 ---
 
 # A Coach groups Plays in the list (amends ADR 0097)

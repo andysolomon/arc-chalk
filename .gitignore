@@ -29,3 +29,6 @@ Chalk Football Play Editor-2/
 
 # TLC state and logs (bun run check:models)
 .tlc/
+
+# Alchemy local state and logs (bun run cf:plan)
+.alchemy/

@@ -286,7 +286,14 @@ test("draws a route from the selected man's inspector and commits it once", asyn
   await page.mouse.move(start.x, start.y - 60);
   // Snap constrains the break to a 10 degree step — here straight
   // downfield, so the preview keeps the Quarterback's lateral position.
-  await expect(preview).toHaveAttribute("d", /^M 500 478 L 500(\.000\d+)? \d/);
+  // The view is cropped to the Play, so he can be off by a rounding error
+  // far below a pixel.
+  await expect
+    .poll(async () => {
+      const drawn = await preview.getAttribute("d");
+      return Number(/^M 500 478 L ([\d.]+) \d/.exec(drawn ?? "")?.[1]);
+    })
+    .toBeCloseTo(500, 2);
   await page.mouse.click(start.x, start.y - 60);
   await page.mouse.click(start.x + 70, start.y - 60);
   await page.keyboard.press("Enter");

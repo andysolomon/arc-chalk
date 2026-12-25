@@ -1,15 +1,19 @@
-import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { Button, Form, Input, Label, TextField } from "react-aria-components";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { Button } from "react-aria-components";
 
+import { keepsAnotherAccount } from "../../app/device-accounts";
+import { drawGoogleButton } from "../../app/google-identity";
+import { resolveTheme, useThemePreference } from "../../app/theme";
 import type { SettingsDialogProps } from "../../components/settings-overlay";
 import { Glyph } from "./glyphs";
 
 type Cloud = SettingsDialogProps["cloud"];
-
-/** Today's words, kept as the Account panel writes them. */
-const INVITE =
-  "Invitation-only. Chalk emails a six-digit code to this device — it does not use a password or a magic link.";
-const CODE_LENGTH = 6;
 
 /** One titled card of the Account page: "Cloud sync" and "Backup". */
 export function SettingsCard({
@@ -45,209 +49,123 @@ function reason(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-/**
- * The six boxes of board 42. One input holds the code, so a pasted code and
- * the phone's one-time-code fill both land; the boxes draw what it holds.
- */
-function CodeBoxes({
-  value,
-  onChange,
-  invalid,
+/** Google's sign-in button, or why it is not there. */
+function GoogleButton({
+  clientId,
+  fill,
+  onCredential,
 }: {
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-  readonly invalid: boolean;
+  readonly clientId: string;
+  readonly fill: boolean;
+  readonly onCredential: (credential: string) => void;
 }) {
-  const [focused, setFocused] = useState(false);
-  return (
-    <TextField
-      aria-label="Code"
-      autoComplete="one-time-code"
-      className="ns-code"
-      inputMode="numeric"
-      isInvalid={invalid}
-      maxLength={CODE_LENGTH}
-      onChange={(next) => onChange(next.replace(/\D/g, ""))}
-      validationBehavior="aria"
-      value={value}
-    >
-      <Label className="ns-code-label">
-        Enter the six-digit code from your email.
-      </Label>
-      <div className="ns-code-boxes">
-        {Array.from({ length: CODE_LENGTH }, (_, index) => {
-          // The box the next digit goes in; once all six are in, the last.
-          const here =
-            focused && index === Math.min(value.length, CODE_LENGTH - 1);
-          return (
-            <span
-              aria-hidden="true"
-              className="ns-code-box"
-              data-here={here || undefined}
-              key={index}
-            >
-              {value[index] ?? (here ? <i className="ns-code-caret" /> : null)}
-            </span>
-          );
-        })}
-        <Input
-          className="ns-code-input"
-          onBlur={() => setFocused(false)}
-          onFocus={() => setFocused(true)}
-        />
-      </div>
-    </TextField>
-  );
-}
+  const place = useRef<HTMLDivElement>(null);
+  const receive = useRef(onCredential);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [theme] = useThemePreference();
+  const dark = resolveTheme(theme) === "dark";
 
-function PasskeyButton({ onPress }: { readonly onPress: () => void }) {
-  return (
-    <div className="ns-row">
-      <Button className="ns-button" onPress={onPress}>
-        <Glyph name="passkey" />
-        Sign in with a passkey
-      </Button>
-    </div>
-  );
-}
+  useEffect(() => {
+    receive.current = onCredential;
+  }, [onCredential]);
 
-/** Signed out: an emailed code, at the email step or the code step, or a passkey. */
-function SignIn({ identity }: { readonly identity: Cloud["identity"] }) {
-  const [step, setStep] = useState<"email" | "code">("email");
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [working, setWorking] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const [note, setNote] = useState<string>();
+  useEffect(() => {
+    if (!place.current) return;
+    const stop = new AbortController();
+    void drawGoogleButton(place.current, {
+      clientId,
+      dark,
+      fill,
+      onCredential: (credential) => receive.current(credential),
+      signal: stop.signal,
+    }).catch(() => {
+      if (!stop.signal.aborted) setFailed(true);
+    });
+    return () => stop.abort();
+  }, [attempt, clientId, dark, fill]);
 
-  const run = (work: () => Promise<void>, fallback: string) => {
-    setWorking(true);
-    setProblem(undefined);
-    setNote(undefined);
-    work()
-      .catch((error: unknown) => setProblem(reason(error, fallback)))
-      .finally(() => setWorking(false));
+  // The button's place shows again first, because its width is measured.
+  const again = () => {
+    setFailed(false);
+    setAttempt((count) => count + 1);
   };
 
-  const sendCode = () =>
-    run(async () => {
-      await identity.sendEmailCode(email);
-      setCode("");
-      setStep("code");
-    }, "Could not send a code.");
+  // Google draws the button at one width, so a phone turned on its side needs
+  // another.
+  useEffect(() => {
+    if (!fill) return;
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
+  }, [fill]);
 
-  const resendCode = () =>
-    run(async () => {
-      await identity.sendEmailCode(email);
-      setCode("");
-      setNote(`Chalk sent a new code to ${email}.`);
-    }, "Could not send a code.");
-
-  const verify = () =>
-    run(() => identity.verifyEmailCode(code), "That code did not match.");
-
-  const passkey = () =>
-    run(() => identity.signInWithPasskey(), "Passkey sign-in failed.");
-
-  if (step === "email") {
-    return (
-      <>
-        <p className="ns-muted">{INVITE}</p>
-        <Form
-          className="ns-email"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (email && !working) sendCode();
-          }}
-        >
-          <TextField
-            autoComplete="username"
-            className="ns-field"
-            onChange={setEmail}
-            type="email"
-            value={email}
-          >
-            <Label className="ns-field-label">Email</Label>
-            <Input className="ns-input" />
-          </TextField>
-          <Button
-            className="ns-button"
-            data-kind="primary"
-            isDisabled={!email || working}
-            type="submit"
-          >
-            Email me a code
-          </Button>
-        </Form>
-        {problem ? <Problem>{problem}</Problem> : null}
-        <hr className="ns-divider" />
-        <PasskeyButton onPress={passkey} />
-      </>
-    );
-  }
+  // Back online, the button comes without a press of "Try again".
+  useEffect(() => {
+    if (!failed) return;
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [failed]);
 
   return (
     <>
-      <Form
-        className="ns-code-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (code.length === CODE_LENGTH && !working) verify();
-        }}
-      >
-        <CodeBoxes
-          invalid={problem !== undefined}
-          onChange={(next) => {
-            setCode(next);
-            setProblem(undefined);
-          }}
-          value={code}
-        />
-        {problem ? <Problem>{problem}</Problem> : null}
-        {note ? (
-          <p className="ns-muted" role="status">
-            {note}
-          </p>
-        ) : null}
-        <Button
-          className="ns-button ns-wide"
-          data-kind="primary"
-          isDisabled={code.length !== CODE_LENGTH || working}
-          type="submit"
-        >
-          Verify code
-        </Button>
-      </Form>
-      <div className="ns-row ns-links">
-        <Button
-          className="ns-button"
-          data-kind="quiet"
-          isDisabled={working}
-          onPress={resendCode}
-        >
-          Resend code
-        </Button>
-        <Button
-          className="ns-button"
-          data-kind="quiet"
-          isDisabled={working}
-          onPress={() => {
-            setStep("email");
-            setCode("");
-            setProblem(undefined);
-            setNote(undefined);
-          }}
-        >
-          Use a different email
-        </Button>
-      </div>
-      <hr className="ns-divider" />
-      <PasskeyButton onPress={passkey} />
+      <div className="ns-google" hidden={failed} ref={place} />
+      {failed ? (
+        <>
+          <Problem>
+            Google&apos;s sign-in button did not load. Check this device&apos;s
+            connection, then try again.
+          </Problem>
+          <div className="ns-row">
+            <Button className="ns-button" onPress={again}>
+              Try again
+            </Button>
+          </div>
+        </>
+      ) : null}
     </>
   );
 }
 
-/** Signed in: sync, the Conflict Inbox, the passkey and the way out. */
+/** Signed out: Google's button, and what came of the last press. */
+function SignIn({
+  clientId,
+  identity,
+  phone,
+}: {
+  readonly clientId: string;
+  readonly identity: Cloud["identity"];
+  readonly phone: boolean;
+}) {
+  const [working, setWorking] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const signIn = (credential: string) => {
+    setWorking(true);
+    setProblem(undefined);
+    identity
+      .signInWithGoogle(credential)
+      .catch((error: unknown) =>
+        setProblem(reason(error, "Chalk could not sign you in. Try again.")),
+      )
+      .finally(() => setWorking(false));
+  };
+  return (
+    <>
+      <p className="ns-muted">
+        Chalk signs you in with your Google account. It keeps your name and
+        email address. It never sees your password.
+      </p>
+      <GoogleButton clientId={clientId} fill={phone} onCredential={signIn} />
+      {working ? (
+        <p className="ns-muted" role="status">
+          Signing in…
+        </p>
+      ) : null}
+      {problem ? <Problem>{problem}</Problem> : null}
+    </>
+  );
+}
+
+/** Signed in: sync, the Conflict Inbox and the way out. */
 function SignedIn({
   cloud,
   email,
@@ -255,14 +173,29 @@ function SignedIn({
   readonly cloud: Cloud;
   readonly email?: string;
 }) {
-  const { identity, snapshot, sync } = cloud;
+  const { snapshot, sync } = cloud;
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string>();
+  // Signed out, this whole view is gone, so only a refusal has more to do.
+  const signOut = (leave: () => Promise<void>) => {
+    setProblem(undefined);
+    leave().catch((error: unknown) =>
+      setProblem(
+        reason(error, "Chalk could not sign this device out. Try again."),
+      ),
+    );
+  };
   return (
     <>
       <p className="ns-text">
         Signed in{email ? ` as ${email}` : ""}. Cloud sync is {snapshot.status}.
       </p>
+      {keepsAnotherAccount() ? (
+        <p className="ns-muted">
+          This device also keeps the Playbooks of another account. Sign in to
+          that account to open them.
+        </p>
+      ) : null}
       <div className="ns-row">
         <Button className="ns-button" onPress={() => void sync?.syncNow()}>
           Sync now
@@ -276,29 +209,6 @@ function SignedIn({
           {snapshot.conflictCount > 0 ? ` (${snapshot.conflictCount})` : ""}
         </Button>
       </div>
-      {identity.hasPasskey() ? (
-        <p className="ns-passkey">
-          <Glyph name="passkey" />
-          <span>A passkey is enrolled on this device.</span>
-        </p>
-      ) : (
-        <div className="ns-row">
-          <Button
-            className="ns-button"
-            onPress={() =>
-              void identity
-                .enrollPasskey()
-                .catch((error: unknown) =>
-                  setProblem(reason(error, "Passkey enrollment failed.")),
-                )
-            }
-          >
-            <Glyph name="passkey" />
-            Add a passkey
-          </Button>
-        </div>
-      )}
-      {problem ? <Problem>{problem}</Problem> : null}
       <hr className="ns-divider" />
       {confirming ? (
         <div aria-label="Sign out" className="ns-confirm" role="group">
@@ -308,18 +218,14 @@ function SignedIn({
           <div className="ns-row ns-end">
             <Button
               className="ns-button"
-              onPress={() => {
-                void cloud.onRemoveLocalData().then(() => setConfirming(false));
-              }}
+              onPress={() => signOut(cloud.onRemoveLocalData)}
             >
               Remove local data
             </Button>
             <Button
               className="ns-button"
               data-kind="primary"
-              onPress={() => {
-                void cloud.onKeepLocalData().then(() => setConfirming(false));
-              }}
+              onPress={() => signOut(cloud.onKeepLocalData)}
             >
               Keep local data
             </Button>
@@ -336,6 +242,7 @@ function SignedIn({
           </Button>
         </div>
       )}
+      {problem ? <Problem>{problem}</Problem> : null}
     </>
   );
 }
@@ -374,8 +281,16 @@ export function AccountPage({
               ? { email: session.identity.email }
               : {})}
           />
-        ) : identity.configured ? (
-          <SignIn identity={identity} />
+        ) : session.status === "loading" ? (
+          <p className="ns-muted" role="status">
+            Checking whether this device is signed in…
+          </p>
+        ) : identity.googleClientId ? (
+          <SignIn
+            clientId={identity.googleClientId}
+            identity={identity}
+            phone={phone}
+          />
         ) : (
           <p className="ns-unconfigured">
             <span className="ns-unconfigured-mark">

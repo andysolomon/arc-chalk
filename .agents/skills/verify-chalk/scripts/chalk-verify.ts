@@ -268,7 +268,7 @@ async function launch(flags: Set<string>): Promise<void> {
         : {
             ...process.env,
             VITE_CONVEX_URL: "",
-            VITE_CLERK_PUBLISHABLE_KEY: "",
+            VITE_GOOGLE_CLIENT_ID: "",
           },
     },
   );

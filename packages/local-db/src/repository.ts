@@ -170,6 +170,15 @@ function positiveLimit(limit: number): number {
 }
 
 const OPEN_SESSION_PREFERENCE = "session.open";
+
+/**
+ * A note about the device that wrote a backup, not the one that reads it:
+ * its open session, and sync's Coach, device id and place in that Coach's
+ * list of changes. A device that took over another's place would skip every
+ * change before it.
+ */
+const belongsToDevice = (key: string) =>
+  key === OPEN_SESSION_PREFERENCE || key.startsWith("sync.");
 /** Set once this device has drawn its letter-only defenders as triangles. */
 const DEFENDERS_AS_TRIANGLES_PREFERENCE = "upgrade.defendersAsTriangles";
 const STORAGE_WATCH_FRACTION = 0.8;
@@ -317,6 +326,48 @@ class DexieLocalRepository implements ChalkLocalRepository {
 
   async savePlaybookRecord(playbook: Playbook): Promise<void> {
     await this.#database.playbooks.put(playbookSchema.parse(playbook));
+  }
+
+  async commitPlaybookRecord(
+    playbook: Playbook,
+    mutationId: string,
+  ): Promise<void> {
+    const record = playbookSchema.parse(playbook);
+    // Hashed before the transaction: IndexedDB ends one that waits on
+    // anything but its own requests.
+    const payloadHash = await canonicalSha256(record);
+    const now = this.#now();
+    await this.#database.transaction(
+      "rw",
+      this.#database.playbooks,
+      this.#database.syncMutations,
+      async () => {
+        await this.#database.playbooks.put(record);
+        // The record is sent whole, so an older change still waiting has
+        // nothing this one lacks. Two changes saved in one millisecond have
+        // no order in the queue, and the older could be sent last.
+        const waiting = await this.#database.syncMutations
+          .filter(
+            (mutation) =>
+              mutation.entityKind === "playbook" &&
+              mutation.entityId === record.id,
+          )
+          .primaryKeys();
+        await this.#database.syncMutations.bulkDelete(waiting);
+        await this.#database.syncMutations.put({
+          id: mutationId,
+          entityKind: "playbook",
+          entityId: record.id,
+          operation: "put",
+          payloadHash,
+          payload: record,
+          status: "pending",
+          attempts: 0,
+          createdAtMs: now,
+          nextAttemptAtMs: now,
+        });
+      },
+    );
   }
 
   async deletePlaybook(playbookId: string): Promise<void> {
@@ -726,11 +777,7 @@ class DexieLocalRepository implements ChalkLocalRepository {
       formations,
       plays,
       revisions,
-      // A session marker describes the device that wrote the backup, not the
-      // device that will read it.
-      preferences: preferences.filter(
-        ({ key }) => key !== OPEN_SESSION_PREFERENCE,
-      ),
+      preferences: preferences.filter(({ key }) => !belongsToDevice(key)),
       gamePlans,
       gamePlanRevisions,
     });
@@ -837,7 +884,11 @@ class DexieLocalRepository implements ChalkLocalRepository {
           importedRevisions += 1;
         }
 
-        for (const preference of backup.preferences) {
+        // A file an earlier release wrote can hold the other device's notes.
+        const kept = backup.preferences.filter(
+          ({ key }) => !belongsToDevice(key),
+        );
+        for (const preference of kept) {
           await this.#database.preferences.put({
             key: preference.key,
             value: preference.value as LocalPreference["value"],
@@ -867,7 +918,7 @@ class DexieLocalRepository implements ChalkLocalRepository {
           formations: backup.formations.length,
           plays: importedPlays,
           revisions: importedRevisions,
-          preferences: backup.preferences.length,
+          preferences: kept.length,
           gamePlans: importedGamePlans,
           gamePlanRevisions: importedGamePlanRevisions,
           skippedPlays: skippedPlays.sort(),
@@ -1231,6 +1282,17 @@ class DexieLocalRepository implements ChalkLocalRepository {
 
   async enqueueSyncMutation(mutation: SyncMutation): Promise<void> {
     await this.#database.syncMutations.put(structuredClone(mutation));
+  }
+
+  async hasQueuedSyncMutation(
+    entityKind: SyncMutation["entityKind"],
+    entityId: string,
+  ): Promise<boolean> {
+    const queued = await this.#database.syncMutations.toArray();
+    return queued.some(
+      (mutation) =>
+        mutation.entityKind === entityKind && mutation.entityId === entityId,
+    );
   }
 
   async setPlayCloudHead(

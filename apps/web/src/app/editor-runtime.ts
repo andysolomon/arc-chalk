@@ -1,3 +1,4 @@
+import { queuePlaybookRecordsOnce } from "@chalk/sync";
 import {
   blankPlaybook,
   canonicalSha256,
@@ -63,11 +64,15 @@ import {
   type OutputPreset,
   type WristbandConfig,
 } from "@chalk/exports";
+import { forgetOpened, openedDatabase } from "./device-accounts";
 import { readPhonePlay } from "../shell/phone/phone-screen";
 import { createShareCloud, type ShareCloudPort } from "../share/convex-share";
-import { parseLocationPlace, readSavedPlace } from "./session-place";
+import {
+  forgetSavedPlace,
+  parseLocationPlace,
+  readSavedPlace,
+} from "./session-place";
 
-const DATABASE_NAME = "chalk-production-beta";
 export const LIBRARY_OPEN_KEY = "libraryOpen.v1";
 export const LIBRARY_BROWSER_KEY = "library.browser.v1";
 /** The book the Coach opened from the shelf, so a reload opens it again (ADR 0060). */
@@ -368,6 +373,11 @@ export interface ChalkRuntime {
   readonly recovery: SessionRecovery;
   readonly storage: StorageHealth;
   readonly library: ChalkLibrary;
+  /**
+   * This device had no Play and no second Playbook when Chalk opened, so the
+   * blank Play on screen is the Coach's first.
+   */
+  readonly opensOnFirstPlay?: boolean;
   /** What the Coach had saved and starred when this session opened. */
   readonly coachSets: CoachSets;
   /**
@@ -447,6 +457,12 @@ export interface ChalkRuntime {
   renamePlay(playId: string, name: string): Promise<void>;
   /** Fires after a local commit so background sync can drain. */
   subscribeLocalEdit(listener: () => void): () => void;
+  /**
+   * Sync stored another device's record of a Playbook. The app reads its
+   * list of Plays again, since a Playbook's name and Play groups are in it.
+   */
+  notifyPlaybookChanged(): void;
+  subscribePlaybookChanged(listener: () => void): () => void;
   /** Keeps a set the Coach named, so it is there the next time he opens Chalk. */
   saveCoachFormation(formation: Formation): Promise<void>;
   removeCoachFormation(formationId: string): Promise<void>;
@@ -470,7 +486,7 @@ export interface ChalkRuntime {
   markImageUploaded(hash: string, uploadedAtMs: number): Promise<void>;
   /** Present when a Convex deployment URL is configured. */
   readonly shareCloud?: ShareCloudPort;
-  /** Sign-out path that discards this device's IndexedDB. */
+  /** Sign-out path that discards this account's IndexedDB and reloads. */
   destroyLocalData(): Promise<void>;
 }
 
@@ -596,6 +612,7 @@ interface InitialEditorDocument {
   readonly documentHash: string;
   readonly storedPlay?: StoredPlay;
   readonly playbookId: string;
+  readonly firstPlay?: boolean;
 }
 
 async function resolveInitialEditorDocument(
@@ -675,6 +692,7 @@ async function resolveInitialEditorDocument(
     document,
     documentHash: await canonicalSha256(document),
     playbookId,
+    firstPlay: playbooks.length <= 1,
   };
 }
 
@@ -872,7 +890,7 @@ export function createMemoryLibrary(
 
 export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   const repository: ChalkLocalRepository = createDexieLocalRepository({
-    databaseName: DATABASE_NAME,
+    databaseName: openedDatabase,
   });
   await repository.open();
 
@@ -893,6 +911,9 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   await repository.upgradeLetterOnlyDefenders();
   await repository.purgeExpiredTrash();
   await rebuildStaleSearchProjections(repository);
+  // Playbooks changed before Chalk sent their records wait in the queue
+  // from here on, for the Coach's first sign-in (ADR 0102).
+  await queuePlaybookRecordsOnce(repository);
 
   const initial = await resolveInitialEditorDocument(
     repository,
@@ -901,10 +922,20 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   // Reassigned by openPlaybook; every closure below reads it when it runs.
   let playbookId = initial.playbookId;
   const localEditListeners = new Set<() => void>();
+  const playbookChangedListeners = new Set<() => void>();
 
   const persistence = repositoryPersistence(repository, () => {
     for (const listener of localEditListeners) listener();
   });
+
+  /**
+   * Stores a Playbook the Coach changed and queues its record for his other
+   * devices: its name, install order, Play groups and settings.
+   */
+  const commitBook = async (book: Playbook): Promise<void> => {
+    await repository.commitPlaybookRecord(book, createStableId("mutation"));
+    for (const listener of localEditListeners) listener();
+  };
 
   const editorStore = createEditorStore({
     initialDocument: initial.document,
@@ -981,7 +1012,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       bookOrThrow(id),
       repository.listPlaySummaries(id),
     ]);
-    await repository.savePlaybookRecord(
+    await commitBook(
       keepLivePlaysInGroups(
         change(playbook),
         new Set(plays.map(({ playId }) => playId)),
@@ -1008,7 +1039,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       id: createStableId("play"),
       createId: createStableId,
     });
-    await repository.savePlaybookRecord({
+    await commitBook({
       ...(transfer.playbook ?? to.playbook),
       updatedAtMs: Date.now(),
     });
@@ -1049,7 +1080,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     async getPlaybook() {
       return (await repository.loadPlaybook(playbookId))?.playbook;
     },
-    savePlaybook: (playbook) => repository.savePlaybookRecord(playbook),
+    savePlaybook: (playbook) => commitBook(playbook),
     saveConcept: (concept) => repository.saveConcept(concept),
     deleteConcept: (conceptId) => repository.deleteConcept(conceptId),
     trashPlay: (playId) => repository.movePlayToTrash(playId),
@@ -1165,6 +1196,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   };
 
   return {
+    opensOnFirstPlay: initial.firstPlay === true,
     editorStore,
     repository,
     recovery,
@@ -1188,12 +1220,12 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         ...blankPlaybook(createStableId("playbook"), Date.now()),
         name: name.trim(),
       };
-      await repository.savePlaybookRecord(book);
+      await commitBook(book);
       return book.id;
     },
     async renamePlaybook(id, name) {
       const { playbook } = await bookOrThrow(id);
-      await repository.savePlaybookRecord({
+      await commitBook({
         ...playbook,
         name: name.trim(),
         updatedAtMs: Date.now(),
@@ -1230,6 +1262,10 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         nowMs: Date.now(),
       });
       await repository.savePlaybook(copy.envelope);
+      await repository.commitPlaybookRecord(
+        copy.envelope.playbook,
+        createStableId("mutation"),
+      );
       for (const plan of copy.gamePlans) await repository.saveGamePlan(plan);
       for (const formation of copy.envelope.formations) {
         await enqueuePut("formation", formation);
@@ -1242,9 +1278,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       const { playbook } = await bookOrThrow(id);
       const { archivedAtMs: _was, ...rest } = playbook;
       void _was;
-      await repository.savePlaybookRecord(
-        archived ? { ...rest, archivedAtMs: Date.now() } : rest,
-      );
+      await commitBook(archived ? { ...rest, archivedAtMs: Date.now() } : rest);
     },
     async deletePlaybook(id) {
       if (id === playbookId) {
@@ -1374,8 +1408,20 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       localEditListeners.add(listener);
       return () => localEditListeners.delete(listener);
     },
+    notifyPlaybookChanged() {
+      for (const listener of playbookChangedListeners) listener();
+    },
+    subscribePlaybookChanged(listener) {
+      playbookChangedListeners.add(listener);
+      return () => playbookChangedListeners.delete(listener);
+    },
     async destroyLocalData() {
       await repository.destroy();
+      forgetOpened();
+      forgetSavedPlace();
+      // Nothing on this page has a database any more. The next load opens
+      // the one Chalk still keeps, or a new one.
+      window.location.reload();
     },
   };
 }

@@ -42,7 +42,7 @@ test("persists a new play with Gun Doubles Right and Mesh after reload", async (
   await expect(page.locator("[data-scene-path]")).toHaveCount(5);
 });
 
-test("keeps local save and Account available without Clerk or Convex", async ({
+test("keeps local save and Account available with no cloud", async ({
   page,
 }) => {
   await page.goto("/");

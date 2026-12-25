@@ -1,3 +1,5 @@
+import { openedDatabase } from "./device-accounts";
+
 /**
  * Where the Coach is. The address names the screen and the Play, so a reload
  * comes back to both and the browser's Back and Forward buttons move between
@@ -19,7 +21,11 @@ export interface LocationPlace {
   readonly playId?: string;
 }
 
-const SESSION_PLACE_KEY = "chalk.session.v1";
+/**
+ * Each account's tabs are kept apart, as its Plays are (ADR 0103). Shared,
+ * they would close one account's tabs when another signs in.
+ */
+const SESSION_PLACE_KEY = `chalk.session.v1:${openedDatabase}`;
 
 export function readSavedPlace(): SavedPlace | undefined {
   try {
@@ -50,6 +56,15 @@ export function writeSavedPlace(place: SavedPlace): void {
     globalThis.localStorage?.setItem(SESSION_PLACE_KEY, JSON.stringify(place));
   } catch {
     // Private browsing or blocked storage: keep working in memory.
+  }
+}
+
+/** For when the Plays these tabs name leave this device. */
+export function forgetSavedPlace(): void {
+  try {
+    globalThis.localStorage?.removeItem(SESSION_PLACE_KEY);
+  } catch {
+    // Blocked storage kept nothing to forget.
   }
 }
 

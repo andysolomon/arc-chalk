@@ -290,6 +290,14 @@ export interface ChalkLocalRepository {
   listPlaybooks(): Promise<readonly PlaybookSummary[]>;
   savePlaybookRecord(playbook: Playbook): Promise<void>;
   /**
+   * Stores a Playbook's record and queues it for the Coach's other devices,
+   * in one transaction. It takes the place of any change to that Playbook
+   * still waiting to be sent. Every change the Coach makes to a Playbook
+   * goes through here. `savePlaybookRecord` stores without sending, for a record
+   * the Coach did not change.
+   */
+  commitPlaybookRecord(playbook: Playbook, mutationId: string): Promise<void>;
+  /**
    * Removes a book from the device: its Plays go to the Trash, and its
    * Concepts, saved sets, Game plans and their packets go with the record.
    */
@@ -338,6 +346,11 @@ export interface ChalkLocalRepository {
     },
   ): Promise<void>;
   enqueueSyncMutation(mutation: SyncMutation): Promise<void>;
+  /** Whether a change to this record is still waiting to be sent. */
+  hasQueuedSyncMutation(
+    entityKind: SyncMutation["entityKind"],
+    entityId: string,
+  ): Promise<boolean>;
   setPlayCloudHead(playId: string, cloudRevisionId: string): Promise<void>;
   applyRemotePlay(input: {
     readonly play: PlayDocument;
