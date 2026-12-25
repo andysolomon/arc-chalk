@@ -19,7 +19,12 @@ import {
   toNextGamePlans,
 } from "./next-game-plans";
 import { storedPlay, toast } from "./next-inspector";
-import { nextPlayNames, nextTitle, openPlayByName } from "./next-library";
+import {
+  nextPlayNames,
+  nextTitle,
+  openPlayByName,
+  toPlaybooks,
+} from "./next-library";
 
 /**
  * A Coach's first minute and the library around it: the place a reload
@@ -89,6 +94,104 @@ test("a reload comes back to the Play, the tabs and the screen, and Back moves b
   await expect(field(page, "Four Verticals")).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("back-and-forward-to-the-play.png"),
+  });
+});
+
+test("Back takes one press after a Play that is slow to open", async ({
+  page,
+}, testInfo) => {
+  await openNextEditor(page);
+  const main = await toPlaybooks(page);
+  const card = main
+    .locator(".pb-card")
+    .filter({ has: page.getByText("Four Verticals", { exact: true }) })
+    .getByRole("button", { name: /^Four Verticals/ })
+    .first();
+  await expect(card).toBeVisible();
+
+  // Another tab writing to the device keeps this one waiting for its Plays.
+  // A Play that took over 0.4 seconds to open used to add its own step to
+  // history, so the first Back showed the Play before it.
+  await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const opening = indexedDB.open("chalk-production-beta");
+      opening.onsuccess = () => resolve(opening.result);
+      opening.onerror = () => reject(new Error("No database to hold."));
+    });
+    const plays = database
+      .transaction("plays", "readwrite")
+      .objectStore("plays");
+    const until = Date.now() + 2_000;
+    await new Promise<void>((resolve) => {
+      let held = false;
+      const hold = () => {
+        if (!held) resolve();
+        held = true;
+        if (Date.now() > until) return database.close();
+        plays.count().onsuccess = hold;
+      };
+      plays.count().onsuccess = hold;
+    });
+  });
+  await card.click();
+  await expect(field(page, "Four Verticals")).toBeVisible();
+  await page.goBack();
+  await expect(main).toBeVisible();
+  await page.goBack();
+  await expect(field(page, "Stick — Thunder")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("back-to-stick.png") });
+});
+
+test("Undo on a copy takes the copy away and goes back to the Play", async ({
+  page,
+}, testInfo) => {
+  await openSeededEditor(page);
+  const menu = await openTabBarMenu(page, "New play");
+  await menu.getByRole("menuitem", { name: "Duplicate this Play" }).click();
+  await expect(field(page, "Stick — Thunder copy")).toBeVisible();
+  await expect(savedOnDevice(page)).toBeVisible();
+
+  // It used to do nothing: a fresh copy has no edit to take back.
+  await toast(page).getByRole("button", { name: "Undo" }).click();
+  await expect(field(page, "Stick — Thunder")).toBeVisible();
+  await expect(toast(page)).toBeHidden();
+  const copy = { name: "Stick — Thunder copy", exact: true };
+  await expect(openPlays(page).getByRole("button", copy)).toHaveCount(0);
+  const sidebar = page.getByRole("navigation", { name: "Sidebar" });
+  await expect(sidebar.getByText(copy.name, { exact: true })).toHaveCount(0);
+
+  await page.reload();
+  await expect(field(page, "Stick — Thunder")).toBeVisible({ timeout: 30_000 });
+  await expect(sidebar.getByText(copy.name, { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("copy-undone.png") });
+});
+
+test("a message about something other than an edit offers no Undo", async ({
+  page,
+}, testInfo) => {
+  await openSeededEditor(page);
+  // An edit that an Undo in the wrong place would take back.
+  await (
+    await openFormations(page)
+  )
+    .getByText("Gun Trips Right", { exact: true })
+    .click();
+  await expect(toast(page).getByRole("button", { name: "Undo" })).toBeVisible();
+
+  const formations = await openFormations(page);
+  await formations
+    .getByRole("textbox", { name: "Save the offense on the field as" })
+    .fill("Trips Thunder");
+  await formations.getByRole("button", { name: "Save", exact: true }).click();
+  // The message is behind the panel until the panel closes.
+  await page.keyboard.press("Escape");
+  await expect(formations).toBeHidden();
+  await expect(toast(page)).toContainText("saved as a formation");
+  await expect(toast(page).getByRole("button", { name: "Undo" })).toHaveCount(
+    0,
+  );
+  await page.screenshot({
+    path: testInfo.outputPath("saved-with-no-undo.png"),
   });
 });
 

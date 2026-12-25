@@ -462,8 +462,14 @@ const TALLEST_STAGE_ASPECT = 4;
 /** No Play group is folded until the Coach folds one (ADR 0098). */
 const NO_GROUPS: readonly string[] = [];
 const TOAST_MS = 4200;
-/** How long after the editor opens its Play still counts as the same step. */
+/** How long the screen gets to catch up when Back or Forward had no Play to load. */
 const PLACE_SETTLE_MS = 400;
+interface OpeningPlay {
+  /** The Play in the editor when this one was asked for. */
+  readonly from: string;
+  /** It did not open, so the next Play to is a step of its own. */
+  failed: boolean;
+}
 /** How long what the shelf just did stays said (issue #166). */
 const NOTICE_MS = 6000;
 /** What the status bar says while a defender's man is picked on the field. */
@@ -2277,6 +2283,12 @@ export function ChalkApp({
   const [toast, setToast] = useState<{
     readonly name: string;
     readonly text: string;
+    /**
+     * What its Undo does when that is not taking back the last edit. "none"
+     * is for a message about something else: its Undo would take back an edit
+     * the message does not name.
+     */
+    readonly undo?: "none" | (() => void);
   }>();
   // A press held still on a touch or a Pencil opens the same menu the mouse
   // opens with its right button, so the timer is armed on the press and
@@ -2624,7 +2636,11 @@ export function ChalkApp({
     ];
     setFavoriteFormationIds(next);
     void runtime.setFavoriteFormations(next);
-    setToast({ name: formation.name, text: "— saved as a formation" });
+    setToast({
+      name: formation.name,
+      text: "— saved as a formation",
+      undo: "none",
+    });
   };
 
   /**
@@ -2666,7 +2682,11 @@ export function ChalkApp({
     ];
     setFavoriteCallIds(next);
     void runtime.setFavoriteCalls(next);
-    setToast({ name: formation.name, text: "— saved as a defense" });
+    setToast({
+      name: formation.name,
+      text: "— saved as a defense",
+      undo: "none",
+    });
   };
 
   const removeCoachFormation = (formationId: string): void => {
@@ -4771,12 +4791,13 @@ export function ChalkApp({
     formations: allFormations,
   };
   const printOrSay = (html: string | undefined, name: string, text: string) => {
-    if (!html) setToast({ name, text });
+    if (!html) setToast({ name, text, undo: "none" });
     else if (!openPrintWindow(html)) {
       // A blocked pop-up is said, and the way round it named (issue #69).
       setToast({
         name: "The browser blocked the print window",
         text: "— open Print & export to print from here",
+        undo: "none",
       });
     }
     setOpenMenu(null);
@@ -4802,7 +4823,7 @@ export function ChalkApp({
     const say = (name: string, text: string, sentence: string) =>
       activeView === "Playbooks"
         ? setLibraryNotice(sentence)
-        : setToast({ name, text });
+        : setToast({ name, text, undo: "none" });
     if (members.length === 0) {
       say(
         "No plays to print",
@@ -4872,7 +4893,7 @@ export function ChalkApp({
       void pngFromSvg(svg)
         .then((blob) => downloadBlob(name, blob))
         .catch(() => {
-          setToast({ name: "Could not write the PNG", text: "" });
+          setToast({ name: "Could not write the PNG", text: "", undo: "none" });
         });
       setOpenMenu(null);
     },
@@ -4959,6 +4980,26 @@ export function ChalkApp({
    * set comes first on almost every play — and closing it leaves the field
    * blank to draw on (ADR 0077).
    */
+  /** The Play being read into the editor, until it is there. */
+  const openingPlayRef = useRef<OpeningPlay | undefined>(undefined);
+  const openingPlay = <Result,>(work: Promise<Result>): Promise<Result> => {
+    const opening: OpeningPlay = {
+      from: editorStore.getSnapshot().document.id,
+      failed: false,
+    };
+    openingPlayRef.current = opening;
+    const settle = (opened: boolean) => {
+      opening.failed = !opened;
+      if (openingPlayRef.current === opening) {
+        openingPlayRef.current = undefined;
+      }
+    };
+    void work.then(
+      (result) => settle(result !== false),
+      () => settle(false),
+    );
+    return work;
+  };
   /** The browser for a new Play's unit. Anything he opened meanwhile is left as it is. */
   const askForAlignment = (unit: PlayUnit) =>
     setOverlay(
@@ -4968,7 +5009,7 @@ export function ChalkApp({
     if (interactionRef.current.drawing) {
       dispatchFieldRef.current({ type: "escape" });
     }
-    void playbook.newPlay(unit).then(() => askForAlignment(unit));
+    void openingPlay(playbook.newPlay(unit)).then(() => askForAlignment(unit));
     setPresentation((current) =>
       current.hideShadow ? { ...current, hideShadow: false } : current,
     );
@@ -5137,11 +5178,21 @@ export function ChalkApp({
     },
     duplicatePlay: () => {
       setOpenMenu(null);
-      void playbook.duplicatePlay().then((name) => {
-        if (!name) return;
+      void playbook.duplicatePlay().then((copy) => {
         goToView("Editor");
         void refreshLibrary();
-        setToast({ name, text: "— copy made" });
+        setToast({
+          name: copy.name,
+          text: "— copy made",
+          // A fresh copy has no edit to take back, so its Undo removes it.
+          undo: () => {
+            setToast(undefined);
+            void copy
+              .undo()
+              .then(refreshLibrary)
+              .catch(() => undefined);
+          },
+        });
       });
     },
     newVariation: () => {
@@ -5307,8 +5358,11 @@ export function ChalkApp({
   /** The address history holds for where the Coach is. */
   const lastPlacePathRef = useRef<string | undefined>(undefined);
   const lastPlaceViewRef = useRef(currentPlaceView);
-  /** When history took a move into the editor from another screen. */
-  const reachedEditorAtRef = useRef(0);
+  /**
+   * The Play the editor was reached for, while it is still being read. It
+   * can take any time to open, and it is the same step when it does.
+   */
+  const reachedEditorForRef = useRef<OpeningPlay | undefined>(undefined);
   /** The address Back or Forward is on its way to, until the screen gets there. */
   const awaitedPlacePathRef = useRef<string | undefined>(undefined);
   const loadPlayRef = useRef(playbook.loadPlay);
@@ -5356,13 +5410,19 @@ export function ChalkApp({
     // A card on Playbooks shows the editor, then its Play a moment later.
     // The Play takes the editor's place in history, so that is one step
     // back and not two.
-    const now = performance.now();
+    const reachedFor = reachedEditorForRef.current;
     const sameStep =
       !fromAnotherScreen &&
       currentPlaceView === "Editor" &&
-      now - reachedEditorAtRef.current < PLACE_SETTLE_MS;
-    reachedEditorAtRef.current =
-      fromAnotherScreen && currentPlaceView === "Editor" ? now : 0;
+      reachedFor !== undefined &&
+      !reachedFor.failed;
+    const opening = openingPlayRef.current;
+    reachedEditorForRef.current =
+      fromAnotherScreen &&
+      currentPlaceView === "Editor" &&
+      opening?.from === editor.document.id
+        ? opening
+        : undefined;
     lastPlacePathRef.current = nextPath;
     const address = `${nextPath}${globalThis.location.search}`;
     if (sameStep) globalThis.history.replaceState(null, "", address);
@@ -6491,9 +6551,9 @@ export function ChalkApp({
       (member) => member.playId === playId,
     )?.playbookId;
     if (book && book !== runtime.library.playbookId) {
-      void openBook(book, () => playbook.loadPlay(playId));
+      void openingPlay(openBook(book, () => playbook.loadPlay(playId)));
     } else if (playId !== editorStore.getSnapshot().document.id) {
-      void playbook.loadPlay(playId);
+      void openingPlay(playbook.loadPlay(playId));
     }
     // A new device's first step waited under the phone's list for this Play.
     const firstStep =
@@ -8690,9 +8750,15 @@ export function ChalkApp({
                   <span>
                     <strong>{toast.name}</strong> {toast.text}
                   </span>
-                  <button onClick={undo} title="Undo — ⌘Z" type="button">
-                    Undo
-                  </button>
+                  {toast.undo === "none" ? null : (
+                    <button
+                      onClick={toast.undo ?? undo}
+                      title={toast.undo ? undefined : "Undo — ⌘Z"}
+                      type="button"
+                    >
+                      Undo
+                    </button>
+                  )}
                 </div>
               ) : null}
             </div>
