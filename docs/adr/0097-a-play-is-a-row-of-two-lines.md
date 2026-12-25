@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0094-the-sidebar-lists-the-plays, 0096-a-phone-opens-on-the-list-of-plays
+amended_by: 0098-a-coach-groups-plays-in-the-list
 ---
 
 # A Play is a row of two lines (amends ADR 0094 and ADR 0096)

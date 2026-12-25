@@ -9,12 +9,18 @@ import {
   emptyPlayDocument,
   encryptBackup,
   highSchoolFieldProfile,
+  keepLivePlaysInGroups,
   parseEncryptedBackup,
+  putPlayInGroup,
+  removePlayGroup,
+  renamePlayGroup,
   serializeEncryptedBackup,
   searchPlays,
   gamePlanRevisionSummary,
   starterPlaybookEnvelope,
+  startPlayGroup,
   stickThunderPlay,
+  takePlayFromGroup,
   type Concept,
   type Formation,
   type GamePlan,
@@ -152,6 +158,8 @@ export interface ChromeState {
   readonly playList?: PlayListFilter;
   /** How wide the Coach dragged the sidebar (ADR 0097); unset is its own width. */
   readonly sidebarWidth?: number;
+  /** The Play groups folded in the list of Plays (ADR 0098). */
+  readonly closedGroups?: readonly string[];
   /**
    * Whether the tool rail shows each tool's name beside its glyph (issue
    * #65). Unset until the Coach chooses: a touch screen shows them, a desk
@@ -226,6 +234,9 @@ export function readChromeState(value: unknown): ChromeState {
     ...(typeof record.sidebarWidth === "number" &&
     Number.isFinite(record.sidebarWidth)
       ? { sidebarWidth: record.sidebarWidth }
+      : {}),
+    ...(Array.isArray(record.closedGroups)
+      ? { closedGroups: readIds(record.closedGroups) }
       : {}),
     ...(typeof record.railLabels === "boolean"
       ? { railLabels: record.railLabels }
@@ -372,6 +383,23 @@ export interface ChalkRuntime {
   createPlaybook(name: string): Promise<string>;
   /** Names a book on this device, whether or not it is the open one. */
   renamePlaybook(playbookId: string, name: string): Promise<void>;
+  /**
+   * Puts a stored Play in a Play group of its book (ADR 0098): one named by
+   * its id, or a new one under a name. With no group the Play leaves the one
+   * it is in.
+   */
+  groupPlay(
+    playbookId: string,
+    playId: string,
+    group: { readonly id: string } | { readonly name: string } | undefined,
+  ): Promise<void>;
+  renamePlayGroup(
+    playbookId: string,
+    groupId: string,
+    name: string,
+  ): Promise<void>;
+  /** Ends a Play group. Its Plays stay in the book. */
+  removePlayGroup(playbookId: string, groupId: string): Promise<void>;
   /**
    * Copies a whole book under a new name — its Plays, Concepts, saved sets
    * and fronts, install order and Game plans — and returns the copy's id.
@@ -906,6 +934,27 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     return envelope;
   };
 
+  /**
+   * Writes a book's Play groups. A Play that has left the book or gone to
+   * the Trash since leaves its group here, so no group is kept by a Play the
+   * list cannot show.
+   */
+  const writePlayGroups = async (
+    id: string,
+    change: (book: Playbook) => Playbook,
+  ): Promise<void> => {
+    const [{ playbook }, plays] = await Promise.all([
+      bookOrThrow(id),
+      repository.listPlaySummaries(id),
+    ]);
+    await repository.savePlaybookRecord(
+      keepLivePlaysInGroups(
+        change(playbook),
+        new Set(plays.map(({ playId }) => playId)),
+      ),
+    );
+  };
+
   const copyPlay = async (
     playId: string,
     target: string,
@@ -1116,6 +1165,24 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         updatedAtMs: Date.now(),
       });
     },
+    groupPlay: (id, playId, group) =>
+      writePlayGroups(id, (book) =>
+        group === undefined
+          ? takePlayFromGroup(book, playId)
+          : "id" in group
+            ? putPlayInGroup(book, playId, group.id)
+            : startPlayGroup(
+                book,
+                { id: createStableId("group"), name: group.name.trim() },
+                playId,
+              ),
+      ),
+    renamePlayGroup: (id, groupId, name) =>
+      writePlayGroups(id, (book) =>
+        renamePlayGroup(book, groupId, name.trim()),
+      ),
+    removePlayGroup: (id, groupId) =>
+      writePlayGroups(id, (book) => removePlayGroup(book, groupId)),
     async duplicatePlaybook(id, name) {
       const [envelope, gamePlans] = await Promise.all([
         bookOrThrow(id),

@@ -6,7 +6,7 @@ On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17,
 
 - `next-iphone-bar` draws the bar with "Back to plays", the Play's name, "Undo", "Redo" and "More", and no tabs (board 11).
 - `next-iphone-details` opens "Play details" from More: the open Play's Formation, its ball and the rest of its settings, in a drawer from the right.
-- `next-iphone-plays` opens Chalk on every Play, with the search, the filter and "New play" of the [plays sidebar](./plays-sidebar.md), with "Playbooks" and "Game Plans" on its title's line (board 16, amended by ADR 0096 and ADR 0097). A tap opens a Play, and "Back to plays" returns.
+- `next-iphone-plays` opens Chalk on every Play, with the search, the filter and "New play" of the [plays sidebar](./plays-sidebar.md), with "Playbooks" and "Game Plans" on its title's line (board 16, amended by ADR 0096 and ADR 0097). A tap opens a Play, and "Back to plays" returns. A row's "⋯" puts its Play in a Play group (ADR 0098), and `tests/e2e/phone-play-groups.spec.ts` drives that.
 - `next-iphone-same-place` returns to the open Play after a reload, and starts a new tab on the list.
 - `next-iphone-sheet-heights` moves the sheet between one row while drawing (board 17), the peek, one row with a chip for each man with a job, the count and the call (board 11, amended by ADR 0090), "All 11" (board 44) and one man's rows with a pager (board 12).
 - `next-iphone-sheet-scroll` scrolls the sheet's list under a drag, and moves the sheet down a height once the list is at its top.

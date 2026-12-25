@@ -679,6 +679,158 @@
   grid-column: 1;
   justify-self: center;
 }
+/* A Play group (ADR 0098): a heading at the top of the list, then its
+   two-line Plays indented beside a rail that runs down from the chevron. */
+.next-group-head {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  margin: 0;
+  padding: 0 34px 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-title);
+  font-weight: 600;
+  text-align: left;
+  box-sizing: border-box;
+  cursor: default;
+}
+@media (hover: hover) {
+  .next-group-head:hover {
+    background: var(--color-well);
+  }
+}
+.next-group-head:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: -2px;
+}
+.next-group-fold {
+  width: 10px;
+  height: 10px;
+  justify-self: center;
+  fill: none;
+  stroke: var(--color-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.next-group-head[aria-expanded="false"] .next-group-fold {
+  transform: rotate(-90deg);
+}
+.next-group-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-group-count {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+/* The rail runs down from under the heading's fold mark and turns in to each
+   Play's badge. It crosses the gap between rows, so it reads as one line,
+   and the last Play's stops at the turn. */
+.next-play-row[data-member] {
+  position: relative;
+  padding-left: 30px;
+}
+.next-group-rail {
+  --rail-turn: 15px;
+  position: absolute;
+  top: -1px;
+  bottom: -3px;
+  left: 17px;
+  width: 8px;
+}
+@media (pointer: coarse) {
+  .next-group-rail {
+    --rail-turn: 19px;
+  }
+}
+.next-group-rail::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--rail-turn) - 5px);
+  bottom: 0;
+  left: 0;
+  border-left: 1px solid var(--color-edge);
+}
+.next-group-rail[data-last]::before {
+  display: none;
+}
+.next-group-rail::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--rail-turn);
+  border-bottom: 1px solid var(--color-edge);
+  border-left: 1px solid var(--color-edge);
+  border-bottom-left-radius: 5px;
+  box-sizing: border-box;
+}
+/* A row's "⋯". Under a mouse it shows on the row in hand, and the name makes
+   room for it. Under a finger it is always there. */
+.kit-tile.next-row-more {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 24px;
+  height: 22px;
+  color: var(--color-muted);
+  opacity: 0;
+}
+.next-row-more:focus-visible,
+.next-row-more[aria-expanded="true"],
+.next-group-item > .next-row-more {
+  opacity: 1;
+}
+@media (pointer: fine) {
+  .next-plays-item:hover > .next-row-more {
+    opacity: 1;
+  }
+  .next-plays-item:hover .next-play-name,
+  .next-plays-item:has(> .next-row-more:focus-visible) .next-play-name,
+  .next-plays-item:has(> .next-row-more[aria-expanded="true"]) .next-play-name {
+    padding-right: 22px;
+  }
+}
+@media (pointer: coarse) {
+  .kit-tile.next-row-more {
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: calc(100% - 2px);
+    opacity: 1;
+  }
+  .next-play-row,
+  .next-group-head {
+    padding-right: 44px;
+  }
+}
+.next-group-note {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 8px 4px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.next-group-note strong {
+  color: var(--color-ink);
+  font-size: var(--dim-body);
+  font-weight: 600;
+}
+
 /* A Playbook's square: two letters on a colour of its own. One lightness for
    every hue keeps the white letters readable on all of them. */
 .next-badge {

@@ -228,6 +228,23 @@ export interface SidebarParts {
   readonly onWidth: (width: number | undefined) => void;
   /** Upright on an iPad: a drawer over the field, which closes in place of folding (W-000017). */
   readonly drawer: boolean;
+  /** Play groups (ADR 0098): the ones folded on this device, and what the menus do. */
+  readonly groups: {
+    readonly closed: readonly string[];
+    readonly onClosed: (groupIds: readonly string[]) => void;
+    /** Puts a Play in a group of its book, or in none. */
+    readonly put: (
+      play: { readonly playId: string; readonly playbookId: string },
+      group: { readonly id: string } | { readonly name: string } | undefined,
+    ) => Promise<void>;
+    readonly rename: (
+      playbookId: string,
+      groupId: string,
+      name: string,
+    ) => Promise<void>;
+    /** Ends a group. Its Plays stay. */
+    readonly remove: (playbookId: string, groupId: string) => Promise<void>;
+  };
   readonly settings: (tab?: SettingsTab) => void;
   readonly actions: ActionMap;
 }

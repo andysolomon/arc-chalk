@@ -297,6 +297,21 @@ export function duplicatePlaybook(input: {
           }),
         }
       : {}),
+    // The copy's groups hold the copy's Plays, under ids of their own.
+    ...(source.playGroups
+      ? {
+          playGroups: source.playGroups
+            .map((group) => ({
+              ...group,
+              id: createId("group"),
+              playIds: group.playIds.flatMap((id) => {
+                const next = playIds.get(id);
+                return next ? [next] : [];
+              }),
+            }))
+            .filter((group) => group.playIds.length > 0),
+        }
+      : {}),
   };
   delete (playbook as { archivedAtMs?: number }).archivedAtMs;
 

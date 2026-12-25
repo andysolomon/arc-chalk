@@ -446,6 +446,8 @@ const TALL_STAGE_ASPECT = EDITOR_FRAME.height / EDITOR_FRAME.width + 0.002;
  */
 const TALLEST_STAGE_ASPECT = 4;
 /** How long the original leaves what just happened on screen. */
+/** No Play group is folded until the Coach folds one (ADR 0098). */
+const NO_GROUPS: readonly string[] = [];
 const TOAST_MS = 4200;
 /** How long what the shelf just did stays said (issue #166). */
 const NOTICE_MS = 6000;
@@ -7205,6 +7207,22 @@ export function ChalkApp({
     },
     fold: () => setSidebarOpen(false),
     drawer: sidebarFloats,
+    groups: {
+      closed: chrome.closedGroups ?? NO_GROUPS,
+      onClosed: (closedGroups) => rememberChrome({ closedGroups }),
+      put: async ({ playId, playbookId }, group) => {
+        await runtime.groupPlay(playbookId, playId, group);
+        await refreshShelf();
+      },
+      rename: async (playbookId, groupId, name) => {
+        await runtime.renamePlayGroup(playbookId, groupId, name);
+        await refreshShelf();
+      },
+      remove: async (playbookId, groupId) => {
+        await runtime.removePlayGroup(playbookId, groupId);
+        await refreshShelf();
+      },
+    },
     settings: openSettings,
     actions,
   };
