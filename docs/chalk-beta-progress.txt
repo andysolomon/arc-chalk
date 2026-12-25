@@ -158,9 +158,11 @@ On completion, move this file and the plan to docs/archive/.
     [ ] 14.1 - Serve the web app's build from a Worker that an Alchemy stack describes
         Partial: alchemy.run.ts is the stack "ArcChalk" with one Worker over apps/web/dist, the app fallback for an address that is no file, the share page's headers and "/s/:id" served by the share page. Cloudflare's local runtime served the build with those rules on 2026-12-24: "/", a deep address and "/s/<id>" each opened the right page and "/s/<id>" carried the share headers. Not deployed yet. A deploy needs a machine with a Cloudflare sign-in and an Infisical sign-in, and the Infisical folder /arc-chalk.
     [ ] 14.2 - Run sync in one Durable Object per Coach behind the CloudReplica port
-        Partial: apps/cloud is the Worker. CoachReplica runs the sync engine over SqlReplicaStore in one Durable Object per Coach, D1 holds the table of Coaches, and the Worker checks the Clerk token and each body's shape (ADR 0100). tests/cloud/cloud-worker.test.ts runs thirteen failure cases against the Worker in workerd, and tests/e2e/cloud-worker-sync.spec.ts takes two devices through a conflict over it. The app still syncs with Convex: it has no adapter for the Worker yet, and the head is not pushed to a device.
+        Partial: apps/cloud is the Worker. CoachReplica runs the sync engine over SqlReplicaStore in one Durable Object per Coach, D1 holds the table of Coaches, and the Worker checks each call's session and each body's shape (ADRs 0100 and 0101). tests/cloud/cloud-worker.test.ts runs its failure cases against the Worker in workerd, and tests/e2e/cloud-worker-sync.spec.ts takes two devices through a conflict over it. The app has no adapter for the Worker yet, and the head is not pushed to a device.
+    [ ] 14.8 - Sign a Coach in with Google and keep his session in the Worker (ADR 0101)
+        Partial: the Worker checks a Google token, files the Coach and keeps the session in D1, with tests in tests/cloud. The app has no sign-in button yet, and the OAuth client is not created.
     [ ] 14.3 - Sync Play groups as a record of their Playbook
     [ ] 14.4 - Move Share Links to D1 and images to an R2 binding
     [ ] 14.5 - Deploy the stack from the Release workflow with a Cloudflare token scoped to Chalk
     [ ] 14.6 - Decide and build how a Coach carries his device's data to the new address
-    [ ] 14.7 - Copy cloud data from Convex, switch the address, and retire Convex and Vercel
+    [ ] 14.7 - Switch the address and retire Convex and Vercel

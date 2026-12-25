@@ -53,9 +53,19 @@ export function isSyncCallName(name: string): name is SyncCallName {
   return Object.hasOwn(syncCalls, name);
 }
 
-export const storeCoachBody = z.strictObject({
-  existingCoachId: z
-    .string()
-    .regex(/^coach_[A-Za-z0-9_]{1,64}$/)
-    .optional(),
+const existingCoachId = z
+  .string()
+  .regex(/^coach_[A-Za-z0-9_]{1,64}$/)
+  .optional();
+
+/** A sign-in with the ID token Google's button gave the browser. */
+export const googleSignInBody = z.strictObject({
+  credential: z.string().min(1).max(8192),
+  existingCoachId,
+});
+
+/** A spec's sign-in. The Worker has this address only when started for tests. */
+export const testSignInBody = z.strictObject({
+  subject: z.string().regex(/^[A-Za-z0-9_]{1,64}$/),
+  existingCoachId,
 });
