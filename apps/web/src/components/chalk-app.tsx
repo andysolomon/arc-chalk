@@ -4336,13 +4336,7 @@ export function ChalkApp({
     });
     if (command) {
       focusInteraction({
-        pick: {
-          kind: "items",
-          items: result.addedPlayerIds.map((id) => ({
-            kind: "player" as const,
-            id,
-          })),
-        },
+        pick: { kind: "items", items: [] },
         drawing: undefined,
       });
     }
@@ -5715,7 +5709,7 @@ export function ChalkApp({
     }));
   };
   const librarySummary = playbook.conceptName
-    ? `${playbook.conceptName} · ${playbook.familySize} ${playbook.familySize === 1 ? "version" : "versions"}`
+    ? `${playbook.conceptName} · ${playbook.familySize} ${playbook.familySize === 1 ? "variation" : "variations"}`
     : `${playbook.snapshot.members.length} ${playbook.snapshot.members.length === 1 ? "play" : "plays"}`;
   /** A new Field Profile is Playbook-wide, so it is made under Playbook settings. */
   const createFieldProfile = (profile: FieldProfile, asDefault: boolean) => {
@@ -5803,7 +5797,7 @@ export function ChalkApp({
         onChange={saveCoverageDepths}
       />
       <SettingsCard
-        hint="Add and rename play types from the Unit · Type pill in the header, above the field."
+        hint="Add and rename play types from Play details, under the Play type row."
         title="Play types"
       />
     </>
@@ -6929,7 +6923,7 @@ export function ChalkApp({
       const naming = playIds.filter((playId) => namesItsConcept(playId));
       if (playIds.length === 1) {
         return naming.length === 1
-          ? "Its concept goes with it; the other versions stay as plays of their own. This can’t be undone."
+          ? "Its concept goes with it; the other variations stay as plays of their own. This can't be undone."
           : "It goes to the Trash. Undo brings it back.";
       }
       if (naming.length === 0) {

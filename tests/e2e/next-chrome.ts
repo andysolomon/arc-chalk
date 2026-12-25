@@ -202,15 +202,15 @@ export async function openFormations(page: Page): Promise<Locator> {
   return formations;
 }
 
-/** The Versions panel, a dialog beside the app menu. */
+/** The Snapshots panel, a dialog beside the app menu. */
 export function versionsPanel(page: Page): Locator {
-  return page.getByRole("dialog", { name: "Versions" });
+  return page.getByRole("dialog", { name: "Snapshots" });
 }
 
-/** Opens Versions from the app menu. */
+/** Opens Snapshots from the app menu. */
 export async function openVersions(page: Page): Promise<Locator> {
   const menu = await openTabBarMenu(page, "Menu");
-  await menu.getByRole("menuitem", { name: "Versions…" }).click();
+  await menu.getByRole("menuitem", { name: "Snapshots…" }).click();
   const panel = versionsPanel(page);
   await expect(panel).toBeVisible();
   return panel;

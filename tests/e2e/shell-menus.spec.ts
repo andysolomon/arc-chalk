@@ -144,7 +144,7 @@ test("draws the app menu, New Play, Zoom and the account menus as board 25 does"
         "Undo",
         "Redo",
         "Reset positions",
-        "Versions…",
+        "Snapshots…",
         "Playbooks",
         "Command palette",
         "Focus mode",
@@ -291,18 +291,18 @@ test("opens one Share panel: the Share Link first, then Present, Print and the e
   await expect(panel).toHaveCount(0);
 });
 
-test("keeps Versions… in the app menu, where a Snapshot is taken and listed", async ({
+test("keeps Snapshots… in the app menu, where a Snapshot is taken and listed", async ({
   page,
 }, testInfo) => {
   await openEditor(page);
   const menu = tabBar(page).getByRole("button", { name: "Menu", exact: true });
   await menu.click();
   const app = page.getByRole("menu", { name: "Menu" });
-  const versions = app.getByRole("menuitem", { name: "Versions…" });
+  const versions = app.getByRole("menuitem", { name: "Snapshots…" });
   await expect(versions).toBeVisible();
   await versions.click();
 
-  const panel = page.getByRole("dialog", { name: "Versions" });
+  const panel = page.getByRole("dialog", { name: "Snapshots" });
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("No snapshots yet.");
   await panel.getByRole("button", { name: "Snapshot" }).click();
@@ -324,7 +324,7 @@ test("keeps Versions… in the app menu, where a Snapshot is taken and listed", 
   await expect(panel).toBeVisible();
 });
 
-test('names a Variation from "Duplicate this Play" and from "Save as variant"', async ({
+test('names a Variation from "Duplicate this Play" and from "Save as variation"', async ({
   page,
 }) => {
   await openEditor(page);
@@ -344,10 +344,10 @@ test('names a Variation from "Duplicate this Play" and from "Save as variant"', 
   await expect(name).toHaveCount(0);
 
   await bar.getByRole("button", { name: "Menu", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Versions…" }).click();
+  await page.getByRole("menuitem", { name: "Snapshots…" }).click();
   await page
-    .getByRole("dialog", { name: "Versions" })
-    .getByRole("button", { name: "Save as variant" })
+    .getByRole("dialog", { name: "Snapshots" })
+    .getByRole("button", { name: "Save as variation" })
     .click();
   await expect(name).toBeFocused();
 });

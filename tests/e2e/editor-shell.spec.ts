@@ -150,7 +150,7 @@ test("opens the original field-first editor shell and its modes", async ({
 
   const demo = await openDemo(page);
   await page.getByRole("button", { name: "Pause", exact: true }).click();
-  await expect(demo.getByText("Player tool")).toBeVisible();
+  await expect(demo.getByText("Formations", { exact: true })).toBeVisible();
   await expect(page.getByText("Drawing tools — guided tour")).toBeVisible();
   // The Play's tab leaves the tour.
   await backToEditor(page, "Stick — Thunder");

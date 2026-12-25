@@ -124,9 +124,9 @@ function playFrom(
 
 const toolsSteps: readonly DemoStep[] = [
   step(
-    "Player tool",
+    "Formations",
     "player",
-    "P · click",
+    "⇧⌘F · click",
     1500,
     stickThunderPlay.players.map(({ id }) => id),
     [
@@ -142,7 +142,7 @@ const toolsSteps: readonly DemoStep[] = [
       ["fill", "Fill — none, half, solid, in any color"],
       ["text", "Letter and the tag under it"],
     ],
-    "Press P and click the field to drop players. The inspector on the right sets the symbol, its fill, the letter inside, and the small tag underneath.",
+    "Open Formations (⇧⌘F) to put eleven players on the field. Pick any player to set his symbol, fill, letter, and tag in the inspector.",
   ),
   step(
     "Route tool",

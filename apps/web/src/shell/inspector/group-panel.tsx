@@ -155,77 +155,62 @@ export function GroupPanel({
           />
         </div>
       </Section>
-      <Section title="Combination actions">
-        {grouped ? null : (
-          <ActionRow
-            keys="⌘G"
-            onPress={() =>
-              edit((current, createId) =>
-                groupSelectionCommand(current, selection, createId),
-              )
-            }
-          >
-            Group players
-          </ActionRow>
-        )}
-        {options.trips ? (
-          <>
+      {options.trips || options.doubleTeam || options.coverage ? (
+        <Section title="Combination actions">
+          {options.trips ? (
+            <>
+              <ActionRow
+                isSelected={designation === "Trips left"}
+                onPress={() =>
+                  edit((current, createId) =>
+                    tripsSelectionCommand(current, ids, "left", createId),
+                  )
+                }
+              >
+                Trips left
+              </ActionRow>
+              <ActionRow
+                isSelected={designation === "Trips right"}
+                onPress={() =>
+                  edit((current, createId) =>
+                    tripsSelectionCommand(current, ids, "right", createId),
+                  )
+                }
+              >
+                Trips right
+              </ActionRow>
+            </>
+          ) : null}
+          {options.doubleTeam ? (
             <ActionRow
-              isSelected={designation === "Trips left"}
               onPress={() =>
                 edit((current, createId) =>
-                  tripsSelectionCommand(current, ids, "left", createId),
+                  doubleTeamSelectionCommand(current, ids, createId),
                 )
               }
             >
-              Trips left
+              Double team
             </ActionRow>
-            <ActionRow
-              isSelected={designation === "Trips right"}
-              onPress={() =>
-                edit((current, createId) =>
-                  tripsSelectionCommand(current, ids, "right", createId),
-                )
+          ) : null}
+          {options.coverage ? (
+            <Picker
+              label="Scheme"
+              onChange={(name) => {
+                const call = coverageCalls.find((each) => each.name === name);
+                if (call)
+                  edit((current, createId) =>
+                    coverageSelectionCommand(current, ids, call.key, createId),
+                  );
+              }}
+              options={[NO_SCHEME, ...coverageCalls.map(({ name }) => name)]}
+              value={
+                coverageCalls.find(({ name }) => name === designation)?.name ??
+                NO_SCHEME
               }
-            >
-              Trips right
-            </ActionRow>
-          </>
-        ) : null}
-        {options.doubleTeam ? (
-          <ActionRow
-            onPress={() =>
-              edit((current, createId) =>
-                doubleTeamSelectionCommand(current, ids, createId),
-              )
-            }
-          >
-            Double team
-          </ActionRow>
-        ) : null}
-        <ActionRow
-          onPress={() => edit((current) => mirrorMenCommand(current, ids))}
-        >
-          Mirror selection
-        </ActionRow>
-        {options.coverage ? (
-          <Picker
-            label="Scheme"
-            onChange={(name) => {
-              const call = coverageCalls.find((each) => each.name === name);
-              if (call)
-                edit((current, createId) =>
-                  coverageSelectionCommand(current, ids, call.key, createId),
-                );
-            }}
-            options={[NO_SCHEME, ...coverageCalls.map(({ name }) => name)]}
-            value={
-              coverageCalls.find(({ name }) => name === designation)?.name ??
-              NO_SCHEME
-            }
-          />
-        ) : null}
-      </Section>
+            />
+          ) : null}
+        </Section>
+      ) : null}
       <AddRow title="Batch route color">
         <Swatches
           colors={routeColorChoices}

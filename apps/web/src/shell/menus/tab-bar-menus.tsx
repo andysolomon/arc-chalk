@@ -73,7 +73,7 @@ export function AppMenu({ parts }: { parts: TabBarParts }) {
               <MenuRow
                 icon="clock"
                 keys="⌘S"
-                label="Versions…"
+                label="Snapshots…"
                 onAction={() => versions.onOpenChange(true)}
               />
               <MenuRule />

@@ -1,5 +1,6 @@
 import {
   attachPlayToConcept,
+  calledConceptKey,
   conceptFromPlay,
   createStableId,
   createVariationPlay,
@@ -9,6 +10,7 @@ import {
   propagateCommand,
   pushAlignmentToPlay,
   recognizeFormation,
+  stockConceptByKey,
   stockFormations,
   variantNameFrom,
   type Concept,
@@ -71,14 +73,29 @@ export async function createLibraryVariation(input: {
     (entry) => entry.id === current.conceptSource?.conceptId,
   );
   if (!concept) {
-    concept = conceptFromPlay(current, createStableId("concept"));
+    const calledKey =
+      current.unit === "offense" ? calledConceptKey(current) : undefined;
+    const called = calledKey ? stockConceptByKey(calledKey) : undefined;
+    const existing = called
+      ? input.snapshot.concepts.find(
+          (entry) =>
+            entry.unit === current.unit &&
+            entry.name.toLowerCase() === called.name.toLowerCase(),
+        )
+      : undefined;
+    if (existing) {
+      concept = existing;
+    } else {
+      const created = conceptFromPlay(current, createStableId("concept"));
+      concept = called ? { ...created, name: called.name } : created;
+      await input.library.saveConcept(concept);
+    }
     const head = attachPlayToConcept(current, concept);
-    await input.library.saveConcept(concept);
     await input.editorStore.applyCommand({
       kind: "set-concept-source",
       conceptSource: head.conceptSource,
     });
-    if (head.name !== current.name) {
+    if (!called && head.name !== current.name) {
       await input.editorStore.applyCommand({
         kind: "set-play-name",
         name: concept.name,

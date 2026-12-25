@@ -61,6 +61,7 @@ import {
   matchesPlayFilters,
   playFilterChoices,
   playFiltersNarrow,
+  shelfConceptsOf,
   type PlayFilterValues,
 } from "../../library/play-filters";
 import { sortPlays } from "../../library/play-order";
@@ -481,8 +482,14 @@ export function PlaybooksPage({
     };
   }, [loading, everyPlay]);
   const shelvedConcepts = useMemo(
-    () => concepts?.filter(({ playbookId }) => shelved.has(playbookId)),
-    [concepts, shelved],
+    () =>
+      concepts === undefined
+        ? undefined
+        : shelfConceptsOf(
+            concepts.filter(({ playbookId }) => shelved.has(playbookId)),
+            shelf,
+          ),
+    [concepts, shelf, shelved],
   );
 
   // On a book's page the chips count that book's Plays; the Playbook chip
@@ -490,7 +497,7 @@ export function PlaybooksPage({
   const choices = useMemo(() => {
     const count = (members: readonly PlaySearchProjection[]) =>
       playFilterChoices({
-        concepts: concepts ?? [],
+        concepts: shelvedConcepts ?? [],
         formationsById,
         members,
         playbooks: books,
@@ -505,9 +512,9 @@ export function PlaybooksPage({
     };
   }, [
     books,
-    concepts,
     formationsById,
     shelf,
+    shelvedConcepts,
     playTypes,
     values.playbookId,
     values.unit,
@@ -542,8 +549,10 @@ export function PlaybooksPage({
 
   const scoped = useMemo(
     () =>
-      shelf.filter((play) => matchesPlayFilters(play, values, formationsById)),
-    [formationsById, shelf, values],
+      shelf.filter((play) =>
+        matchesPlayFilters(play, values, formationsById, shelvedConcepts ?? []),
+      ),
+    [formationsById, shelf, shelvedConcepts, values],
   );
 
   // A search ranks on the worker, best match first; without one the sort holds.
@@ -702,7 +711,9 @@ export function PlaybooksPage({
   };
 
   const chosenBook = books.find(({ id }) => id === values.playbookId);
-  const chosenConcept = concepts?.find(({ id }) => id === values.conceptId);
+  const chosenConcept = shelvedConcepts?.find(
+    ({ id }) => id === values.conceptId,
+  );
   const chosenFormation = formationsById.get(values.formationId);
   const across = `across ${books.length} ${
     books.length === 1 ? "Playbook" : "Playbooks"
@@ -985,7 +996,7 @@ export function PlaybooksPage({
                   No Plays yet
                 </Heading>
                 <span className="pb-empty-text">
-                  Start from a formation, or draw on a blank field.
+                  Start from a formation, or pick a defensive call.
                 </span>
                 <NewPlayMenu label="+ New play" onNewPlay={onNewPlay} />
               </div>

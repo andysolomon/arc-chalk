@@ -1,5 +1,6 @@
 import {
   backupPayloadSchema,
+  calledConceptKey,
   canonicalSha256,
   currentFormation,
   drawLetterOnlyDefendersAsTriangles,
@@ -103,6 +104,8 @@ export function projectionFor(
   updatedAtMs: number,
 ): PlaySearchProjection {
   const formationId = projectedFormationId(play);
+  const routeConceptKey =
+    play.unit === "offense" ? calledConceptKey(play) : undefined;
   return {
     playId: play.id,
     playbookId: play.playbookId,
@@ -117,6 +120,7 @@ export function projectionFor(
     ...(play.conceptSource === undefined
       ? {}
       : { conceptId: play.conceptSource.conceptId }),
+    ...(routeConceptKey === undefined ? {} : { routeConceptKey }),
     ...(formationId === undefined ? {} : { formationId }),
     ...(play.personnelLabel === undefined
       ? {}
