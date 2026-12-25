@@ -219,7 +219,7 @@ Deliverables:
 - Original Concept tree, variation creation/naming, collapse state, edit scopes, propagation/skip feedback, detach, rename, delete, save/update, and guarded transitions.
 - The original library panel remains available; any dedicated Playbook browser is additive rather than a replacement.
 - A list of every Play in the editor's sidebar and a phone's drawer, with a search and a filter by Playbook and unit.
-- Play groups in that list: Plays of one Playbook under a heading the Coach names, kept on the Playbook's record (ADR 0098).
+- Play groups in that list: Plays of one Playbook under a heading the Coach names, kept on the Playbook's record (ADR 0098). They follow the Coach to his other devices with that record (ADR 0102).
 
 Dependencies: Phases 2–4.
 
@@ -397,7 +397,7 @@ Deliverables:
 - `alchemy.run.ts`, a stack with a Worker that serves the web app's build, the share page's security headers and the `/s/<id>` address.
 - Sync in one Durable Object per Coach: a `ReplicaStore` over the object's SQLite and a `CloudReplica` adapter in the app.
 - Sign-in with Google, with a session the Worker keeps in D1 (ADR 0101). No Clerk. The app has the button and syncs with the Worker once a build has a client ID.
-- Play groups as a synced record of their Playbook.
+- A Playbook's record sent to the Coach's other devices, with its name, install order and Play groups (ADR 0102).
 - Share Links in D1 and images through an R2 binding.
 - A Release workflow that deploys the stack with a Cloudflare token scoped to Chalk.
 - A way for a Coach to carry his device's data to the new address.

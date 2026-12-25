@@ -307,6 +307,48 @@ class DexieLocalRepository implements ChalkLocalRepository {
     await this.#database.playbooks.put(playbookSchema.parse(playbook));
   }
 
+  async commitPlaybookRecord(
+    playbook: Playbook,
+    mutationId: string,
+  ): Promise<void> {
+    const record = playbookSchema.parse(playbook);
+    // Hashed before the transaction: IndexedDB ends one that waits on
+    // anything but its own requests.
+    const payloadHash = await canonicalSha256(record);
+    const now = this.#now();
+    await this.#database.transaction(
+      "rw",
+      this.#database.playbooks,
+      this.#database.syncMutations,
+      async () => {
+        await this.#database.playbooks.put(record);
+        // The record is sent whole, so an older change still waiting has
+        // nothing this one lacks. Two changes saved in one millisecond have
+        // no order in the queue, and the older could be sent last.
+        const waiting = await this.#database.syncMutations
+          .filter(
+            (mutation) =>
+              mutation.entityKind === "playbook" &&
+              mutation.entityId === record.id,
+          )
+          .primaryKeys();
+        await this.#database.syncMutations.bulkDelete(waiting);
+        await this.#database.syncMutations.put({
+          id: mutationId,
+          entityKind: "playbook",
+          entityId: record.id,
+          operation: "put",
+          payloadHash,
+          payload: record,
+          status: "pending",
+          attempts: 0,
+          createdAtMs: now,
+          nextAttemptAtMs: now,
+        });
+      },
+    );
+  }
+
   async deletePlaybook(playbookId: string): Promise<void> {
     const deletedAtMs = this.#now();
     await this.#database.transaction(
@@ -1219,6 +1261,17 @@ class DexieLocalRepository implements ChalkLocalRepository {
 
   async enqueueSyncMutation(mutation: SyncMutation): Promise<void> {
     await this.#database.syncMutations.put(structuredClone(mutation));
+  }
+
+  async hasQueuedSyncMutation(
+    entityKind: SyncMutation["entityKind"],
+    entityId: string,
+  ): Promise<boolean> {
+    const queued = await this.#database.syncMutations.toArray();
+    return queued.some(
+      (mutation) =>
+        mutation.entityKind === entityKind && mutation.entityId === entityId,
+    );
   }
 
   async setPlayCloudHead(

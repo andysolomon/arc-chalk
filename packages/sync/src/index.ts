@@ -35,4 +35,8 @@ export type {
   SyncSnapshot,
 } from "./orchestrator";
 export { combinePlayDocuments } from "./combine";
+export {
+  PLAYBOOK_RECORDS_QUEUED_KEY,
+  queuePlaybookRecordsOnce,
+} from "./playbook-records";
 export type { CombinePicks } from "./combine";

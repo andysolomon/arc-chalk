@@ -10,6 +10,7 @@ import {
   PLAY,
   saveState,
   settleFonts,
+  syncAgain,
   tabBar,
 } from "./two-devices";
 
@@ -46,13 +47,6 @@ const inboxEntry = (page: Page) =>
   tabBar(page).getByRole("button", { name: /^Conflict Inbox/ });
 
 const zRoute = (page: Page) => page.locator('[data-scene-path="rz"]');
-
-async function syncAgain(page: Page) {
-  await page.context().setOffline(true);
-  await expect(saveState(page)).toHaveText("Offline");
-  await page.context().setOffline(false);
-  await expect(saveState(page)).toHaveText("Synced", { timeout: 15_000 });
-}
 
 test("Two devices meet a conflict and settle it through Chalk's cloud Worker", async ({
   browser,

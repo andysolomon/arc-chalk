@@ -2269,6 +2269,12 @@ export function ChalkApp({
     if (!listShows || listSync === "syncing") return;
     void refreshLibrary();
   }, [listConflicts, listShows, listSync, refreshLibrary]);
+  // A Playbook's name and Play groups can change on the Coach's other
+  // device. Sync says when it stored such a change, on any screen.
+  useEffect(
+    () => runtime.subscribePlaybookChanged(() => void refreshLibrary()),
+    [runtime, refreshLibrary],
+  );
   // What the shelf last did is said once, then goes, as a toast does.
   useEffect(() => {
     if (!libraryNotice) return;
