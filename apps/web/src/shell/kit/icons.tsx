@@ -1,5 +1,16 @@
-/** The icons the controls draw, copied from `primitives.ts` in the Paper kit. */
+/**
+ * The icons the controls draw, copied from `primitives.ts` in the Paper kit.
+ * The three line ends are drawn the way the field draws them.
+ */
 const PATHS = {
+  endArrow: <path d="M2 8h11M9.2 4.2L13 8l-3.8 3.8" />,
+  endDot: (
+    <>
+      <path d="M2 8h7" />
+      <circle cx="11.4" cy="8" fill="currentColor" r="2.4" stroke="none" />
+    </>
+  ),
+  endStop: <path d="M2 8h10.6M12.6 3.8v8.4" />,
   menu: <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />,
   more: <path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth={2.6} />,
   undo: (

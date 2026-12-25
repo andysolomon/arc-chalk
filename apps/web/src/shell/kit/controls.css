@@ -333,18 +333,27 @@
 .kit-add-row-title {
   flex: none;
 }
-/* What a folded row holds, between its title and its sign. */
+/* What a folded row holds, between its title and its chevron. It is one line
+   tall, so a part with no room wraps out of sight and none is cut short. */
 .kit-add-row-summary {
   flex: 1;
   min-width: 0;
+  height: 1.4em;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin: 0 8px;
   overflow: hidden;
   color: var(--color-muted);
   font-size: var(--dim-small);
   font-weight: 400;
-  text-align: right;
+  line-height: 1.4;
+}
+.kit-add-row-summary > span {
+  max-width: 100%;
+  overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre;
 }
 .kit-add-row-trigger[aria-expanded="true"] {
   color: var(--color-ink);
@@ -352,7 +361,12 @@
 .kit-add-row-trigger .kit-icon {
   width: var(--kit-sign);
   height: var(--kit-sign);
+  flex: none;
   color: var(--color-muted);
+  transition: transform 120ms ease-out;
+}
+.kit-add-row-trigger[aria-expanded="true"] .kit-icon {
+  transform: rotate(180deg);
 }
 .kit-add-row-body {
   display: flex;

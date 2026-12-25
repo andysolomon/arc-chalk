@@ -267,14 +267,23 @@ test("a note's panel is laid out in the rows the other panels use", async ({
     .locator("[data-scene-label]")
     .filter({ hasText: "MAX SPLIT +4" })
     .click({ force: true });
-  const panel = inspector(page).locator(".note-panel");
+  const panel = inspector(page).getByRole("region", {
+    name: "Text panel",
+    exact: true,
+  });
   await expect(panel.getByRole("textbox", { name: "Label text" })).toHaveValue(
     "MAX SPLIT +4",
   );
-  await expect(panel.locator(".note-part")).toHaveCount(4);
+  // Its words, then what it means, then one row that folds how it looks.
+  await expect(panel.getByRole("region")).toHaveCount(2);
+  await expect(
+    panel.getByRole("button", { name: "Size, box and color", exact: true }),
+  ).toHaveAttribute("aria-expanded", "false");
 
   // "Coaching point" used to break onto two lines in a third of the row.
-  const meanings = panel.locator(".button-grid button");
+  const meanings = panel
+    .getByRole("group", { name: "Meaning", exact: true })
+    .getByRole("button");
   await expect(meanings).toHaveCount(6);
   expect(await cutShort(meanings)).toEqual([]);
   const heights = await meanings.evaluateAll((buttons) =>

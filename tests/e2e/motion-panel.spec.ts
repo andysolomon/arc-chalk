@@ -1,6 +1,7 @@
 import { type Locator, type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
+import { panelButton } from "./next-chrome";
 import { linePanel, manPanel, openFold } from "./next-inspector";
 
 /**
@@ -289,7 +290,7 @@ test("a line clicked on the field opens its panel, and the alternate's help has 
 
   // Folded, the inspector comes back for a line clicked on its own.
   await page.keyboard.press("Escape");
-  await panel.getByRole("button", { name: "Hide the inspector" }).click();
+  await panelButton(page, "Inspector").click();
   await expect(panel).toHaveCount(0);
   const along = await route(page)
     .locator("path[data-scene-path]")

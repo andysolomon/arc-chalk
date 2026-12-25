@@ -1,6 +1,6 @@
 import { type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, test } from "./fixtures";
-import { manPanel } from "./next-inspector";
+import { manPanel, openPanelMore } from "./next-inspector";
 
 /**
  * Defenders are drawn as triangles with their letter inside (#131): a shape,
@@ -212,12 +212,12 @@ test("turns a defender to letter-only and back, from the inspector or by calling
   const mike = defender(page, "M");
   await expect(mike.locator(`path[d="${TRIANGLE}"]`)).toHaveCount(1);
 
-  // Picked, he reads as a triangle defender under Appearance.
+  // Picked, he reads as a triangle defender behind his three dots.
   await mike.click({ force: true });
   await expect(manPanel(page)).toBeVisible();
-  await page.getByRole("button", { name: /^Appearance/ }).click();
-  const triangle = page.getByRole("button", { name: "Triangle — defender" });
-  const letterOnly = page.getByRole("button", { name: "Letter only" });
+  const more = await openPanelMore(page);
+  const triangle = more.getByRole("button", { name: "Triangle — defender" });
+  const letterOnly = more.getByRole("button", { name: "Letter only" });
   await expect(triangle).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({
     path: testInfo.outputPath("1-mike-picked-as-a-triangle.png"),
@@ -244,6 +244,8 @@ test("turns a defender to letter-only and back, from the inspector or by calling
   await letterOnly.click();
   await expect(mike.locator(`path[d="${TRIANGLE}"]`)).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await expect(more).toBeHidden();
+  await page.keyboard.press("Escape");
   await putOnDefense(page, "4-3 Cover 3");
   const defense = await drawnMen(page, "defense");
   expect(defense.every((man) => man.triangle && man.letterInside)).toBe(true);
@@ -253,6 +255,7 @@ test("turns a defender to letter-only and back, from the inspector or by calling
 test("draws the letter-only defenders a Play saved before #131 as triangles, once", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(60_000);
   // The starter Play, kept on this device across reloads.
   const play = "Stick — Thunder";
   const opened = page.getByRole("img", { name: `${play} football play` });
@@ -265,17 +268,20 @@ test("draws the letter-only defenders a Play saved before #131 as triangles, onc
   const defenders = page.locator(
     '[data-scene-player][aria-label$=" defense player"]',
   );
-  const letterOnly = page.getByRole("button", { name: "Letter only" });
-  await defenders.first().click({ force: true });
-  await page.getByRole("button", { name: /^Appearance/ }).click();
-  for (let index = 0; index < 11; index += 1) {
-    await defenders.nth(index).click({ force: true });
+  const setLetterOnly = async () => {
+    const more = await openPanelMore(page);
+    const letterOnly = more.getByRole("button", { name: "Letter only" });
     await letterOnly.click();
     await expect(letterOnly).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(more).toBeHidden();
+  };
+  for (let index = 0; index < 11; index += 1) {
+    await defenders.nth(index).click({ force: true });
+    await setLetterOnly();
   }
   await page.locator('[aria-label="X offense player"]').click({ force: true });
-  await letterOnly.click();
-  await expect(letterOnly).toHaveAttribute("aria-pressed", "true");
+  await setLetterOnly();
   await page.keyboard.press("Escape");
 
   const storedSymbols = async (unit: string) =>
@@ -314,12 +320,7 @@ test("draws the letter-only defenders a Play saved before #131 as triangles, onc
   // way through the next launch.
   const mike = defender(page, "M");
   await mike.click({ force: true });
-  const appearance = page.getByRole("button", { name: /^Appearance/ });
-  if ((await appearance.getAttribute("aria-expanded")) !== "true") {
-    await appearance.click();
-  }
-  await letterOnly.click();
-  await expect(letterOnly).toHaveAttribute("aria-pressed", "true");
+  await setLetterOnly();
   await page.keyboard.press("Escape");
   await expect.poll(() => storedSymbols("defense")).toContain("M:none");
   await page.reload();

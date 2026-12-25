@@ -25,6 +25,7 @@ import { allTabsClosedAtom } from "./open-tabs";
 import { DefenseAdjustments } from "./inspector/defense-adjustments";
 import { DrawingCapsule } from "./inspector/drawing-capsule";
 import { GroupPanel } from "./inspector/group-panel";
+import { NotePanel } from "./inspector/note-panel";
 import { PlayerPanel } from "./inspector/player-panel";
 import { RoutePanel } from "./inspector/route-panel";
 import { PlaybooksPage } from "./playbooks/playbooks-page";
@@ -72,6 +73,7 @@ function initialView(): "Playbooks" | "Game Plans" | undefined {
 const INSPECTOR_PANELS = {
   player: PlayerPanel,
   route: RoutePanel,
+  note: NotePanel,
   group: GroupPanel,
   adjustments: DefenseAdjustments,
 } as const;

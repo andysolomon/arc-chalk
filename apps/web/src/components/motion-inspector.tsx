@@ -6,7 +6,7 @@ import { ROUTE_COACHING_LIMITS } from "@chalk/editor";
  * man's, when he went from it to one of his lines — and to the play when he
  * came from nowhere. Esc always goes to the play.
  */
-export function BackButton({
+function BackButton({
   label,
   onBack,
 }: {

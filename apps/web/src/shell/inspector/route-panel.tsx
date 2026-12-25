@@ -1,11 +1,11 @@
 /**
  * A line's panel in the new shell (W-000015), drawn from board 04 and from
  * boards 50 and 51 for its Motion and Block tabs. The Route tab holds the
- * line itself: its depth, when it starts, its speed, a choice, flip and
- * straighten, then the read, the note, how it is drawn and the hold folded
- * under "+" rows. The Motion and Block tabs hold what the same man does
- * before the snap and whom he blocks, so a Coach shaping a route can give
- * him both without going back to his own panel.
+ * line itself: its depth, what it ends in, a choice, flip and straighten,
+ * then rows that fold for the read, the note, its timing and how it is drawn
+ * (ADR 0106). The Motion and Block tabs hold what the same man does before
+ * the snap and whom he blocks, so a Coach shaping a route can give him both
+ * without going back to his own panel.
  */
 import {
   isLineman,
@@ -16,6 +16,8 @@ import {
   motionCalls,
   resolvePathTiming,
   routePresetNames,
+  type MovementPath,
+  type Player,
 } from "@chalk/domain";
 import {
   canAddRouteChoice,
@@ -38,16 +40,16 @@ import {
 } from "../../components/inspector-choices";
 import type { RoutePanelProps } from "../chrome";
 import { AddRow, ScrubNumber, SegmentedControl } from "../kit/controls";
+import { Icon, type IconName } from "../kit/icons";
 import { Slider } from "../kit/slider";
 import { lineDepth, setLineDepthCommand, toHalfYard } from "./panel-edits";
 import {
   ActionRow,
-  BackArrow,
   ButtonRow,
   CallGrid,
   NextPanel,
   OptionalSegments,
-  Pill,
+  PanelHead,
   PlainButton,
   Section,
   Swatches,
@@ -61,6 +63,38 @@ const TABS: readonly Tab[] = ["Route", "Motion", "Block"];
 const SECONDS_PER_BEAT = 0.4;
 /** The slowest and fastest a man runs his line, against his own pace. */
 const SPEED = { min: 0.5, max: 2 } as const;
+
+type Ending = MovementPath["style"]["ending"];
+
+/** What a drawn route ends in on a coach's card, which the panel shows first. */
+const ROUTE_ENDINGS: readonly { ending: Ending; icon: IconName }[] = [
+  { ending: "arrow", icon: "endArrow" },
+  { ending: "dot", icon: "endDot" },
+  { ending: "bar", icon: "endStop" },
+];
+const otherEndings = endingChoices.filter(({ ending }) =>
+  ROUTE_ENDINGS.every((each) => each.ending !== ending),
+);
+
+/**
+ * The timing a Coach gave a line, for its folded row. A line that still runs
+ * on the timing its kind has says nothing.
+ */
+function timingWords(path: MovementPath, owner: Player | undefined): string {
+  const { timing, ...untimed } = path;
+  if (timing === undefined) return "";
+  const now = resolvePathTiming(path, owner);
+  const own = resolvePathTiming(untimed, owner);
+  const seconds = (ms: number) => `${Number((ms / 1000).toFixed(1))} s`;
+  return [
+    now.delayMs !== own.delayMs && `${seconds(now.delayMs)} delay`,
+    now.speedMultiplier !== own.speedMultiplier &&
+      `${now.speedMultiplier.toFixed(1)}×`,
+    now.holdMs !== own.holdMs && `${seconds(now.holdMs)} hold`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 export function RoutePanel(props: RoutePanelProps) {
   const { path, next } = props;
@@ -85,11 +119,6 @@ export function RoutePanel(props: RoutePanelProps) {
       ? picked.tab
       : own
     : undefined;
-  const style =
-    props.branchIndex === undefined
-      ? path.style
-      : (path.branches[props.branchIndex]?.style ?? path.style);
-  const breaks = Math.max(0, path.points.length - 1);
   const presetName = routePresetNames.find(
     ({ key }) => key === path.preset,
   )?.name;
@@ -108,15 +137,13 @@ export function RoutePanel(props: RoutePanelProps) {
     .join(" · ");
 
   return (
-    <NextPanel color={style.color} label={`${title} panel`}>
+    <NextPanel label={`${title} panel`}>
       <Section label="Line">
-        <div className="next-head">
-          <BackArrow label={props.backLabel} onBack={props.onDeselect} />
-          <h2 className="next-head-name">{title}</h2>
-          <Pill>
-            {breaks} {breaks === 1 ? "break" : "breaks"}
-          </Pill>
-        </div>
+        <PanelHead
+          backLabel={props.backLabel}
+          name={title}
+          onBack={props.onDeselect}
+        />
         {tabbed && tab ? (
           <SegmentedControl
             label="Line tabs"
@@ -211,7 +238,7 @@ function LineDetails(props: RoutePanelProps) {
 
   return (
     <>
-      <Section title="Timing and depth">
+      <Section label={isRoute ? "Depth and ending" : "Depth"}>
         <div className="next-well-row" onBlur={next.endGesture}>
           <Scrub onEnd={next.endGesture}>
             <ScrubNumber
@@ -225,47 +252,28 @@ function LineDetails(props: RoutePanelProps) {
                   { coalesce: true },
                 )
               }
-              prefix="D"
+              prefix="Depth"
               step={0.5}
               unit="yd"
               value={depth}
             />
           </Scrub>
-          <Scrub onEnd={next.endGesture}>
-            <ScrubNumber
-              fractionDigits={1}
-              label="Delay"
-              maxValue={8 * SECONDS_PER_BEAT}
-              minValue={0}
-              onChange={(seconds) =>
-                timingEdit("delay", seconds / SECONDS_PER_BEAT)
-              }
-              prefix="T"
-              step={0.1}
-              unit="s"
-              value={Number((timing.delayMs / 1000).toFixed(1))}
-            />
-          </Scrub>
         </div>
-        <div className="next-slider-row">
-          <span className="next-slider-label">Speed</span>
-          <Slider
-            formatOptions={{ maximumFractionDigits: 1 }}
-            label="Speed"
-            maxValue={SPEED.max}
-            minValue={SPEED.min}
-            onChange={(speed) => timingEdit("speed", speed)}
-            onChangeEnd={next.endGesture}
-            step={0.1}
-            value={Math.min(
-              SPEED.max,
-              Math.max(SPEED.min, timing.speedMultiplier),
-            )}
-          />
-          <output className="next-slider-value">
-            {timing.speedMultiplier.toFixed(1)}×
-          </output>
-        </div>
+        {isRoute ? (
+          <div aria-label="Ending" className="next-calls" role="group">
+            {ROUTE_ENDINGS.map(({ ending, icon }) => (
+              <Button
+                aria-pressed={shownEnding === ending}
+                className="next-call next-ending"
+                key={ending}
+                onPress={() => onStyle({ ending })}
+              >
+                <Icon name={icon} />
+                {endingChoices.find((each) => each.ending === ending)?.name}
+              </Button>
+            ))}
+          </div>
+        ) : null}
         {forkable ? (
           <ActionRow
             isDisabled={!canAddRouteChoice(path, forkAt)}
@@ -339,6 +347,61 @@ function LineDetails(props: RoutePanelProps) {
           />
         </div>
       </AddRow>
+      <AddRow
+        {...fold("next-route-timing")}
+        summary={timingWords(path, next.owner)}
+        title="Timing"
+      >
+        <div className="next-well-row" onBlur={next.endGesture}>
+          <Scrub onEnd={next.endGesture}>
+            <ScrubNumber
+              fractionDigits={1}
+              label="Delay"
+              maxValue={8 * SECONDS_PER_BEAT}
+              minValue={0}
+              onChange={(seconds) =>
+                timingEdit("delay", seconds / SECONDS_PER_BEAT)
+              }
+              prefix="Delay"
+              step={0.1}
+              unit="s"
+              value={Number((timing.delayMs / 1000).toFixed(1))}
+            />
+          </Scrub>
+          <Scrub onEnd={next.endGesture}>
+            <ScrubNumber
+              fractionDigits={1}
+              label="Hold"
+              maxValue={8}
+              minValue={0}
+              onChange={(seconds) => timingEdit("hold", seconds)}
+              prefix="Hold"
+              step={0.1}
+              unit="s"
+              value={Number((timing.holdMs / 1000).toFixed(1))}
+            />
+          </Scrub>
+        </div>
+        <div className="next-slider-row">
+          <span className="next-slider-label">Speed</span>
+          <Slider
+            formatOptions={{ maximumFractionDigits: 1 }}
+            label="Speed"
+            maxValue={SPEED.max}
+            minValue={SPEED.min}
+            onChange={(speed) => timingEdit("speed", speed)}
+            onChangeEnd={next.endGesture}
+            step={0.1}
+            value={Math.min(
+              SPEED.max,
+              Math.max(SPEED.min, timing.speedMultiplier),
+            )}
+          />
+          <output className="next-slider-value">
+            {timing.speedMultiplier.toFixed(1)}×
+          </output>
+        </div>
+      </AddRow>
       <AddRow {...fold("next-route-style")} title="Line style and ending">
         <div aria-label="Line" className="next-symbols" role="group">
           {lineStyleChoices.map((choice) => (
@@ -353,8 +416,12 @@ function LineDetails(props: RoutePanelProps) {
             </Button>
           ))}
         </div>
-        <div aria-label="Ending" className="next-calls" role="group">
-          {endingChoices.map((choice) => (
+        <div
+          aria-label={isRoute ? "Other endings" : "Ending"}
+          className="next-calls"
+          role="group"
+        >
+          {(isRoute ? otherEndings : endingChoices).map((choice) => (
             <Button
               aria-pressed={shownEnding === choice.ending}
               className="next-call"
@@ -371,23 +438,6 @@ function LineDetails(props: RoutePanelProps) {
           onPick={(color) => onStyle({ color })}
           value={style.color}
         />
-      </AddRow>
-      <AddRow {...fold("next-route-hold")} title="Hold at break">
-        <div className="next-well-row" onBlur={next.endGesture}>
-          <Scrub onEnd={next.endGesture}>
-            <ScrubNumber
-              fractionDigits={1}
-              label="Hold"
-              maxValue={8}
-              minValue={0}
-              onChange={(seconds) => timingEdit("hold", seconds)}
-              prefix="Hold"
-              step={0.1}
-              unit="s"
-              value={Number((timing.holdMs / 1000).toFixed(1))}
-            />
-          </Scrub>
-        </div>
       </AddRow>
       {quickCalls && branchIndex === undefined
         ? quickCalls.groups.map((group) => (

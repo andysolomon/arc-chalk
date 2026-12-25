@@ -188,10 +188,10 @@ test("a nickel call files the nickel and the deep safety in the secondary, and t
   await expect
     .poll(() => groupRows(page, "Front"))
     .toEqual([
-      "E: Contain — End",
-      "T: Rush — Tackle",
-      "T: Rush — Tackle",
-      "E: Contain — End",
+      "E: Contain — Left end",
+      "T: Rush — Left tackle",
+      "T: Rush — Right tackle",
+      "E: Contain — Right end",
     ]);
   await expect
     .poll(() => groupRows(page, "Linebackers"))
@@ -199,11 +199,11 @@ test("a nickel call files the nickel and the deep safety in the secondary, and t
   await expect
     .poll(() => groupRows(page, "Secondary"))
     .toEqual([
-      "C: Curl / flat — Corner",
+      "C: Curl / flat — Left corner",
       "F: Deep 1/2 — Free safety",
       "S: Deep 1/2 — Strong safety",
       "N: Curl / flat — Nickel",
-      "C: Curl / flat — Corner",
+      "C: Curl / flat — Right corner",
     ]);
   await page.screenshot({
     path: testInfo.outputPath("1-nickel-cover-2-roster.png"),
@@ -245,11 +245,11 @@ test("a man call reads Man in the inspector and names its man in the roster", as
   await expect
     .poll(() => groupRows(page, "Secondary"))
     .toEqual([
-      "C: Man on X — Corner",
+      "C: Man on X — Left corner",
       "F: Middle 1/3 — Free safety",
       "$: Man on Y — Strong safety",
       "N: Man — Nickel",
-      "C: Man on Z — Corner",
+      "C: Man on Z — Right corner",
     ]);
   await expect
     .poll(() => groupRows(page, "Linebackers"))
@@ -304,19 +304,19 @@ test("the Bear front letters every man once, and reads its four defensive backs 
   await expect
     .poll(() => groupRows(page, "Front"))
     .toEqual([
-      "E: Contain — End",
-      "T: Rush — Tackle",
+      "E: Contain — Left end",
+      "T: Rush — Left tackle",
       "N: Rush — Nose",
-      "T: Rush — Tackle",
-      "E: Contain — End",
+      "T: Rush — Right tackle",
+      "E: Contain — Right end",
     ]);
   await expect
     .poll(() => groupRows(page, "Secondary"))
     .toEqual([
-      "C: Man — Corner",
+      "C: Man — Left corner",
       "$: Man — Strong safety",
       "F: Man — Free safety",
-      "C: Man — Corner",
+      "C: Man — Right corner",
     ]);
   await page.screenshot({
     path: testInfo.outputPath("1-bear-cover-0-roster.png"),

@@ -8,7 +8,7 @@ import {
   settingRow,
 } from "./next-chrome";
 import { coarsePointer, POINTER, TOUCH } from "./shell-controls";
-import { openFold } from "./next-inspector";
+import { openFold, openPanelMore } from "./next-inspector";
 
 /**
  * W-000014 (#288): the desktop editor in the new shell, with nothing
@@ -455,7 +455,16 @@ test("draws a route's panel as board 04, and its Motion and Block tabs as boards
   await openYRoute(page);
   const panel = inspector(page);
   await expect(panel.getByRole("radio", { name: "Route" })).toBeChecked();
-  await expect(panel.getByRole("slider", { name: "Speed" })).toBeVisible();
+  // How deep it breaks and what it ends in are in sight. Its timing folds.
+  await expect(panel.getByRole("spinbutton", { name: "Depth" })).toBeVisible();
+  await expect(
+    panel
+      .getByRole("group", { name: "Ending" })
+      .getByRole("button", { name: "Dot", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    panel.getByRole("button", { name: "Timing", exact: true }),
+  ).toHaveAttribute("aria-expanded", "false");
   await pinFonts(page);
   await boardShot(page, "shell-editor-board-04.png");
 
@@ -606,11 +615,13 @@ test("changes a man's letter in his panel, and one Ctrl+Z puts it back", async (
 }, testInfo) => {
   await openEditor(page);
   await pickMen(page, ["y"]);
-  await openFold(inspector(page), "Appearance");
-  const letter = inspector(page).getByRole("textbox", { name: "Letter" });
+  const more = await openPanelMore(page);
+  const letter = more.getByRole("textbox", { name: "Letter" });
   await expect(letter).toHaveValue("Y");
   await letter.fill("K");
+  // Enter is the answer: the dots close, and the next key is the Play's.
   await letter.press("Enter");
+  await expect(more).toBeHidden();
   await expect
     .poll(
       async () =>
@@ -623,13 +634,14 @@ test("changes a man's letter in his panel, and one Ctrl+Z puts it back", async (
   );
 
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(letter).toHaveValue("Y");
   await expect
     .poll(
       async () =>
         (await savedPlay(page)).players.find(({ id }) => id === "y")?.label,
     )
     .toBe("Y");
+  await openPanelMore(page);
+  await expect(letter).toHaveValue("Y");
   await page.screenshot({
     path: testInfo.outputPath("letter-undone.png"),
     animations: "disabled",
@@ -645,6 +657,7 @@ test("drags the Speed slider and scrubs the Depth well, and the Play keeps both"
   const depth = depthOf(before);
   await openYRoute(page);
   const panel = inspector(page);
+  await openFold(panel, "Timing");
 
   // Speed: the handle dragged to the track's right end is the fastest, 2.0×.
   const thumb = panel.locator(".kit-slider-thumb");

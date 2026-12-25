@@ -1,5 +1,6 @@
 ---
 status: accepted
+amended_by: 0106-the-sidebar-shows-what-a-coach-uses-first
 ---
 
 # A man's panel opens on his assignment

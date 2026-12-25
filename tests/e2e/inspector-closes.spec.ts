@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { openPanelMore } from "./next-inspector";
 
 /**
  * An option picked in the inspector is the answer (product request
@@ -64,14 +65,12 @@ test.describe("tablet", () => {
     await expect(inspector).toHaveCount(0);
     await expect(page.locator("[data-scene-path]")).toHaveCount(routes + 1);
 
-    // So does a colour under Appearance.
+    // So does a color behind his three dots, which go with the drawer.
     await openOnQ();
     await expect(inspector).toBeVisible();
-    const appearance = inspector.getByRole("button", { name: "Appearance" });
-    if ((await appearance.getAttribute("aria-expanded")) !== "true") {
-      await appearance.tap();
-    }
-    await inspector.getByRole("button", { name: "red", exact: true }).tap();
+    const more = await openPanelMore(page);
+    await more.getByRole("button", { name: "red", exact: true }).tap();
+    await expect(more).toHaveCount(0);
     await expect(inspector).toHaveCount(0);
 
     await page

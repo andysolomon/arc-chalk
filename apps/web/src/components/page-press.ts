@@ -11,6 +11,13 @@ import { type RefObject, useEffect, useEffectEvent } from "react";
  */
 const OVER_EVERY_PANEL = ".overlay, .menu-panel, .context-backdrop, .toast";
 
+/**
+ * A popover that a control in a panel opened, such as the three dots at its
+ * head, or the sheet a phone opens for them. While one is open, a press lands
+ * on it or closes it, and the panel under it stays.
+ */
+const POPOVER = ".kit-popover, .kit-sheet";
+
 const within = (
   refs: readonly RefObject<Element | null>[],
   target: EventTarget | null,
@@ -35,6 +42,7 @@ export function useDismissOnPressOutside(
 ): void {
   const onPress = useEffectEvent((event: PointerEvent) => {
     if (within(inside, event.target)) return;
+    if (document.querySelector(POPOVER)) return;
     if (
       event.target instanceof Element &&
       event.target.closest(OVER_EVERY_PANEL)

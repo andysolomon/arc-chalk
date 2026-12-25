@@ -8,7 +8,8 @@ On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17,
 - `next-iphone-details` opens "Play details" from More: the open Play's Formation, its ball and the rest of its settings, in a drawer from the right.
 - `next-iphone-plays` opens Chalk on every Play, with the search, the filter and "New play" of the [plays sidebar](./plays-sidebar.md), with "Playbooks" and "Game Plans" on its title's line (board 16, amended by ADR 0096 and ADR 0097). A tap opens a Play, and "Back to plays" returns. A row's "⋯" puts its Play in a Play group (ADR 0098), and `tests/e2e/phone-play-groups.spec.ts` drives that.
 - `next-iphone-same-place` returns to the open Play after a reload, and starts a new tab on the list.
-- `next-iphone-sheet-heights` moves the sheet between one row while drawing (board 17), the peek, one row with a chip for each man with a job, the count and the call (board 11, amended by ADR 0090), "All 11" (board 44) and one man's rows with a pager (board 12).
+- `next-iphone-sheet-heights` moves the sheet between one row while drawing (board 17), the peek, one row with a chip for each man with a job, the count and the call (board 11, amended by ADR 0090), "All 11" (board 44) and one man's rows with a pager (board 12). On a defense, "All 11" starts with the zones nobody is in.
+- `next-iphone-sheet-more` is the three dots beside "Done" in the head of one man's rows. They open a sheet with his letter and looks, and the four actions that flip, mirror, reset and clear him (ADR 0106).
 - `next-iphone-sheet-scroll` scrolls the sheet's list under a drag, and moves the sheet down a height once the list is at its top.
 - `next-iphone-more` lists "Play details", "Share…", "Present", "Print & export", "Zoom to fit", "Zoom to selection" and "Account" in More (board 45).
 - `next-iphone-share-sheet` opens the Share panel as a sheet from "Share…" in More, with "Done" to put it away (board 69).
@@ -22,7 +23,7 @@ On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17,
 - Open Chalk on an iPhone, or on any screen under 668 px wide.
 - Tap a Play in the list. Tap the arrow at the left of its bar to go back.
 - Tap "More", then "Play details". Tap its × or the dimmed field to close it.
-- Drag the sheet's grabber up or down. Tap a man's chip or his row in "All 11" for his rows. "Done" lowers the sheet to its peek, and "All 11" goes back to the list.
+- Drag the sheet's grabber up or down. Tap a man's chip or his row in "All 11" for his rows. "Done" lowers the sheet to its peek, and "All 11" goes back to the list. The three dots beside "Done" open a sheet of their own, and a tap over it closes only that one.
 - Tap "More" at the right of the bar, then "Share…".
 - Tap the round play button in the field's bottom right corner. Tap the speed in the open pill to change it.
 
@@ -42,6 +43,7 @@ Preconditions:
 - **More and Share.** Tap "More". `getByRole("menu", { name: "More" })` lists "Play details" and the six rows under it. Tap "Share…": `getByRole("dialog", { name: "Share" })` is 390 px wide and holds the heading "Share Link".
 - **Playback.** `getByRole("group", { name: "Playback" })` has `data-open="false"` and is 44 px wide. Tap its "Play": `data-open` reads `true`, the pill is 214 px wide, the status reads `Phase 1` or later, and `[data-scene-player="x"]` moves.
 - **Proof.** The spec keeps the baselines `phone-shell-board-11.png`, `-12`, `-16`, `-17`, `-44`, `-45` and `-69` for each project, and saves `phone-plays.png`, `phone-man-rows.png`, `phone-list-scrolled.png`, `phone-sheet-lowered.png`, `phone-share-sheet.png`, `phone-play-rest.png`, `phone-playing.png`, `phone-whole-glass-<size>.png` and `phone-insets.png`, with every control's box in `insets.json`.
+- **The three dots.** `tests/e2e/phone-sidebar-controls.spec.ts` drives `next-iphone-sheet-more`, a route's "Arrow", "Dot" and "Stop", and checks that every call's name is whole. It saves `phone-man.png`, `phone-three-dots.png`, `phone-route.png` and a picture of the calls for a receiver, a lineman and the quarterback.
 - **Calls.** `tests/e2e/phone-concept-cards.spec.ts` drives `phone-concept-cards` and saves `phone-concepts.png` and `phone-line-call-row.png`.
 
 ## Gotchas

@@ -38,7 +38,6 @@ import {
   type DemoTour,
   defensiveLineKinds,
   formatPlaybackClock,
-  labelRolePresets,
   planPlay,
   playbackShowsAnimation,
   resolvePathTiming,
@@ -47,7 +46,6 @@ import {
   lineKindWord,
   motionAtSnap,
   motionCallOf,
-  labelSizeChoices,
   playErasureCommand,
   playErasures,
   legacyCanvasToYards,
@@ -85,7 +83,6 @@ import {
   type Concept,
   scrimmageLine,
   type Coordinate,
-  type LabelRole,
   type CoverageDepths,
   type Playbook,
   type FieldProfile,
@@ -100,7 +97,6 @@ import {
   type PlayerSideOfBall,
   type PlayUnit,
   type PlayErasure,
-  type TextLabel,
   defaultEditorFieldWindow,
 } from "@chalk/domain";
 import {
@@ -211,7 +207,6 @@ import {
   type FieldInteractionModel,
   type FieldItemRef,
   type PaintLoopSample,
-  type LabelAppearance,
   repeatableIds,
   type ApplyCommandOptions,
   type BuildEdit,
@@ -295,7 +290,7 @@ import { LibraryAside, LibraryPanel } from "../library/library-panel";
 import { ScopeBar } from "../library/scope-bar";
 import { PlaybookBrowser } from "../library/playbook-browser";
 
-import { askToType, useFocusWhenAsked } from "./ask-to-type";
+import { askToType } from "./ask-to-type";
 import { sortShelf, type ShelfSort } from "../library/shelf-order";
 import {
   canSwitchPlay,
@@ -365,7 +360,7 @@ import {
   type ToolId,
 } from "./tool-labels";
 import { FieldMinimap } from "./field-minimap";
-import { BackButton, MotionInspector } from "./motion-inspector";
+import { MotionInspector } from "./motion-inspector";
 import { LineCountChip, SnapGuideMark } from "./alignment-guides";
 import { defenseStatusWords } from "./defense-status";
 import { lineFaultWords, lineStatusWords } from "./line-count";
@@ -375,7 +370,7 @@ import {
   type LiveFieldPaint,
 } from "./live-field-paint";
 import { FieldDiagram } from "./field-diagram";
-import { SELECTION_BLUE, sceneColors, selectionKey } from "./field-marks";
+import { SELECTION_BLUE, selectionKey } from "./field-marks";
 import { PlaybackDock } from "./playback-dock";
 import {
   SettingsCard,
@@ -1198,179 +1193,6 @@ function FieldLiveOverlay({
   );
 }
 
-const labelBoxChoices: ReadonlyArray<{ box: TextLabel["box"]; name: string }> =
-  [
-    { box: "none", name: "None" },
-    { box: "fill", name: "Fill" },
-    { box: "outline", name: "Outline" },
-  ];
-
-const labelColorChoices: ReadonlyArray<TextLabel["color"]> = [
-  "ink",
-  "blue",
-  "red",
-  "yellow",
-  "green",
-  "orange",
-  "gray",
-];
-
-/**
- * The original's Text panel, shown only while one label is selected. The
- * idle panels stay exactly as they were when nothing is — which is the state
- * every parity golden captures.
- */
-function LabelInspector({
-  backLabel,
-  bare = false,
-  label,
-  onAppearance,
-  onDelete,
-  onDeselect,
-  onRole,
-  onText,
-  onTextCommitted,
-  text,
-}: {
-  /** Where the back arrow goes: the panel before this one, or the play. */
-  backLabel?: string | undefined;
-  /** Without its own heading — the phone sheet's head names it instead. */
-  bare?: boolean;
-  label: TextLabel;
-  /** The draft the Coach is typing, which leads the committed text. */
-  text: string;
-  onAppearance: (appearance: LabelAppearance) => void;
-  onDelete: () => void;
-  onDeselect: () => void;
-  onRole: (role: LabelRole) => void;
-  onText: (text: string) => void;
-  onTextCommitted: () => void;
-}) {
-  const boxed = label.box !== "none";
-  // A note just placed says "5 Yds" until the Coach types over it, so its
-  // text is selected for him: one gesture from the field to the note.
-  const textField = useFocusWhenAsked("note-text", {
-    id: label.id,
-    select: true,
-  });
-  return (
-    <div className="label-inspector note-panel">
-      {bare ? null : (
-        <div className="section-heading label-heading">
-          <BackButton label={backLabel} onBack={onDeselect} />
-          <span>Text</span>
-        </div>
-      )}
-      <div className="note-part">
-        <input
-          aria-label="Label text"
-          className="label-text"
-          onBlur={onTextCommitted}
-          onChange={(event) => onText(event.target.value)}
-          ref={textField}
-          spellCheck={false}
-          value={text}
-        />
-        <span className="field-label">Belongs to</span>
-        <div className="segments">
-          {(["offense", "defense"] as const).map((unit) => (
-            <button
-              className={
-                (label.unit ?? "offense") === unit ? "active" : undefined
-              }
-              key={unit}
-              onClick={() => onAppearance({ unit })}
-              type="button"
-            >
-              {unit === "offense" ? "Offense" : "Defense"}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="note-part">
-        <span className="field-label">Meaning</span>
-        <div className="button-grid">
-          {(Object.keys(labelRolePresets) as ReadonlyArray<LabelRole>).map(
-            (role) => (
-              <button
-                className={label.role === role ? "active" : undefined}
-                key={role}
-                onClick={() => onRole(role)}
-                type="button"
-              >
-                {labelRolePresets[role].name}
-              </button>
-            ),
-          )}
-        </div>
-      </div>
-      <div className="note-part">
-        <span className="field-label">Size</span>
-        <div className="segments">
-          {labelSizeChoices.map(({ name, size }) => (
-            <button
-              className={label.size === size ? "active" : undefined}
-              key={name}
-              onClick={() => onAppearance({ size })}
-              type="button"
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-        <span className="field-label">Box</span>
-        <div className="segments">
-          {labelBoxChoices.map(({ box, name }) => (
-            <button
-              className={label.box === box ? "active" : undefined}
-              key={box}
-              onClick={() => onAppearance({ box })}
-              type="button"
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-        {/* A boxed label's colour is its box; an unboxed one's is its text. */}
-        <span className="field-label">
-          {boxed ? "Box color" : "Text color"}
-        </span>
-        <div className="color-row">
-          {labelColorChoices.map((color) => (
-            <button
-              aria-label={color}
-              aria-pressed={(boxed ? label.boxColor : label.color) === color}
-              className={
-                (boxed ? label.boxColor : label.color) === color
-                  ? "swatch active"
-                  : "swatch"
-              }
-              key={color}
-              onClick={() =>
-                onAppearance(boxed ? { boxColor: color } : { color })
-              }
-              style={{ background: sceneColors[color] }}
-              type="button"
-            />
-          ))}
-        </div>
-        <p>
-          Boxed labels are for calls and reminders — a yellow fill for coaching
-          notes like “MAX SPLIT +4”, a red outline for a decision like “YES /
-          NO”.
-        </p>
-      </div>
-      <div className="note-part">
-        <div className="help-row">
-          <button className="danger" onClick={onDelete} type="button">
-            Delete
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /**
  * What the Coach calls each of a man's lines in his list (ADR 0080): what
  * it is, never how it is drawn — the field already shows that. A route is
@@ -1633,13 +1455,10 @@ const DEFENSIVE_UNIT_ROWS: readonly UnitCallRow[] = Object.freeze([
 /** The play's own men as rows the Coach can pick from, grouped by position. */
 function RosterList({
   onSelectPlayer,
-  openZones = [],
   roster,
   selectedId,
 }: {
   onSelectPlayer: (playerId: string) => void;
-  /** Zones the coverage plays that nobody is in, named under the secondary. */
-  openZones?: readonly string[];
   roster: Roster;
   selectedId?: string;
 }) {
@@ -1679,21 +1498,6 @@ function RosterList({
               </span>
             </button>
           ))}
-          {group.id === "secondary"
-            ? openZones.map((zone) => (
-                <p
-                  aria-label={`Open: ${zone}`}
-                  className="roster-row roster-open"
-                  key={zone}
-                >
-                  <span aria-hidden="true" className="roster-symbol">
-                    !
-                  </span>
-                  <span className="roster-summary">{zone}</span>
-                  <span className="roster-role">Open</span>
-                </p>
-              ))
-            : null}
         </section>
       ))}
       {roster.total === 0 ? (
@@ -1702,6 +1506,27 @@ function RosterList({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The zones the coverage plays that nobody is in (ADR 0075), at the top of the
+ * defense's panel: a hole in the call is the first thing a Coach has to fix.
+ */
+function OpenZones({ zones }: { zones: readonly string[] }) {
+  if (zones.length === 0) return null;
+  return (
+    <ul aria-label="Open zones" className="roster-opens">
+      {zones.map((zone) => (
+        <li aria-label={`Open: ${zone}`} className="roster-open" key={zone}>
+          <span aria-hidden="true" className="roster-symbol">
+            !
+          </span>
+          <span className="roster-summary">{zone}</span>
+          <span className="roster-role">Open</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1718,10 +1543,9 @@ function Inspector({
   currentLineCall,
   labelEditor,
   linemanCount,
-  onCollapse,
   onOpenPresets,
   onSelectPlayer,
-  openZones,
+  openZones = [],
   ref,
   roster,
   scopeBadge,
@@ -1736,7 +1560,6 @@ function Inspector({
   /** The panel for what is picked out, when something is. */
   labelEditor?: React.ReactNode;
   linemanCount: number;
-  onCollapse: () => void;
   onOpenPresets: (group: PresetChoice["group"]) => void;
   onSelectPlayer: (playerId: string) => void;
   openZones?: readonly string[];
@@ -1820,7 +1643,6 @@ function Inspector({
   const rosterList = (
     <RosterList
       onSelectPlayer={onSelectPlayer}
-      openZones={defense ? openZones : undefined}
       roster={roster}
       selectedId={selectedId}
     />
@@ -1838,17 +1660,8 @@ function Inspector({
       <div className="inspector-bar assignments-bar">
         <strong>Assignments</strong>
         <span className="assignments-count">{count}</span>
-        <span className="top-spacer" />
-        <button
-          aria-label="Hide the inspector"
-          className="inspector-bar-button inspector-collapse"
-          onClick={onCollapse}
-          title="Hide the inspector — ⌥1"
-          type="button"
-        >
-          ›
-        </button>
       </div>
+      {defense ? <OpenZones zones={openZones} /> : null}
       {playCall}
       {defensiveAdjustments}
       {rosterList}
@@ -6708,6 +6521,7 @@ export function ChalkApp({
       ? editor.document.players.find(({ id }) => id === drawingFromId)
       : undefined);
   const RoutePanel = nextPanels.route;
+  const NotePanel = nextPanels.note;
   /**
    * How the panels edit: one undo entry each, or a drag's run of
    * edits joined into one until it ends.
@@ -8159,8 +7973,6 @@ export function ChalkApp({
         quarterback={isQuarterback(editor.document, inspectedPlayer)}
         role={selectedRosterRow?.role ?? ""}
         mark={selectedRosterRow?.mark}
-        onToggle={toggleDisclosure}
-        open={chrome.open}
         activePresets={playerPresets(inspectedPlayer)}
         assignmentCalls={selectedAssignmentOffer?.own ?? []}
         otherAssignmentCalls={selectedAssignmentOffer?.other ?? []}
@@ -8266,8 +8078,7 @@ export function ChalkApp({
         }}
       />
     ) : selectedLabel ? (
-      <LabelInspector
-        bare={phoneWorkspace}
+      <NotePanel
         label={selectedLabel}
         onAppearance={(appearance) => {
           putInspectorAway();
@@ -8799,7 +8610,6 @@ export function ChalkApp({
               currentConcept={currentConcept}
               currentLineCall={currentLineCall}
               linemanCount={linemen.length}
-              onCollapse={() => setInspectorOpen(false)}
               onOpenPresets={openPresets}
               onSelectPlayer={selectRosterPlayer}
               openZones={openZones}

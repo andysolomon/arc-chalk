@@ -56,7 +56,7 @@ const quickAssignments = (page: Page) =>
 
 /**
  * Checks the folded Other assignments row names what is under it, beside
- * the "+" row's title.
+ * its title.
  */
 async function expectFoldSummary(
   page: Page,
@@ -113,7 +113,7 @@ const positions: readonly {
   },
   {
     label: "C",
-    role: "Corner",
+    role: "Left corner",
     own: ["Man", "Deep 1/3", "Deep 1/4", "Curl / flat", "Deep 1/2"],
     other: [
       "Hook",
@@ -143,7 +143,7 @@ const positions: readonly {
   },
   {
     label: "E",
-    role: "End",
+    role: "Left end",
     own: [
       "Rush",
       "Contain",
@@ -204,14 +204,18 @@ test("keeps every other call his to be given, under Other assignments", async ({
 }, testInfo) => {
   await openFourThree(page);
 
-  // Unfolded once, it stays open from man to man, and between his own calls
-  // and the rest nothing the defense can be given is lost.
-  await (await leftmost(page, "M")).click({ force: true });
-  await otherAssignmentsToggle(page).click();
+  // Between his own calls and the rest, nothing the defense can be given is
+  // lost. The row is folded again for the next man, however the last one's
+  // was left (ADR 0106).
   for (const { label, role, own, other } of positions) {
     await page.keyboard.press("Escape");
     await (await leftmost(page, label)).click({ force: true });
     await expect(manPanel(page)).toContainText(role);
+    await expect(otherAssignmentsToggle(page), role).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await otherAssignmentsToggle(page).click();
     await expect(quickAssignments(page), role).toHaveText([...own]);
     await expect(assignmentGrid(page, "Other assignments"), role).toHaveText([
       ...other,
@@ -222,6 +226,7 @@ test("keeps every other call his to be given, under Other assignments", async ({
   // scheme asks for it.
   await page.keyboard.press("Escape");
   await (await leftmost(page, "C")).click({ force: true });
+  await otherAssignmentsToggle(page).click();
   const sent = assignmentGrid(page, "Other assignments").filter({
     hasText: /^D gap$/,
   });
@@ -257,7 +262,7 @@ test("keeps every other call his to be given, under Other assignments", async ({
   await calls.getByRole("button", { name: "C gap" }).click();
   const inspector = page.getByRole("complementary", { name: "Play inspector" });
   await expect(
-    inspector.getByRole("button", { name: "C: C gap — Corner" }),
+    inspector.getByRole("button", { name: "C: C gap — Left corner" }),
   ).toBeVisible();
   await inspector.screenshot({
     path: testInfo.outputPath("corner-redrawn-c-gap.png"),

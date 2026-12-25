@@ -5,14 +5,14 @@ import { inspector, storedPlay as savedPlay } from "./next-inspector";
 
 /**
  * The Arrange moves on the selected men (ADR 0073) never leave a formation
- * the rules forbid. The Selection panel keeps them in its "Line up" strip
- * (board 06), always shown while men are picked. Lining X, Y, Z and F up at
- * the depth between them would put six backs behind the line, so Align
- * depth is greyed and its name says why; lining up all eleven would stand
- * the quarterback on the centre, and spacing all eleven evenly would
- * scatter the line between X and Z, so the line keeps its splits and is
- * spaced only on its own. Spacing X, Y and Z evenly is legal and moves only
- * Y. The strip on the whole-team pick is the run's artifact.
+ * the rules forbid. The Selection panel keeps them in its "Line up" rows,
+ * always shown while men are picked (ADR 0106). Lining X, Y, Z and F up at
+ * the depth between them would put six backs behind the line, so "Same
+ * depth" is off and its row says why; lining up all eleven would stand the
+ * quarterback on the center, and spacing all eleven evenly would scatter the
+ * line between X and Z, so the line keeps its splits and is spaced only on
+ * its own. Spacing X, Y and Z evenly is legal and moves only Y. The rows on
+ * the whole-team pick are the run's artifact.
  */
 test.use({ viewport: { width: 1440, height: 960 } });
 
@@ -35,28 +35,23 @@ async function selectPlayers(page: Page, ids: readonly string[]) {
 const toolbar = (page: Page) =>
   inspector(page).getByRole("region", { name: "Selection panel" });
 
-/** The Arrange moves, in the Selection panel's Line up strip. */
+/** The Arrange moves, in the Selection panel's Line up rows. */
 const arrangeMenu = (page: Page) =>
   toolbar(page).getByRole("group", { name: "Line up" });
 
-/** Checks the Line up strip is showing. */
+/** Checks the Line up rows are showing. */
 async function openArrange(page: Page): Promise<void> {
   await expect(arrangeMenu(page)).toBeVisible();
 }
 
-/**
- * One move. A refused move is named by why, so it is found by its place in
- * the strip: Align depth first, Space evenly second.
- */
-const move = (page: Page, name: "Align depth" | "Space evenly") =>
-  arrangeMenu(page)
-    .getByRole("button")
-    .nth(name === "Align depth" ? 0 : 1);
+const move = (page: Page, name: "Same depth" | "Even splits") =>
+  arrangeMenu(page).getByRole("button", { name, exact: true });
 
-/** A move greyed out, its name saying why. */
+/** A move that is off, its row saying why where the Coach can read it. */
 async function expectRefused(button: Locator, why: string): Promise<void> {
   await expect(button).toBeDisabled();
-  await expect(button).toHaveAccessibleName(why);
+  await expect(button).toHaveAccessibleDescription(why);
+  await expect(button.getByText(why, { exact: true })).toBeVisible();
 }
 
 const lateral = (play: PlayDocument, id: string) =>
@@ -68,7 +63,7 @@ test("Arrange looks like a menu and only offers legal rearrangements", async ({
   await page.goto("/");
   await expect(page.locator('[data-scene-player="z"]')).toBeVisible();
 
-  // Every man of the offense: Align depth would put Q where C stands.
+  // Every man of the offense: one depth would put Q where C stands.
   await selectPlayers(page, [
     "ol0",
     "ol1",
@@ -85,10 +80,10 @@ test("Arrange looks like a menu and only offers legal rearrangements", async ({
   await expect(toolbar(page)).toContainText("11 players selected");
   await openArrange(page);
   const menu = arrangeMenu(page);
-  const alignDepth = move(page, "Align depth");
+  const alignDepth = move(page, "Same depth");
   await expectRefused(alignDepth, "C and Q would overlap");
-  // Space evenly would spread the line between X and Z: refused, with why.
-  const spaceEvenly = move(page, "Space evenly");
+  // Even splits would spread the line between X and Z: refused, with why.
+  const spaceEvenly = move(page, "Even splits");
   await expectRefused(spaceEvenly, "The line keeps its splits");
   await page.screenshot({
     path: testInfo.outputPath("arrange-menu-illegal.png"),
