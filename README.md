@@ -58,7 +58,7 @@ feat!: replace an incompatible document contract
 
 `fix` releases a patch, `feat` releases a minor, and a `BREAKING CHANGE` or `!` releases a major version. semantic-release analyzes commits on `main`, creates the authoritative Git tag and GitHub Release notes, and does not publish this private workspace to npm or write release commits back to protected `main`.
 
-A release does not deploy. A person deploys production to `https://arc-chalk.andrewsolomon-edu.workers.dev` with the commands under [Cloudflare](#cloudflare).
+The Release workflow does not deploy. A timer on the owner's machine `omarchy` finds the new release within five minutes and deploys it to `https://arc-chalk.andrewsolomon-edu.workers.dev` (ADR 0111). [`scripts/deploy/README.md`](scripts/deploy/README.md) says how it works and what to do when it stops.
 
 Validate release calculation without publishing:
 
@@ -77,7 +77,7 @@ bunx alchemy profile edit --add Cloudflare
 bunx alchemy profile edit --add Infisical
 ```
 
-Then read a plan before you deploy it:
+A release deploys itself. To deploy by hand, read a plan first:
 
 ```sh
 bun run cf:plan      # what would change in the prod stage

@@ -27,9 +27,10 @@ PR open, merged), confirm it and move on.
   (`chore`, `docs`, `test`, `refactor`, `ci`, `build`, `style`) cuts none.
   **The workflow does not deploy.**
 - Production is the Cloudflare Worker `arc-chalk`, described by
-  `alchemy.run.ts` (ADR 0104). A person or an agent deploys it by hand from a
-  machine signed in to Cloudflare and Infisical. The README's Cloudflare
-  section says how to sign in.
+  `alchemy.run.ts` (ADR 0104). A timer on the owner's machine `omarchy`
+  deploys each release within about five minutes of its tag (ADR 0111). So
+  **merging a `feat`, `fix`, `perf` or breaking change puts it live.** Do not
+  also run `cf:deploy`: two deploys at once write the same state.
 
 ## 1. Preflight
 
@@ -97,30 +98,25 @@ one; otherwise `gh pr checks <N> --watch --fail-fast`.
   merge often, so expect this; merge promptly once green to keep the window
   short.
 
-## 6. Deploy
-
-Deploy when the change touches what ships: `apps/web`, `apps/cloud`,
-`packages` or `alchemy.run.ts`. If it touches none of them, say no deploy was
-needed. Deploying to production needs the owner's go-ahead. "Ship it" gives
-it, and "merge" alone does not.
+## 6. See it live
 
 1. Find the Release run for the merge commit and wait for it to finish:
    `gh run list --workflow release.yml --commit <sha> --json databaseId,status,conclusion`.
-   If it failed, read the log and report it.
-2. On the machine that deploys, check out the merge commit itself and run
-   `bun install --frozen-lockfile`. Never deploy a branch or a dirty tree.
-3. Run `bun run cf:plan` and read it. An app change updates `Web` and
-   `Web/Build`, and the rest say `noop`. Stop and ask the owner if the plan
-   deletes or replaces anything, or touches `Coaches` or `COACH_REPLICA`.
-   Those hold every Coach's account and Plays.
-4. Run `bun run cf:deploy --yes`. It ends with the Worker's address.
-5. Verify at https://arc-chalk.andrewsolomon-edu.workers.dev: `/` answers 200,
+   If it failed, read the log and report it. If it cut no version, nothing
+   deploys. Say so.
+2. Give the timer about ten minutes, then verify at
+   https://arc-chalk.andrewsolomon-edu.workers.dev: `/` answers 200,
    `/api/auth/session` answers 401 when signed out, `/share` carries a
    `Content-Security-Policy` header, and the scripts it serves contain a
    string this change added.
+3. If the change is not there, look for an open issue titled "Production
+   deploy needs a person" and tell the owner what it says. A release is held
+   when its plan deletes or replaces anything, or touches `Coaches`,
+   `COACH_REPLICA` or Google sign-in. Those hold every Coach's account and
+   Plays. Approving a held release needs the owner's go-ahead.
+   `scripts/deploy/README.md` has the command.
 
 ## 7. Report
 
 PR URL, merge commit, release version (if one was cut), whether production
-was deployed and at which commit, and anything skipped or failed along the way, with its
-output.
+serves it, and anything skipped or failed along the way, with its output.

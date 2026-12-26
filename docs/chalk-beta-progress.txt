@@ -164,8 +164,9 @@ On completion, move this file and the plan to docs/archive/.
     [x] 14.3 - Send a Playbook's record, with its Play groups, to the Coach's other devices (ADR 0102)
         Evidence: every change to a Playbook is stored and queued in one transaction, a newer change takes the place of one still waiting, and a device keeps its own waiting change when another device's record arrives. tests/sync/playbook-records.test.ts tests seven listed failure cases, and tests/e2e/play-groups-sync.spec.ts takes a group from one device to another and back.
     [ ] 14.4 - Move Share Links to D1 and images to an R2 binding
-    [ ] 14.5 - Deploy the stack from the Release workflow with a Cloudflare token scoped to Chalk
+    [x] 14.5 - Deploy each release from a timer on the owner's machine (ADR 0111)
+        Evidence: scripts/deploy holds the timer, its service and the script they run. tests/deploy/release-deploy.test.ts tests its 13 listed failure modes. It took the place of a deploy from the Release workflow, which would have needed a Cloudflare token that reaches the owner's other apps.
     [ ] 14.6 - Decide and build how a Coach carries his device's data to the new address
         Partial: ADR 0104 decides on a backup file, saved at the old address and restored at the new one. Restored Plays sync (ADR 0107). Still open: a backup holds no image files.
     [ ] 14.7 - Switch the address and retire Convex and Vercel
-        Partial: vercel.json and the Release workflow's Vercel job are removed, and production is https://arc-chalk.andrewsolomon-edu.workers.dev (ADR 0104). A person deploys it until 14.5. Still open: Plays at the old address have to be backed up before the Vercel project is deleted, and Convex stays until 14.4.
+        Partial: vercel.json and the Release workflow's Vercel job are removed, and production is https://arc-chalk.andrewsolomon-edu.workers.dev (ADR 0104). A timer deploys each release (ADR 0111). Still open: Plays at the old address have to be backed up before the Vercel project is deleted, and Convex stays until 14.4.
