@@ -474,13 +474,15 @@ for (const viewport of WORKSPACES) {
       await expect(page.locator("[data-scene-path]")).toHaveCount(routes);
 
       // A tap on bare grass puts everything down, the dot with it: a finger
-      // never hovered him, so nothing is left offering it. The low corner,
-      // because the note that the play changed rides along the top.
+      // never hovered him, so nothing is left offering it. Low on the left,
+      // because the note that the play changed rides along the top, and over
+      // the buttons in the corner (ADR 0112).
       const field = (await page
         .locator("svg.field-diagram")
         .first()
         .boundingBox())!;
-      await page.touchscreen.tap(field.x + 16, field.y + field.height - 16);
+      const allEleven = (await showAll(page).boundingBox())!;
+      await page.touchscreen.tap(field.x + 16, allEleven.y - 24);
       await expect(page.locator("[data-selected-path]")).toHaveCount(0);
       await expect(page.locator("[data-scene-player].selected")).toHaveCount(0);
       await expect(dot).toHaveCount(0);
