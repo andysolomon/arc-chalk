@@ -11,7 +11,7 @@ import {
   expectSheetHeight,
   phoneSheet,
   sheetSettled,
-  sheetToPeek,
+  closeSheet,
   sheetToRows,
   tapManOnPhone,
 } from "./next-phone";
@@ -97,7 +97,7 @@ test("ends a route in one tap from the sheet, with its timing folded", async ({
 
   // An option picked is the answer, so the sheet drops to show the field.
   await endings.getByRole("button", { name: "Stop" }).tap();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await expect
     .poll(
       async () =>
@@ -154,8 +154,8 @@ test("shows every call's name whole in the sheet", async ({
         `phone-calls-${id}-${job.toLowerCase().replace(" ", "-")}.png`,
       ),
     );
-    await sheetToPeek(page);
+    await closeSheet(page);
     await page.keyboard.press("Escape");
   }
-  await expect(phoneSheet(page)).toHaveAttribute("data-height", "peek");
+  await expect(phoneSheet(page)).toHaveAttribute("data-height", "closed");
 });

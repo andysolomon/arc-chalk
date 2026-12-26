@@ -5,10 +5,11 @@ import {
   expectSheetHeight,
   phoneSheet,
   sheetSettled,
-  sheetToPeek,
+  closeSheet,
   sheetToRows,
   tapManOnPhone,
   toastGone,
+  showAll,
 } from "./next-phone";
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -26,7 +27,7 @@ test("a phone adjusts the defense in the sheet, and tips and reads stay reachabl
   await addDefense(page);
   await toastGone(page);
   const sheet = phoneSheet(page);
-  await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
+  await showAll(page).tap();
   await expectSheetHeight(page, "all");
   await sheetSettled(page);
   const row = await openDefense(page);
@@ -46,10 +47,10 @@ test("a phone adjusts the defense in the sheet, and tips and reads stay reachabl
 
   // "Press" shows nothing in the sheet, so the sheet goes and the field does.
   await row.getByRole("button", { name: "Press", exact: true }).tap();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await sheetSettled(page);
   await page.screenshot({ path: info.outputPath("phone-press.png") });
-  await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
+  await showAll(page).tap();
   await sheetSettled(page);
 
   for (const width of [360, 390, 430]) {
@@ -98,8 +99,8 @@ test("a phone adjusts the defense in the sheet, and tips and reads stay reachabl
 
   // One man's reads, in his own rows. The sheet stays for the next one.
   await toastGone(page);
-  if ((await sheet.getAttribute("data-height")) !== "peek")
-    await sheetToPeek(page);
+  if ((await sheet.getAttribute("data-height")) !== "closed")
+    await closeSheet(page);
   const free = (await storedPlay(page)).players.find(
     (man) => man.unit === "defense" && man.label === "F",
   )!;

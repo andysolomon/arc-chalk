@@ -58,7 +58,7 @@ Keep implementation details out of the map. Name Coach paths, stable locators, r
 - [The inspector](./inspector.md) covers the panels for a man, a line, two men and a defender, the drawing capsule, and undoing a panel edit.
 - [Print & export](./print-export.md) covers the Field sheet and the five other formats, an empty selection, a Game Plan's Prepared Revision, and saving each format as a PDF.
 - [The iPad editor](./ipad.md) covers the panel sliding over the field upright, the sidebar's drawer, the docked layout sideways, and 44 px targets.
-- [The iPhone editor](./iphone.md) covers the list of Plays a phone opens on, the bar and More, "Play details", the sheet's four heights and its scroll, the Share sheet, playback on the field, and the safe areas.
+- [The iPhone editor](./iphone.md) covers the list of Plays a phone opens on, the bar and More, "Play details", the sheet and its scroll, the buttons on the field, the Share sheet, playback on the field, and the safe areas.
 
 ## Not mapped yet
 

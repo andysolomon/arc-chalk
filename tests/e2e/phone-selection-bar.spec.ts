@@ -8,7 +8,7 @@ import {
   manOnGlass,
   phoneSheet,
   sheetSettled,
-  sheetToPeek,
+  closeSheet,
   sheetToRows,
   tapManOnPhone,
   toastGone,
@@ -50,7 +50,7 @@ test("one defender picked has no bar over the field, and two boxed in are adjust
     await expect(
       phoneSheet(page).getByRole("button", { name, exact: true }),
     ).toBeVisible();
-  await sheetToPeek(page);
+  await closeSheet(page);
   await sheetSettled(page);
 
   // A box around the End and the Tackle on the left.
@@ -78,7 +78,7 @@ test("one defender picked has no bar over the field, and two boxed in are adjust
   });
   await expect(row).toContainText("Changes the 2 defenders picked.");
   await row.getByRole("button", { name: "Shift left", exact: true }).tap();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   // The two of them move, and the other side of the line stays.
   await expect
     .poll(async () => {

@@ -15,7 +15,7 @@ import {
  * of the way for the field to be tapped, and a finger has to reach the man
  * it lands near. The field with the pick made is the run's artifact. The
  * sheet (W-000018) raises to his rows, where Pick on field sits under his
- * "Picking his man" row, and drops to its peek for the tap.
+ * "Picking his man" row, and goes away for the tap.
  */
 
 /** Where a man stands on the glass: his own origin through the field's transform. */
@@ -77,9 +77,9 @@ test("picks a defender's man with a tap on the field", async ({
   expect(pickBox?.height).toBeGreaterThanOrEqual(44);
   await pick.tap();
 
-  // The sheet drops to its peek so the field is there to tap, with a bar over
+  // The sheet goes away so the field is there to tap, with a bar over
   // it that asks for his man.
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await sheetSettled(page);
   const bar = page
     .getByRole("main")

@@ -4,18 +4,29 @@ import { expect, type Locator, type Page } from "@playwright/test";
  * The app on a phone (#280, W-000018), for the phone specs. Under 668 px
  * wide, or 450 px high, its first screen is a list named "Plays" (ADR 0096).
  * An open Play has a phone bar named "Tab bar", a screen named "Play
- * details", and one sheet named "Play inspector". The sheet keeps one row at
- * "peek" and "drawing", and floats over the dimmed field at "all" and "man"
- * (ADR 0110).
+ * details", and one panel named "Play inspector". The panel is off the glass at
+ * "closed", and floats over the dimmed field at "all" and "man" (ADR 0110,
+ * ADR 0112).
  */
 
 /** The phone bar: Back to plays, the Play's name, Undo, Redo and More. */
 export const phoneBar = (page: Page): Locator =>
   page.getByRole("banner", { name: "Tab bar" });
 
-/** The one sheet under the field. */
+/** The one panel over the field. Closed, it is off the glass and inert. */
 export const phoneSheet = (page: Page): Locator =>
-  page.getByRole("complementary", { name: "Play inspector" });
+  page.getByRole("complementary", {
+    name: "Play inspector",
+    includeHidden: true,
+  });
+
+/** The button on the field that opens "All 11" (ADR 0112). */
+export const showAll = (page: Page): Locator =>
+  page.locator(".editor-stage").getByRole("button", { name: /^Show all \d+$/ });
+
+/** The button on the field that opens the picked line's rows (ADR 0112). */
+export const editLine = (page: Page): Locator =>
+  page.locator(".editor-stage").getByRole("button", { name: /^Edit \w+$/ });
 
 /** The first screen: every Play, the newest edit first (ADR 0096). */
 export const phonePlays = (page: Page): Locator =>
@@ -25,10 +36,10 @@ export const phonePlays = (page: Page): Locator =>
 export const phoneDetails = (page: Page): Locator =>
   page.getByRole("complementary", { name: "Play details", exact: true });
 
-/** Checks what the sheet shows: "peek", "all", "man" or "drawing". */
+/** Checks what the sheet shows: "closed", "all" or "man". */
 export async function expectSheetHeight(
   page: Page,
-  height: "peek" | "all" | "man" | "drawing",
+  height: "closed" | "all" | "man",
 ): Promise<void> {
   await expect(phoneSheet(page)).toHaveAttribute("data-height", height);
 }
@@ -79,7 +90,7 @@ export async function toastGone(page: Page): Promise<void> {
  * sheet that is up covers the field, so it is put down first.
  */
 export async function tapManOnPhone(page: Page, id: string): Promise<void> {
-  await sheetToPeek(page);
+  await closeSheet(page);
   await sheetSettled(page);
   const at = await manOnGlass(page, id);
   await page.touchscreen.tap(at.x, at.y);
@@ -93,7 +104,7 @@ export async function tapManOnPhone(page: Page, id: string): Promise<void> {
 /** Taps a man and goes back to the field with him still picked. */
 export async function pickManOnPhone(page: Page, id: string): Promise<void> {
   await tapManOnPhone(page, id);
-  await sheetToPeek(page);
+  await closeSheet(page);
   await sheetSettled(page);
 }
 
@@ -115,23 +126,28 @@ export async function dragSheet(page: Page, dy: number): Promise<void> {
 }
 
 /**
- * The picked thing's own rows. A tap on a man has them up already. With the
- * sheet at its peek, a drag up on the grabber brings them, for a line and a
- * man of the shadow as well, which have no chip there.
+ * The picked thing's own rows. A tap on a man has them up already. A line has
+ * its own button on the field. A man picked with the panel closed is reached
+ * through "All 11".
  */
 export async function sheetToRows(page: Page): Promise<Locator> {
   const sheet = phoneSheet(page);
   if ((await sheet.getAttribute("data-height")) !== "man") {
-    await sheetToPeek(page);
-    await dragSheet(page, -200);
+    await closeSheet(page);
+    if (await editLine(page).isVisible()) await editLine(page).tap();
+    else {
+      await showAll(page).tap();
+      await sheetSettled(page);
+      await sheet.locator(".next-sheet-row[aria-current]").tap();
+    }
   }
   await expectSheetHeight(page, "man");
   await sheetSettled(page);
   return sheet;
 }
 
-/** Puts the sheet down to its peek with its own button. */
-export async function sheetToPeek(page: Page): Promise<void> {
+/** Puts the panel away with its own button. */
+export async function closeSheet(page: Page): Promise<void> {
   const sheet = phoneSheet(page);
   const height = await sheet.getAttribute("data-height");
   if (height === "man") {
@@ -139,7 +155,7 @@ export async function sheetToPeek(page: Page): Promise<void> {
   } else if (height === "all") {
     await sheet.getByRole("button", { name: "Show the field" }).click();
   }
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
 }
 
 /** Goes back from a Play, or from Playbooks or Game Plans, to the list. */

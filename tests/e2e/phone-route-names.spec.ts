@@ -4,6 +4,7 @@ import {
   phoneSheet,
   sheetToRows,
   tapManOnPhone,
+  showAll,
 } from "./next-phone";
 
 /**
@@ -46,7 +47,7 @@ test("renames a concept's route when a quick route from the tray replaces it", a
     .getByRole("group", { name: "Quick routes", exact: true })
     .getByRole("button", { name: "Curl", exact: true })
     .tap();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
 
   await expect(page.getByRole("img", { name: "Z route: CURL" })).toHaveCount(1);
   await expect(page.getByRole("img", { name: "Z route: CORNER" })).toHaveCount(
@@ -57,7 +58,7 @@ test("renames a concept's route when a quick route from the tray replaces it", a
     path: testInfo.outputPath("phone-curl-renamed.png"),
   });
 
-  await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
+  await showAll(page).tap();
   await expect(
     sheet
       .getByRole("list", { name: "All 11" })

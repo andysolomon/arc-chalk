@@ -1651,10 +1651,12 @@ export function ChalkApp({
   /** Which of those settings has its control open: a popover, or a page in the drawer. */
   const [sidebarPopover, setSidebarPopover] = useState<string | null>(null);
   /**
-   * The phone's sheet (W-000018): one row at its peek, or open over the field,
-   * on "All 11" or on the rows of what is picked (ADR 0110).
+   * The phone's floating panel (W-000018, ADR 0110): closed off the field, or
+   * open over the dimmed field on "All 11" or on the rows of what is picked.
    */
-  const [sheetSnap, setSheetSnap] = useState<"peek" | "all" | "full">("peek");
+  const [sheetSnap, setSheetSnap] = useState<"closed" | "all" | "full">(
+    "closed",
+  );
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(
     accountSwitched ? "account" : "field",
   );
@@ -2115,7 +2117,7 @@ export function ChalkApp({
       setShadowAdjustOpen(false);
       // A phone's sheet covers most of the field, so the Coach could miss
       // that Back or Forward opened another Play.
-      setSheetSnap("peek");
+      setSheetSnap("closed");
     }
     if (switched || populated || stageChanged) {
       setCamera(defaultCamera);
@@ -2777,12 +2779,12 @@ export function ChalkApp({
    * An option picked in the inspector is the answer (product request
    * 2026-09-29): a call, a shape, a colour or a man to cover. The drawer or
    * sheet covering the field gets out of the way the moment he picks, so the
-   * field shows what he chose — a phone's sheet drops to its peek and a
+   * field shows what he chose — a phone's sheet goes away and a
    * tablet's drawer closes. The desktop's inspector stands beside the field
    * rather than over it, and stays.
    */
   const putInspectorAway = (): void => {
-    if (phoneWorkspace) setSheetSnap("peek");
+    if (phoneWorkspace) setSheetSnap("closed");
     else if (inspectorFloats) setInspectorOpen(false);
   };
   /**
@@ -3137,9 +3139,9 @@ export function ChalkApp({
       return;
     }
     setActiveTool("select");
-    // The field has to be there to draw on: a phone's sheet drops to its
-    // peek, a tablet's drawer goes.
-    if (phoneWorkspace) setSheetSnap("peek");
+    // The field has to be there to draw on: a phone's panel closes, a tablet's
+    // drawer goes.
+    if (phoneWorkspace) setSheetSnap("closed");
     else if (inspectorFloats) setInspectorOpen(false);
     dispatchField({ type: "start-drawing", kind, playerId, mode: drawingMode });
   };
@@ -3278,7 +3280,7 @@ export function ChalkApp({
   };
   /**
    * Picking a defender's man on the field. The field has to be in view for
-   * it, so a phone's sheet drops to its peek and a tablet's drawer closes,
+   * it, so a phone's sheet goes away and a tablet's drawer closes,
    * and a hidden shadow offense comes back. Pressing again puts it down.
    */
   const startCoverPick = (defenderId: string): void => {
@@ -3286,7 +3288,7 @@ export function ChalkApp({
       setCoverPick(undefined);
       return;
     }
-    if (phoneWorkspace) setSheetSnap("peek");
+    if (phoneWorkspace) setSheetSnap("closed");
     if (inspectorFloats && !phoneWorkspace) setInspectorOpen(false);
     if (editor.document.unit === "defense") showShadow();
     setCoverPick(defenderId);
@@ -6349,7 +6351,7 @@ export function ChalkApp({
         action.kind === "front-spacing" ||
         action.kind === "cushion")
     ) {
-      setSheetSnap("peek");
+      setSheetSnap("closed");
     }
     runPanelEdit(
       (document, createId) =>
@@ -7916,29 +7918,16 @@ export function ChalkApp({
   )
     .filter(Boolean)
     .join(" · ");
-  const drawingRow = interaction.drawing
-    ? roster.rows.find(
-        ({ player }) => player.id === interaction.drawing?.playerId,
-      )
-    : undefined;
-  /** A phone's sheet (W-000018, boards 11, 12, 17 and 44). */
+  /** A phone's floating panel (W-000018, ADR 0110). */
   const phoneSheetBody = pickedThing ? inspectorLabelEditor : undefined;
-  /** It is open over the dimmed field. A line in hand keeps it at one row. */
+  /** It is open over the dimmed field. A line in hand keeps it closed. */
   const phoneSheetUp =
-    phoneWorkspace && sheetSnap !== "peek" && !interaction.drawing;
+    phoneWorkspace && sheetSnap !== "closed" && !interaction.drawing;
   const phoneSheetParts: Parameters<NextChrome["phoneSheet"]>[0] = {
     ref: inspectorRef,
     height: sheetSnap === "full" ? (phoneSheetBody ? "man" : "all") : sheetSnap,
     onHeight: (height) => setSheetSnap(height === "man" ? "full" : height),
-    ...(interaction.drawing
-      ? {
-          drawing: {
-            mark: drawingRow?.mark ?? "",
-            role: drawingRow?.role ?? "Player",
-            noun: drawingNoun(interaction.drawing.kind),
-          },
-        }
-      : {}),
+    ...(interaction.drawing ? { drawing: true } : {}),
     rows: roster.rows.map(({ player, mark, role, summary }) => ({
       id: player.id,
       mark,
@@ -8350,6 +8339,25 @@ export function ChalkApp({
               ) : null}
             </div>
             {phoneWorkspace ? null : playbackDock}
+            {phoneWorkspace && !interaction.drawing ? (
+              <ChromeSlot
+                draw={nextChrome.phoneFieldControls}
+                parts={{
+                  assigned: roster.assigned,
+                  total: roster.total,
+                  calls: sheetCalls,
+                  onOpenAll: () => setSheetSnap("all"),
+                  ...(selectedPath && !visibleClock.playing
+                    ? {
+                        selectedLine: {
+                          kind: lineKindWord(selectedPath).toLowerCase(),
+                          onEdit: () => setSheetSnap("full"),
+                        },
+                      }
+                    : {}),
+                }}
+              />
+            ) : null}
             {phoneWorkspace &&
             animationPlan.items.length > 0 &&
             !interaction.drawing ? (

@@ -18,6 +18,7 @@ import { ConflictEntry, NextTabBar, NoPlayOpen } from "./next-tab-bar";
 import { PlayDetails } from "./play-details";
 import { NextPhoneBar } from "./phone/phone-bar";
 import { PhoneDetails } from "./phone/phone-details";
+import { PhoneFieldControls } from "./phone/phone-field-controls";
 import { PhonePlayback } from "./phone/phone-playback";
 import { PhonePlays } from "./phone/phone-plays";
 import { PhoneSheet } from "./phone/phone-sheet";
@@ -182,6 +183,7 @@ function NextShellBody(props: NextShellProps) {
           phoneSheet: ({ ref, ...parts }) => (
             <PhoneSheet parts={parts} sheetRef={ref} />
           ),
+          phoneFieldControls: (parts) => <PhoneFieldControls parts={parts} />,
           phonePlayback: (parts) => <PhonePlayback parts={parts} />,
         }}
         runtime={runtime}

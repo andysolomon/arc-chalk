@@ -10,17 +10,18 @@ import {
   sheetToRows,
   tapManOnPhone,
   toastGone,
+  showAll,
 } from "./next-phone";
 
 /**
- * The coverage on a phone (ADR 0075, issue #188): the assignments sheet's
- * peek names it, its full height reaches the Coverage row, and a coverage
- * picked there drops the sheet back to its peek so the field shows what was
+ * The coverage on a phone (ADR 0075, issue #188): the button on
+ * the field names it, "All 11" reaches the Coverage row, and a coverage
+ * picked there puts the sheet away so the field shows what was
  * called. The Coverages and the field with the
  * new one drawn are the run's artifacts.
  *
  * A defensive Play starts from the Playbooks page's "+ New", which opens
- * on the Defenses browser. Its sheet's peek names the
+ * on the Defenses browser. The button on its field names the
  * coverage after the count, and "All 11" heads its list with the zones
  * nobody is in, then the unit calls (ADR 0106).
  */
@@ -65,17 +66,17 @@ async function openCover3(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
-test("names the coverage in the sheet's peek and changes it from the sheet", async ({
+test("names the coverage on the field and changes it from the sheet", async ({
   page,
 }, testInfo) => {
   await openCover3(page);
   const sheet = phoneSheet(page);
-  const peekWords = sheet.locator(".next-sheet-count-words > span");
-  await expect(sheet).toHaveAttribute("data-height", "peek");
-  await expect(peekWords).toHaveText(["11 of 11", "Cover 3"]);
+  const words = showAll(page).locator(".next-phone-all-words > span");
+  await expect(sheet).toHaveAttribute("data-height", "closed");
+  await expect(words).toHaveText(["11 of 11", "Cover 3"]);
 
   // "All 11" heads its list with the Coverage row, a finger's height tall.
-  await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
+  await showAll(page).tap();
   await expect(sheet).toHaveAttribute("data-height", "all");
   const row = sheet.locator('[data-unit-call="coverage"]');
   await expect(row).toContainText("Cover 3");
@@ -84,7 +85,7 @@ test("names the coverage in the sheet's peek and changes it from the sheet", asy
   expect(Math.round(height * 100) / 100).toBeGreaterThanOrEqual(44);
   await row.tap();
 
-  // A coverage picked drops the sheet to its peek, naming the new one.
+  // A coverage picked puts the sheet away, and the field names the new one.
   const coverages = page.getByRole("dialog", { name: "Coverages" });
   await expect(coverages.locator(".call-card")).toHaveCount(8);
   await expect(coverages.locator('[aria-pressed="true"]')).toHaveText(
@@ -92,8 +93,8 @@ test("names the coverage in the sheet's peek and changes it from the sheet", asy
   );
   await page.screenshot({ path: testInfo.outputPath("phone-coverages.png") });
   await pickFrom(page, "Coverages", "Cover 4");
-  await expect(sheet).toHaveAttribute("data-height", "peek");
-  await expect(peekWords).toHaveText(["11 of 11", "Cover 4"]);
+  await expect(sheet).toHaveAttribute("data-height", "closed");
+  await expect(words).toHaveText(["11 of 11", "Cover 4"]);
   await page
     .locator("svg.field-diagram")
     .first()
@@ -105,7 +106,7 @@ test("names the zone a man's own call leaves open, and moves nobody else", async
 }, testInfo) => {
   await openCover3(page);
   const sheet = phoneSheet(page);
-  await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
+  await showAll(page).tap();
   await sheet.locator('[data-unit-call="coverage"]').tap();
   await pickFrom(page, "Coverages", "Cover 2");
   await toastGone(page);
@@ -136,8 +137,8 @@ test("names the zone a man's own call leaves open, and moves nobody else", async
   await expect.poll(jobs).toEqual({ ...called, [mike.id]: ["agap"] });
 
   // "All 11" names the hook he left over the calls, in sight at once.
-  await expect(sheet).toHaveAttribute("data-height", "peek");
-  await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
+  await expect(sheet).toHaveAttribute("data-height", "closed");
+  await showAll(page).tap();
   await expect(sheet).toHaveAttribute("data-height", "all");
   const open = sheet.getByRole("listitem", { name: /^Open: / });
   await expect(open).toHaveCount(1);

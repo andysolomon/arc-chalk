@@ -60,7 +60,7 @@ test("gives a receiver a route from the tree, by its name and by its line", asyn
   await shot(page, testInfo.outputPath("phone-tree.png"));
 
   await route(page, "Corner").tap();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await expect.poll(async () => (await zRoute(page)).preset).toBe("corner");
   await toastGone(page);
 
@@ -83,7 +83,7 @@ test("gives a receiver a route from the tree, by its name and by its line", asyn
     return { x: at.x, y: at.y };
   });
   await page.touchscreen.tap(leg.x, leg.y);
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await expect.poll(async () => (await zRoute(page)).preset).toBe("dig");
   await toastGone(page);
   await shot(page, testInfo.outputPath("phone-dig-on-the-field.png"));
@@ -133,7 +133,7 @@ test("sets a route's depth under its drawing, and changes its call from its head
   await shot(page, testInfo.outputPath("phone-change-route.png"));
   await calls.getByRole("button", { name: "Post", exact: true }).tap();
   await expect(calls).toBeHidden();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await expect.poll(async () => (await zRoute(page)).preset).toBe("post");
 
   // The Coach is still on the line when the sheet is raised again.

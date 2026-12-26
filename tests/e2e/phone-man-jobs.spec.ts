@@ -65,7 +65,7 @@ test("a receiver opens on the route tree with his route lit, and is given anothe
   // A route picked puts the sheet down to the field, and is lit when his
   // sheet is raised again.
   await call(page, "Quick routes", "Post").tap();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await toastGone(page);
   await sheetToRows(page);
   await expect(call(page, "Quick routes", "Post")).toHaveAttribute(
@@ -82,7 +82,7 @@ test("a receiver opens on the route tree with his route lit, and is given anothe
     .getByRole("button")
     .first()
     .tap();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await toastGone(page);
   await sheetToRows(page);
   await expect(assignment.getByRole("listitem")).toHaveCount(2);
@@ -104,7 +104,7 @@ test("a receiver opens on the route tree with his route lit, and is given anothe
 
   // Cleared, he has nothing listed, and the tree has nothing lit.
   await more.getByRole("button", { name: "Clear his lines" }).tap();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await toastGone(page);
   await sheetToRows(page);
   await expect(assignment).toHaveCount(0);
@@ -148,7 +148,7 @@ test("a lineman is offered a block and nothing else, and the quarterback his cal
   await expect(call(page, "Quick blocks", "Down")).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath("lineman.png") });
   await call(page, "Quick blocks", "Down").tap();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await toastGone(page);
   await sheetToRows(page);
   await expect(call(page, "Quick blocks", "Down")).toHaveAttribute(

@@ -84,7 +84,7 @@ Every control takes `POINTER` or `TOUCH`, so one definition draws the desktop, i
 - Upright on an iPad the sidebar is a drawer. The rail's first tile opens it, and its close mark or the scrim puts it away. Board 68 draws it open.
 - On an iPhone the bar keeps the menu, the Play's name, Undo, Redo and More. More holds Share, Present, Print & export, Zoom and Account.
 - Share opens one panel: the Share Link first, then Present, Print and the exports. "Versions…" is in the app menu. On an iPhone, Share in More opens the same panel as a sheet; board 69 draws it.
-- The iPhone has one sheet, and it never leaves the screen. It rests at one row, with the players' chips (board 11) or the line in hand (17). Open, it floats over the dimmed field with "All 11" (44) or one man's rows (12) (ADR 0110). Boards 12 and 44 still draw the older heights.
+- The iPhone has one sheet. It floats over the dimmed field with "All 11" (44) or one man's rows (12) (ADR 0110), and is off the screen until a man or a button on the field opens it (ADR 0112). Boards 11 and 17 still draw its older row, and boards 12 and 44 its older heights.
 - Each setting has one control. Theme and field ground are set in Settings, under Appearance; "Show on field" links there. Free draw is a check box in the drawing capsule.
 
 Colour: one blue, `#2563eb`, sits under white labels in both themes. On dark grounds blue text and blue lines use `#60a5fa`. `muted` is for secondary text. `faint` is for separators only.
