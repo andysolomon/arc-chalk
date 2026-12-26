@@ -2,6 +2,8 @@
 
 83 boards that draw Chalk in Paper's chrome on a desktop, an iPad and an iPhone. Each board is plain HTML with inline styles, so it pastes into Paper Desktop as editable layers.
 
+The plan that turned these boards into a build, as written on 2026-11-29, is [`../redesign-plan.html`](../redesign-plan.html).
+
 ## Pasting into Paper
 
 From the repo root, copy every board to the clipboard as `text/html`:
