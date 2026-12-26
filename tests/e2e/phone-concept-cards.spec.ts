@@ -1,5 +1,10 @@
 import { expect, openSeededEditor, test } from "./fixtures";
-import { expectSheetHeight, phoneSheet, sheetSettled } from "./next-phone";
+import {
+  expectSheetHeight,
+  phoneSheet,
+  sheetSettled,
+  showAll,
+} from "./next-phone";
 
 /**
  * The offense's calls on a phone. The tool row's button opens the Concepts
@@ -37,13 +42,13 @@ test("draws a concept from its picture", async ({ page }, testInfo) => {
 
   await concepts.getByRole("button", { name: "Mesh", exact: true }).tap();
   await expect(concepts).toBeHidden();
-  await expect(phoneSheet(page)).toContainText("Mesh");
+  await expect(showAll(page)).toContainText("Mesh");
 });
 
 test("gives the line its call from the sheet", async ({ page }, testInfo) => {
   await openSeededEditor(page);
   const sheet = phoneSheet(page);
-  await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
+  await showAll(page).tap();
   await expectSheetHeight(page, "all");
   await sheetSettled(page);
   const line = sheet.locator('[data-unit-call="line"]');
@@ -57,5 +62,5 @@ test("gives the line its call from the sheet", async ({ page }, testInfo) => {
   const calls = page.getByRole("dialog", { name: "Line calls" });
   await calls.getByRole("button", { name: "Drive", exact: true }).tap();
   await expect(calls).toBeHidden();
-  await expect(sheet).toContainText("Drive");
+  await expect(showAll(page)).toContainText("Drive");
 });

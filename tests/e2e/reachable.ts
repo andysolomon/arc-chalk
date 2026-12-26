@@ -327,7 +327,17 @@ function collectFaults(
       right = Math.max(right, box.right);
       bottom = Math.max(bottom, box.bottom);
     }
-    return left === Infinity ? null : { svg, left, top, right, bottom };
+    if (left === Infinity) return null;
+    // The resting camera crops to the Play, and the card clips what is past
+    // it. That part is off the glass, so a control may stand there.
+    const card = svg.closest(".field-wrap")?.getBoundingClientRect();
+    if (card) {
+      left = Math.max(left, card.left);
+      top = Math.max(top, card.top);
+      right = Math.min(right, card.right);
+      bottom = Math.min(bottom, card.bottom);
+    }
+    return { svg, left, top, right, bottom };
   })();
 
   const faults: Fault[] = [];

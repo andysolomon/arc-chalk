@@ -36,5 +36,5 @@ The spec `tests/e2e/editor-interaction.spec.ts` drives every sub-feature from th
 - The field is an SVG, and its men and routes have no ARIA role. Use `[data-scene-player="<id>"]` and `[data-scene-path]`.
 - A man's `transform` is in the field's own coordinates. Convert through the SVG's `viewBox` and bounding box before you click, as `fieldPoint` in the spec does. Client coordinates change when a panel opens.
 - Snap holds a break to a 10 degree step. A preview can sit a fraction of a pixel from the pointer, so match the start of its `d` attribute, not the whole string.
-- Under 1024 px the panel slides over the field when the man is picked. On a phone the sheet holds "Draw route" under his "Route" tab once his chip is tapped. See [the iPad editor](./ipad.md) and [the iPhone editor](./iphone.md).
+- Under 1024 px the panel slides over the field when the man is picked. On a phone the sheet holds "Draw route" under his "Route" tab once he is tapped. See [the iPad editor](./ipad.md) and [the iPhone editor](./iphone.md).
 - `Escape` abandons a route in progress and adds nothing to the undo history.

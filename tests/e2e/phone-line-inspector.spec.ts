@@ -6,7 +6,7 @@ import {
   expectSheetHeight,
   phoneSheet,
   sheetSettled,
-  sheetToPeek,
+  closeSheet,
   sheetToRows,
   tapManOnPhone,
 } from "./next-phone";
@@ -59,7 +59,7 @@ test("offers only the options that fit the picked line", async ({
     await sheetToRows(page);
   };
   const putDown = async () => {
-    await sheetToPeek(page);
+    await closeSheet(page);
     await page.keyboard.press("Escape");
   };
 
@@ -78,7 +78,7 @@ test("offers only the options that fit the picked line", async ({
     .getByRole("button")
     .first()
     .tap();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await sheetToRows(page);
   await sheet.getByRole("button", { name: /^Edit / }).tap();
   await expect(
@@ -125,7 +125,7 @@ test("offers only the options that fit the picked line", async ({
     expect(box.width).toBeGreaterThanOrEqual(44);
   }
   await add.getByRole("button", { name: "Across" }).tap();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await expect(page.getByRole("img", { name: /^X motion/ })).toHaveCount(1);
 
   // The row that names it opens its panel: the three choices, and nothing

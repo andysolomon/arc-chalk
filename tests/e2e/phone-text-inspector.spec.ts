@@ -1,15 +1,15 @@
 import type { Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
-import { sheetSettled, sheetToPeek } from "./next-phone";
+import { sheetSettled, closeSheet } from "./next-phone";
 
 /**
- * Whether the sheet is up on the note or down at its peek: "man" for the
- * rows of the thing picked, or "peek".
+ * Whether the sheet is up on the note or away: "man" for the
+ * rows of the thing picked, or "closed".
  */
 async function expectSheet(page: Page, up: boolean): Promise<void> {
   const sheet = page.getByRole("complementary", { name: "Play inspector" });
-  await expect(sheet).toHaveAttribute("data-height", up ? "man" : "peek");
+  await expect(sheet).toHaveAttribute("data-height", up ? "man" : "closed");
 }
 
 /**
@@ -53,7 +53,7 @@ test("opens the sheet on the Text panel for a note placed and for a note tapped"
   await expect(page.locator("svg.field-diagram")).toContainText("MAX SPLIT");
 
   // Back to the field, then the note tapped: the sheet opens on it again.
-  await sheetToPeek(page);
+  await closeSheet(page);
   await sheetSettled(page);
   await expectSheet(page, false);
   const note = (await page.locator("[data-scene-label]").boundingBox())!;

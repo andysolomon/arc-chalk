@@ -38,7 +38,7 @@ test("the quick tray gives a quarterback his own calls", async ({
   }
 
   await call("Boot right").tap();
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   await expect(
     page.getByRole("img", { name: "Q route: Boot right" }),
   ).toHaveCount(1);

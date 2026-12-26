@@ -589,12 +589,12 @@ export interface RailParts {
 }
 
 /**
- * What an iPhone's sheet shows (W-000018): one row at its "peek", or the whole
- * screen, on "all" eleven or on one "man".
+ * What an iPhone's sheet shows (W-000018, ADR 0110): closed off the field,
+ * or floating over the dimmed field on "all" eleven or on one "man".
  */
-export type PhoneSheetHeight = "peek" | "all" | "man";
+export type PhoneSheetHeight = "closed" | "all" | "man";
 
-/** One man in the sheet's chips and its "All 11" list. */
+/** One man in the sheet's "All 11" list and rail. */
 export interface PhoneSheetRow {
   readonly id: string;
   /** His letter, or the spot he plays. */
@@ -606,19 +606,15 @@ export interface PhoneSheetRow {
 }
 
 /**
- * The iPhone's one sheet (boards 11, 12, 17 and 44). It never leaves the
- * screen. It rests at one row, or floats over the dimmed field with "All 11"
- * or one man's rows (ADR 0110). While a line is in hand it keeps its row.
+ * The iPhone's floating inspector panel (ADR 0110). It stays off screen until
+ * opened on "All 11" or one picked item's rows, and stays closed while a line
+ * is drawn.
  */
 export interface PhoneSheetParts {
   readonly height: PhoneSheetHeight;
   readonly onHeight: (height: PhoneSheetHeight) => void;
-  /** Whose line is in hand, while one is drawn: the sheet keeps one row. */
-  readonly drawing?: {
-    readonly mark: string;
-    readonly role: string;
-    readonly noun: string;
-  };
+  /** True while a line is being drawn, which keeps the panel closed. */
+  readonly drawing?: boolean;
   readonly rows: readonly PhoneSheetRow[];
   readonly assigned: number;
   readonly total: number;
@@ -664,6 +660,21 @@ export interface PhoneUnitCall {
   readonly onOpen: () => void;
 }
 
+/** Compact field buttons on an iPhone: open "All 11", and open a selected line's panel. */
+export interface PhoneFieldControlsParts {
+  readonly assigned: number;
+  readonly total: number;
+  /** The play call, such as the concept or coverage: "Pass set", "Cover 3". */
+  readonly calls: string;
+  readonly onOpenAll: () => void;
+  /** Set while a single line is selected on the field so one tap opens its panel. */
+  readonly selectedLine?: {
+    /** The line's word in lowercase: "route", "block", "motion", "zone", "blitz", "man". */
+    readonly kind: string;
+    readonly onEdit: () => void;
+  };
+}
+
 /** Playback on an iPhone's field (board 11): play, the clock, the speed and the phase. */
 export interface PhonePlaybackParts {
   readonly clock: PlaybackClock;
@@ -696,10 +707,12 @@ export interface NextChrome {
   readonly phonePlays: (parts: PhonePlaysParts) => ReactNode;
   /** Under 668 px, the open Play's settings, from the bar's More menu. */
   readonly phoneDetails: (parts: PlayDetailsParts) => ReactNode;
-  /** Under 668 px, the one sheet in place of the inspector. */
+  /** Under 668 px, the floating panel in place of the inspector. */
   readonly phoneSheet: (
     parts: PhoneSheetParts & { readonly ref: Ref<HTMLElement> },
   ) => ReactNode;
+  /** Under 668 px, the compact field buttons for "All 11" and a selected line. */
+  readonly phoneFieldControls: (parts: PhoneFieldControlsParts) => ReactNode;
   /** Under 668 px, playback on the field. */
   readonly phonePlayback: (parts: PhonePlaybackParts) => ReactNode;
 }

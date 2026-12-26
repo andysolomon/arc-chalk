@@ -2,14 +2,15 @@
  * The new shell's editor on an iPhone (W-000018), drawn from the Paper
  * kit's boards 11, 12, 16, 17, 44, 45 and 69. Under 668 px the first
  * screen lists the Plays (ADR 0096). An open Play's bar keeps the way back,
- * its name, Undo, Redo and More. The field takes every pixel the bar, the
- * sheet's one row and the tools leave it (ADR 0090), and playback sits on
- * it. A panel never shares the glass with the field: the sheet opened and
- * Play details each float over it, and it is dimmed under them (ADR 0110).
+ * its name, Undo, Redo and More. The field takes every pixel the bar and the
+ * tools leave it (ADR 0090), with playback at the bottom right and the "All
+ * 11" button (and "Edit route" while a line is selected) at the bottom left.
+ * A panel never shares the glass with the field: the inspector panel and Play
+ * details each float over it, and it is dimmed under them (ADR 0110).
  *
- * What stands over what: the bar 10, the sheet at its row 11, the tools 12,
- * playback beside them on a phone held sideways 13, the sheet opened 14, and
- * the list of Plays and Play details 15.
+ * What stands over what: the bar 10, the tools 12, playback beside them on a
+ * phone held sideways 13, the sheet opened 14, and the list of Plays and Play
+ * details 15.
  */
 
 .chalk-shell.next-phone {
@@ -19,8 +20,6 @@
   --next-phone-top: env(safe-area-inset-top, 0px);
   --next-phone-bottom: env(safe-area-inset-bottom, 0px);
   --next-phone-tray: 52px;
-  /* The sheet's one row: its edge, the grabber and a finger's height. */
-  --next-sheet-row: 59px;
   /* A panel over the field stands this far in from the edges of the glass. */
   --next-sheet-gap: 8px;
   --next-sheet-left: max(var(--next-sheet-gap), env(safe-area-inset-left, 0px));
@@ -138,14 +137,13 @@
   min-width: 240px;
 }
 
-/* The field, edge to edge between the bar and the sheet. It runs on under
-   the sheet's round corners, so they turn over field. */
+/* The field, edge to edge between the bar and the tools. */
 .next-phone .workspace {
   flex-direction: column;
 }
 .next-phone .editor-stage {
   position: relative;
-  padding: 0 0 calc(var(--next-sheet-row) - var(--radius-panel));
+  padding: 0;
   background: var(--color-field);
   box-shadow: none;
 }
@@ -233,6 +231,96 @@
 }
 
 /*
+ * Compact field buttons at the field's bottom left, across from Playback:
+ * "All 11" with the count and call, and "Edit route" while a line is selected.
+ */
+.next-phone-field-actions {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 76px);
+  pointer-events: none;
+}
+.next-phone-all,
+.next-phone-edit-line {
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-popover);
+  font: inherit;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+.next-phone-all {
+  max-width: 140px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-popover);
+  color: var(--color-ink-soft);
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  text-align: left;
+}
+.next-phone-all .kit-icon {
+  flex: none;
+  color: var(--color-ink);
+}
+.next-phone-all-words {
+  min-width: 0;
+  display: grid;
+}
+.next-phone-all-words > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-phone-all-words > span:first-child {
+  color: var(--color-muted);
+}
+.next-phone-all-words > span:only-child {
+  color: var(--color-ink);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.next-phone-all-words > span + span {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.next-phone-edit-line {
+  flex: none;
+  padding: 0 16px;
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--dim-body);
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Playback opened reaches over most of the row. The first button keeps to
+   what is left, and the line's button waits for playback to fold. */
+@media (min-height: 451px) {
+  .next-phone-field-actions:has(~ .next-phone-playback[data-open="true"]) {
+    max-width: calc(100% - 246px);
+  }
+  .next-phone-field-actions:has(~ .next-phone-playback[data-open="true"])
+    > .next-phone-edit-line {
+    display: none;
+  }
+}
+.next-phone-all:focus-visible,
+.next-phone-edit-line:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+
+/*
  * Playback on the field (board 11). At rest it is one round button in the
  * field's bottom right corner. Its right edge is pinned and its width
  * grows, so it opens leftward and the button does not move. Everything in
@@ -241,7 +329,7 @@
 .next-phone-playback {
   position: absolute;
   right: 12px;
-  bottom: calc(12px + var(--next-sheet-row));
+  bottom: 12px;
   z-index: 3;
   width: 44px;
   height: 44px;
@@ -259,6 +347,7 @@
   transition: width var(--next-playback-fold);
 }
 .next-phone-playback[data-open="true"] {
+  z-index: 4;
   width: 214px;
   transition: width 420ms var(--next-sheet-spring);
 }
@@ -351,19 +440,18 @@
     transition: none !important;
   }
 }
-/* The toast is laid out in the field's box, which already ends at the
-   sheet, so it only has the pill to clear. */
+/* The toast sits above the bottom floating pills. */
 .next-phone .editor-stage .toast {
-  bottom: calc(66px + var(--radius-panel));
+  bottom: 66px;
 }
-/* A line in hand takes the pill's place, clear of the sheet's corners, and
-   the count on the line stands above the pill. */
+/* A line in hand hides the bottom pills, so the capsule sits cleanly above
+   the tool row; the count on the line stands above the pills. */
 .next-phone .field-wrap > .next-capsule {
-  bottom: calc(10px + var(--radius-panel));
+  bottom: 12px;
 }
 @media (min-height: 541px) {
   .next-phone .field-wrap > .line-count {
-    bottom: calc(66px + var(--radius-panel));
+    bottom: 66px;
   }
 }
 
@@ -551,19 +639,16 @@
 }
 
 /*
- * The sheet. At rest it is slid down to one row over the tools, as wide as
- * the glass. Open, it is a panel that floats over the dimmed field, in from
- * the edges and round at every corner. The sheet is laid out once at its open
- * size. What moves is where it stands and how much of it is cut away, so a
- * drag lays nothing out.
+ * The floating inspector panel (ADR 0110). Closed, it rests off the bottom of
+ * the screen and takes no taps. Open, it floats over the dimmed field, in from
+ * the edges and round at every corner.
  */
 .next-sheet-frame {
   position: fixed;
   inset: 0;
   z-index: 11;
   /* Clip, not hidden: a hidden box can still be scrolled, and WebKit
-     scrolled it after a drag down the sheet's list, which left the sheet
-     drawn near the top while it read peek. */
+     scrolled it after a drag down the sheet's list. */
   overflow: hidden;
   overflow: clip;
   pointer-events: none;
@@ -573,54 +658,31 @@
 }
 .next-sheet {
   position: absolute;
-  right: 0;
+  right: var(--next-sheet-right);
   bottom: var(--next-sheet-gap);
-  left: 0;
+  left: var(--next-sheet-left);
   height: var(--next-sheet-tall);
   display: flex;
   flex-direction: column;
-  padding: 0 var(--next-sheet-right) 0 var(--next-sheet-left);
-  border-top: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--next-sheet-round);
   background: var(--color-chrome);
   box-sizing: border-box;
-  pointer-events: auto;
+  pointer-events: none;
   touch-action: none;
-  /* Its corners are the border's. Cut here too, their edge would fade. */
-  clip-path: inset(0 0 calc(100% - var(--next-sheet-row)) 0 round 0);
-  transform: translateY(
-    calc(
-      100% + var(--next-sheet-gap) - var(--next-sheet-row) -
-        var(--next-phone-tray) - var(--next-phone-bottom)
-    )
-  );
-  transition:
-    transform 420ms var(--next-sheet-spring),
-    clip-path 240ms ease-out;
+  transform: translateY(calc(100% + var(--next-sheet-gap) + 2px));
+  transition: transform 420ms var(--next-sheet-spring);
   will-change: transform;
 }
 .next-sheet-frame[data-open] > .next-sheet {
-  border-top-color: transparent;
-  clip-path: inset(
-    0 var(--next-sheet-right) 0 var(--next-sheet-left) round
-      var(--next-sheet-round) var(--next-sheet-round) var(--next-sheet-round)
-      var(--next-sheet-round)
-  );
+  pointer-events: auto;
 }
 .next-sheet-frame[data-open] > .next-sheet:not([data-moving]) {
   transform: none;
 }
-/* The panel's edge, over everything in it. */
-.next-sheet-frame[data-open] > .next-sheet::after {
-  content: "";
-  position: absolute;
-  inset: -1px var(--next-sheet-right) 0 var(--next-sheet-left);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--next-sheet-round);
-  pointer-events: none;
-}
 .next-sheet[data-moving] {
-  transition: clip-path 160ms ease-out;
+  transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .next-sheet {
@@ -668,131 +730,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.next-sheet-caret,
 .next-sheet-toggle {
   color: var(--color-muted);
 }
-.next-sheet-caret {
-  width: var(--dim-ctl);
-  display: grid;
-  place-items: center;
-}
-.next-sheet-caret .kit-icon,
 .next-sheet-toggle:not([data-down]) .kit-icon {
   transform: rotate(180deg);
-}
-
-/* The one row runs to the edges of the glass, past the panel's own. */
-.next-sheet:is([data-height="peek"], [data-height="drawing"])
-  > .next-sheet-head {
-  margin: 0 calc(env(safe-area-inset-right, 0px) - var(--next-sheet-right)) 0
-    calc(env(safe-area-inset-left, 0px) - var(--next-sheet-left));
-}
-
-/* The peek: one row. A chip for each man with a job, then the count and the
-   call beside the caret that brings "All 11". */
-.next-sheet-peek {
-  gap: 0;
-  padding: 0;
-}
-.next-sheet-peek > .next-sheet-title {
-  flex: 1;
-  padding-left: 14px;
-}
-.next-sheet-chips {
-  min-width: 0;
-  flex: 1;
-  align-self: stretch;
-  display: flex;
-  gap: 2px;
-  padding: 0 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  touch-action: pan-x;
-}
-.next-sheet-chips::-webkit-scrollbar {
-  display: none;
-}
-.next-sheet-chip {
-  min-width: 46px;
-  max-width: 84px;
-  height: 100%;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  padding: 0 4px;
-  /* The fill stands clear of the tools' rule, and the finger still has the
-     row's whole height. */
-  border: 0 solid transparent;
-  border-bottom-width: 4px;
-  border-radius: var(--radius-panel);
-  background: transparent;
-  background-clip: padding-box;
-  color: var(--color-ink);
-  font: inherit;
-  box-sizing: border-box;
-}
-.next-sheet-chip[aria-pressed="true"] {
-  background-color: var(--color-accent-fill);
-}
-.next-sheet-chip-mark {
-  font-size: var(--text-lg);
-  font-weight: 700;
-  line-height: 1.1;
-}
-.next-sheet-chip[aria-pressed="true"] .next-sheet-chip-mark {
-  color: var(--color-accent-text);
-}
-.next-sheet-chip-job {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--color-muted);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.next-sheet-chip[aria-pressed="true"] .next-sheet-chip-job {
-  color: var(--color-ink);
-}
-.next-sheet-more {
-  max-width: 34%;
-  height: 100%;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 0 14px 4px 12px;
-  border: 0;
-  border-left: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-muted);
-  font: inherit;
-  font-size: var(--text-xs);
-  line-height: 1.3;
-  text-align: right;
-  box-sizing: border-box;
-}
-.next-sheet-more .kit-icon {
-  flex: none;
-  transform: rotate(180deg);
-}
-.next-sheet-count-words {
-  min-width: 0;
-  display: grid;
-}
-.next-sheet-count-words > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.next-sheet-count-words > span + span {
-  color: var(--color-ink-soft);
 }
 
 /* "All 11" and one man's rows scroll inside the sheet. */
@@ -814,7 +756,7 @@
   padding-right: 8px;
   padding-left: 8px;
 }
-.next-sheet[data-height="all"] > .next-sheet-head {
+.next-sheet[data-rows="all"] > .next-sheet-head {
   padding: 0 8px 0 20px;
 }
 .next-sheet-row {
@@ -1000,11 +942,9 @@
 .next-sheet-dots .kit-tile.next-more {
   margin: 0;
 }
-.next-sheet[data-height="man"] .next-sheet-body > * {
+.next-sheet[data-rows="man"] .next-sheet-body > * {
   border-radius: 0;
 }
-.next-sheet-chip:focus-visible,
-.next-sheet-more:focus-visible,
 .next-sheet-row:focus-visible,
 .next-sheet-rail-tile:focus-visible,
 .next-sheet-done:focus-visible {
@@ -1116,16 +1056,20 @@
 }
 
 /*
- * On a very short phone the pill would cover the field at Fit and the men
- * under it once zoomed in. It takes a strip of its own under the field.
+ * On a very short phone the pills would cover the field at Fit and the men
+ * under them once zoomed in. They take a strip of their own under the field.
  */
 @media (max-height: 540px) {
   .next-phone .editor-stage {
-    padding-bottom: calc(62px + var(--next-sheet-row));
+    padding-bottom: 62px;
     background: var(--color-chrome);
   }
-  .next-phone-playback {
-    bottom: calc(8px + var(--next-sheet-row));
+  .next-phone-playback,
+  .next-phone-field-actions {
+    bottom: 8px;
+  }
+  .next-phone .field-wrap > .line-count {
+    bottom: 10px;
   }
 }
 
@@ -1140,12 +1084,19 @@
     padding-left: env(safe-area-inset-left);
   }
   .next-phone .editor-stage {
-    padding-bottom: var(--next-sheet-row);
+    padding-bottom: 0;
   }
   .next-phone-playback {
     right: 56px;
     bottom: calc((var(--next-phone-tray) - 44px) / 2 - var(--next-phone-tray));
     z-index: 13;
+  }
+  .next-phone-field-actions {
+    bottom: 8px;
+  }
+  /* The count stands over "All 11", in the grass beside the field. */
+  .next-phone .field-wrap > .line-count {
+    bottom: 62px;
   }
   .next-phone .editor-stage .toast {
     bottom: 14px;

@@ -1,6 +1,6 @@
 ---
 status: accepted
-amended_by: 0110-a-phones-panel-floats-over-the-field
+amended_by: 0110-a-phones-panel-floats-over-the-field, 0112-a-phones-field-has-no-assignment-bar
 ---
 
 # The phone editor gives the field the whole glass

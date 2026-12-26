@@ -3,14 +3,16 @@ import { writeFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, pinClock, test } from "./fixtures";
+import { showAll } from "./next-phone";
 
 /**
  * W-000018 (#292): the new shell's editor on an iPhone, from the Paper
  * kit's boards 11, 12, 16, 17, 44, 45 and 69. Under 668 px a list of
  * Plays stands in for the tabs (ADR 0096); an open Play's bar holds the way
- * back to it, the Play's name, Undo, Redo and More; one sheet keeps a row over
- * the tools or floats over the dimmed field (ADR 0110); playback sits on the field; the
- * field takes the rest of the glass, and nothing sits in the insets the phone
+ * back to it, the Play's name, Undo, Redo and More; one sheet floats over
+ * the dimmed field (ADR 0110) and is off the glass until it is asked for (ADR
+ * 0112); playback and the button for "All 11" sit on the field; the field takes
+ * the rest of the glass, and nothing sits in the insets the phone
  * reports (ADR 0090).
  *
  * Runs on `phone-chromium` and `phone-webkit` at 390×844, the boards' size.
@@ -111,12 +113,6 @@ async function dragBy(page: Page, x: number, y: number, dy: number) {
   await page.mouse.up();
 }
 
-async function dragGrabber(page: Page, dy: number) {
-  await settled(page);
-  const grip = await box(grabber(page));
-  await dragBy(page, grip.x + grip.width / 2, grip.y + grip.height / 2, dy);
-}
-
 /** Geist is not bundled, so a picture pins a font both Linux machines have. */
 async function pinFonts(page: Page): Promise<void> {
   await page.addStyleTag({
@@ -166,22 +162,26 @@ test("lists the Plays on a screen of its own, in place of the tabs", async ({
   await expect(plays).toHaveCount(0);
 });
 
-test("moves the sheet between its row and the open panel as boards 17, 11, 12 and 44", async ({
+test("opens and closes the sheet as boards 17, 11, 12 and 44", async ({
   page,
 }, testInfo) => {
   await openEditor(page);
   await pinFonts(page);
-  await expect(sheet(page)).toHaveAttribute("data-height", "peek");
+  await expect(sheet(page)).toHaveAttribute("data-height", "closed");
 
-  // Y's chip opens his panel, and Draw route puts a line in his hand: the
-  // sheet keeps one row while it is drawn (board 17).
-  await sheet(page).getByRole("button", { name: /^Y, / }).click();
+  // At rest the sheet is off the glass. A tap on Y opens his panel, and Draw
+  // route puts a line in his hand: the sheet goes while it is drawn (board 17).
+  await settled(page);
+  await expect(sheet(page)).not.toBeInViewport();
+  const first = await steadyMan(page, "y");
+  await page.touchscreen.tap(first.x, first.y);
   await expect(sheet(page)).toHaveAttribute("data-height", "man");
   await sheet(page)
     .getByRole("button", { name: /^Draw route/ })
     .click();
-  await expect(sheet(page)).toHaveAttribute("data-height", "drawing");
-  await expect(sheet(page)).toContainText("Y · Tight end");
+  await expect(sheet(page)).toHaveAttribute("data-height", "closed");
+  await expect(page.getByText("Drawing a route for Y")).toBeVisible();
+  await expect(showAll(page)).toHaveCount(0);
   await settled(page);
   const y = await steadyMan(page, "y");
   await page.touchscreen.tap(y.x, y.y - 70);
@@ -189,32 +189,32 @@ test("moves the sheet between its row and the open panel as boards 17, 11, 12 an
   await expect(page.getByText("2 breaks")).toBeVisible();
   await boardShot(page, "phone-shell-board-17.png");
 
-  // Cancel puts the line down and the sheet peeks. Y, tapped on the field,
-  // opens his rows, and "Done" leaves him picked in his chip (board 11).
+  // Cancel puts the line down. Y, tapped on the field, opens his rows, and
+  // "Done" leaves him picked (board 11).
   await page.getByRole("button", { name: /^Cancel/ }).click();
-  await expect(sheet(page)).toHaveAttribute("data-height", "peek");
+  await expect(sheet(page)).toHaveAttribute("data-height", "closed");
   await settled(page);
   const yAgain = await steadyMan(page, "y");
   await page.touchscreen.tap(yAgain.x, yAgain.y);
   await expect(sheet(page)).toHaveAttribute("data-height", "man");
   await sheet(page).getByRole("button", { name: "Done" }).click();
   await settled(page);
-  await expect(
-    sheet(page).getByRole("button", { name: /^Y, / }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[data-scene-player="y"]')).toHaveClass(/selected/);
   await boardShot(page, "phone-shell-board-11.png");
 
-  // The caret brings "All 11" (board 44), with the Line call over the eleven.
-  await sheet(page).getByRole("button", { name: "Show all 11" }).click();
+  // The button on the field brings "All 11" (board 44), with the Line call over the eleven.
+  await showAll(page).click();
   await expect(sheet(page)).toHaveAttribute("data-height", "all");
   await expect(allList(page).getByRole("listitem")).toHaveCount(12);
   await settled(page);
   await boardShot(page, "phone-shell-board-44.png");
   await sheet(page).getByRole("button", { name: "Show the field" }).click();
-  await expect(sheet(page)).toHaveAttribute("data-height", "peek");
+  await expect(sheet(page)).toHaveAttribute("data-height", "closed");
 
-  // The grabber, dragged up, goes straight to his rows (board 12).
-  await dragGrabber(page, -280);
+  // A tap on him goes straight to his rows again (board 12).
+  await settled(page);
+  const again = await steadyMan(page, "y");
+  await page.touchscreen.tap(again.x, again.y);
   await expect(sheet(page)).toHaveAttribute("data-height", "man");
   await expect(sheet(page).getByRole("button", { name: "Done" })).toBeVisible();
   await expect(
@@ -233,7 +233,7 @@ test("scrolls the list inside the sheet, and moves the sheet from the list's top
   // Held sideways the eleven are more than the glass shows at once.
   await page.setViewportSize({ width: 844, height: 390 });
   await openEditor(page);
-  await sheet(page).getByRole("button", { name: "Show all 11" }).click();
+  await showAll(page).click();
   await expect(sheet(page)).toHaveAttribute("data-height", "all");
   await settled(page);
   const list = allList(page);
@@ -261,7 +261,7 @@ test("scrolls the list inside the sheet, and moves the sheet from the list's top
 
   // One that starts at the list's top pulls the sheet away.
   await dragBy(page, rows.x + rows.width / 2, rows.y + 40, 200);
-  await expect(sheet(page)).toHaveAttribute("data-height", "peek");
+  await expect(sheet(page)).toHaveAttribute("data-height", "closed");
   // WebKit can report no animation before the spring starts, so the
   // grabber is read until it has come down.
   await expect
@@ -325,10 +325,13 @@ test.describe("in the light theme", () => {
     const y = await steadyMan(page, "y");
     await page.touchscreen.tap(y.x, y.y);
     await sheet(page).getByRole("button", { name: "Done" }).click();
-    await expect(
-      sheet(page).getByRole("button", { name: /^Y, / }),
-    ).toHaveAttribute("aria-pressed", "true");
-    await sheet(page).getByRole("button", { name: "Show all 11" }).click();
+    await expect(page.locator('[data-scene-player="y"]')).toHaveClass(
+      /selected/,
+    );
+    // The panel is all the way down before it comes up again, as a panel
+    // turned round part way draws its text a hair off.
+    await settled(page);
+    await showAll(page).click();
     await expect(sheet(page)).toHaveAttribute("data-height", "all");
     await expect(allList(page).getByRole("listitem")).toHaveCount(12);
     await settled(page);
@@ -372,10 +375,12 @@ test("opens the play button into the playback pill, and folds it when the Play e
   await pillSettled(page, false);
   await expect(playback.getByRole("button")).toHaveCount(1);
   const rest = await box(playback);
-  const sheetTop = (await box(sheet(page))).y;
+  const toolsTop = (
+    await box(page.getByRole("navigation", { name: "Drawing tools" }))
+  ).y;
   expect(rest.height).toBe(44);
   expect(390 - (rest.x + rest.width)).toBe(12);
-  expect(sheetTop - (rest.y + rest.height)).toBeCloseTo(12, 0);
+  expect(toolsTop - (rest.y + rest.height)).toBeCloseTo(12, 0);
   await page.screenshot({ path: testInfo.outputPath("phone-play-rest.png") });
 
   const x = page.locator('[data-scene-player="x"]');
@@ -472,7 +477,7 @@ for (const size of [
   { width: 390, height: 664 },
   { width: 390, height: 844 },
 ] as const) {
-  test(`gives the field the whole glass between the bar and the sheet at ${size.width}×${size.height}`, async ({
+  test(`gives the field the whole glass between the bar and the tools at ${size.width}×${size.height}`, async ({
     page,
   }, testInfo) => {
     // Safari lays the page out clear of the status bar and reports no
@@ -486,15 +491,14 @@ for (const size of [
       page.getByRole("navigation", { name: "Drawing tools" }),
     );
     const field = await box(page.locator("svg.field-diagram").first());
-    const top = (await box(sheet(page))).y;
     expect(head.y).toBe(0);
     expect(tools.y + tools.height).toBeCloseTo(size.height, 0);
-    // Edge to edge, from the bar down to the sheet with no gap at either.
+    // Edge to edge, from the bar down to the tools with no gap at either.
     expect(field.x).toBeCloseTo(0, 0);
     expect(field.width).toBeCloseTo(size.width, 0);
     expect(field.y).toBeCloseTo(head.y + head.height, 0);
-    expect(field.y + field.height).toBeGreaterThanOrEqual(top);
-    expect((top - field.y) / size.height).toBeGreaterThan(0.75);
+    expect(field.y + field.height).toBeCloseTo(tools.y, 0);
+    expect(field.height / size.height).toBeGreaterThan(0.8);
     // The pill stands under the men, not over them.
     const pill = await box(page.getByRole("group", { name: "Playback" }));
     for (const man of await page.locator("[data-scene-player]").all()) {
@@ -563,8 +567,9 @@ test("keeps every control clear of the insets the phone reports", async ({
     return boxes;
   };
 
-  const idle = await check("the peek");
-  await sheet(page).getByRole("button", { name: /^Y, / }).click();
+  const idle = await check("the field");
+  const y = await steadyMan(page, "y");
+  await page.touchscreen.tap(y.x, y.y);
   await expect(sheet(page)).toHaveAttribute("data-height", "man");
   await settled(page);
   const rows = await check("his rows");

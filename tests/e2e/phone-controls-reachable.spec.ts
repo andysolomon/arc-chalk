@@ -13,6 +13,7 @@ import {
   sheetSettled,
   sheetToRows,
   tapManOnPhone,
+  showAll,
 } from "./next-phone";
 import { expectReachable } from "./reachable";
 
@@ -141,7 +142,7 @@ const SCREENS: readonly Screen[] = [
   {
     name: "the sheet at All 11",
     open: async (page) => {
-      await phoneSheet(page).getByRole("button", { name: "Show all 11" }).tap();
+      await showAll(page).tap();
       await expect(phoneSheet(page)).toHaveAttribute("data-height", "all");
       await sheetSettled(page);
       await expectRowsReachable(page);

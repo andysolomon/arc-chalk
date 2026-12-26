@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0090-the-phone-editor-gives-the-field-the-whole-glass, 0092-the-defense-is-adjusted-beside-the-field, 0096-a-phone-opens-on-the-list-of-plays, 0106-the-sidebar-shows-what-a-coach-uses-first
+amended_by: 0112-a-phones-field-has-no-assignment-bar
 ---
 
 # A phone's panel floats over the field (amends ADR 0090, ADR 0092, ADR 0096 and ADR 0106)

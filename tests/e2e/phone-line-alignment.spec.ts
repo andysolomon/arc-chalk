@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { showAll } from "./next-phone";
 
 /**
  * Lining a formation up on a phone (ADR 0073, ADR 0081). Zoomed out to fit
@@ -159,7 +160,7 @@ for (const viewport of VIEWPORTS) {
       await expect(chip).toHaveAttribute("data-line-count", "illegal");
       await expect(chip).toContainText("6 on the line · 5 backs");
 
-      // On the glass, inside the stage, and clear of the sheet's peek.
+      // On the glass, inside the stage, and clear of the buttons on the field.
       const box = await chip.boundingBox();
       const stage = await page.locator(".field-wrap").boundingBox();
       expect(box).not.toBeNull();
@@ -167,11 +168,9 @@ for (const viewport of VIEWPORTS) {
       expect(box!.x).toBeGreaterThanOrEqual(stage!.x);
       expect(box!.x + box!.width).toBeLessThanOrEqual(stage!.x + stage!.width);
       expect(box!.y).toBeGreaterThanOrEqual(stage!.y);
-      const sheet = await page
-        .getByRole("complementary", { name: "Play inspector" })
-        .boundingBox();
-      if (sheet && sheet.x < box!.x + box!.width) {
-        expect(box!.y + box!.height).toBeLessThanOrEqual(sheet.y);
+      const all = (await showAll(page).boundingBox())!;
+      if (all.x + all.width > box!.x) {
+        expect(box!.y + box!.height).toBeLessThanOrEqual(all.y);
       }
       await page.screenshot({
         path: testInfo.outputPath(`illegal-formation-${viewport.name}.png`),

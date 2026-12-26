@@ -5,6 +5,7 @@ import { expect, openSeededEditor, test } from "./fixtures";
 import {
   backToPlays,
   dragSheet,
+  editLine,
   expectSheetHeight,
   manOnGlass,
   openPhoneDetails,
@@ -12,10 +13,10 @@ import {
   phonePlays,
   phoneSheet,
   sheetSettled,
-  sheetToRows,
   tapManOnPhone,
   toastGone,
   zoomField,
+  showAll,
 } from "./next-phone";
 
 /**
@@ -81,7 +82,7 @@ for (const size of SIZES) {
       await sheetSettled(page);
       const zoomed = await viewBox(page);
 
-      // Q has no job, so he has no chip and only the field can pick him.
+      // Q has no job, and a tap on him opens his rows all the same.
       await tapManOnPhone(page, "q");
       await expect(
         phoneSheet(page).getByRole("group", { name: "Quick pass calls" }),
@@ -90,13 +91,13 @@ for (const size of SIZES) {
       await page.screenshot({ path: info.outputPath("man.png") });
 
       await phoneSheet(page).getByRole("button", { name: "Done" }).tap();
-      await expectSheetHeight(page, "peek");
+      await expectSheetHeight(page, "closed");
       expect(await viewBox(page)).toBe(zoomed);
       await expect(page.locator('[data-scene-player="q"]')).toHaveClass(
         /selected/,
       );
 
-      await phoneSheet(page).getByRole("button", { name: "Show all 11" }).tap();
+      await showAll(page).tap();
       await sheetSettled(page);
       await expectFloats(page, "Play inspector");
       await page.screenshot({ path: info.outputPath("all-eleven.png") });
@@ -173,17 +174,19 @@ test.describe("on the field", () => {
     await finger(page, await manOnGlass(page, "z"), -40, 0);
     await expect(man).not.toHaveAttribute("transform", before!);
     await expect(man).toHaveClass(/selected/);
-    await expectSheetHeight(page, "peek");
+    await expectSheetHeight(page, "closed");
 
     await finger(page, await manOnGlass(page, "q"), 0, 900);
     await expect(page.locator(".context-panel")).toBeVisible();
-    await expectSheetHeight(page, "peek");
+    await expectSheetHeight(page, "closed");
     await page.screenshot({ path: info.outputPath("held.png") });
   });
 
-  test("a tap on a line keeps its breaks in reach, and the sheet goes straight to its rows", async ({
+  test("a tap on a line keeps its breaks in reach, and Edit route goes to its rows", async ({
     page,
   }, info) => {
+    // The narrowest phone, where the two buttons and playback are closest.
+    await page.setViewportSize({ width: 360, height: 780 });
     await openSeededEditor(page);
     const at = await page
       .locator("path[data-scene-path='rz']")
@@ -197,8 +200,37 @@ test.describe("on the field", () => {
       });
     await page.touchscreen.tap(at.x, at.y);
     await expect(page.locator("[data-selected-path]")).not.toHaveCount(0);
-    await expectSheetHeight(page, "peek");
-    const sheet = await sheetToRows(page);
+    await expectSheetHeight(page, "closed");
+    await page.screenshot({ path: info.outputPath("line-picked.png") });
+
+    // Paused part way, playback reaches over the row and "Edit route" waits.
+    const playback = page.getByRole("group", { name: "Playback" });
+    await playback.getByRole("button", { name: "Play" }).tap();
+    await expect(playback).toHaveAttribute("data-playback-playing", "true");
+    await playback.getByRole("button", { name: "Pause" }).tap();
+    await expect(editLine(page)).toBeHidden();
+    await expect(playback).toHaveAttribute("data-open", "true");
+    await expect
+      .poll(async () => Math.round((await playback.boundingBox())!.width))
+      .toBe(214);
+    const all = (await showAll(page).boundingBox())!;
+    expect(all.x + all.width).toBeLessThanOrEqual(
+      (await playback.boundingBox())!.x,
+    );
+    // The count is still whole.
+    expect(
+      await showAll(page)
+        .getByText("5 of 11", { exact: true })
+        .evaluate((node) => node.clientWidth >= node.scrollWidth),
+    ).toBe(true);
+    await page.screenshot({ path: info.outputPath("line-paused.png") });
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(playback).toHaveAttribute("data-open", "false");
+
+    await editLine(page).tap();
+    await expectSheetHeight(page, "man");
+    await sheetSettled(page);
+    const sheet = phoneSheet(page);
     await expect(
       sheet.getByRole("spinbutton", { name: "Depth", exact: true }),
     ).toBeVisible();
@@ -221,7 +253,7 @@ test.describe("on the field", () => {
     await sheetSettled(page);
     await expectSheetHeight(page, "man");
     await dragSheet(page, 80);
-    await expectSheetHeight(page, "peek");
+    await expectSheetHeight(page, "closed");
     await sheetSettled(page);
     await page.screenshot({ path: info.outputPath("put-away.png") });
   });
@@ -250,7 +282,7 @@ test.describe("on the field", () => {
     await rail.getByRole("button", { name: "All 11" }).tap();
     await expectSheetHeight(page, "all");
     await page.touchscreen.tap(195, 120);
-    await expectSheetHeight(page, "peek");
+    await expectSheetHeight(page, "closed");
     await sheetSettled(page);
     await page.screenshot({ path: info.outputPath("away.png") });
   });
@@ -261,9 +293,7 @@ test.describe("on the field", () => {
     await page.goto("/");
     await addDefense(page);
     await toastGone(page);
-    await phoneSheet(page)
-      .getByRole("button", { name: /^Show all \d+$/ })
-      .tap();
+    await showAll(page).tap();
     await sheetSettled(page);
     const row = await openDefense(page);
     await row
@@ -273,7 +303,7 @@ test.describe("on the field", () => {
       .tap();
     await expectSheetHeight(page, "all");
     await row.getByRole("button", { name: "Shift left", exact: true }).tap();
-    await expectSheetHeight(page, "peek");
+    await expectSheetHeight(page, "closed");
     await sheetSettled(page);
     await page.screenshot({ path: info.outputPath("shifted.png") });
   });
@@ -289,13 +319,11 @@ test.describe("on the field", () => {
       .tap();
     const title = phoneBar(page).getByRole("heading", { level: 1 });
     await expect(title).not.toHaveText("Stick — Thunder");
-    await phoneSheet(page)
-      .getByRole("button", { name: /^Show all \d+$/ })
-      .tap();
+    await showAll(page).tap();
     await expectSheetHeight(page, "all");
     await page.goBack();
     await expect(title).toHaveText("Stick — Thunder");
-    await expectSheetHeight(page, "peek");
+    await expectSheetHeight(page, "closed");
     await sheetSettled(page);
     await page.screenshot({ path: info.outputPath("back.png") });
   });

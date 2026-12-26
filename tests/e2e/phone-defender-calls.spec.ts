@@ -56,8 +56,8 @@ test("gives a picked Mike any call from the map in his sheet", async ({
 
   // His call puts the sheet down to the field, and lights when it is raised.
   await (await assignmentButton(page, "Deep 1/3")).tap();
-  await expectSheetHeight(page, "peek");
-  await sheetToRows(page);
+  await expectSheetHeight(page, "closed");
+  await tapManOnPhone(page, mike.id);
   await expect(await assignmentButton(page, "Deep 1/3")).toHaveAttribute(
     "aria-pressed",
     "true",

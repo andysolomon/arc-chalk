@@ -11,9 +11,10 @@ import {
   phonePlays,
   phoneSheet,
   sheetSettled,
-  sheetToPeek,
+  closeSheet,
   sheetToRows,
   tapManOnPhone,
+  showAll,
 } from "./next-phone";
 import { renamePlay } from "./next-inspector";
 
@@ -330,7 +331,7 @@ for (const viewport of WORKSPACES) {
         ).toHaveAttribute("data-scene-player", id);
         // His rows cover the field (ADR 0110), so they go before the next.
         await expectSheetHeight(page, "man");
-        await sheetToPeek(page);
+        await closeSheet(page);
         await sheetSettled(page);
         await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
       }
@@ -367,7 +368,7 @@ for (const viewport of WORKSPACES) {
       await expectSavedOnThisDevice(page);
       // The call puts the sheet down to the field (ADR 0058). His rows,
       // raised again, mark it as his.
-      await expectSheetHeight(page, "peek");
+      await expectSheetHeight(page, "closed");
       await sheetToRows(page);
       await expect(drop).toHaveAttribute("aria-pressed", "true");
       await expect(tray).toHaveCount(0);
@@ -392,7 +393,7 @@ for (const viewport of WORKSPACES) {
       await page.touchscreen.tap(picked.x, picked.y);
       // His rows cover the field, and he is still picked under them.
       await expectSheetHeight(page, "man");
-      await sheetToPeek(page);
+      await closeSheet(page);
       await sheetSettled(page);
       await expect(page.locator('[data-route-dot="z"]')).toHaveCount(1);
       const dot = page.locator(".route-dot");
@@ -451,7 +452,7 @@ for (const viewport of WORKSPACES) {
       const dot = page.locator("[data-route-dot]");
       await expect(page.locator('[data-route-dot="y"]')).toHaveCount(1);
       await expectSheetHeight(page, "man");
-      await sheetToPeek(page);
+      await closeSheet(page);
       await sheetSettled(page);
 
       // A route from his dot: the dot, a break, Done.
@@ -473,13 +474,15 @@ for (const viewport of WORKSPACES) {
       await expect(page.locator("[data-scene-path]")).toHaveCount(routes);
 
       // A tap on bare grass puts everything down, the dot with it: a finger
-      // never hovered him, so nothing is left offering it. The low corner,
-      // because the note that the play changed rides along the top.
+      // never hovered him, so nothing is left offering it. Low on the left,
+      // because the note that the play changed rides along the top, and over
+      // the buttons in the corner (ADR 0112).
       const field = (await page
         .locator("svg.field-diagram")
         .first()
         .boundingBox())!;
-      await page.touchscreen.tap(field.x + 16, field.y + field.height - 16);
+      const allEleven = (await showAll(page).boundingBox())!;
+      await page.touchscreen.tap(field.x + 16, allEleven.y - 24);
       await expect(page.locator("[data-selected-path]")).toHaveCount(0);
       await expect(page.locator("[data-scene-player].selected")).toHaveCount(0);
       await expect(dot).toHaveCount(0);
@@ -626,7 +629,7 @@ async function lineByTaps(page: Page, breaks: number): Promise<void> {
     .first()
     .tap();
   // The sheet goes down to one row while the line is drawn.
-  await expectSheetHeight(page, "drawing");
+  await expectSheetHeight(page, "closed");
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(1);
   await sheetSettled(page);
   const moved = (await symbol.boundingBox())!;
@@ -639,7 +642,7 @@ async function lineByTaps(page: Page, breaks: number): Promise<void> {
 
 /**
  * Every action within reach (#280, W-000018): the phone
- * bar, the tool row, the sheet's peek, the list's "New play" and More, and
+ * bar, the tool row, "Show all 11", the list's "New play" and More, and
  * the field with most of the glass, and Play details' Play type row.
  */
 async function withinReach(
@@ -665,11 +668,7 @@ async function withinReach(
     expect(box.width).toBeGreaterThanOrEqual(32);
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
-  await insideViewport(
-    page,
-    phoneSheet(page).getByRole("button", { name: /^Show all \d+$/ }),
-    viewport,
-  );
+  await insideViewport(page, showAll(page), viewport);
 
   // The list's "New play" starts a Play; Present rides in More.
   const plays = await backToPlays(page);
@@ -716,24 +715,18 @@ async function keepDraft(
   viewport: { width: number; height: number },
 ) {
   const sheet = phoneSheet(page);
-  await expectSheetHeight(page, "peek");
-  // The sheet's box runs on below the glass under its peek, so its head is
-  // what has to be on the glass, the full width.
-  const head = await insideViewport(
-    page,
-    sheet.locator(".next-sheet-head").first(),
-    viewport,
-  );
-  expect(head.width).toBeGreaterThan(viewport.width * 0.9);
+  await expectSheetHeight(page, "closed");
+  // Closed, the sheet leaves none of itself on the glass (ADR 0112).
+  await expect(sheet).not.toBeInViewport();
   const name = "Phone draft";
   await renamePlay(page, name);
   await expectSavedOnThisDevice(page);
   await formationFromDrawer(page);
 
   // The Play survives the sheet coming and going and the phone turning.
-  await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
+  await showAll(page).tap();
   await expectSheetHeight(page, "all");
-  await sheetToPeek(page);
+  await closeSheet(page);
   await expect(barTitle(page)).toHaveText(name);
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
   await page.setViewportSize({
@@ -779,12 +772,12 @@ async function keepDraft(
   });
 }
 
-/** Every row of More is on top of the sheet's peek. */
+/** Every row of More is on top of the field's buttons. */
 async function moreOverSheet(
   page: Page,
   viewport: { width: number; height: number },
 ) {
-  await expectSheetHeight(page, "peek");
+  await expectSheetHeight(page, "closed");
   const more = await openPhoneMore(page);
   const items = more.getByRole("menuitem");
   const count = await items.count();
