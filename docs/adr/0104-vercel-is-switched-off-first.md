@@ -1,6 +1,7 @@
 ---
 status: accepted
 amends: 0099-chalk-moves-to-cloudflare
+amended_by: 0111-a-release-deploys-itself
 ---
 
 # Vercel is switched off first (amends ADR 0099)

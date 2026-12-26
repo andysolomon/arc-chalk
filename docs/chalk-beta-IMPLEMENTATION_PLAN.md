@@ -402,7 +402,7 @@ Deliverables:
 - Plays restored from a backup sent to the Coach's other devices (ADR 0107).
 - Concepts sent to the Coach's other devices, and a Playbook that opens and saves when a Play names a record the device lacks (ADR 0109).
 - Share Links in D1 and images through an R2 binding.
-- A Release workflow that deploys the stack with a Cloudflare token scoped to Chalk. Until then a person deploys it.
+- A timer on the owner's machine that deploys each release, and holds one whose plan touches a Coach's data or takes something away (ADR 0111).
 - A way for a Coach to carry his device's data to the new address. A backup file does it (ADR 0104), and the Plays it restores sync (ADR 0107).
 - No Vercel configuration or deploy job in the repository (ADR 0104).
 
