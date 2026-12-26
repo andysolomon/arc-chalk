@@ -54,7 +54,6 @@ test("opens the sheet on the Text panel for a note placed and for a note tapped"
 
   // Back to the field, then the note tapped: the sheet opens on it again.
   await sheetToPeek(page);
-  // The field takes back the room the rows gave up, so the note moves.
   await sheetSettled(page);
   await expectSheet(page, false);
   const note = (await page.locator("[data-scene-label]").boundingBox())!;

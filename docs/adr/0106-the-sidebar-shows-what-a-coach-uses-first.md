@@ -1,7 +1,7 @@
 ---
 status: accepted
 amends: 0091-a-mans-panel-opens-on-his-assignment, 0093-an-adjustment-changes-one-man
-amended_by: 0108-the-sidebar-draws-what-a-man-can-run
+amended_by: 0108-the-sidebar-draws-what-a-man-can-run, 0110-a-phones-panel-floats-over-the-field
 ---
 
 # The sidebar shows what a Coach uses first (amends ADR 0091 and ADR 0093)

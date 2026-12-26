@@ -18,8 +18,9 @@ import {
  * The selection's bar over the field is for a group (ADR 0052): two men or
  * more. One man picked, offense or defense, has his own sheet, and a lone
  * defender's technique and reads are in it. With two or more defenders picked
- * the bar's Adjust defense raises the sheet on their adjustments (ADR 0092),
- * with the field in view over it. That is the run's artifact.
+ * the bar's Adjust defense opens the sheet on their adjustments (ADR 0092).
+ * A shift puts the sheet down, so the field shows it (ADR 0110). That is the
+ * run's artifact.
  */
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -77,6 +78,7 @@ test("one defender picked has no bar over the field, and two boxed in are adjust
   });
   await expect(row).toContainText("Changes the 2 defenders picked.");
   await row.getByRole("button", { name: "Shift left", exact: true }).tap();
+  await expectSheetHeight(page, "peek");
   // The two of them move, and the other side of the line stays.
   await expect
     .poll(async () => {
@@ -90,5 +92,6 @@ test("one defender picked has no bar over the field, and two boxed in are adjust
         (man, index) => man.position.lateralYards - (index < 2 ? 1.5 : 0),
       ),
     );
+  await sheetSettled(page);
   await page.screenshot({ path: info.outputPath("phone-front-shifted.png") });
 });

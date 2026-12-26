@@ -107,8 +107,7 @@ test("the phone's tool row puts men on and takes them off", async ({
     .getByRole("button", { name: /^Draw / })
     .first()
     .tap();
-  // The sheet keeps one row while a line is drawn, so the field grows and
-  // the man is measured again.
+  // The sheet goes down to one row while a line is drawn.
   await sheetSettled(page);
   const moved = (await symbol.boundingBox())!;
   start = { x: moved.x + moved.width / 2, y: moved.y + moved.height / 2 };

@@ -101,7 +101,7 @@ test("sets a route's depth under its drawing, and changes its call from its head
   await sheetSettled(page);
 
   // The numbers stand under the drawing, where a thumb does not cover it, and
-  // both are in view before the Coach scrolls or pulls the sheet up.
+  // both are in view before the Coach scrolls.
   const depth = panel.getByRole("spinbutton", { name: "Depth", exact: true });
   const picture = (await panel.locator(".next-profile-picture").boundingBox())!;
   const tools = (await page

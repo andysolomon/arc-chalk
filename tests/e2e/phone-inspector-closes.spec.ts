@@ -11,7 +11,7 @@ import {
  * An option picked in the inspector is the answer (product request
  * 2026-09-29): as soon as the Coach taps a call, a shape or a colour, the
  * phone's sheet drops to its peek, so the field shows what he chose. The
- * tablet's drawer is inspector-closes.spec. The sheet (W-000018) raises to
+ * tablet's drawer is inspector-closes.spec. The sheet (W-000018) opens on
  * the picked man's rows, and drops to "peek" on each pick. The field with
  * every pick made is the run's artifact.
  */

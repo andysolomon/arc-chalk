@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { backToPlays, phonePlays } from "./next-phone";
+import { backToPlays, phonePlays, sheetToPeek } from "./next-phone";
 import {
   conflictOnSecondDevice,
   inbox,
@@ -38,6 +38,8 @@ test("on a phone the Conflict Inbox is a full sheet, and keeping both versions e
   });
   await backToPlays(first);
   await expect(phonePlays(first).locator("[data-play]")).toHaveCount(8);
+  // Z was picked to delete his route, so his rows are over the bar (ADR 0110).
+  await sheetToPeek(second);
   await backToPlays(second);
   const entry = phonePlays(second).getByRole("button", words);
   await expect(entry).toBeVisible();

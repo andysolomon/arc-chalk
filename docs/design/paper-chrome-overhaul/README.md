@@ -72,7 +72,7 @@ Every control takes `POINTER` or `TOUCH`, so one definition draws the desktop, i
 ## Where the chrome lives
 
 - The tab bar's right end holds the save state, Zoom, Share, the panels' buttons and the avatar, so they stay put when the right panel closes, on Playbooks and Game Plans, and on the iPad. Zoom, Share and the panels' buttons show only while a Play is open.
-- The sidebar lists the Plays, and "Play details" holds the open Play's settings (ADR 0094). An iPhone opens on the list of Plays, and "Play details" is a drawer that More opens (ADR 0096). The boards still draw the sidebar's old "Play" and "Field" pages.
+- The sidebar lists the Plays, and "Play details" holds the open Play's settings (ADR 0094). An iPhone opens on the list of Plays, and "Play details" is a panel that More opens (ADR 0096, ADR 0110). The boards still draw the sidebar's old "Play" and "Field" pages.
 - The editor's sidebar is 300 px wide under a mouse, and a drag on its edge changes that (ADR 0097). The boards draw it 244 px wide.
 - The list of Plays can hold Play groups, each a heading over its Plays (ADR 0098). No board draws one.
 - On an iPhone the bar of an open Play starts with "Back to plays" (ADR 0096). The boards still draw a menu there.
@@ -84,7 +84,7 @@ Every control takes `POINTER` or `TOUCH`, so one definition draws the desktop, i
 - Upright on an iPad the sidebar is a drawer. The rail's first tile opens it, and its close mark or the scrim puts it away. Board 68 draws it open.
 - On an iPhone the bar keeps the menu, the Play's name, Undo, Redo and More. More holds Share, Present, Print & export, Zoom and Account.
 - Share opens one panel: the Share Link first, then Present, Print and the exports. "Versions…" is in the app menu. On an iPhone, Share in More opens the same panel as a sheet; board 69 draws it.
-- The iPhone has one sheet, and it never leaves the screen. It moves between four heights, each with a grabber: one row while drawing (board 17), the peek with the players' chips (11), "All 11" at half height (44), and one man's rows at full height (12).
+- The iPhone has one sheet, and it never leaves the screen. It rests at one row, with the players' chips (board 11) or the line in hand (17). Open, it floats over the dimmed field with "All 11" (44) or one man's rows (12) (ADR 0110). Boards 12 and 44 still draw the older heights.
 - Each setting has one control. Theme and field ground are set in Settings, under Appearance; "Show on field" links there. Free draw is a check box in the drawing capsule.
 
 Colour: one blue, `#2563eb`, sits under white labels in both themes. On dark grounds blue text and blue lines use `#60a5fa`. `muted` is for secondary text. `faint` is for separators only.
@@ -158,7 +158,7 @@ The build stops, and writes nothing, when:
 | 41 | 1440×960 | Sign-in: Settings, Account |
 | 42 | 390×844 | Sign-in on iPhone, entering the code |
 | 43 | 1440×820 | Account states |
-| 44 | 390×844 | iPhone, the sheet at half height: "All 11" |
+| 44 | 390×844 | iPhone, the sheet open: "All 11", drawn at the older half height |
 | 45 | 390×844 | iPhone, More open |
 | 46 | 1496×840 | Save and sync at 1440: "Saving…", "Saved", "save failed", "Synced", "Sync failed" and "Offline" in the tab bar, and the field's bottom edge while offline |
 | 47 | 834×1194 | Save and sync at 834: the same states, with "Saved" drawn as a check |
@@ -196,7 +196,7 @@ The build stops, and writes nothing, when:
 | 79 | 1440×960 | Sign-in, light: board 41 |
 | 80 | 390×844 | Sign-in on iPhone, light: board 42 |
 | 81 | 1440×820 | Account states, light: board 43 |
-| 82 | 390×844 | iPhone, the sheet at half height, light: board 44 |
+| 82 | 390×844 | iPhone, the sheet open, light: board 44 |
 | 83 | 390×844 | iPhone, More open, light: board 45 |
 
 ## Files

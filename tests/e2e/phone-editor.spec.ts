@@ -315,9 +315,7 @@ for (const viewport of WORKSPACES) {
           men.map((man) => man.getAttribute("data-scene-player")!),
         );
       // The quarterback first, so his draw-a-route mark is standing over the
-      // center when the center is tapped next — and, held sideways, so the
-      // Quick calls tray comes up under the finger that picked him, where
-      // WebKit hands it the lift. Then every other man in turn.
+      // center when the center is tapped next. Then every other man in turn.
       const order = [
         "q",
         "ol2",
@@ -330,6 +328,10 @@ for (const viewport of WORKSPACES) {
           page.locator("[data-scene-player].selected"),
           `a tap on ${id}`,
         ).toHaveAttribute("data-scene-player", id);
+        // His rows cover the field (ADR 0110), so they go before the next.
+        await expectSheetHeight(page, "man");
+        await sheetToPeek(page);
+        await sheetSettled(page);
         await expect(page.locator("[data-drawing-preview]")).toHaveCount(0);
       }
       // Tapping men moved none of them.
@@ -388,8 +390,10 @@ for (const viewport of WORKSPACES) {
       };
       const picked = await centerOf();
       await page.touchscreen.tap(picked.x, picked.y);
-      // Picking him brings up his tray, and the field fits itself to what is
-      // left of the stage — so he is found again once it has settled.
+      // His rows cover the field, and he is still picked under them.
+      await expectSheetHeight(page, "man");
+      await sheetToPeek(page);
+      await sheetSettled(page);
       await expect(page.locator('[data-route-dot="z"]')).toHaveCount(1);
       const dot = page.locator(".route-dot");
       await expect(dot).toBeVisible();
@@ -437,8 +441,6 @@ for (const viewport of WORKSPACES) {
     }) => {
       await enterEditor(page);
       const routes = await page.locator("[data-scene-path]").count();
-      // The Y, not the quarterback: held sideways, the tray that opens for a
-      // picked man lands where the quarterback was, under the lifting finger.
       // The Y stands clear of anyone a finger could take for him.
       const symbol = page
         .locator("[data-scene-player='y']")
@@ -448,9 +450,11 @@ for (const viewport of WORKSPACES) {
       await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
       const dot = page.locator("[data-route-dot]");
       await expect(page.locator('[data-route-dot="y"]')).toHaveCount(1);
+      await expectSheetHeight(page, "man");
+      await sheetToPeek(page);
+      await sheetSettled(page);
 
-      // A route from his dot: the dot, a break, Done. He is measured again,
-      // because the tray moved the field when it opened.
+      // A route from his dot: the dot, a break, Done.
       const moved = (await symbol.boundingBox())!;
       const start = {
         x: moved.x + moved.width / 2,
@@ -621,8 +625,7 @@ async function lineByTaps(page: Page, breaks: number): Promise<void> {
     .getByRole("button", { name: /^Draw / })
     .first()
     .tap();
-  // The sheet keeps one row while the line is drawn, and the field takes
-  // the room, so the man is measured again.
+  // The sheet goes down to one row while the line is drawn.
   await expectSheetHeight(page, "drawing");
   await expect(page.locator("[data-drawing-preview]")).toHaveCount(1);
   await sheetSettled(page);
