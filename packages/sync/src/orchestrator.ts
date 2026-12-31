@@ -20,7 +20,6 @@ import {
 import type {
   ChalkLocalRepository,
   LocalConflict,
-  StoredPlay,
   SyncMutation,
 } from "@chalk/local-db";
 
@@ -693,5 +692,3 @@ export async function storedCoachId(
   const stored = await repository.getPreference(COACH_ID_KEY);
   return typeof stored?.value === "string" ? stored.value : undefined;
 }
-
-export type { StoredPlay };

@@ -26,7 +26,7 @@ import {
  * reading the printed pages use. Shadow men are the other unit's and never
  * appear here.
  */
-export type RosterGroupId =
+type RosterGroupId =
   "skill" | "backs" | "line" | "front" | "linebackers" | "secondary";
 
 export interface RosterRow {
@@ -57,7 +57,7 @@ export interface RosterRow {
   readonly group: RosterGroupId;
 }
 
-export interface RosterGroup {
+interface RosterGroup {
   readonly id: RosterGroupId;
   readonly name: string;
   readonly rows: readonly RosterRow[];
@@ -259,10 +259,10 @@ export function rosterFor(play: PlayDocument): Roster {
 }
 
 /** A part of the defense's picture, from the deepest down to the rush. */
-export type JobBandId = "deep" | "underneath" | "man" | "rush" | "words";
+type JobBandId = "deep" | "underneath" | "man" | "rush" | "words";
 
 /** What a band holds: a man at his job, or a zone the coverage plays that nobody is in. */
-export interface JobSpot {
+interface JobSpot {
   /** His job, in as few words as the band leaves to say. */
   readonly job: string;
   readonly row?: RosterRow;

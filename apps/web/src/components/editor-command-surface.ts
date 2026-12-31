@@ -134,7 +134,7 @@ export interface MenuEntry {
   readonly title?: string;
 }
 
-export const conceptNames = [
+const conceptNames = [
   "Mesh",
   "Stick",
   "Smash",
@@ -159,7 +159,7 @@ interface ExportGroup {
  * animation exports. They are listed unconditionally because production's
  * seed always animates; a Play without timing would hide them.
  */
-export const exportGroups: readonly ExportGroup[] = [
+const exportGroups: readonly ExportGroup[] = [
   {
     head: "DIAGRAM",
     items: [
@@ -230,7 +230,7 @@ export const exportGroups: readonly ExportGroup[] = [
   },
 ];
 
-export const positionGroups: readonly MenuEntry[] = [
+const positionGroups: readonly MenuEntry[] = [
   { id: "positionReceivers", label: "Receivers" },
   { id: "positionBacks", label: "Backs" },
   { id: "positionLine", label: "Line" },

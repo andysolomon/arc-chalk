@@ -13,7 +13,7 @@ import {
   type SvgRenderScene,
 } from "@chalk/render";
 
-export interface LiveMovePaint {
+interface LiveMovePaint {
   readonly dx: number;
   readonly dy: number;
   readonly playerIds: readonly string[];

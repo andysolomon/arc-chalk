@@ -11,7 +11,7 @@
 
 export type Connectivity = "online" | "offline";
 
-export type UpdateState =
+type UpdateState =
   /** The shell that is running is the newest one this device has. */
   | "current"
   /** A newer shell is installed and waiting; the Coach chooses when. */
@@ -19,14 +19,14 @@ export type UpdateState =
   /** The Coach accepted; the page reloads once the new shell takes over. */
   | "applying";
 
-export type InstallState =
+type InstallState =
   /** The browser never offered, or this shell is already running installed. */
   | "unavailable"
   /** The browser is holding an install prompt for the Coach to accept. */
   | "available"
   | "installed";
 
-export type ShellFault =
+type ShellFault =
   /**
    * The cached shell is older than the data on this device: a rollback or a
    * stale cache would otherwise read Plays it does not understand.
@@ -157,7 +157,7 @@ export interface LifecycleOptions {
 }
 
 /** A shell with nothing registered: how tests and the demo shell run. */
-export const idleLifecycleSnapshot: LifecycleSnapshot = {
+const idleLifecycleSnapshot: LifecycleSnapshot = {
   connectivity: "online",
   update: "current",
   install: "unavailable",

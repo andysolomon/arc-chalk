@@ -6,11 +6,11 @@ import { HttpError } from "./env";
  * in. `__Host-` makes a browser accept the cookie only over https, for this
  * exact address, and send it nowhere else. `HttpOnly` keeps it from script.
  */
-export const SESSION_COOKIE = "__Host-chalk_session";
+const SESSION_COOKIE = "__Host-chalk_session";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A device stays signed in this long after it last renewed. */
-export const SESSION_LIFETIME_MS = 30 * DAY_MS;
+const SESSION_LIFETIME_MS = 30 * DAY_MS;
 
 export interface Session {
   readonly coachId: string;

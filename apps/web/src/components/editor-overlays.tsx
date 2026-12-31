@@ -167,7 +167,7 @@ export function ContextMenu({
  * phone or an iPad the chips keep to one line that scrolls sideways, and the
  * first chip, "All", stands outside it so a filter is always one tap to clear.
  */
-export function BrowserFilter({
+function BrowserFilter({
   choices,
   label,
   onPick,
@@ -263,7 +263,7 @@ function BrowserTabs({
  * itself a button, so it stops the click travelling — starring a set is not
  * picking it, and a Coach who stars one does not want it on the field.
  */
-export function FavoriteStar({
+function FavoriteStar({
   favorite,
   onToggle,
 }: {

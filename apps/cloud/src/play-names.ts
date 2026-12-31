@@ -36,7 +36,7 @@ const MAX_LENGTH = 32;
  * The name in a model's answer, or null when there is none to use. A model
  * asked for a name can still send a sentence, its reasoning or the set back.
  */
-export function ideaIn(
+function ideaIn(
   answer: string | null | undefined,
   look: string | undefined,
 ): string | null {

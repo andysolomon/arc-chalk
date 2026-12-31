@@ -1,9 +1,7 @@
 import {
   coverageForDrop,
   LEGACY_FIELD_GEOMETRY,
-  PLAY_THUMBNAIL_RENDERER_VERSION,
   opposingUnit,
-  playThumbnailKey,
   type Color,
   type Coordinate,
   type MovementPath,
@@ -372,18 +370,4 @@ export function playThumbnailBlob(
   theme: PlayThumbnailTheme = "dark",
 ): Blob {
   return new Blob([playThumbnailSvg(play, theme)], { type: "image/svg+xml" });
-}
-
-export function thumbnailKeyForPlay(
-  play: PlayDocument,
-  documentHash: string,
-  theme: PlayThumbnailTheme = "light",
-): string {
-  return playThumbnailKey({
-    playId: play.id,
-    revisionHash: documentHash,
-    rendererVersion: PLAY_THUMBNAIL_RENDERER_VERSION,
-    fieldProfileRevision: play.fieldProfile.revision,
-    theme,
-  });
 }

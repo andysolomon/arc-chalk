@@ -402,8 +402,6 @@ import { RailIcon } from "./rail-icons";
 import { ChalkToolbarIcon, UnitLetter } from "./chalk-toolbar-icons";
 import { renderToStaticMarkup } from "react-dom/server";
 
-export { FieldDiagram };
-
 /**
  * Where the Coach can be. Editor and Playbooks are reached from the tab
  * bar (issue #65); Tips opens from Defensive adjustments, Demo lives
@@ -2547,6 +2545,7 @@ export function ChalkApp({
     );
   };
   const togglePlayRef = useRef(togglePlay);
+  const paintPlaybackFrameRef = useRef(paintPlaybackFrame);
   const changeRate = (rate: PlaybackRate): void => {
     runPlayback(setPlaybackRate(playbackRef.current, rate, readPlaybackNow()));
   };
@@ -5114,6 +5113,7 @@ export function ChalkApp({
 
   useEffect(() => {
     togglePlayRef.current = togglePlay;
+    paintPlaybackFrameRef.current = paintPlaybackFrame;
   });
 
   useEffect(() => {
@@ -5125,7 +5125,7 @@ export function ChalkApp({
         endMs: animationPlan.endMs,
       });
       playbackRef.current = next;
-      paintPlaybackFrame(next);
+      paintPlaybackFrameRef.current(next);
       if (!next.playing) {
         setSceneAnchorMs(null);
         setPlayback(next);
@@ -5135,8 +5135,6 @@ export function ChalkApp({
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-    // paintPlaybackFrame reads live refs; the loop is owned by playing.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playback.playing, animationPlan.startMs, animationPlan.endMs]);
 
   // Held by the keyboard listener, and stable, since everything it needs it

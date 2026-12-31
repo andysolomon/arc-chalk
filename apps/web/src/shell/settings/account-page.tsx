@@ -16,7 +16,7 @@ import { Glyph } from "./glyphs";
 type Cloud = SettingsDialogProps["cloud"];
 
 /** One titled card of the Account page: "Cloud sync" and "Backup". */
-export function SettingsCard({
+function SettingsCard({
   title,
   hint,
   children,

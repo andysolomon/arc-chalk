@@ -16,7 +16,7 @@ export interface MenuRow {
 }
 
 /** Rows between two separators, with an optional label above them. */
-export interface MenuSection {
+interface MenuSection {
   readonly id: string;
   readonly head?: string;
   readonly rows: readonly MenuRow[];

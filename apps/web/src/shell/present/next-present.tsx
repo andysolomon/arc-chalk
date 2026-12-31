@@ -70,7 +70,7 @@ const RATE_LABELS: readonly string[] = PLAYBACK_RATES.map(rateLabel);
  * The field on the desk, in its card (board 32). A Share Link's page shows
  * the same field (W-000012).
  */
-export function PresentStage({
+function PresentStage({
   scene,
   svgRef,
   playbackTimeMs,
@@ -94,7 +94,7 @@ export function PresentStage({
  * speed and Reset. Arrow keys on the handle step playback by a tenth of a
  * second. A Share Link's page shows the same controls (W-000012).
  */
-export function PresentPlayback({
+function PresentPlayback({
   clock,
   plan,
   onPlay,
