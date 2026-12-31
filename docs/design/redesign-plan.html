@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chalk Redesign Plan</title>
+<meta name="color-scheme" content="dark light">
+<style>
+:root{
+  --bg:#000; --fg:var(--foreground,#fff); --dim:var(--muted-foreground,#a1a1aa);
+  --line:var(--border,#27272a); --tile:var(--card,#0e0e11);
+  --hi:#ff2e93; --on-hi:#000; --link:var(--info,#4f9dff); --paper:var(--background,var(--bg)); --ok:var(--success,#3ddc84); --bad:var(--destructive,#ff5a5f); --warn:var(--warning,#ffd23f);
+  --mono:var(--font-mono,"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);
+  --sans:var(--font-sans,"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif);
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --t-micro:160ms; --t-state:220ms; --t-enter:500ms; --stagger:60ms;
+  --c1:var(--chart-1,#ff2e93); --c2:var(--chart-2,#4f9dff); --c3:var(--chart-3,#2ec4b6); --c4:var(--chart-4,#f5a524);
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#fbfaf7; --fg:var(--foreground,#141416); --dim:var(--muted-foreground,#5d5d66);
+    --line:var(--border,#e4e2dc); --tile:var(--card,#ffffff);
+    --c1:var(--chart-1,#d1006b); --c2:var(--chart-2,#1f6fd1); --c3:var(--chart-3,#0f8a7e); --c4:var(--chart-4,#b86e00);
+    --hi:#d1006b; --on-hi:#fff; --link:var(--info,#1a62bd); --ok:var(--success,#127f45); --bad:var(--destructive,#c62f34); --warn:var(--warning,#946800);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{color:var(--fg);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
+main{max-width:820px;margin:0 auto;padding:8px 0 24px}
+
+/* standalone: delete this block for html_render; keep it for Postplan */
+body{background:var(--bg)}
+main{padding:40px 16px 64px}
+
+.kicker{font-family:var(--mono);font-size:13px;color:var(--hi)}
+h1{font-size:clamp(28px,5.4vw,44px);line-height:1.08;letter-spacing:-.025em;margin:8px 0 14px}
+h1 em{font-style:normal;color:var(--hi)}
+h2{font-size:clamp(20px,3.2vw,25px);letter-spacing:-.015em;line-height:1.25;margin:0 0 6px}
+h3{font-size:16px;margin:24px 0 4px}
+.lede{font-size:clamp(16px,2.2vw,18px);color:var(--dim);max-width:640px;margin:0}
+section{margin-top:56px}
+.sub{color:var(--dim);margin:0 0 18px;max-width:640px}
+a{color:var(--hi)}
+code{font-family:var(--mono);font-size:.88em;border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--dim);margin:10px 0 0}
+.wide{overflow-x:auto}
+svg:where(:not(.stage svg)){width:100%;height:auto;display:block}
+svg:not(.spot svg, .stage svg) text{font-family:var(--sans)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+table,.packet,.bar .val,.changes td.n{font-variant-numeric:tabular-nums}
+main p,main :where(ul,ol):not([class]) > li{max-width:65ch}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-top:1px solid var(--line)}
+th{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--dim);border-top:none}
+@media (max-width:560px){
+  table.stack-sm tr:first-child{display:none}
+  table.stack-sm tr{display:block;border-top:1px solid var(--line);padding:10px 0}
+  table.stack-sm td{display:block;border:0;padding:2px 0;white-space:normal;overflow-wrap:anywhere}
+  table.stack-sm td:first-child{font-weight:600}
+  table.stack-sm td[data-label]::before{content:attr(data-label) ": ";font-family:var(--mono);font-size:12px;color:var(--dim)}
+}
+.pass{color:var(--ok)} .fail{color:var(--bad)} .warn{color:var(--warn)} .nr{color:var(--dim)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@keyframes statein{from{opacity:0}}
+.still,.still *{animation:none!important}
+
+/* component: stats */
+.stats{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stat{flex:1 1 150px;padding:14px 16px;border-left:1px solid var(--line);border-top:1px solid var(--line);margin:-1px 0 0 -1px}
+.stat b{display:block;font-size:30px;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat b small{font-size:15px;color:var(--dim);font-weight:400}
+.stat>span{display:block;font-size:13px;color:var(--dim);margin-top:4px}
+
+/* component: diagram */
+.dd-wrap{width:100%;overflow-x:auto}
+.dd{width:100%;min-width:680px;height:auto;display:block}
+.dd .box{fill:var(--tile);stroke:var(--line);stroke-width:1}
+.dd .box.key{fill:color-mix(in srgb,var(--hi) 10%,var(--tile));stroke:var(--hi);stroke-width:1.5}
+.dd .box.svc{stroke:var(--fg)}
+.dd .box.store{fill:color-mix(in srgb,var(--fg) 5%,transparent);stroke:var(--dim)}
+.dd .box.opt{fill:color-mix(in srgb,var(--fg) 3%,transparent);stroke-dasharray:5 4;stroke:var(--dim)}
+.dd .zone{fill:color-mix(in srgb,var(--fg) 2%,transparent);stroke:var(--line);stroke-width:1}
+.dd .name{fill:var(--fg);font-family:var(--sans);font-size:13px;font-weight:600}
+.dd .subl{fill:var(--dim);font-family:var(--mono);font-size:11px}
+.dd .wire{fill:none;stroke:var(--dim);stroke-width:1.5}
+.dd .wire.key{stroke:var(--hi)}
+.dd .wire.opt{stroke-dasharray:5 4}
+.dd .tip{fill:var(--dim)} .dd .tip.key{fill:var(--hi)}
+.dd .mask{fill:var(--paper)}
+.dd .lab{fill:var(--dim);font-family:var(--mono);font-size:10px;letter-spacing:.06em}
+.dd .rule{stroke:var(--line);stroke-width:1}
+.dd .legend{fill:var(--dim);font-family:var(--mono);font-size:10px}
+@media print{.dd-wrap{overflow-x:visible}.dd{min-width:0}}
+@media (prefers-reduced-motion: no-preference){
+  .dd.reveal > :not(defs,title,desc){animation:statein var(--t-enter) var(--ease) backwards;animation-delay:calc(var(--i,0) * var(--stagger))}
+}
+
+/* component: packet */
+.pk{fill:var(--hi);offset-rotate:0deg;opacity:0}
+@media (prefers-reduced-motion: no-preference){
+  .pk{animation:travel var(--trip,calc(var(--t-enter) * 5)) linear infinite;animation-delay:calc(var(--i,0) * var(--t-enter))}
+}
+@keyframes travel{0%{offset-distance:0%;opacity:0} 8%,92%{opacity:1} 100%{offset-distance:100%;opacity:0}}
+
+/* component: timeline */
+.timeline{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid var(--line)}
+.timeline li{position:relative;padding:0 0 22px 4px}
+.timeline li::before{content:"";position:absolute;left:-25px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--bg);border:2px solid var(--dim)}
+.timeline li.is-key::before{border-color:var(--hi);background:var(--hi)}
+.timeline time{display:block;font-family:var(--mono);font-size:12px;color:var(--dim)}
+.timeline b{display:block}
+.timeline p{margin:2px 0 0;color:var(--dim);font-size:15px}
+
+/* component: compare */
+.compare td:first-child{font-weight:600}
+.compare .pick{color:var(--hi)}
+
+/* component: findings */
+.findings{list-style:none;margin:0;padding:0}
+.findings li{display:grid;grid-template-columns:76px 1fr;gap:2px 14px;border-top:1px solid var(--line);padding:12px 0}
+.findings li:last-child{border-bottom:1px solid var(--line)}
+.findings .st{font-family:var(--mono);font-size:12px;font-weight:700;padding-top:3px}
+.findings b{display:block}
+.findings p{margin:2px 0 0;color:var(--dim);font-size:15px}
+.findings .at{font-family:var(--mono);font-size:12px;color:var(--dim);overflow-wrap:anywhere}
+@media (max-width:520px){.findings li{grid-template-columns:1fr}}
+
+/* component: decisions */
+.decisions details{margin:0 0 10px}
+.decisions summary{font-size:16px}
+.decisions ul{list-style:none;margin:10px 0 0;padding:0}
+.decisions li{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.decisions .k{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--dim);border:1px solid var(--line);border-radius:6px;height:24px;display:grid;place-items:center}
+.decisions .pick .k{color:var(--hi);border-color:var(--hi)}
+.decisions .chosen .k{background:var(--hi);color:var(--on-hi);border-color:var(--hi)}
+.decisions .rec{font-family:var(--mono);font-size:11px;color:var(--hi);margin-left:6px;white-space:nowrap}
+.decisions p{margin:2px 0 0;color:var(--dim);font-size:15px}
+
+/* component: details */
+details{border:1px solid var(--line);border-radius:10px;padding:12px 16px;background:var(--tile);margin-top:12px}
+summary{cursor:pointer;font-weight:600;font-size:14px}
+summary:hover{color:var(--hi)}
+summary::marker{color:var(--hi)}
+details table{margin-top:10px;font-size:14px}
+@media (prefers-reduced-motion: no-preference){
+  details[open] > :not(summary){animation:statein var(--t-state) var(--ease) backwards}
+  summary{transition:color var(--t-micro) var(--ease)}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">chalk · redesign on React and Effect</div>
+  <h1>Build the redesign as a <em>new React shell</em>, with Effect v4 atoms holding its state.</h1>
+  <p class="note">This is the plan as written on 2026-11-29, kept as a record. Spec <a href="https://gh.hhj520.top/andysolomon/arc-chalk/issues/280" target="_blank" rel="noopener noreferrer">#280</a> and its stories carry the work since, and their schedule is at <a href="https://kcqzog8pyvav.postplan.dev" target="_blank" rel="noopener noreferrer">kcqzog8pyvav.postplan.dev</a>. Phase 0's second spike kept React Aria Components (<a href="https://gh.hhj520.top/andysolomon/arc-chalk/pull/306" target="_blank" rel="noopener noreferrer">#306</a>), and the board kit has since grown to 83 boards.</p>
+  <p class="lede">Keep React 19 and add Effect v4: services around the editor store, storage and sync, and Effect's atoms for everything the screens read. Draw the boards' chrome as a new shell behind a flag. Today's panels drop into it as they are until each one is redrawn, and the 113 Playwright specs gate every phase.</p>
+
+  <section>
+    <h2>Atoms sit between the screens and today's code</h2>
+    <p class="sub">The new shell reads and writes atoms. The atoms run Effects against services that wrap today's editor store, IndexedDB layer and sync, unchanged. The pink path is a Coach's edit, from a drag on the field to the Play stored on the device.</p>
+    <div class="dd-wrap">
+      <svg class="dd reveal" viewBox="0 0 680 312" role="img" aria-labelledby="arch-title arch-desc">
+        <title id="arch-title">Chalk on React and Effect atoms</title>
+        <desc id="arch-desc">The new React shell holds the field stage and today's panels. The field stage calls atom functions, panels read atoms through hooks, and the atoms run Effects on the editor store, which commits to the local database. Sync reads the local outbox and streams remote changes back into the atoms.</desc>
+        <defs>
+          <marker id="arch-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tip" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="arch-tip-key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tip key" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <!-- zones -->
+        <rect class="zone" x="4" y="12" width="672" height="100" rx="8" style="--i:0"/>
+        <rect class="mask" x="16" y="6" width="140" height="12" style="--i:0"/>
+        <text class="lab" x="20" y="15" style="--i:0">REACT SHELL · NEW</text>
+        <rect class="zone" x="4" y="136" width="672" height="100" rx="8" style="--i:0"/>
+        <rect class="mask" x="436" y="130" width="236" height="12" style="--i:0"/>
+        <text class="lab" x="440" y="139" style="--i:0">EFFECT SERVICES · TODAY'S CODE</text>
+        <!-- wires before boxes -->
+        <path class="wire key" d="M192 72 H250" marker-end="url(#arch-tip-key)" style="--i:1"/>
+        <path class="wire opt" d="M428 72 H486" marker-end="url(#arch-tip)" style="--i:1"/>
+        <path class="wire key" d="M364 100 V166" marker-end="url(#arch-tip-key)" style="--i:1"/>
+        <path class="wire key" d="M428 196 H486" marker-end="url(#arch-tip-key)" style="--i:1"/>
+        <path class="wire" d="M576 224 V248 Q576 256 568 256 H112 Q104 256 104 248 V226" marker-end="url(#arch-tip)" style="--i:1"/>
+        <path class="wire opt" d="M140 168 V138 Q140 130 148 130 H308 Q316 130 316 122 V102" marker-end="url(#arch-tip)" style="--i:1"/>
+        <circle class="pk" r="4" style="offset-path:path('M192 72 H364 V196 H486')"/>
+        <!-- labels -->
+        <rect class="mask" x="198" y="54" width="48" height="12" style="--i:2"/><text class="lab" x="200" y="63" style="--i:2">ATOM.FN</text>
+        <rect class="mask" x="438" y="54" width="36" height="12" style="--i:2"/><text class="lab" x="440" y="63" style="--i:2">HOOKS</text>
+        <rect class="mask" x="372" y="122" width="52" height="12" style="--i:2"/><text class="lab" x="374" y="131" style="--i:2">EFFECTS</text>
+        <rect class="mask" x="434" y="178" width="44" height="12" style="--i:2"/><text class="lab" x="436" y="187" style="--i:2">COMMIT</text>
+        <rect class="mask" x="314" y="240" width="44" height="12" style="--i:2"/><text class="lab" x="316" y="249" style="--i:2">OUTBOX</text>
+        <rect class="mask" x="196" y="114" width="44" height="12" style="--i:2"/><text class="lab" x="198" y="123" style="--i:2">STREAM</text>
+        <!-- boxes -->
+        <g style="--i:3"><rect class="box svc" x="16" y="44" width="176" height="56" rx="6"/><text class="name" x="28" y="68">Field stage</text><text class="subl" x="28" y="88">React · live paint</text></g>
+        <g style="--i:3"><rect class="box key" x="252" y="44" width="176" height="56" rx="6"/><text class="name" x="264" y="68">Atoms</text><text class="subl" x="264" y="88">Atom.runtime(Layer)</text></g>
+        <g style="--i:3"><rect class="box opt" x="488" y="44" width="176" height="56" rx="6"/><text class="name" x="500" y="68">Today's panels</text><text class="subl" x="500" y="88">until redrawn</text></g>
+        <g style="--i:4"><rect class="box svc" x="16" y="168" width="176" height="56" rx="6"/><text class="name" x="28" y="192">Sync</text><text class="subl" x="28" y="212">Convex · Clerk</text></g>
+        <g style="--i:4"><rect class="box svc" x="252" y="168" width="176" height="56" rx="6"/><text class="name" x="264" y="192">Editor store</text><text class="subl" x="264" y="212">save queue · TLA+</text></g>
+        <g style="--i:4"><rect class="box store" x="488" y="168" width="176" height="56" rx="6"/><text class="name" x="500" y="192">Local DB</text><text class="subl" x="500" y="212">IndexedDB</text></g>
+        <!-- legend -->
+        <line class="rule" x1="4" y1="276" x2="676" y2="276"/>
+        <text class="legend" x="4" y="298">PINK: AN EDIT'S PATH · DASHED LINE: ASYNC OR TEMPORARY · DASHED BOX: TEMPORARY</text>
+      </svg>
+    </div>
+    <p class="note">The packages under the services (domain, render, exports, contracts) are left out of the figure: the shell and the services both import them, and nothing about them changes.</p>
+  </section>
+
+  <section>
+    <h2>Most of the code stays</h2>
+    <p class="sub">Counted on this branch, non-test TypeScript only. The packages hold 1 React import between them, in a file that uses zustand's framework-free store. Because React stays, logic files in <code>apps/web/src</code> such as <code>editor-runtime.ts</code> can move into the new shell instead of being rewritten.</p>
+    <div class="stats">
+      <div class="stat"><b>42,963<small> lines</small></b><span>in <code>packages/*</code>, kept as they are</span></div>
+      <div class="stat"><b>34,232<small> lines</small></b><span>in <code>apps/web/src</code>, redrawn one area at a time</span></div>
+      <div class="stat"><b>10,406<small> lines</small></b><span><code>app.css</code>, replaced by the kit's tokens</span></div>
+      <div class="stat"><b>2,302<small> / 3,252</small></b><span>E2E locators by role, label or text, which survive a redraw</span></div>
+    </div>
+    <p class="note">The other 950 locators are CSS selectors. Most are <code>[data-scene-*]</code> attributes on the field, which the new field stage keeps. About 150 name old classes such as <code>.player-heading</code> and <code>.toast</code>, and change with their screen.</p>
+  </section>
+
+  <section>
+    <h2>Atoms replace the store hooks, not the store</h2>
+    <p class="sub">What each piece of today's React wiring becomes. Effect v4 ships atoms in <code>effect/reactivity/Atom</code>; <code>@effect/atom-react</code> 4.1.7 adds the hooks and needs React 19, which the lockfile already has (19.2.8).</p>
+    <div class="wide">
+      <table class="compare stack-sm">
+        <tr><th>today</th><th>becomes</th><th>why</th></tr>
+        <tr><td>20 <code>useSyncExternalStore</code> reads of zustand stores</td><td data-label="becomes"><code>useAtomValue</code> on atoms built with <code>Atom.subscriptionRef</code> over each store</td><td data-label="why">One way to read state. The vanilla stores, and the save queue inside one, keep running as they are.</td></tr>
+        <tr><td>Calls into <code>editorStore</code> and the repository from components</td><td data-label="becomes"><code>Atom.fn</code> actions that run Effects on services from one <code>Atom.runtime(Layer)</code></td><td data-label="why">Every write gets a typed error and a place to show "Saving…", "Saved" or "Not saved".</td></tr>
+        <tr><td><code>QueryClientProvider</code> in <code>main.tsx</code>, with no queries under it</td><td data-label="becomes">deleted</td><td data-label="why">Remote values become <code>AsyncResult</code> atoms instead.</td></tr>
+        <tr><td><code>convex/react</code> and <code>@clerk/react</code></td><td data-label="becomes">kept in phase 1; moved behind the Sync service when that service owns the Convex client</td><td data-label="why">Sign-in and sync work today. Moving them is not needed to draw the boards.</td></tr>
+        <tr><td>Hand-built menus, dialogs and segmented controls</td><td data-label="becomes">a headless React kit, chosen in phase 0</td><td data-label="why">The boards need menus, dialogs, a combobox palette, sliders and toasts that work by keyboard and by touch.</td></tr>
+      </table>
+    </div>
+    <p class="note">No package called "EffectUI" is ready for production. The nearest are early projects such as <code>effect-ui</code>, whose author says it is not ready for production use.</p>
+  </section>
+
+  <section>
+    <h2>The boards read as one product, and the review's seven findings are fixed</h2>
+    <p class="sub">A reviewer rendered all 43 boards at their own sizes. The palette, type scale, row heights and the <code>POINTER</code> and <code>TOUCH</code> sizes held on desktop, iPad and iPhone. Four failures and three warnings would have cost rework. All seven landed in <a href="https://gh.hhj520.top/andysolomon/arc-chalk/pull/279" target="_blank" rel="noopener noreferrer">#279</a> on 2026-11-29, and the kit now has 45 boards.</p>
+    <ul class="findings">
+      <li><span class="st pass">FIXED</span><div><b>Account, Zoom and Share lived in the inspector header</b><p>They vanished on Playbooks, Game Plans, the phone and the iPad with the inspector closed. Now the save state, Zoom, Share and the avatar sit at the right end of the tab bar. On the iPhone the bar keeps Undo, Redo and More, and More holds Share, Present, Print, Zoom and Account.</p><span class="at">boards 02 to 15, 22, 29, 45 · <code>tabBar()</code> in the kit</span></div></li>
+      <li><span class="st pass">FIXED</span><div><b>One Share button opened two different panels</b><p>Share now opens one panel: the Share Link first, then Present, Print and the exports. Boards 25 and 40 draw the same panel, and "Versions…" stays in the app menu.</p><span class="at">boards 25, 40 · sharePanel in screens.ts</span></div></li>
+      <li><span class="st pass">FIXED</span><div><b>The 1024 px rule broke at 834 px</b><p>Under 1024 px the right panel slides over the field. A page with no field folds the panel into the page, so board 22 shows the packet as a card above the calls. Board 36 already slid over the paper.</p><span class="at">boards 10, 22, 31, 36</span></div></li>
+      <li><span class="st pass">FIXED</span><div><b>The phone editor had no settled sheet</b><p>One sheet that never leaves the screen, with a grabber at four heights: one row while drawing (17), the peek (11), "All 11" at half height (new board 44), and one player at full height (12). Playback sits on the field.</p><span class="at">boards 11, 12, 17, 44</span></div></li>
+      <li><span class="st pass">FIXED</span><div><b>Touch targets and safe areas</b><p>Every target under a finger is 44 px, even where the mark inside is smaller. Every iPhone board keeps 47 px for the status bar and 34 px for the home indicator.</p><span class="at">boards 10 to 17, 33, 34, 37, 39, 44, 45</span></div></li>
+      <li><span class="st pass">FIXED</span><div><b>States leaned on colour alone</b><p>Active tabs, segments, tiles and rows carry an edge that reaches 3 : 1, and selected rows a blue one. The 834 px save state is a check. Boards 01 and 09 draw the focus ring. <code>check.ts</code> now measures each run of text against the ground it sits on, and it caught one more failure: white "AS" on the avatar's pink end, at 2.69 : 1. The avatar is solid blue now.</p><span class="at">check.ts checkPlacements</span></div></li>
+      <li><span class="st pass">FIXED</span><div><b>One setting, several controls; one thing, several names</b><p>Theme and field ground are set only in Settings. Free draw is a check box in the drawing capsule. The boards use the app's names, "Game Plans" and "Focus mode".</p><span class="at">boards 03, 05, 08, 09, 17, 25, 26</span></div></li>
+    </ul>
+
+    <h3>What comes from the headless kit, and what Chalk builds itself</h3>
+    <div class="wide">
+      <table class="compare stack-sm">
+        <tr><th>board component</th><th>built with</th><th>boards</th></tr>
+        <tr><td>Menus: app, New Play, Zoom, account; the Share panel; the phone More menu</td><td data-label="built with">the kit's menu and popover</td><td data-label="boards">25, 40, 43, 45</td></tr>
+        <tr><td>Settings dialog, then a full page on phone</td><td data-label="built with">the kit's dialog, and a route on phone</td><td data-label="boards">09, 23, 41, 42</td></tr>
+        <tr><td>Command palette</td><td data-label="built with">the kit's dialog with a combobox</td><td data-label="boards">26</td></tr>
+        <tr><td>Segmented controls, "+" rows, checks</td><td data-label="built with">the kit's radio group or tabs, disclosure, checkbox and switch</td><td data-label="boards">02 to 05, 07, 09, 35</td></tr>
+        <tr><td>Speed slider, toasts, rail tooltips</td><td data-label="built with">the kit's slider, toast and tooltip</td><td data-label="boards">04, 28, 02</td></tr>
+        <tr><td>Playbook grid</td><td data-label="built with"><code>@tanstack/react-virtual</code>, already in the app</td><td data-label="boards">07, 18, 19, 29</td></tr>
+        <tr><td>Tab bar, tool rail, sidebar, inspector shell</td><td data-label="built with">Chalk's own components, each taking <code>POINTER</code> or <code>TOUCH</code></td><td data-label="boards">01, 13</td></tr>
+        <tr><td>Scrub wells</td><td data-label="built with">a component with pointer capture, a typed fallback and the spinbutton role</td><td data-label="boards">04, 06, 27</td></tr>
+        <tr><td>Bottom sheet with detents, drawer</td><td data-label="built with">a component with spring motion that hands the drag to the scroll inside</td><td data-label="boards">11, 12, 16, 17, 44</td></tr>
+        <tr><td>Field stage: drag, marquee, break handles, crosshair</td><td data-label="built with">today's field machine and live paint, restyled</td><td data-label="boards">every editor board</td></tr>
+        <tr><td>Present scrubber</td><td data-label="built with">the kit's slider bound to playback, with break marks</td><td data-label="boards">32 to 34, 38, 39</td></tr>
+      </table>
+    </div>
+
+    <details>
+      <summary>States and screens no board draws yet</summary>
+      <ul>
+        <li>From the kit's own list: four more print formats, the Conflict Inbox, light versions of 32 to 45, and the Share panel on an iPhone.</li>
+        <li>Editor: no open tabs, many tabs, long Play names, touch versions of the menus, the iPad-upright sidebar drawer, route Motion and Block tabs, the text tool, the formation picker.</li>
+        <li>Playbooks: the Concepts and Formations pages, list view, no search results, card menu, multi-select, delete confirmation, first-load skeletons.</li>
+        <li>Game Plans: the Add calls picker, reordering, editing sections, an empty plan, a plan behind its Prepared Revision, a desktop Game Day reader.</li>
+        <li>Saving and sync: "Saving…", save failed, sync retrying, offline in the tab bar, and how the offline notice shares the field's bottom edge with the playback pill, toasts and the drawing capsule.</li>
+        <li>Share and Account: "Copy link" confirmation, a Play with no link, "Resend code", "Use a different email".</li>
+      </ul>
+    </details>
+  </section>
+
+  <section>
+    <h2>Port in seven phases, smallest risk first</h2>
+    <p class="sub">The new shell starts behind a flag and becomes the default in phase 7. Every phase ends with its Playwright specs moved to the new labels, a <code>verify-chalk</code> run, and <code>bun run check:models</code> when it touches the save queue or sync.</p>
+    <ol class="timeline">
+      <li class="is-key"><time>Phase 0 · prove it</time><b>Two spikes and the version pins</b><p>The board fixes are done (<a href="https://gh.hhj520.top/andysolomon/arc-chalk/pull/279" target="_blank" rel="noopener noreferrer">#279</a>). Spike one: wrap the editor store as an Effect service, read it through an atom, and drag 22 players and their routes on an iPhone and an iPad without the atom re-rendering the field on each pointer move. Spike two: build the board 25 menus and the board 09 dialog at <code>POINTER</code> and <code>TOUCH</code> in two headless kits, and keep the one that handles touch and focus better. Pin <code>effect</code> and <code>@effect/atom-react</code> exactly.</p></li>
+      <li><time>Phase 1 · foundation</time><b>Services, atoms, tokens and the control grammar</b><p>One <code>Atom.runtime</code> over layers for the editor store, local DB and sync. Generate tokens from the kit's <code>tokens.ts</code>. Build the controls from boards 01 and 13 as components that take <code>POINTER</code> or <code>TOUCH</code>: control, segmented, scrub number, "+" row, panel section, tab bar, tool rail. Retire <code>tests/parity/production-shell.spec.ts</code> and start <code>toHaveScreenshot</code> baselines at the boards' sizes.</p></li>
+      <li><time>Phase 2 · read-only screens</time><b>The Share Link page and Present</b><p>Boards 32 to 34 and 38 to 40. The Share Link page already has its own entry, <code>share.html</code>, and 582 lines of React. Nothing on it writes, so it is the first redrawn screen Coaches see.</p></li>
+      <li><time>Phase 3 · editor, desktop</time><b>The editor at 1440 px</b><p>Boards 02 to 06, 24 to 27 and 13: tab bar, rail, "Play" and "Field" sidebar, the field stage, the inspector for nothing selected, a player, a route, a defender and two players, drawing a route, Zoom, the menus and the command palette. Panels not yet redrawn render inside the new shell as they are.</p></li>
+      <li><time>Phase 4 · editor, iPad and iPhone</time><b>The inspector slides over, then becomes a sheet</b><p>Boards 10 to 12, 14 to 17, 30, 31, 44 and 45. Under 1024 px the inspector slides over the field. Under 668 px the tabs fold into the drawer and the inspector becomes a bottom sheet.</p></li>
+      <li><time>Phase 5 · library</time><b>Playbooks, Game Plans and the Game Day reader</b><p>Boards 07, 08, 18 to 22 and 29, replacing <code>apps/web/src/library</code> (7,732 lines).</p></li>
+      <li><time>Phase 6 · the rest</time><b>Settings, Account, sign-in and Print &amp; export</b><p>Boards 09, 23, 35 to 37 and 41 to 43, plus the screens no board draws yet: the other four print formats and the Conflict Inbox.</p></li>
+      <li><time>Phase 7 · flip</time><b>Make the new shell the default and delete the old one</b><p>Remove the flag, delete <code>chalk-app.tsx</code> (10,351 lines), <code>app.css</code>, the store hooks the atoms replaced and the unused query provider, and draw the light versions of boards 32 to 45.</p></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Four risks to plan around</h2>
+    <ul class="findings">
+      <li><span class="st warn">WARN</span><div><b>The field must hold its frame rate</b><p>An atom that changes on every pointer move re-renders whatever reads it. Chalk already paints drags and playback straight to the DOM; keep that, and write to atoms once, when the gesture ends. Phase 0 measures it.</p><span class="at">apps/web/src/components/live-field-paint.ts</span></div></li>
+      <li><span class="st warn">WARN</span><div><b>Effect v4 is new</b><p>Most Effect examples online are v3, and the atom API moved from the community <code>@effect-atom</code> packages into <code>effect/reactivity</code>. Pin exact versions, raise them in their own pull requests, and read the installed type files and <code>node_modules/effect/ai-docs</code>.</p></div></li>
+      <li><span class="st warn">WARN</span><div><b>Two ways to read state during the move</b><p>Until phase 7, some panels read zustand stores through hooks and the new shell reads atoms over the same stores. Add no new zustand stores and no new store hooks; new state goes in atoms.</p></div></li>
+      <li><span class="st warn">WARN</span><div><b>The TLA+ models name files that will move</b><p><code>verify-save-queue</code> lists <code>editor-runtime.ts</code> and <code>cloud-session.tsx</code>. When their logic moves into services or atoms, the models' action map changes with them, or the check passes on code that no longer exists.</p><span class="at">.agents/skills/verify-save-queue/SKILL.md</span></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Four choices, made on 2026-11-29</h2>
+    <p class="sub">The first option in each was the recommendation. The picks are marked.</p>
+    <div class="decisions">
+      <details open>
+        <summary>1. Which framework?</summary>
+        <ul>
+          <li class="pick"><span class="k">A</span><div><b>Foldkit</b><span class="rec">RECOMMENDED</span><p>One model of state and a component kit, but no React interop and a pre-1.0 API.</p></div></li>
+          <li class="chosen"><span class="k">B</span><div><b>React with Effect atoms</b><span class="rec">CHOSEN</span><p>Keeps React and today's components, adds Effect v4 for services and state.</p></div></li>
+        </ul>
+      </details>
+      <details open>
+        <summary>2. How does the app move over?</summary>
+        <ul>
+          <li class="pick chosen"><span class="k">A</span><div><b>New shell behind a flag</b><span class="rec">CHOSEN</span><p>The new shell draws the whole new chrome from the start and renders unported panels as they are. Each phase ships.</p></div></li>
+          <li><span class="k">B</span><div><b>Rewrite on a long branch</b><p>Nothing ships until everything does, and <code>main</code> keeps moving under it.</p></div></li>
+          <li><span class="k">C</span><div><b>New panels in today's layout</b><p>Smallest steps, but the new panels sit inside the old chrome the boards replace.</p></div></li>
+        </ul>
+      </details>
+      <details open>
+        <summary>3. What happens to the parity spec?</summary>
+        <ul>
+          <li class="pick chosen"><span class="k">A</span><div><b>Replace it with board baselines</b><span class="rec">CHOSEN</span><p>Retire <code>production-shell.spec.ts</code> and add <code>toHaveScreenshot</code> baselines of the new screens at the boards' sizes.</p></div></li>
+          <li><span class="k">B</span><div><b>Keep it until the flip</b><p>Fails on every phase that changes the chrome.</p></div></li>
+        </ul>
+      </details>
+      <details open>
+        <summary>4. Where does the save queue live?</summary>
+        <ul>
+          <li class="pick chosen"><span class="k">A</span><div><b>Keep the store as a service</b><span class="rec">CHOSEN</span><p>The checked queue in <code>editor-store.ts</code> runs as it does today, behind an Effect service. The TLA+ model stays true.</p></div></li>
+          <li><span class="k">B</span><div><b>Move it into atoms now</b><p>Rewrites the model-checked code in the same move as the UI.</p></div></li>
+        </ul>
+      </details>
+    </div>
+    <p class="note">Still open: which headless React kit. Phase 0's second spike decides it.</p>
+  </section>
+
+  <section>
+    <h2>Sources</h2>
+    <ul>
+      <li>Board kit: <code>docs/design/paper-chrome-overhaul/README.md</code> and its 45 boards. The review fixes: <a href="https://gh.hhj520.top/andysolomon/arc-chalk/pull/279" target="_blank" rel="noopener noreferrer">#279</a>.</li>
+      <li>The earlier chrome plan: the T3 thread "Redesign Chalk Around Paper's UI".</li>
+      <li>Package facts from npm on 2026-11-29: <code>@effect/atom-react</code> 4.1.7 (peers <code>react &gt;=19</code>, <code>effect ^4.1.7</code>), <code>effect</code> 4.1.7 with <code>Atom.runtime</code>, <code>Atom.fn</code>, <code>Atom.family</code> and <code>Atom.subscriptionRef</code> in <code>effect/reactivity/Atom</code>. React 19.2.8 from <code>bun.lock</code>.</li>
+      <li>Early Effect UI libraries: <a href="https://gh.hhj520.top/stefvw93/effect-ui" target="_blank" rel="noopener noreferrer">effect-ui</a>, <a href="https://vasilvelikov00.github.io/effective-ui" target="_blank" rel="noopener noreferrer">effective-ui</a>, <a href="https://awesome.ecosyste.ms/projects/github.com%2Fjonlaing%2Feffex" target="_blank" rel="noopener noreferrer">Effex</a>. Foldkit, the option not taken: <a href="https://discourse.elm-lang.org/t/foldkit-the-elm-architecture-in-typescript-powered-by-effect/10579" target="_blank" rel="noopener noreferrer">Elm Discourse thread</a>.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
