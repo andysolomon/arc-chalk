@@ -1,0 +1,13 @@
+{
+  "commit": "085caef",
+  "uncommitted": true,
+  "covered": {
+    "apps/web/src/shell/conflict-inbox.tsx": "fd441bd34c075ee35756087f71283772784f7beefd200da6317908a56c37597d",
+    "packages/domain/src/canonical.ts": "feaba206438dbfd1d9abed305a649313ff70d3e41fdbd827da84c70a3518185d",
+    "packages/domain/src/schema.ts": "acb09595997859778f1a360a2f70c937cf01e73274ad47db6c952435a713d641",
+    "packages/sync/src/combine.ts": "ca3f2df2253c8658ec5716e5f0ef044969e58faa962fe9f335945eeac7330484",
+    "packages/sync/src/engine.ts": "eef00bb49e9561ba2e527c0d94e567e4c34c82733795d4ede12763b57540229a",
+    "tests/sync/combine-properties.ts": "52a0601a96ce173b508eecb421f8022feb40e0f919b97f48896bb4f0465962eb"
+  },
+  "claim": "721a1246113f51bc62af31a053ff15b82722d854da7c81f24192fb90cb96211c"
+}

@@ -11,8 +11,6 @@ import {
   Label,
   Menu,
   MenuSection,
-  Modal,
-  ModalOverlay,
   Popover,
   TextField,
 } from "react-aria-components";
@@ -25,6 +23,7 @@ import {
 import { useShareLink, type PanelState } from "../../components/use-share-link";
 import type { TabBarParts } from "../chrome";
 import { Icon } from "../kit/icons";
+import { KitSheet } from "./kit-sheet";
 import { KeepKeys, MenuHead, MenuRow } from "./menu-parts";
 import "./menus.css";
 
@@ -322,11 +321,13 @@ function FilmReferenceSection({ runtime }: { runtime: ChalkRuntime }) {
 function ShareBody({
   link,
   parts,
+  phone = false,
   runtime,
   then,
 }: {
   link: ReturnType<typeof useShareLink>;
   parts: TabBarParts;
+  phone?: boolean;
   runtime: ChalkRuntime;
   then: (action: (() => void) | undefined) => () => void;
 }) {
@@ -345,6 +346,7 @@ function ShareBody({
       <hr className="nm-share-rule" />
       <ShareActions
         actions={actions}
+        phone={phone}
         recent={parts.recentOutputs ?? []}
         then={then}
       />
@@ -355,10 +357,13 @@ function ShareBody({
 /** Present, Print and the exports, then the outputs printed lately. */
 function ShareActions({
   actions,
+  phone = false,
   recent,
   then,
 }: {
   actions: TabBarParts["actions"];
+  /** On a phone Present and Print live in the More menu, not repeated here. */
+  phone?: boolean;
   recent: NonNullable<TabBarParts["recentOutputs"]>;
   then: (action: (() => void) | undefined) => () => void;
 }) {
@@ -367,18 +372,22 @@ function ShareActions({
       aria-label="Present, print and export"
       className="kit-list nm-share-menu"
     >
-      <MenuRow
-        icon="present"
-        isDisabled={!actions.present}
-        label="Present"
-        onAction={then(actions.present)}
-      />
-      <MenuRow
-        icon="print"
-        isDisabled={!actions.output}
-        label="Print…"
-        onAction={then(actions.output)}
-      />
+      {phone ? null : (
+        <>
+          <MenuRow
+            icon="present"
+            isDisabled={!actions.present}
+            label="Present"
+            onAction={then(actions.present)}
+          />
+          <MenuRow
+            icon="print"
+            isDisabled={!actions.output}
+            label="Print…"
+            onAction={then(actions.output)}
+          />
+        </>
+      )}
       <MenuRow
         icon="download"
         isDisabled={!actions.exportPng}
@@ -428,44 +437,25 @@ export function ShareSheet({
 }) {
   const link = useShareLink(runtime);
   return (
-    <ModalOverlay
-      className="kit-sheet-scrim"
-      isDismissable
+    <KitSheet
+      className="nm-share-sheet"
       isOpen={open}
+      label="Share"
       onOpenChange={onOpenChange}
     >
-      <Modal className="kit-sheet nm-share-sheet">
-        <KeepKeys>
-          <Dialog aria-label="Share" className="nm-share-body">
-            {({ close }) => {
-              const then = (action: (() => void) | undefined) => () => {
-                close();
-                action?.();
-              };
-              return (
-                <>
-                  <span aria-hidden="true" className="kit-sheet-grabber" />
-                  <div className="kit-sheet-head">
-                    <Heading className="kit-sheet-title" level={2} slot="title">
-                      Share
-                    </Heading>
-                    <Button className="kit-sheet-done" onPress={close}>
-                      Done
-                    </Button>
-                  </div>
-                  <ShareBody
-                    link={link}
-                    parts={parts}
-                    runtime={runtime}
-                    then={then}
-                  />
-                </>
-              );
-            }}
-          </Dialog>
-        </KeepKeys>
-      </Modal>
-    </ModalOverlay>
+      {(close) => (
+        <ShareBody
+          link={link}
+          parts={parts}
+          phone
+          runtime={runtime}
+          then={(action) => () => {
+            close();
+            action?.();
+          }}
+        />
+      )}
+    </KitSheet>
   );
 }
 

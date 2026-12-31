@@ -15,7 +15,7 @@ import {
  * registration, rather than derived at runtime: the point is that a stale
  * shell carries its own number.
  */
-export const SHELL_DATA_VERSION = 2;
+const SHELL_DATA_VERSION = 2;
 
 const SHELL_RECORD_KEY = "chalk.shell.dataVersion";
 const ACKNOWLEDGED_KEY = "chalk.shell.acknowledged";
@@ -39,7 +39,7 @@ const isStandalone = () =>
 const isShellCache = (name: string) =>
   name.startsWith("workbox-precache") || name.startsWith("chalk-shell");
 
-export const browserLifecyclePorts: LifecyclePorts = {
+const browserLifecyclePorts: LifecyclePorts = {
   registerShell: (events) =>
     registerSW({
       immediate: true,

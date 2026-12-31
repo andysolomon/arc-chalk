@@ -1,7 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, shellUnderTest, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { openLibraryControls, tabBar } from "./next-chrome";
+import { openPhoneDetails } from "./next-phone";
 
 /**
  * Overlay formation, defense, and play cards on a phone. The desktop books
@@ -15,29 +16,17 @@ const box = async (locator: Locator) => {
   return rect!;
 };
 
-/** Opens the editor and the sidebar drawer, where formations and the library are (ADR 0058). */
+/** Opens the editor and Play details, where formations and the library are (ADR 0096). */
 const enterEditorOnPhone = async (page: Page) => {
   await page.goto("/");
-  if (shellUnderTest === "old") {
-    await expect(page.locator("header.topbar.phone-topbar")).toBeVisible();
-  } else {
-    // The new shell's phone bar names the Play where the tabs would be.
-    await expect(
-      tabBar(page).getByRole("heading", { name: "Stick — Thunder" }),
-    ).toBeVisible();
-  }
+  // The phone bar names the Play where the tabs would be.
+  await expect(
+    tabBar(page).getByRole("heading", { name: "Stick — Thunder" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "Drawing tools" }),
   ).toBeVisible();
-  if (shellUnderTest === "old") {
-    await page.getByRole("button", { name: "Open the sidebar" }).click();
-  } else {
-    // The new shell's phone bar opens the sidebar from its Menu.
-    await tabBar(page)
-      .getByRole("button", { name: "Menu", exact: true })
-      .click();
-  }
-  await expect(page.getByRole("navigation", { name: "Sidebar" })).toBeVisible();
+  await openPhoneDetails(page);
 };
 
 test.describe("phone overlay cards", () => {

@@ -1,3 +1,4 @@
+import { ballAt, planBall, type BallPlan } from "./ball-flight";
 import { isLineman } from "./classifications";
 import {
   buildPathGeometry,
@@ -113,6 +114,8 @@ export interface PlayAnimationPlan {
   readonly snapMs: 0;
   readonly endMs: number;
   readonly hasMotion: boolean;
+  /** Absent when nobody on the field could have the ball. */
+  readonly ball?: BallPlan;
 }
 
 export interface PlayAnimationTrail {
@@ -125,6 +128,7 @@ export interface PlayAnimationFrame {
   readonly atMs: number;
   readonly playerPositions: Readonly<Record<string, Coordinate>>;
   readonly trails: readonly PlayAnimationTrail[];
+  readonly ball?: Coordinate;
 }
 
 export interface PlayKeyFrame {
@@ -646,7 +650,7 @@ export function planPlay(play: PlayDocument): PlayAnimationPlan {
     ...item,
     startMs: item.delayMs,
   }));
-  const items = [...motions, ...others].map((item) => {
+  const timed = [...motions, ...others].map((item) => {
     if (item.kind !== "motion") return item;
     const next = [...motions, ...others]
       .filter(
@@ -667,8 +671,38 @@ export function planPlay(play: PlayDocument): PlayAnimationPlan {
       ),
     };
   });
+  const ball = planBall({
+    play,
+    lines: timed
+      .filter((item) => item.ball)
+      .map(({ path, playerId, geometry, startMs, durationMs }) => ({
+        pathId: path.id,
+        playerId,
+        color: path.style.color,
+        geometry,
+        startMs,
+        durationMs,
+      })),
+    positionAt: (player, atMs) =>
+      playerPositionAt({ items: timed }, player, atMs),
+    startMs,
+    playersSettledMs: Math.max(
+      0,
+      ...timed
+        .filter((item) => !item.ball)
+        .map((item) => item.startMs + item.durationMs),
+    ),
+    yardsPerSecond:
+      BASE_SPEED_YARDS_PER_SECOND * paceMultiplier({ kind: "ball" }, undefined),
+  });
+  const items = timed.map((item) => ({
+    ...item,
+    startMs: ball?.releaseMs.get(item.path.id) ?? item.startMs,
+  }));
   const endMs = Math.max(
     POST_SNAP_FLOOR_MS,
+    // A beat past the catch, so the Play does not rewind the moment it is made.
+    ball ? ball.settledMs + ANIMATION_BEAT_MS : 0,
     ...items.map((item) => item.startMs + item.durationMs + item.holdMs),
   );
 
@@ -678,6 +712,7 @@ export function planPlay(play: PlayDocument): PlayAnimationPlan {
     snapMs: 0,
     endMs,
     hasMotion: snapOffsetMs > 0,
+    ...(ball === undefined ? {} : { ball }),
   };
 }
 
@@ -732,7 +767,7 @@ function interpolate(
  * stance closes the gap instead of teleporting him back.
  */
 export function playerPositionAt(
-  plan: PlayAnimationPlan,
+  plan: Pick<PlayAnimationPlan, "items">,
   player: Player,
   atMs: number,
 ): Coordinate {
@@ -846,6 +881,15 @@ function shadowTheirMen(
   }
 }
 
+/**
+ * Whether a line is drawn behind the man who runs it. A defender following
+ * his man has left his line behind; tracing it would draw where he did not
+ * go.
+ */
+export function leavesTrail({ path }: Pick<PlannedMovement, "path">): boolean {
+  return !(path.covers && isManLine(path));
+}
+
 export function evaluatePlayAt(
   play: PlayDocument,
   atMs: number,
@@ -861,15 +905,19 @@ export function evaluatePlayAt(
   }
   shadowTheirMen(play, plan, clamped, playerPositions);
   const trails = plan.items.flatMap((item) => {
-    // A defender following his man has left his line behind; tracing it
-    // would draw where he did not go.
-    if (item.path.covers && isManLine(item.path)) return [];
+    if (!leavesTrail(item)) return [];
     const distanceYards = distanceAlong(item, clamped);
     const points = trailPoints(item.geometry, distanceYards);
     if (points.length < 2) return [];
     return [{ pathId: item.path.id, distanceYards, points }];
   });
-  return { atMs: clamped, playerPositions, trails };
+  const ball = plan.ball && ballAt(plan.ball, clamped, playerPositions);
+  return {
+    atMs: clamped,
+    playerPositions,
+    trails,
+    ...(ball === undefined ? {} : { ball }),
+  };
 }
 
 /**

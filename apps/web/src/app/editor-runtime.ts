@@ -1,3 +1,4 @@
+import { queueConceptsOnce, queuePlaybookRecordsOnce } from "@chalk/sync";
 import {
   blankPlaybook,
   canonicalSha256,
@@ -9,17 +10,26 @@ import {
   emptyPlayDocument,
   encryptBackup,
   highSchoolFieldProfile,
+  isNamedByChalk,
+  keepLivePlaysInGroups,
   parseEncryptedBackup,
+  playNameAfterEdit,
+  putPlayInGroup,
+  removePlayGroup,
+  renamePlayGroup,
   serializeEncryptedBackup,
   searchPlays,
   gamePlanRevisionSummary,
   starterPlaybookEnvelope,
+  startPlayGroup,
   stickThunderPlay,
+  takePlayFromGroup,
   type Concept,
   type Formation,
   type GamePlan,
   type GamePlanRevision,
   type GamePlanRevisionSummary,
+  type NamingBook,
   type PlayDocument,
   type PlayPickScope,
   type PlaySearchQuery,
@@ -57,13 +67,19 @@ import {
   type OutputPreset,
   type WristbandConfig,
 } from "@chalk/exports";
+import { forgetOpened, openedDatabase } from "./device-accounts";
+import { readPhonePlay } from "../shell/phone/phone-screen";
 import { createShareCloud, type ShareCloudPort } from "../share/convex-share";
+import {
+  forgetSavedPlace,
+  parseLocationPlace,
+  readSavedPlace,
+} from "./session-place";
 
-const DATABASE_NAME = "chalk-production-beta";
-export const LIBRARY_OPEN_KEY = "libraryOpen.v1";
-export const LIBRARY_BROWSER_KEY = "library.browser.v1";
+const LIBRARY_OPEN_KEY = "libraryOpen.v1";
+const LIBRARY_BROWSER_KEY = "library.browser.v1";
 /** The book the Coach opened from the shelf, so a reload opens it again (ADR 0060). */
-export const OPEN_PLAYBOOK_KEY = "library.openPlaybook.v1";
+const OPEN_PLAYBOOK_KEY = "library.openPlaybook.v1";
 /** How the shelf lists its books, remembered on this device (issue #166). */
 export const SHELF_SORT_KEY = "library.shelfSort.v1";
 
@@ -77,7 +93,7 @@ const FAVORITE_FORMATIONS_KEY = "formations.favorites.v1";
 const FAVORITE_CALLS_KEY = "defenses.favorites.v1";
 
 /** The sets a Coach saved himself, and what he starred in either book. */
-export interface CoachSets {
+interface CoachSets {
   readonly formations: readonly Formation[];
   readonly favoriteFormationIds: readonly string[];
   readonly favoriteCallIds: readonly string[];
@@ -115,7 +131,7 @@ export function everyLibraryMember(
  */
 export type PlaybookSort = "name" | "recent" | "order";
 /** Plays as a page of cards or as a list; unset lets the screen decide. */
-export type PlaybookLayout = "grid" | "list";
+type PlaybookLayout = "grid" | "list";
 
 export interface LibraryBrowserState {
   readonly scrollTop: number;
@@ -124,6 +140,12 @@ export interface LibraryBrowserState {
   /** Unset reads as by name. */
   readonly sort?: PlaybookSort;
   readonly layout?: PlaybookLayout;
+}
+
+/** Which Plays the sidebar lists: one Playbook's, one unit's, or all of them. */
+export interface PlayListFilter {
+  readonly playbookId?: string;
+  readonly unit?: "offense" | "defense";
 }
 
 /**
@@ -137,6 +159,16 @@ export interface ChromeState {
   readonly railOpen: boolean;
   /** The left sidebar (ADR 0058); unset reads as open, as the panels do. */
   readonly sidebarOpen?: boolean;
+  /** The Play details card over the field (ADR 0094); unset reads as closed. */
+  readonly detailsOpen?: boolean;
+  /** The playback bar kept open (ADR 0094); unset reads as folded. */
+  readonly playbackOpen?: boolean;
+  /** What the sidebar's list of Plays is narrowed to. */
+  readonly playList?: PlayListFilter;
+  /** How wide the Coach dragged the sidebar (ADR 0097); unset is its own width. */
+  readonly sidebarWidth?: number;
+  /** The Play groups folded in the list of Plays (ADR 0098). */
+  readonly closedGroups?: readonly string[];
   /**
    * Whether the tool rail shows each tool's name beside its glyph (issue
    * #65). Unset until the Coach chooses: a touch screen shows them, a desk
@@ -150,27 +182,34 @@ export interface ChromeState {
    */
   readonly freeDraw?: boolean;
   readonly open: Readonly<Record<string, boolean>>;
-  readonly favoritePresets: readonly string[];
-  readonly recentPresets: readonly string[];
 }
 
-export const CHROME_KEY = "chrome.v1";
+const CHROME_KEY = "chrome.v1";
 /** Where a Game Plan's picker looks — this book or all of them (ADR 0067). */
-export const PLAN_PICK_SCOPE_KEY = "gamePlans.pickScope.v1";
-export const OUTPUT_PRESETS_KEY = "output.presets.v1";
-export const CALL_SHEET_KEY = "callSheet.v1";
-export const WRISTBAND_KEY = "wristband.v1";
-export const BOOK_KEY = "book.v1";
+const PLAN_PICK_SCOPE_KEY = "gamePlans.pickScope.v1";
+const OUTPUT_PRESETS_KEY = "output.presets.v1";
+const CALL_SHEET_KEY = "callSheet.v1";
+const WRISTBAND_KEY = "wristband.v1";
+const BOOK_KEY = "book.v1";
 
 export const defaultChromeState: ChromeState = Object.freeze({
   inspectorOpen: true,
   railOpen: true,
   open: {},
-  favoritePresets: [],
-  recentPresets: [],
 });
 
-export function readChromeState(value: unknown): ChromeState {
+function readPlayListFilter(value: unknown): PlayListFilter | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const { playbookId, unit } = value as Record<string, unknown>;
+  return {
+    ...(typeof playbookId === "string" ? { playbookId } : {}),
+    ...(unit === "offense" || unit === "defense" ? { unit } : {}),
+  };
+}
+
+function readChromeState(value: unknown): ChromeState {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return defaultChromeState;
   }
@@ -186,6 +225,7 @@ export function readChromeState(value: unknown): ChromeState {
           ),
         )
       : {};
+  const playList = readPlayListFilter(record.playList);
   return {
     inspectorOpen:
       typeof record.inspectorOpen === "boolean" ? record.inspectorOpen : true,
@@ -193,13 +233,25 @@ export function readChromeState(value: unknown): ChromeState {
     ...(typeof record.sidebarOpen === "boolean"
       ? { sidebarOpen: record.sidebarOpen }
       : {}),
+    ...(typeof record.detailsOpen === "boolean"
+      ? { detailsOpen: record.detailsOpen }
+      : {}),
+    ...(typeof record.playbackOpen === "boolean"
+      ? { playbackOpen: record.playbackOpen }
+      : {}),
+    ...(playList ? { playList } : {}),
+    ...(typeof record.sidebarWidth === "number" &&
+    Number.isFinite(record.sidebarWidth)
+      ? { sidebarWidth: record.sidebarWidth }
+      : {}),
+    ...(Array.isArray(record.closedGroups)
+      ? { closedGroups: readIds(record.closedGroups) }
+      : {}),
     ...(typeof record.railLabels === "boolean"
       ? { railLabels: record.railLabels }
       : {}),
     ...(record.freeDraw === true ? { freeDraw: true } : {}),
     open,
-    favoritePresets: readIds(record.favoritePresets),
-    recentPresets: readIds(record.recentPresets),
   };
 }
 
@@ -207,7 +259,7 @@ const readIds = (value: unknown): readonly string[] =>
   Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
 
 /** Anything but the whole shelf reads as the plan's own book. */
-export function readPlanPickScope(value: unknown): PlayPickScope {
+function readPlanPickScope(value: unknown): PlayPickScope {
   return value === "all" ? "all" : "book";
 }
 
@@ -324,8 +376,15 @@ export interface ChalkRuntime {
   readonly recovery: SessionRecovery;
   readonly storage: StorageHealth;
   readonly library: ChalkLibrary;
+  /**
+   * This device had no Play and no second Playbook when Chalk opened, so the
+   * blank Play on screen is the Coach's first.
+   */
+  readonly opensOnFirstPlay?: boolean;
   /** What the Coach had saved and starred when this session opened. */
   readonly coachSets: CoachSets;
+  /** What naming one of the open book's Plays needs to know (ADR 0105). */
+  namingBook(this: void, playId: string): NamingBook;
   /**
    * Opens another book on this device: the library, its sets and its plans
    * read from it from here on, and a reload comes back to it. Returns the
@@ -340,6 +399,23 @@ export interface ChalkRuntime {
   createPlaybook(name: string): Promise<string>;
   /** Names a book on this device, whether or not it is the open one. */
   renamePlaybook(playbookId: string, name: string): Promise<void>;
+  /**
+   * Puts a stored Play in a Play group of its book (ADR 0098): one named by
+   * its id, or a new one under a name. With no group the Play leaves the one
+   * it is in.
+   */
+  groupPlay(
+    playbookId: string,
+    playId: string,
+    group: { readonly id: string } | { readonly name: string } | undefined,
+  ): Promise<void>;
+  renamePlayGroup(
+    playbookId: string,
+    groupId: string,
+    name: string,
+  ): Promise<void>;
+  /** Ends a Play group. Its Plays stay in the book. */
+  removePlayGroup(playbookId: string, groupId: string): Promise<void>;
   /**
    * Copies a whole book under a new name — its Plays, Concepts, saved sets
    * and fronts, install order and Game plans — and returns the copy's id.
@@ -372,6 +448,13 @@ export interface ChalkRuntime {
    */
   undoPlayMove(move: PlayMove): Promise<void>;
   /**
+   * Puts Plays in the Trash, in whichever books they are kept, and says
+   * which went so `restorePlays` can bring them back.
+   */
+  trashPlays(playIds: readonly string[]): Promise<readonly string[]>;
+  /** Brings Plays back out of the Trash, to the books they were in. */
+  restorePlays(playIds: readonly string[]): Promise<void>;
+  /**
    * Names a Play that is not open in the editor, in whichever book it is
    * kept. The Play in the editor is named through its store, so its undo
    * history and save state stay its own.
@@ -379,6 +462,12 @@ export interface ChalkRuntime {
   renamePlay(playId: string, name: string): Promise<void>;
   /** Fires after a local commit so background sync can drain. */
   subscribeLocalEdit(listener: () => void): () => void;
+  /**
+   * Sync stored another device's record of a Playbook. The app reads its
+   * list of Plays again, since a Playbook's name and Play groups are in it.
+   */
+  notifyPlaybookChanged(): void;
+  subscribePlaybookChanged(listener: () => void): () => void;
   /** Keeps a set the Coach named, so it is there the next time he opens Chalk. */
   saveCoachFormation(formation: Formation): Promise<void>;
   removeCoachFormation(formationId: string): Promise<void>;
@@ -402,7 +491,7 @@ export interface ChalkRuntime {
   markImageUploaded(hash: string, uploadedAtMs: number): Promise<void>;
   /** Present when a Convex deployment URL is configured. */
   readonly shareCloud?: ShareCloudPort;
-  /** Sign-out path that discards this device's IndexedDB. */
+  /** Sign-out path that discards this account's IndexedDB and reloads. */
   destroyLocalData(): Promise<void>;
 }
 
@@ -420,7 +509,7 @@ export function emptyLibrarySnapshot(
  * Parity and interaction tests still need the Stick family on a fresh device.
  * Product boot stays blank unless this opt-in is set before the runtime opens.
  */
-export function preferStarterSeed(
+function preferStarterSeed(
   storage: Pick<Storage, "getItem"> | undefined = unlessBrowserRefuses(
     () => globalThis.sessionStorage,
     undefined,
@@ -458,6 +547,21 @@ async function mostRecentStoredPlay(
     }
   }
   return best ? repository.getPlay(best.playId) : undefined;
+}
+
+/** The Play a phone's tab had open, unless it has left its Playbook since. */
+async function storedPhonePlay(
+  repository: ChalkLocalRepository,
+): Promise<StoredPlay | undefined> {
+  const playId = readPhonePlay();
+  const stored = playId ? await repository.getPlay(playId) : undefined;
+  if (!stored) return undefined;
+  const members = await repository.listPlaySummaries(
+    stored.document.playbookId,
+  );
+  return members.some((member) => member.playId === stored.id)
+    ? stored
+    : undefined;
 }
 
 /** Where the device notes which release built its search projections. */
@@ -513,6 +617,7 @@ interface InitialEditorDocument {
   readonly documentHash: string;
   readonly storedPlay?: StoredPlay;
   readonly playbookId: string;
+  readonly firstPlay?: boolean;
 }
 
 async function resolveInitialEditorDocument(
@@ -534,13 +639,42 @@ async function resolveInitialEditorDocument(
     };
   }
 
-  // The book the Coach opened last wins; otherwise the Play he last changed
-  // says which book he was in.
   const chosen = (await repository.getPreference(OPEN_PLAYBOOK_KEY))?.value;
   const chosenId =
     typeof chosen === "string" && playbooks.some(({ id }) => id === chosen)
       ? chosen
       : undefined;
+
+  // The Play in the address wins. A phone that was in a Play goes back to it
+  // (ADR 0096). Next comes the Play last on screen, when it is in the book
+  // the Coach opened last. Then that book's Play he last changed.
+  const resumeOf = (resumed: StoredPlay): InitialEditorDocument => ({
+    document: resumed.document,
+    documentHash: resumed.documentHash,
+    storedPlay: resumed,
+    playbookId: resumed.document.playbookId,
+  });
+  const inABook = async (
+    playId: string | undefined,
+  ): Promise<StoredPlay | undefined> => {
+    const resumed = playId ? await repository.getPlay(playId) : undefined;
+    if (!resumed || resumed.deletedAtMs !== undefined) return undefined;
+    const bookId = resumed.document.playbookId;
+    return playbooks.some(({ id }) => id === bookId) ? resumed : undefined;
+  };
+  const addressed = await inABook(
+    typeof globalThis.location?.pathname === "string"
+      ? parseLocationPlace(globalThis.location.pathname)?.playId
+      : undefined,
+  );
+  if (addressed) return resumeOf(addressed);
+  const onPhone = await storedPhonePlay(repository);
+  if (onPhone) return resumeOf(onPhone);
+  const lastShown = await inABook(readSavedPlace()?.playId);
+  if (lastShown && (!chosenId || lastShown.document.playbookId === chosenId)) {
+    return resumeOf(lastShown);
+  }
+
   const storedPlay = await mostRecentStoredPlay(repository, chosenId);
   if (storedPlay) {
     return {
@@ -563,6 +697,7 @@ async function resolveInitialEditorDocument(
     document,
     documentHash: await canonicalSha256(document),
     playbookId,
+    firstPlay: playbooks.length <= 1,
   };
 }
 
@@ -760,7 +895,7 @@ export function createMemoryLibrary(
 
 export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   const repository: ChalkLocalRepository = createDexieLocalRepository({
-    databaseName: DATABASE_NAME,
+    databaseName: openedDatabase,
   });
   await repository.open();
 
@@ -781,6 +916,10 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   await repository.upgradeLetterOnlyDefenders();
   await repository.purgeExpiredTrash();
   await rebuildStaleSearchProjections(repository);
+  // Playbooks and Concepts changed before Chalk sent their records wait in
+  // the queue from here on, for the Coach's first sign-in (ADRs 0102, 0109).
+  await queuePlaybookRecordsOnce(repository);
+  await queueConceptsOnce(repository);
 
   const initial = await resolveInitialEditorDocument(
     repository,
@@ -789,10 +928,47 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   // Reassigned by openPlaybook; every closure below reads it when it runs.
   let playbookId = initial.playbookId;
   const localEditListeners = new Set<() => void>();
+  const playbookChangedListeners = new Set<() => void>();
+
+  /**
+   * The open book as a Play is named in it: the sets the Coach saved, and
+   * each Play's name by its id. Kept in memory because an edit is named in
+   * the same step as it is made.
+   */
+  let savedSets: readonly Formation[] = [];
+  const playNames = new Map<string, string>();
+  /** Only numbers a new name, so nothing waits for it and a failure costs a number. */
+  const readBookNames = (): void => {
+    repository.listPlaySummaries(playbookId).then(
+      (plays) => {
+        playNames.clear();
+        for (const { playId, name } of plays) playNames.set(playId, name);
+      },
+      (error: unknown) =>
+        console.error("Chalk could not read this Playbook's names.", error),
+    );
+  };
+  const namingBook = (playId: string): NamingBook => ({
+    formations: savedSets,
+    taken: new Set(
+      [...playNames].filter(([id]) => id !== playId).map(([, name]) => name),
+    ),
+  });
 
   const persistence = repositoryPersistence(repository, () => {
+    const { id, name } = editorStore.getSnapshot().document;
+    playNames.set(id, name);
     for (const listener of localEditListeners) listener();
   });
+
+  /**
+   * Stores a Playbook the Coach changed and queues its record for his other
+   * devices: its name, install order, Play groups and settings.
+   */
+  const commitBook = async (book: Playbook): Promise<void> => {
+    await repository.commitPlaybookRecord(book, createStableId("mutation"));
+    for (const listener of localEditListeners) listener();
+  };
 
   const editorStore = createEditorStore({
     initialDocument: initial.document,
@@ -805,6 +981,10 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       ? await repository.listPlayVersions(initial.storedPlay.id)
       : [],
     persistence,
+    nameAfterEdit: (before, after) =>
+      isNamedByChalk(after)
+        ? playNameAfterEdit(before, after, namingBook(after.id))
+        : undefined,
   });
 
   const [coachFormations, favoriteFormations, favoriteCalls] =
@@ -813,6 +993,9 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       repository.getPreference(FAVORITE_FORMATIONS_KEY),
       repository.getPreference(FAVORITE_CALLS_KEY),
     ]);
+
+  savedSets = coachFormations;
+  readBookNames();
 
   const rememberIds = async (key: string, ids: readonly string[]) => {
     await repository.setPreference({
@@ -856,6 +1039,27 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     return envelope;
   };
 
+  /**
+   * Writes a book's Play groups. A Play that has left the book or gone to
+   * the Trash since leaves its group here, so no group is kept by a Play the
+   * list cannot show.
+   */
+  const writePlayGroups = async (
+    id: string,
+    change: (book: Playbook) => Playbook,
+  ): Promise<void> => {
+    const [{ playbook }, plays] = await Promise.all([
+      bookOrThrow(id),
+      repository.listPlaySummaries(id),
+    ]);
+    await commitBook(
+      keepLivePlaysInGroups(
+        change(playbook),
+        new Set(plays.map(({ playId }) => playId)),
+      ),
+    );
+  };
+
   const copyPlay = async (
     playId: string,
     target: string,
@@ -875,12 +1079,12 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       id: createStableId("play"),
       createId: createStableId,
     });
-    await repository.savePlaybookRecord({
+    await commitBook({
       ...(transfer.playbook ?? to.playbook),
       updatedAtMs: Date.now(),
     });
     for (const concept of transfer.concepts) {
-      await repository.saveConcept(concept);
+      await repository.commitConcept(concept, createStableId("mutation"));
     }
     for (const formation of transfer.formations) {
       await repository.saveFormation(formation);
@@ -916,10 +1120,16 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     async getPlaybook() {
       return (await repository.loadPlaybook(playbookId))?.playbook;
     },
-    savePlaybook: (playbook) => repository.savePlaybookRecord(playbook),
-    saveConcept: (concept) => repository.saveConcept(concept),
+    savePlaybook: (playbook) => commitBook(playbook),
+    async saveConcept(concept) {
+      await repository.commitConcept(concept, createStableId("mutation"));
+      for (const listener of localEditListeners) listener();
+    },
     deleteConcept: (conceptId) => repository.deleteConcept(conceptId),
-    trashPlay: (playId) => repository.movePlayToTrash(playId),
+    async trashPlay(playId) {
+      await repository.movePlayToTrash(playId);
+      playNames.delete(playId);
+    },
     search: (query) =>
       repository.searchPlays({
         ...query,
@@ -1032,6 +1242,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   };
 
   return {
+    opensOnFirstPlay: initial.firstPlay === true,
     editorStore,
     repository,
     recovery,
@@ -1042,30 +1253,51 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       favoriteFormationIds: readIds(favoriteFormations?.value),
       favoriteCallIds: readIds(favoriteCalls?.value),
     },
+    namingBook,
     async openPlaybook(next) {
       if (!(await repository.loadPlaybook(next))) {
         throw new Error(`There is no Playbook ${next} on this device.`);
       }
       playbookId = next;
       await rememberJson(OPEN_PLAYBOOK_KEY, next);
-      return repository.listFormations(next);
+      readBookNames();
+      savedSets = await repository.listFormations(next);
+      return savedSets;
     },
     async createPlaybook(name) {
       const book = {
         ...blankPlaybook(createStableId("playbook"), Date.now()),
         name: name.trim(),
       };
-      await repository.savePlaybookRecord(book);
+      await commitBook(book);
       return book.id;
     },
     async renamePlaybook(id, name) {
       const { playbook } = await bookOrThrow(id);
-      await repository.savePlaybookRecord({
+      await commitBook({
         ...playbook,
         name: name.trim(),
         updatedAtMs: Date.now(),
       });
     },
+    groupPlay: (id, playId, group) =>
+      writePlayGroups(id, (book) =>
+        group === undefined
+          ? takePlayFromGroup(book, playId)
+          : "id" in group
+            ? putPlayInGroup(book, playId, group.id)
+            : startPlayGroup(
+                book,
+                { id: createStableId("group"), name: group.name.trim() },
+                playId,
+              ),
+      ),
+    renamePlayGroup: (id, groupId, name) =>
+      writePlayGroups(id, (book) =>
+        renamePlayGroup(book, groupId, name.trim()),
+      ),
+    removePlayGroup: (id, groupId) =>
+      writePlayGroups(id, (book) => removePlayGroup(book, groupId)),
     async duplicatePlaybook(id, name) {
       const [envelope, gamePlans] = await Promise.all([
         bookOrThrow(id),
@@ -1079,7 +1311,14 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         nowMs: Date.now(),
       });
       await repository.savePlaybook(copy.envelope);
+      await repository.commitPlaybookRecord(
+        copy.envelope.playbook,
+        createStableId("mutation"),
+      );
       for (const plan of copy.gamePlans) await repository.saveGamePlan(plan);
+      for (const concept of copy.envelope.concepts) {
+        await repository.commitConcept(concept, createStableId("mutation"));
+      }
       for (const formation of copy.envelope.formations) {
         await enqueuePut("formation", formation);
       }
@@ -1091,9 +1330,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       const { playbook } = await bookOrThrow(id);
       const { archivedAtMs: _was, ...rest } = playbook;
       void _was;
-      await repository.savePlaybookRecord(
-        archived ? { ...rest, archivedAtMs: Date.now() } : rest,
-      );
+      await commitBook(archived ? { ...rest, archivedAtMs: Date.now() } : rest);
     },
     async deletePlaybook(id) {
       if (id === playbookId) {
@@ -1105,6 +1342,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     async movePlayTo(playId, target) {
       const copy = await copyPlay(playId, target);
       await repository.movePlayToTrash(playId);
+      readBookNames();
       return copy;
     },
     async movePlaysTo(playIds, target) {
@@ -1120,6 +1358,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         await repository.movePlayToTrash(playId);
         moved.push({ from: playId, to: copy.document.id });
       }
+      readBookNames();
       const concepts = (await bookOrThrow(target)).concepts
         .filter(({ id }) => !before.has(id))
         .map(({ id }) => id);
@@ -1130,9 +1369,32 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         await repository.movePlayToTrash(to);
         await repository.restorePlayFromTrash(from);
       }
+      readBookNames();
       for (const conceptId of move.concepts) {
         await repository.deleteConcept(conceptId);
       }
+      for (const listener of localEditListeners) listener();
+    },
+    async trashPlays(playIds) {
+      const gone: string[] = [];
+      for (const playId of new Set(playIds)) {
+        const stored = await repository.getPlay(playId);
+        if (!stored || stored.deletedAtMs !== undefined) continue;
+        await repository.movePlayToTrash(playId);
+        gone.push(playId);
+      }
+      if (gone.length > 0) {
+        for (const listener of localEditListeners) listener();
+      }
+      return gone;
+    },
+    async restorePlays(playIds) {
+      for (const playId of new Set(playIds)) {
+        const stored = await repository.getPlay(playId);
+        if (!stored || stored.deletedAtMs === undefined) continue;
+        await repository.restorePlayFromTrash(playId);
+      }
+      readBookNames();
       for (const listener of localEditListeners) listener();
     },
     async renamePlay(playId, name) {
@@ -1147,9 +1409,14 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         expectedDocumentHash: stored.documentHash,
         mutation: { id: createStableId("mutation") },
       });
+      if (playNames.has(playId)) playNames.set(playId, named);
       for (const listener of localEditListeners) listener();
     },
     async saveCoachFormation(formation) {
+      savedSets = [
+        ...savedSets.filter(({ id }) => id !== formation.id),
+        formation,
+      ];
       await repository.saveFormation(formation);
       await repository.enqueueSyncMutation({
         id: createStableId("mutation"),
@@ -1166,6 +1433,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       for (const listener of localEditListeners) listener();
     },
     async removeCoachFormation(formationId) {
+      savedSets = savedSets.filter(({ id }) => id !== formationId);
       await repository.deleteFormation(formationId);
     },
     async setFavoriteFormations(ids) {
@@ -1188,7 +1456,10 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
         parseEncryptedBackup(contents),
         passphrase,
       );
-      return repository.importBackup(payload, { mode: "merge" });
+      const result = await repository.importBackup(payload, { mode: "merge" });
+      for (const listener of playbookChangedListeners) listener();
+      for (const listener of localEditListeners) listener();
+      return result;
     },
     putImage: (image) => repository.putImage(image),
     getImage: (hash) => repository.getImage(hash),
@@ -1202,8 +1473,21 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       localEditListeners.add(listener);
       return () => localEditListeners.delete(listener);
     },
+    notifyPlaybookChanged() {
+      readBookNames();
+      for (const listener of playbookChangedListeners) listener();
+    },
+    subscribePlaybookChanged(listener) {
+      playbookChangedListeners.add(listener);
+      return () => playbookChangedListeners.delete(listener);
+    },
     async destroyLocalData() {
       await repository.destroy();
+      forgetOpened();
+      forgetSavedPlace();
+      // Nothing on this page has a database any more. The next load opens
+      // the one Chalk still keeps, or a new one.
+      window.location.reload();
     },
   };
 }

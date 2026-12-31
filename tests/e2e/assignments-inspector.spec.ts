@@ -1,52 +1,33 @@
-import { expect, openViewAndLibrary, shellUnderTest, test } from "./fixtures";
+import { expect, test } from "./fixtures";
+import { openFieldControls } from "./next-chrome";
+import { jobsLeft, showMenWithJobs, unitCallRow } from "./next-inspector";
 
 /**
  * ADR 0058: the right inspector is assignments only. What is not about what
  * a man is asked to do — formation, ball, the shadow, library, layers, print,
- * field — lives in the sidebar or in Settings, on a desktop, an iPad and a
- * phone alike.
+ * field — lives in the sidebar or in Settings, on a desktop and an iPad.
+ * phone-shell-editor.spec.ts covers the phone's sheet and drawer.
  */
 const VIEWPORTS = [
-  ["reviewed desktop", { width: 1363, height: 936 }, false],
-  ["iPad landscape", { width: 1194, height: 834 }, false],
-  ["phone", { width: 390, height: 844 }, true],
+  ["reviewed desktop", { width: 1363, height: 936 }],
+  ["iPad landscape", { width: 1194, height: 834 }],
 ] as const;
 
-for (const [label, viewport, phone] of VIEWPORTS) {
+for (const [label, viewport] of VIEWPORTS) {
   test.describe(label, () => {
-    test.use({
-      viewport,
-      ...(phone
-        ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 }
-        : {}),
-    });
+    test.use({ viewport });
 
-    test("keeps the inspector to the play call and the men", async ({
+    test("keeps the inspector to the unit's calls and the men", async ({
       page,
     }) => {
-      test.skip(
-        phone && shellUnderTest === "next",
-        "The new shell's phone sheet and drawer are boards 11 to 17; phone-shell-editor.spec.ts covers them in the new shell",
-      );
       await page.goto("/");
       const inspector = page.getByRole("complementary", {
         name: "Play inspector",
       });
       await expect(inspector).toBeVisible();
-      if (phone) {
-        await expect(inspector).toHaveAttribute("data-sheet", "peek");
-        await page.getByRole("button", { name: "Show all assignments" }).tap();
-        await expect(inspector).toHaveAttribute("data-sheet", "full");
-      }
-      await expect(inspector.getByText("Assignments")).toBeVisible();
-      await expect(
-        inspector.getByRole("button", { name: /Concept ›/ }),
-      ).toBeVisible();
-      await expect(
-        inspector.getByRole("button", { name: /Line call ›/ }),
-      ).toBeVisible();
-      await expect(inspector.getByText("Skill", { exact: true })).toBeVisible();
-      await expect(inspector.getByText("Line", { exact: true })).toBeVisible();
+      await expect(unitCallRow(page, "concept")).toBeVisible();
+      await expect(unitCallRow(page, "line")).toBeVisible();
+      await expect(jobsLeft(page)).toHaveText("6 of 11 need a job");
 
       // Nothing about the play's setup, the field or the outputs.
       for (const name of [
@@ -75,14 +56,18 @@ for (const [label, viewport, phone] of VIEWPORTS) {
       );
 
       // A man's row opens his panel, which is his alone.
+      await showMenWithJobs(page);
       await inspector.getByRole("button", { name: /^Y: / }).click();
       await expect(
-        inspector.getByRole("textbox", { name: "Tag under" }),
+        inspector.getByRole("region", { name: "Assignment", exact: true }),
       ).toBeVisible();
-      await expect(inspector.getByText("Quick routes")).toBeVisible();
-      await expect(
-        inspector.getByRole("button", { name: /^Quick blocks/ }),
-      ).toBeVisible();
+      for (const name of ["Route", "Block", "Motion"]) {
+        await expect(
+          inspector
+            .getByRole("radiogroup", { name: "Give him" })
+            .getByRole("radio", { name, exact: true }),
+        ).toBeVisible();
+      }
       await expect(inspector.getByTitle("Browse formations — ⇧⌘F")).toHaveCount(
         0,
       );
@@ -90,65 +75,35 @@ for (const [label, viewport, phone] of VIEWPORTS) {
         inspector.getByRole("button", { name: /^Print/ }),
       ).toHaveCount(0);
 
-      // Those things are the sidebar's: docked on a desktop, a drawer off ≡
-      // on a phone.
-      if (phone) {
-        await page.getByRole("button", { name: "Open the sidebar" }).tap();
-      }
-      const sidebar = page.getByRole("navigation", { name: "Sidebar" });
-      await expect(sidebar).toBeVisible();
-      if (shellUnderTest === "next") {
-        // Board 02's sidebar: the set, the shadow, the ball and the library
-        // on its Play page, what the field shows on its Field page, and
-        // Settings and Shortcuts at its foot.
-        for (const name of [
-          /^Formation/,
-          /^Shadow defense/,
-          /^Ball on/,
-          /^Library/,
-          /^Settings/,
-          /^Shortcuts/,
-        ]) {
-          await expect(sidebar.getByRole("button", { name })).toBeVisible();
-        }
-        await sidebar.getByRole("radio", { name: "Field" }).click();
-        await expect(
-          sidebar.getByRole("region", { name: "Show on field" }),
-        ).toBeVisible();
-        await expect(
-          sidebar.getByRole("button", { name: /^Type of play/ }),
-        ).toHaveCount(0);
-        await expect(
-          sidebar.getByRole("button", { name: "Print & export" }),
-        ).toHaveCount(0);
-        await page.screenshot({
-          path: test.info().outputPath("sidebar-field-page.png"),
-        });
-        return;
-      }
-      await expect(sidebar.getByTitle("Browse formations — ⇧⌘F")).toBeVisible();
+      // Those things are the Play's own settings, in Play details (ADR
+      // 0094): the set, the shadow, the ball, the library and what the
+      // field shows.
+      const details = await openFieldControls(page);
       for (const name of [
-        /^Ball on/,
+        /^Formation/,
         /^Shadow defense/,
-        /^Settings/,
-        /^Help/,
+        /^Ball on/,
+        /^Library/,
+        /^Show on field/,
       ]) {
-        await expect(sidebar.getByRole("button", { name })).toBeVisible();
-      }
-      // Show on field and the Library fold under View & library; the Play
-      // type is the header pill's alone (ADR 0074).
-      await openViewAndLibrary(page);
-      for (const name of [/^Show on field/, /^Library/]) {
-        await expect(sidebar.getByRole("button", { name })).toBeVisible();
+        await expect(details.getByRole("button", { name })).toBeVisible();
       }
       await expect(
-        sidebar.getByRole("button", { name: /^Type of play/ }),
+        details.getByRole("button", { name: /^Type of play/ }),
       ).toHaveCount(0);
-      // Print & export is the header's, except in a phone's drawer, whose
-      // header has no room for it.
       await expect(
-        sidebar.getByRole("button", { name: "Print & export" }),
-      ).toHaveCount(phone ? 1 : 0);
+        details.getByRole("button", { name: "Print & export" }),
+      ).toHaveCount(0);
+      // Settings and Shortcuts stand at the sidebar's foot.
+      const sidebar = page.getByRole("navigation", { name: "Sidebar" });
+      for (const name of ["Settings", "Shortcuts"]) {
+        await expect(
+          sidebar.getByRole("button", { name, exact: true }),
+        ).toBeVisible();
+      }
+      await page.screenshot({
+        path: test.info().outputPath("play-details.png"),
+      });
     });
   });
 }

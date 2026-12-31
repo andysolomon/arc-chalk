@@ -1,7 +1,8 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 
-import { inShellUnderTest, savedOnDevice, startNewPlay } from "./fixtures";
+import { closeFirstStep, savedOnDevice, startNewPlay } from "./fixtures";
 import { expectPlayName, renamePlay } from "./next-inspector";
+import { openPlayDetails } from "./next-chrome";
 
 /**
  * A defensive play drawn against a shadow offense (issue #152). The play
@@ -18,15 +19,15 @@ const DATABASE = "chalk-production-beta";
 
 /**
  * A fresh context is an unseeded device; nothing here wipes it on reload.
- * The spec keeps Playwright's own `test`, which opens no starter seed, so
- * it asks for the shell under test itself.
+ * The spec keeps Playwright's own `test`, which opens no starter seed.
  */
 async function openUntitledPlay(page: Page): Promise<void> {
-  await page.goto(inShellUnderTest("/"));
+  await page.goto("/");
   await expect(
     page.getByRole("img", { name: "Untitled play football play" }),
   ).toBeVisible({ timeout: 30_000 });
   await expectPlayName(page, "Untitled play");
+  await closeFirstStep(page);
 }
 
 /** A new defensive play, empty until a call is put on. */
@@ -161,11 +162,10 @@ test("keeps a defensive play's shadow offense through a save and a reload", asyn
   await expect(savedOnDevice(page)).toBeVisible();
   expect(failures).toEqual([]);
 
-  // The sidebar reads the shadow as the set it is in, and once the play
+  // Play details reads the shadow as the set it is in, and once the play
   // remembers that set it offers to put the men back in it.
-  const shadow = page
-    .getByRole("navigation", { name: "Sidebar" })
-    .getByRole("button", { name: /^Shadow offense/ });
+  const details = await openPlayDetails(page);
+  const shadow = details.getByRole("button", { name: /^Shadow offense/ });
   await expect(shadow).toContainText("Gun Doubles Right");
   await shadow.click();
   await expect(

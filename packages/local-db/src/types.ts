@@ -7,6 +7,7 @@ import type {
   GamePlanRevisionSummary,
   MovementPath,
   PlayDocument,
+  PlayGroup,
   PlayRevision,
   PlayUnit,
   Playbook,
@@ -147,7 +148,10 @@ export interface PlaySearchProjection {
   readonly playTypeId?: string;
   readonly playTypeName?: string;
   readonly conceptId?: string;
+  readonly routeConceptKey?: string;
   readonly formationId?: string;
+  /** What a defensive Play's defense is called, such as "4-3 Cover 3". */
+  readonly defenseCallName?: string;
   readonly personnelLabel?: string;
   readonly tags: readonly string[];
   readonly playerRoles: readonly string[];
@@ -164,7 +168,7 @@ export interface PlaySearchProjection {
  * learns to say more, so a device whose projections were built by an
  * earlier release rebuilds them once rather than searching a partial record.
  */
-export const SEARCH_PROJECTION_VERSION = 2;
+export const SEARCH_PROJECTION_VERSION = 3;
 
 export interface PlaybookSummary {
   readonly id: string;
@@ -177,6 +181,8 @@ export interface PlaybookSummary {
   readonly defaultFieldProfileId: string;
   /** Set when the Coach put the book away on the shelf (issue #166). */
   readonly archivedAtMs?: number;
+  /** The book's Play groups, when it has any (ADR 0098). */
+  readonly playGroups?: readonly PlayGroup[];
 }
 
 export interface PlayListPage {
@@ -280,9 +286,21 @@ export interface ChalkLocalRepository {
   destroy(): Promise<void>;
 
   savePlaybook(envelope: PlaybookEnvelope): Promise<void>;
+  /**
+   * A Playbook with everything in it. A Play that names a Concept, a set or a
+   * Play Type this device lacks comes without that link (ADR 0109).
+   */
   loadPlaybook(playbookId: string): Promise<PlaybookEnvelope | undefined>;
   listPlaybooks(): Promise<readonly PlaybookSummary[]>;
   savePlaybookRecord(playbook: Playbook): Promise<void>;
+  /**
+   * Stores a Playbook's record and queues it for the Coach's other devices,
+   * in one transaction. It takes the place of any change to that Playbook
+   * still waiting to be sent. Every change the Coach makes to a Playbook
+   * goes through here. `savePlaybookRecord` stores without sending, for a record
+   * the Coach did not change.
+   */
+  commitPlaybookRecord(playbook: Playbook, mutationId: string): Promise<void>;
   /**
    * Removes a book from the device: its Plays go to the Trash, and its
    * Concepts, saved sets, Game plans and their packets go with the record.
@@ -321,8 +339,28 @@ export interface ChalkLocalRepository {
   listTrash(): Promise<readonly TrashedPlaySummary[]>;
   purgeExpiredTrash(): Promise<readonly string[]>;
 
+  /**
+   * The next changes to send, with only the newest of the ones waiting for
+   * each record. Plays go last, behind the records they name. Within that, the
+   * oldest goes first.
+   */
   readSyncMutationBatch(limit: number): Promise<readonly SyncMutation[]>;
-  acknowledgeSyncMutations(ids: readonly string[]): Promise<void>;
+  /**
+   * Ends the wait of a change the cloud has answered, and of every older change
+   * to the same record. A Play then starts from the version the cloud gave it.
+   */
+  settleSyncMutation(id: string, cloudRevisionId?: string): Promise<void>;
+  /**
+   * Compares a record in the cloud's list with what waits here. A waiting
+   * change that holds the same record is "matched": the cloud has it, so it
+   * no longer waits.
+   */
+  matchCloudRecord(record: {
+    readonly entityKind: SyncMutation["entityKind"];
+    readonly entityId: string;
+    readonly documentHash?: string;
+    readonly cloudRevisionId?: string;
+  }): Promise<"nothing-waits" | "waits" | "matched">;
   scheduleSyncMutationRetry(
     id: string,
     update: {
@@ -332,6 +370,11 @@ export interface ChalkLocalRepository {
     },
   ): Promise<void>;
   enqueueSyncMutation(mutation: SyncMutation): Promise<void>;
+  /** Whether a change to this record is still waiting to be sent. */
+  hasQueuedSyncMutation(
+    entityKind: SyncMutation["entityKind"],
+    entityId: string,
+  ): Promise<boolean>;
   setPlayCloudHead(playId: string, cloudRevisionId: string): Promise<void>;
   applyRemotePlay(input: {
     readonly play: PlayDocument;
@@ -345,7 +388,12 @@ export interface ChalkLocalRepository {
   }): Promise<void>;
   forkPlay(document: PlayDocument, newPlayId: string): Promise<StoredPlay>;
   savePlaybookFromRemote(playbook: Playbook): Promise<void>;
-  saveConcept(concept: Concept): Promise<void>;
+  /**
+   * Stores another device's copy of a Concept and says whether it did. The
+   * higher revision is the one every device keeps. When this device holds it,
+   * it is queued again instead.
+   */
+  applyRemoteConcept(concept: Concept): Promise<boolean>;
   putConflict(conflict: LocalConflict): Promise<void>;
   listUnresolvedConflicts(): Promise<readonly LocalConflict[]>;
 
@@ -354,7 +402,8 @@ export interface ChalkLocalRepository {
   listFormations(playbookId: string): Promise<readonly Formation[]>;
   deleteFormation(formationId: string): Promise<void>;
 
-  saveConcept(concept: Concept): Promise<void>;
+  /** Stores a Concept and queues it for the Coach's other devices at once. */
+  commitConcept(concept: Concept, mutationId: string): Promise<void>;
   listConcepts(playbookId: string): Promise<readonly Concept[]>;
   deleteConcept(conceptId: string): Promise<void>;
 

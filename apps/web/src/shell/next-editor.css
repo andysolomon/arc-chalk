@@ -21,11 +21,26 @@
   --ink-soft: var(--color-ink-soft);
   --muted: var(--color-muted);
   --line: var(--color-border);
+  /* A phone's sheet rises and the playback pill opens on the spring. The
+     pill folds on the other. */
+  --next-sheet-spring: linear(
+    0,
+    0.13 3.2%,
+    0.43 8.6%,
+    0.72 15.4%,
+    0.89 22.8%,
+    0.96 30.6%,
+    0.99 40%,
+    1.003 52%,
+    1
+  );
+  --next-playback-fold: 240ms cubic-bezier(0.2, 0, 0, 1);
   font-family: var(--font-sans);
 }
 
-/* The tab bar: a tab for each open Play, then "+". The tabs shrink and clip
-   their names before the bar ever takes a second row. */
+/* The tab bar: a tab for each open Play, then "+". The open Play's tab shows
+   its whole name. The others share one width and clip their names, and past
+   that the row of tabs scrolls before the bar ever takes a second row. */
 .next-tab-strip {
   flex: 1;
   min-width: 0;
@@ -35,12 +50,19 @@
 }
 .kit-tabs.next-tabs {
   flex: 0 1 auto;
-  overflow: hidden;
+  overflow: auto hidden;
+  scrollbar-width: none;
 }
 .next-tab {
   position: relative;
-  min-width: 52px;
+  min-width: 96px;
+  max-width: 168px;
   gap: 4px;
+}
+.next-tab[aria-current="page"] {
+  /* Its whole name, up to the room the row of tabs has. */
+  max-width: min(320px, 100%);
+  flex: none;
 }
 .next-tab-open {
   min-width: 0;
@@ -64,7 +86,7 @@
 .next-avatar[data-focus-visible],
 .next-button[data-focus-visible],
 .next-sidebar-row:focus-visible,
-.next-sidebar-foot button:focus-visible,
+.next-sidebar-foot-words button:focus-visible,
 .next-rail button:focus-visible {
   outline: 2px solid var(--color-accent-text);
   outline-offset: 2px;
@@ -235,7 +257,9 @@
 .next-sidebar {
   position: relative;
   z-index: 4;
-  width: var(--dim-sidebar);
+  /* Wide enough for a Variation's name beside its badge, or as wide as the
+     Coach dragged it (ADR 0097), and never most of the window. */
+  width: min(var(--next-sidebar-width, max(var(--dim-sidebar), 300px)), 45vw);
   flex: none;
   display: flex;
   flex-direction: column;
@@ -278,6 +302,41 @@
 }
 .next-sidebar-fold {
   color: var(--color-muted);
+}
+/* The edge a mouse drags to size the sidebar. It shows only under the
+   pointer or the keys. */
+.next-sidebar-edge {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  z-index: 1;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.next-sidebar-edge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: transparent;
+  transition: background-color 120ms;
+}
+.next-sidebar-edge:hover::after,
+.next-sidebar-edge:active::after,
+.next-sidebar-edge:focus-visible::after {
+  background: var(--color-accent-text);
+}
+.next-sidebar-edge:focus-visible {
+  outline: none;
+}
+@media (pointer: coarse) {
+  .next-sidebar-edge {
+    display: none;
+  }
 }
 /* Upright on an iPad the sidebar is a drawer the whole height of the glass,
    over the tab bar, the rail and the field, with the scrim behind it
@@ -386,17 +445,39 @@
   color: var(--ink);
 }
 .next-sidebar-foot {
-  height: 38px;
+  height: 40px;
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 12px;
+  gap: 4px;
+  padding: 0 8px;
   border-top: 1px solid var(--color-border);
   color: var(--color-muted);
   font-size: var(--dim-small);
 }
-.next-sidebar-foot button {
+.next-foot-button {
+  width: var(--dim-ctl);
+  height: var(--dim-ctl);
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: default;
+}
+.next-foot-button .nm-icon {
+  color: inherit;
+}
+/* The iPhone's drawer keeps the words (board 16). */
+.next-sidebar-foot-words {
+  height: 38px;
+  gap: 8px;
+  padding: 0 12px;
+}
+.next-sidebar-foot-words button {
   margin: 0;
   padding: 0;
   border: 0;
@@ -405,17 +486,596 @@
   font: inherit;
   cursor: default;
 }
-.next-sidebar-foot button:hover {
-  color: var(--color-ink);
+/* A finger's tap leaves no hover behind. */
+@media (hover: hover) {
+  .next-foot-button:hover {
+    background: var(--color-well);
+    color: var(--color-ink);
+  }
+  .next-sidebar-foot-words button:hover {
+    color: var(--color-ink);
+  }
 }
 /* Under a finger Settings, Shortcuts and Demo are a finger tall. */
 @media (pointer: coarse) {
   .next-sidebar-foot {
     height: auto;
+    min-height: var(--dim-row);
   }
-  .next-sidebar-foot button {
+  .next-sidebar-foot-words button {
     min-height: var(--dim-ctl);
   }
+}
+
+/* The Plays in the sidebar, laid out as T3 Code lays out its threads (ADR
+   0094): the search and its two tools, then a row of two lines for each
+   Play (ADR 0097). */
+.next-plays-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px 8px;
+}
+.next-search {
+  min-width: 0;
+  height: var(--dim-ctl);
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  box-sizing: border-box;
+}
+.next-search:focus-within {
+  border-color: var(--color-accent-text);
+}
+.next-search-input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-body);
+}
+.next-search-input:focus-visible {
+  outline: none;
+}
+.next-search-input::placeholder {
+  color: var(--color-muted);
+}
+.next-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+/* Safari on an iPad zooms the page on a field under 16 px. */
+@media (pointer: coarse) {
+  .next-search-input {
+    font-size: 16px;
+  }
+}
+.next-plays-tool {
+  color: var(--color-muted);
+}
+.next-plays-tool[aria-expanded="true"],
+.next-plays-tool[data-lit] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.next-plays {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px;
+  scrollbar-width: none;
+  /* The last row runs out under the foot, and is clear once scrolled to. */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+}
+.next-plays::-webkit-scrollbar {
+  display: none;
+}
+.next-plays-list {
+  position: relative;
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+}
+.next-plays-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding-bottom: 2px;
+  box-sizing: border-box;
+}
+.next-plays-none {
+  flex: 1;
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--color-muted);
+  font-size: var(--dim-body);
+}
+.next-play-row {
+  width: 100%;
+  height: 100%;
+  /* The badge and the unit's letter share a column, so the name and what is
+     under it start on one edge. */
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  text-align: left;
+  box-sizing: border-box;
+  cursor: default;
+}
+@media (hover: hover) {
+  .next-play-row:hover {
+    background: var(--color-well);
+  }
+}
+.next-play-row:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: -2px;
+}
+.next-play-row[aria-current="page"] {
+  border-color: var(--color-accent-ring);
+  background: var(--color-accent-fill);
+}
+.next-play-about {
+  grid-column: 2;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  line-height: 15px;
+}
+.next-play-about-words {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-play-time,
+.next-play-personnel {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.next-play-name {
+  grid-column: 2;
+  min-width: 0;
+  display: flex;
+  color: var(--color-ink);
+  font-size: var(--dim-title);
+  font-weight: 500;
+  line-height: 18px;
+  white-space: pre;
+}
+.next-play-name-head,
+.next-play-name-tail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.next-play-name-head {
+  flex: 0 1 auto;
+}
+.next-play-name-tail {
+  max-width: 78%;
+  flex: none;
+}
+.next-play-row > .unit-letter {
+  grid-column: 1;
+  justify-self: center;
+}
+/* A Play group (ADR 0098): a heading at the top of the list, then its
+   two-line Plays indented beside a rail that runs down from the chevron. */
+.next-group-head {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  margin: 0;
+  padding: 0 34px 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--dim-title);
+  font-weight: 600;
+  text-align: left;
+  box-sizing: border-box;
+  cursor: default;
+}
+@media (hover: hover) {
+  .next-group-head:hover {
+    background: var(--color-well);
+  }
+}
+.next-group-head:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: -2px;
+}
+.next-group-fold {
+  width: 10px;
+  height: 10px;
+  justify-self: center;
+  fill: none;
+  stroke: var(--color-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.next-group-head[aria-expanded="false"] .next-group-fold {
+  transform: rotate(-90deg);
+}
+.next-group-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-group-count {
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+/* The rail runs down from under the heading's fold mark and turns in to each
+   Play's badge. It crosses the gap between rows, so it reads as one line,
+   and the last Play's stops at the turn. */
+.next-play-row[data-member] {
+  position: relative;
+  padding-left: 30px;
+}
+.next-group-rail {
+  --rail-turn: 15px;
+  position: absolute;
+  top: -1px;
+  bottom: -3px;
+  left: 17px;
+  width: 8px;
+}
+@media (pointer: coarse) {
+  .next-group-rail {
+    --rail-turn: 19px;
+  }
+}
+.next-group-rail::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--rail-turn) - 5px);
+  bottom: 0;
+  left: 0;
+  border-left: 1px solid var(--color-edge);
+}
+.next-group-rail[data-last]::before {
+  display: none;
+}
+.next-group-rail::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--rail-turn);
+  border-bottom: 1px solid var(--color-edge);
+  border-left: 1px solid var(--color-edge);
+  border-bottom-left-radius: 5px;
+  box-sizing: border-box;
+}
+/* A row's "⋯". Under a mouse it shows on the row in hand, and the name makes
+   room for it. Under a finger it is always there. */
+.kit-tile.next-row-more {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 24px;
+  height: 22px;
+  color: var(--color-muted);
+  opacity: 0;
+}
+.next-row-more:focus-visible,
+.next-row-more[aria-expanded="true"],
+.next-group-item > .next-row-more {
+  opacity: 1;
+}
+@media (pointer: fine) {
+  .next-plays-item:hover > .next-row-more {
+    opacity: 1;
+  }
+  .next-plays-item:hover .next-play-name,
+  .next-plays-item:has(> .next-row-more:focus-visible) .next-play-name,
+  .next-plays-item:has(> .next-row-more[aria-expanded="true"]) .next-play-name {
+    padding-right: 22px;
+  }
+}
+@media (pointer: coarse) {
+  .kit-tile.next-row-more {
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: calc(100% - 2px);
+    opacity: 1;
+  }
+  .next-play-row,
+  .next-group-head {
+    padding-right: 44px;
+  }
+}
+.next-group-note {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 8px 4px;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+}
+.next-group-note strong {
+  color: var(--color-ink);
+  font-size: var(--dim-body);
+  font-weight: 600;
+}
+
+/* A Playbook's square: two letters on a colour of its own. One lightness for
+   every hue keeps the white letters readable on all of them. */
+.next-badge {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: oklch(0.5 0.13 var(--badge-hue));
+  color: #fff;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1;
+}
+
+/* The filter over the list: the Playbooks, then the unit. */
+.kit-popover.next-filter {
+  width: 264px;
+  min-width: 0;
+}
+.next-filter-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  outline: none;
+}
+.next-filter-list {
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.next-filter-list section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.next-filter-list .nm-row > .kit-icon {
+  width: var(--dim-icon);
+  height: var(--dim-icon);
+  flex: none;
+  visibility: hidden;
+}
+.next-filter-list .nm-row[data-selected] {
+  color: var(--color-ink);
+}
+.next-filter-list .nm-row[data-selected] > .kit-icon {
+  visibility: visible;
+}
+.next-filter-none {
+  margin: 0;
+  padding: 8px;
+  color: var(--color-muted);
+  font-size: var(--dim-body);
+}
+.next-filter-unit {
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-border);
+}
+.next-filter-name {
+  padding: 4px;
+}
+
+/* The panels' buttons at the tab bar's right end. */
+.next-panels {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.next-panel-toggle {
+  color: var(--color-muted);
+}
+.next-panel-toggle[aria-pressed="true"] {
+  border-color: var(--color-edge);
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.next-panel-toggle:disabled {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-faint);
+}
+@media (hover: hover) {
+  .next-panel-toggle:not([aria-pressed="true"]):enabled:hover {
+    background: var(--color-well);
+  }
+}
+/* A small iPad held upright has no room for three 44 px buttons beside the
+   open Play's tab. The playback bar's steps out, and the bar opens from its
+   own play button (`playback-dock.tsx` has the same width). */
+@media (max-width: 819px) and (pointer: coarse) {
+  .next-panel-toggle[data-panel="bottomPanel"] {
+    display: none;
+  }
+  .next-desktop .kit-tab-bar .next-share {
+    padding: 0 8px;
+  }
+}
+/* In Split View the bar gives up its spacing before the open Play's tab
+   gives up its name. Every target keeps its 44 px. */
+@media (max-width: 743px) and (pointer: coarse) {
+  .next-desktop .kit-tab-bar .kit-nav {
+    padding: 0 6px;
+  }
+  .next-desktop .kit-tab-bar .next-zoom:not(.next-retry) {
+    padding: 0 4px;
+  }
+  .next-desktop .kit-tab-bar .next-zoom .kit-icon,
+  .next-desktop .kit-tab-bar .kit-tab-bar-sep {
+    display: none;
+  }
+  .next-desktop .next-tab[aria-current="page"] {
+    min-width: 100px;
+  }
+}
+/* Where the panels' buttons leave no room for words, a save state is its
+   mark, and "Saving…" is its three dots. The words stay for a screen reader.
+   "save failed" keeps its words, because the edit is stored nowhere yet. */
+@media (max-width: 959px) and (pointer: coarse), (max-width: 743px) {
+  .next-desktop .kit-save:not([data-status="save-failed"]) .kit-save-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .next-desktop .kit-save[data-status="saving"]::before {
+    content: "…";
+  }
+}
+/* A failed save needs its words and Retry. Zoom and the panels' buttons step
+   out for them until the save lands, and so does the way into the Conflict
+   Inbox on a small iPad, where the account menu has it too. */
+@media (max-width: 1100px) and (pointer: coarse), (max-width: 819px) {
+  .next-desktop
+    .kit-tab-bar:has(.kit-save[data-status="save-failed"])
+    :is(.next-zoom:not(.next-retry), .next-panels) {
+    display: none;
+  }
+}
+@media (max-width: 819px) and (pointer: coarse) {
+  .next-desktop
+    .kit-tab-bar:has(.kit-save[data-status="save-failed"])
+    .kit-conflicts {
+    display: none;
+  }
+}
+/* The way into the Conflict Inbox takes Zoom's place on a small iPad, where
+   two fingers still zoom the field. */
+@media (max-width: 899px) and (pointer: coarse) {
+  .next-desktop .kit-tab-bar:has(.kit-conflicts) .next-zoom:not(.next-retry) {
+    display: none;
+  }
+}
+.next-panel-toggle:focus-visible,
+.next-foot-button:focus-visible,
+.next-details-close:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+
+/* Play details, docked in the right panel column where Assignments sits when
+   nobody is picked, so it never covers the field or notices. */
+.next-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px 12px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-sizing: border-box;
+  overflow: visible;
+}
+.next-desktop .inspector.next-details {
+  overflow: visible;
+}
+.next-details-top {
+  height: var(--dim-ctl);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 8px;
+}
+.next-details-title {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.next-details-close {
+  width: var(--dim-ctl);
+  height: var(--dim-ctl);
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: default;
+}
+.next-details-close .kit-icon {
+  width: 11px;
+  height: 11px;
+}
+@media (hover: hover) {
+  .next-details-close:hover {
+    background: var(--color-well);
+    color: var(--color-ink);
+  }
+}
+.next-details-rule {
+  height: 1px;
+  flex: none;
+  margin: 3px 2px;
+  background: var(--color-border);
+}
+.next-details .next-sidebar-popover {
+  right: calc(100% + 14px);
+  left: auto;
+}
+.next-details-field,
+.next-details-field > section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.next-details-field > .next-sidebar-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
 }
 
 /* The tool rail: today's tools as the kit's tiles. */
@@ -459,14 +1119,16 @@
   background: transparent;
   box-shadow: none;
 }
+/* A 24-unit glyph at 16 px draws its 2-unit stroke 1.33 px wide, close to
+   the kit's icons beside it. */
 .next-rail svg,
 .next-rail .chalk-toolbar-icon {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 .next-rail .unit-letter {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 .next-rail .rail-pointer {
   gap: 4px;
@@ -492,8 +1154,8 @@
   color: var(--color-faint);
 }
 
-/* The field stage: the field on a card over the desk, with the playback
-   pill floating at the card's bottom edge. */
+/* The field stage: the field on a card over the desk, with playback
+   floating in the card's bottom right corner. */
 .next-desktop .editor-stage {
   position: relative;
   padding: 18px;
@@ -514,18 +1176,133 @@
   :is(.field-diagram, .minimap) {
   --paper: var(--color-field);
 }
+/*
+ * Playback on the field. At rest it is one round button, 36 px to a mouse
+ * and 44 px to a finger. The dock is as wide as the open pill and takes no
+ * press itself. The pill's right edge is pinned and its width grows, so it
+ * opens leftward and the button does not move.
+ */
+.next-desktop .editor-stage {
+  --next-playback-size: max(36px, var(--dim-ctl));
+}
 .next-desktop .timeline-dock {
   position: absolute;
+  right: 32px;
   bottom: 32px;
-  left: 50%;
   z-index: 3;
-  width: min(520px, calc(100% - 96px));
+  width: min(520px, calc(100% - 64px));
+  height: var(--next-playback-size);
+  display: flex;
+  justify-content: flex-end;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.next-desktop .timeline-pill {
+  position: relative;
+  width: var(--next-playback-size);
+  height: 100%;
   overflow: hidden;
+  overflow: clip;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-popover);
   box-shadow: var(--shadow-popover);
-  transform: translateX(-50%);
+  box-sizing: border-box;
+  pointer-events: auto;
+  transition: width var(--next-playback-fold);
+}
+.next-desktop .timeline-dock[data-open="true"] .timeline-pill {
+  width: 100%;
+  transition: width 420ms var(--next-sheet-spring);
+}
+/* The bar keeps its open width beside the button, and the pill uncovers it.
+   The button comes first in the page, so Tab goes from it to the scrubber. */
+.next-desktop .timeline-pill > .timeline {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(100cqw - 2px);
+  height: 100%;
+  padding: 0 0 0 16px;
+  border: 0;
+  background: transparent;
+  box-sizing: border-box;
+}
+/* Folded away, the bar is hidden, so neither a key nor a screen reader finds
+   it. */
+.next-desktop .timeline > :not(.timeline-play) {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(10px);
+  transition:
+    visibility 0s linear 240ms,
+    opacity 120ms ease-out,
+    transform var(--next-playback-fold);
+}
+.next-desktop
+  .timeline-dock[data-open="true"]
+  .timeline
+  > :not(.timeline-play) {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    visibility 0s,
+    opacity 200ms ease-out 80ms,
+    transform 420ms var(--next-sheet-spring);
+}
+.next-desktop .timeline > .timeline-play {
+  order: 1;
+  width: calc(var(--next-playback-size) - 2px);
+  height: 100%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+}
+.next-desktop .timeline > .timeline-play:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: -2px;
+}
+.next-desktop .timeline-play:active .play-pause-icon {
+  transform: scale(0.85);
+}
+/* The mark on the play button, here and on a phone. */
+.play-pause-icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 160ms ease-out;
+}
+.play-pause-icon path {
+  opacity: 0;
+  transform: scale(0.6);
+  transform-origin: 8px 8px;
+  transition:
+    opacity 140ms ease-out,
+    transform 180ms ease-out;
+}
+.play-pause-icon path[data-shown="true"] {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .next-desktop .timeline-pill,
+  .next-desktop .timeline > *,
+  .play-pause-icon,
+  .play-pause-icon path {
+    transition: none !important;
+  }
+}
+/* The map comes up in the same corner, so it stands above the button. */
+.next-desktop .editor-stage:has(.timeline-dock) .minimap {
+  bottom: calc(22px + var(--next-playback-size));
 }
 
 /* The line chip in the field's corner, and the toast lifted clear of the
@@ -568,6 +1345,13 @@
 .next-line-chip ~ .next-field-note {
   top: 46px;
 }
+/* The defense's chip stands under the offense's, and the note under both. */
+.next-line-chip + .next-line-chip {
+  top: 42px;
+}
+.next-line-chip + .next-line-chip ~ .next-field-note {
+  top: 74px;
+}
 .next-line-chip-dot {
   width: 6px;
   height: 6px;
@@ -589,7 +1373,7 @@
 .next-desktop .editor-stage:has(.timeline-dock) .toast {
   bottom: 64px;
 }
-/* The line call sits in the same lower band as the playback pill, which
+/* The line call sits in the same lower band as the open playback pill, which
    is 36 px tall 32 px off the bottom. It stands on top of the pill so the
    pill never covers its Fix formation button. */
 .next-desktop .editor-stage:has(.timeline-dock) .line-count {
@@ -609,10 +1393,9 @@
   .next-desktop .inspector {
     box-shadow: var(--shadow-popover);
   }
-  /* The playback pill moves to the middle of the field the panel leaves
-     uncovered. */
+  /* Playback moves to the corner of the field the panel leaves uncovered. */
   .next-desktop .workspace:has(> .inspector) .timeline-dock {
-    left: calc((100% - var(--dim-inspector)) / 2);
+    right: calc(var(--dim-inspector) + 24px);
     width: min(520px, calc(100% - var(--dim-inspector) - 48px));
   }
 }

@@ -1,69 +1,30 @@
 import {
-  useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
   type Ref,
 } from "react";
 
-import type {
-  PhoneSheetHeight,
-  PhoneSheetParts,
-  PhoneSheetRow,
-} from "../chrome";
+import type { PhoneSheetHeight, PhoneSheetParts } from "../chrome";
+import { SheetHeadEnd } from "../inspector/sheet-head";
 import { Icon } from "../kit/icons";
 import "./phone.css";
 
-/**
- * The heights the Paper kit gives the sheet (`artboards.ts`): the grabber
- * is 14 px and each head row 44 px; the peek adds the chips' 66 px; "All
- * 11" is 400 px where the screen has room for it.
- */
-const GRABBER = 14;
-const HEAD = 44;
-const DRAWING_HEIGHT = GRABBER + HEAD + 1;
-const PEEK_HEIGHT = GRABBER + HEAD + 66 + 1;
-const ALL_HEIGHT = 400;
-/** "All 11" leaves at least this much of the room to the field. */
-const ALL_SHARE = 0.6;
-/**
- * Under 700 px high, such as Safari's 390×664 or a phone held sideways, the
- * peek keeps the head and leaves the chips out, so the field keeps room to
- * work on. phone.css hides the chips at the same height.
- */
-const SHORT_GLASS = "(max-height: 699px)";
-
 /** A finger moves this far before the sheet or its list takes the drag. */
 const CLAIM_PX = 6;
-/** A drag this long moves the sheet a height even when it lands near where it began. */
+/** A drag this long on the sheet's head puts it away. */
 const STEP_PX = 48;
+/** A pull on its list is as often a scroll, so it goes further to put it away. */
+const PULL_PX = 120;
 /** How far ahead a release's speed carries the sheet, in milliseconds. */
 const FLING_MS = 80;
 /** The fastest a fling is read, in pixels a millisecond. */
 const FLING_TOP_SPEED = 2;
 /** A finger that rests this long before it lifts has no fling. */
 const FLING_REST_MS = 50;
-
-type Shown = PhoneSheetHeight | "drawing";
-
-function peekPx(short: boolean): number {
-  return short ? DRAWING_HEIGHT : PEEK_HEIGHT;
-}
-
-function heightPx(shown: Shown, room: number, short: boolean): number {
-  switch (shown) {
-    case "drawing":
-      return DRAWING_HEIGHT;
-    case "peek":
-      return peekPx(short);
-    case "all":
-      return Math.min(ALL_HEIGHT, Math.round(room * ALL_SHARE));
-    case "man":
-      return room;
-  }
-}
+/** The sheet keeps its rows this long while it slides away, as phone.css has it. */
+const LEAVE_MS = 420;
 
 interface Drag {
   readonly pointerId: number;
@@ -74,23 +35,33 @@ interface Drag {
   /** Pixels a millisecond, down positive. */
   velocity: number;
   claimed: boolean;
-  /** Where the sheet's top sat when the drag began, as an offset from its highest. */
+  /** Where the sheet's top stood when the drag began, down from its highest. */
   readonly from: number;
+  /** How far down puts the sheet clear of the screen. */
+  readonly close: number;
   offset: number;
   /** The list the drag began in, which scrolls before the sheet moves. */
   readonly list: HTMLElement | null;
+  /** The list was at its top, so a pull down moves the sheet. */
+  readonly pulls: boolean;
 }
 
 /** Controls that keep their own drags: a slider's handle, a field to type in. */
 const OWN_DRAG = "input, textarea, select, [role='slider'], [contenteditable]";
 
+/** How far below its open place the sheet's top stands once closed. */
+function closeOffset(sheet: HTMLElement): number {
+  const style = getComputedStyle(sheet);
+  const gap =
+    Number.parseFloat(style.getPropertyValue("--next-sheet-gap")) || 0;
+  return sheet.offsetHeight + gap + 2;
+}
+
 /**
- * The iPhone's one sheet (W-000018, boards 11, 12, 17 and 44). It never
- * leaves the screen. The grabber and the head move it between the peek,
- * "All 11" and one man's rows; while a line is in hand it keeps one row.
- * A drag inside it scrolls its list, and a drag down with the list at its
- * top moves the sheet. On release it springs to the nearest height, or one
- * height on in the direction of a long drag or a fling.
+ * The iPhone's floating inspector panel (W-000018, ADR 0110). It stays off the
+ * field until opened on "All 11" or one picked item's rows. A drag inside its
+ * list scrolls the list. A pull that starts on the head or at the top of the
+ * list puts the panel away. So do "Done", the close arrow, and a tap past it.
  */
 export function PhoneSheet({
   parts,
@@ -99,62 +70,55 @@ export function PhoneSheet({
   parts: PhoneSheetParts;
   sheetRef: Ref<HTMLElement>;
 }) {
-  const shown: Shown = parts.drawing ? "drawing" : parts.height;
-  const frame = useRef<HTMLDivElement>(null);
+  const isOpen =
+    !parts.drawing && (parts.height === "all" || parts.height === "man");
+  const shown: PhoneSheetHeight = isOpen ? parts.height : "closed";
+  const open: "all" | "man" | undefined = !isOpen
+    ? undefined
+    : shown === "man" && parts.body
+      ? "man"
+      : "all";
+  // Once closed the panel draws nothing, but it slides away with its rows on.
+  const [wasOpen, setWasOpen] = useState(open);
+  const [leaving, setLeaving] = useState<typeof open>();
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    setLeaving(open ? undefined : wasOpen);
+  }
+  useEffect(() => {
+    if (!leaving) return;
+    const gone = globalThis.setTimeout(() => setLeaving(undefined), LEAVE_MS);
+    return () => globalThis.clearTimeout(gone);
+  }, [leaving]);
+  const rows = open ?? leaving;
   const sheet = useRef<HTMLElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
-  const [room, setRoom] = useState(0);
-  const short = useShortGlass();
+  // The panel in the sheet draws its three dots here, in the sheet's head.
+  const [headEnd, setHeadEnd] = useState<HTMLElement | null>(null);
 
-  useLayoutEffect(() => {
-    const node = frame.current;
-    if (!node) return;
-    const read = () => setRoom(node.clientHeight);
-    read();
-    const watch = new ResizeObserver(read);
-    watch.observe(node);
-    return () => watch.disconnect();
-  }, []);
-
-  const heights: readonly PhoneSheetHeight[] = parts.drawing
-    ? []
-    : parts.body
-      ? ["peek", "all", "man"]
-      : ["peek", "all"];
-  const rest = room - heightPx(shown, room, short);
-
-  /** Moves the sheet's top to an offset, springing there unless a finger holds it. */
-  const place = useCallback((offset: number, spring: boolean) => {
+  /** Holds the sheet's top at an offset, under the finger. */
+  const hold = (offset: number) => {
     const node = sheet.current;
     if (!node) return;
-    if (spring) delete node.dataset["moving"];
-    else node.dataset["moving"] = "true";
+    node.dataset["moving"] = "true";
     node.style.transform = `translateY(${offset}px)`;
-  }, []);
+  };
+  /** Lets go of the sheet, which springs to where phone.css rests it. */
+  const release = () => {
+    const node = sheet.current;
+    if (!node) return;
+    delete node.dataset["moving"];
+    node.style.transform = "";
+  };
 
-  // The sheet rests at its height, and the field above gives it the room.
-  useLayoutEffect(() => {
-    if (!room) return;
-    place(rest, true);
-    const workspace = frame.current?.closest<HTMLElement>(".workspace");
-    workspace?.style.setProperty(
-      "--next-sheet-rest",
-      `${shown === "man" ? peekPx(short) : room - rest}px`,
-    );
-    sheet.current?.style.setProperty("--next-sheet-hidden", `${rest}px`);
-  }, [place, rest, room, short, shown]);
-  useEffect(() => {
-    const workspace = frame.current?.closest<HTMLElement>(".workspace");
-    return () => {
-      workspace?.style.removeProperty("--next-sheet-rest");
-    };
-  }, []);
-
-  // The rest of a drag is heard on the window: the first move of a quick
-  // drag up already lands past the sheet's top edge.
+  // The rest of a drag is heard on the window so a quick pull keeps tracking.
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || !room) return;
+    if (event.button !== 0 || !isOpen) return;
+    const node = event.currentTarget;
     const target = event.target as Element;
+    // React brings a press on a popover from the sheet here too, and the
+    // popover is not the sheet's to drag.
+    if (!node.contains(target)) return;
     if (target.closest(OWN_DRAG)) return;
     const end = () => {
       globalThis.removeEventListener("pointermove", onPointerMove);
@@ -167,11 +131,15 @@ export function PhoneSheet({
     };
     const cancel = () => {
       end();
-      onPointerCancel();
+      drag.current = undefined;
+      release();
     };
     globalThis.addEventListener("pointermove", onPointerMove);
     globalThis.addEventListener("pointerup", up);
     globalThis.addEventListener("pointercancel", cancel);
+    const list = target.closest<HTMLElement>("[data-sheet-list]");
+    // Read off the glass, so a sheet caught on its way is held where it is.
+    const from = node.getBoundingClientRect().top - node.offsetTop;
     drag.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -180,9 +148,11 @@ export function PhoneSheet({
       lastT: event.timeStamp,
       velocity: 0,
       claimed: false,
-      from: rest,
-      offset: rest,
-      list: target.closest<HTMLElement>("[data-sheet-list]"),
+      from,
+      close: closeOffset(node),
+      offset: from,
+      list,
+      pulls: !list || list.scrollTop <= 0,
     };
   };
 
@@ -193,7 +163,6 @@ export function PhoneSheet({
       const across = Math.abs(event.clientX - held.startX);
       const down = Math.abs(event.clientY - held.startY);
       if (Math.max(across, down) < CLAIM_PX) return;
-      // A drag across is the chips' own scroll.
       if (across > down) {
         drag.current = undefined;
         return;
@@ -207,38 +176,25 @@ export function PhoneSheet({
     held.lastY = event.clientY;
     held.lastT = event.timeStamp;
 
-    const list = held.list;
+    const { list, close } = held;
     if (list) {
-      // A drag up first brings a lowered sheet back to its height, then
-      // scrolls the list. A drag down scrolls the list back to its top,
-      // and only then moves the sheet.
-      if (dy < 0 && held.offset > held.from) {
-        const back = Math.max(dy, held.from - held.offset);
+      // A drag up first brings a lowered sheet back to the top, then
+      // scrolls the list. A drag down scrolls the list, and moves the sheet
+      // only when the list had nowhere to scroll from the start.
+      if (dy < 0 && held.offset > 0) {
+        const back = Math.max(dy, -held.offset);
         held.offset += back;
         dy -= back;
       }
-      if (dy !== 0 && held.offset <= held.from) {
+      if (held.offset <= 0) {
         const before = list.scrollTop;
         list.scrollTop = before - dy;
         dy += list.scrollTop - before;
-        if (dy < 0) dy = 0;
       }
-      if (dy > 0) held.offset += dy;
-    } else {
-      held.offset += dy;
+      if (dy < 0 || !held.pulls) dy = 0;
     }
-    const top = room - heightPx(heights.at(-1) ?? shown, room, short);
-    const bottom = room - heightPx(heights[0] ?? shown, room, short);
-    held.offset = Math.min(Math.max(held.offset, top - 80), bottom + 80);
-    // Past the highest and the lowest heights the sheet gives a little.
-    place(
-      held.offset < top
-        ? top - Math.sqrt(top - held.offset) * 2
-        : held.offset > bottom
-          ? bottom + Math.sqrt(held.offset - bottom) * 2
-          : held.offset,
-      false,
-    );
+    held.offset = Math.min(Math.max(held.offset + dy, 0), close);
+    hold(held.offset);
   };
 
   const onPointerUp = (event: PointerEvent) => {
@@ -257,276 +213,223 @@ export function PhoneSheet({
     globalThis.setTimeout(() =>
       node.removeEventListener("click", swallow, { capture: true }),
     );
-    if (!heights.length) {
-      place(rest, true);
-      return;
-    }
-    const moved = held.offset - held.from;
+    release();
     const speed =
       event.timeStamp - held.lastT > FLING_REST_MS
         ? 0
         : Math.max(-FLING_TOP_SPEED, Math.min(FLING_TOP_SPEED, held.velocity));
-    const aimed = held.offset + speed * FLING_MS;
-    const near = (offset: number) =>
-      heights.reduce((best, next) =>
-        Math.abs(room - heightPx(next, room, short) - offset) <
-        Math.abs(room - heightPx(best, room, short) - offset)
-          ? next
-          : best,
-      );
-    let target = near(aimed);
-    const at = heights.indexOf(shown as PhoneSheetHeight);
-    if (target === shown && Math.abs(moved) > STEP_PX && at >= 0) {
-      const step = moved > 0 ? at - 1 : at + 1;
-      target =
-        heights[Math.min(heights.length - 1, Math.max(0, step))] ?? target;
-    }
-    if (target === shown) place(rest, true);
-    else parts.onHeight(target);
+    const moved = held.offset - held.from;
+    const carried = moved + (moved === 0 ? 0 : speed * FLING_MS);
+    if (carried > (held.list ? PULL_PX : STEP_PX)) parts.onHeight("closed");
   };
 
-  const onPointerCancel = () => {
-    drag.current = undefined;
-    place(rest, true);
-  };
-
-  const count = `${parts.assigned} of ${parts.total}`;
   const withCalls = (words: string) =>
     parts.calls ? `${words} · ${parts.calls}` : words;
 
   return (
-    // The press-outside check reads the root, so the pager under one man's
-    // rows counts as the sheet's.
-    <div className="next-sheet-root" ref={sheetRef as Ref<HTMLDivElement>}>
-      <div className="next-sheet-frame" ref={frame}>
-        <aside
-          aria-label="Play inspector"
-          className="next-sheet"
-          data-height={shown}
-          onPointerDown={onPointerDown}
-          ref={sheet}
-        >
-          <span aria-hidden="true" className="next-sheet-grabber" />
-          {shown === "drawing" && parts.drawing ? (
+    <div
+      className="next-sheet-frame"
+      data-open={isOpen ? "true" : undefined}
+      ref={sheetRef as Ref<HTMLDivElement>}
+    >
+      {/* "Done" and "Show the field" do the same from a keyboard. */}
+      <div
+        aria-hidden="true"
+        className="next-sheet-scrim"
+        onClick={() => parts.onHeight("closed")}
+      />
+      <aside
+        aria-label="Play inspector"
+        className="next-sheet"
+        data-height={shown}
+        data-rows={rows}
+        inert={!isOpen}
+        // A mouse that presses on marked words would drag the words, and
+        // the browser cancels the sheet's own drag when it does.
+        onDragStart={(event) => event.preventDefault()}
+        onPointerDown={onPointerDown}
+        ref={sheet}
+      >
+        <span aria-hidden="true" className="next-sheet-grabber" />
+        {rows === "all" ? (
+          <>
             <div className="next-sheet-head">
-              <strong className="next-sheet-title">
-                {parts.drawing.mark} · {parts.drawing.role}
-              </strong>
+              <strong className="next-sheet-title">All {parts.total}</strong>
               <span className="next-sheet-sub">
-                Drawing a {parts.drawing.noun}
+                {withCalls(`${parts.assigned} with a job`)}
               </span>
-              <span aria-hidden="true" className="next-sheet-caret">
-                <Icon name="chevronDown" />
-              </span>
-            </div>
-          ) : shown === "peek" ? (
-            <>
-              <div className="next-sheet-head">
-                <strong className="next-sheet-title">Assignments</strong>
-                <span className="next-sheet-sub">{withCalls(count)}</span>
-                <button
-                  aria-label={`Show all ${parts.total}`}
-                  className="kit-tile next-phone-tile next-sheet-toggle"
-                  onClick={() => parts.onHeight("all")}
-                  type="button"
-                >
-                  <Icon name="chevronDown" />
-                </button>
-              </div>
-              <div
-                className="next-sheet-chips"
-                role="group"
-                aria-label="Men with a job"
+              <button
+                aria-label="Show the field"
+                className="kit-tile next-phone-tile next-sheet-toggle"
+                data-down="true"
+                onClick={() => parts.onHeight("closed")}
+                type="button"
               >
-                {parts.rows
-                  .filter(({ summary }) => summary !== undefined)
-                  .map((row) => (
+                <Icon name="chevronDown" />
+              </button>
+            </div>
+            <div
+              aria-label={`All ${parts.total}`}
+              className="next-sheet-body next-sheet-list"
+              data-sheet-list=""
+              role="list"
+            >
+              {parts.openZones?.map((zone) => (
+                <p
+                  aria-label={`Open: ${zone}`}
+                  className="next-sheet-row next-sheet-open"
+                  key={zone}
+                  role="listitem"
+                >
+                  <span aria-hidden="true" className="next-sheet-row-mark">
+                    !
+                  </span>
+                  <span className="next-sheet-row-job">{zone}</span>
+                  <span className="next-sheet-row-role">Open</span>
+                </p>
+              ))}
+              {parts.unitCalls?.length ? (
+                <div
+                  aria-label="Play call"
+                  className="next-sheet-calls"
+                  role="listitem"
+                >
+                  {parts.unitCalls.map((call) => (
                     <button
-                      aria-label={`${row.mark}, ${row.summary}`}
-                      aria-pressed={row.id === parts.selectedId}
-                      className="next-sheet-chip"
-                      key={row.id}
-                      onClick={() => parts.onSelectPlayer(row.id)}
+                      className="next-sheet-row next-sheet-call"
+                      data-unit-call={call.id}
+                      disabled={call.disabled}
+                      key={call.id}
+                      onClick={call.onOpen}
+                      title={call.title}
                       type="button"
                     >
-                      <span className="next-sheet-chip-mark">{row.mark}</span>
-                      <span className="next-sheet-chip-job">
-                        {firstWord(row.summary)}
+                      <span className="next-sheet-row-role">{call.label}</span>
+                      <span className="next-sheet-row-job">{call.value}</span>
+                      <span aria-hidden="true" className="next-sheet-row-go">
+                        <Icon name="upDown" />
                       </span>
                     </button>
                   ))}
-              </div>
-            </>
-          ) : shown === "all" || !parts.body ? (
-            <>
-              <div className="next-sheet-head">
-                <strong className="next-sheet-title">All {parts.total}</strong>
-                <span className="next-sheet-sub">
-                  {withCalls(`${parts.assigned} with a job`)}
-                </span>
-                <button
-                  aria-label="Show the field"
-                  className="kit-tile next-phone-tile next-sheet-toggle"
-                  data-down="true"
-                  onClick={() => parts.onHeight("peek")}
-                  type="button"
-                >
-                  <Icon name="chevronDown" />
-                </button>
-              </div>
-              <div
-                aria-label={`All ${parts.total}`}
-                className="next-sheet-body next-sheet-list"
-                data-sheet-list=""
-                role="list"
-              >
-                {parts.unitCalls?.length ? (
-                  <div
-                    aria-label="Unit calls"
-                    className="next-sheet-calls"
-                    role="listitem"
+                </div>
+              ) : null}
+              {parts.adjustments ? (
+                <div className="next-sheet-calls" role="listitem">
+                  {parts.adjustments}
+                </div>
+              ) : null}
+              {parts.rows.map((row) => (
+                <div key={row.id} role="listitem">
+                  <button
+                    aria-current={
+                      row.id === parts.selectedId ? "true" : undefined
+                    }
+                    className="next-sheet-row"
+                    data-job={row.summary === undefined ? undefined : "true"}
+                    onClick={() => parts.onSelectPlayer(row.id)}
+                    type="button"
                   >
-                    {parts.unitCalls.map((call) => (
-                      <button
-                        className="next-sheet-row next-sheet-call"
-                        data-unit-call={call.id}
-                        disabled={call.disabled}
-                        key={call.id}
-                        onClick={call.onOpen}
-                        title={call.title}
-                        type="button"
-                      >
-                        <span className="next-sheet-row-role">
-                          {call.label}
-                        </span>
-                        <span className="next-sheet-row-job">{call.value}</span>
-                        <span aria-hidden="true" className="next-sheet-row-go">
-                          <Icon name="back" />
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                {parts.rows.map((row) => (
-                  <div key={row.id} role="listitem">
-                    <button
-                      aria-current={
-                        row.id === parts.selectedId ? "true" : undefined
-                      }
-                      className="next-sheet-row"
-                      data-job={row.summary === undefined ? undefined : "true"}
-                      onClick={() => parts.onSelectPlayer(row.id)}
-                      type="button"
-                    >
-                      <span aria-hidden="true" className="next-sheet-row-mark">
-                        {row.mark}
-                      </span>
-                      <span className="next-sheet-row-job">
-                        {row.summary ?? "No job yet"}
-                      </span>
-                      <span className="next-sheet-row-role">{row.role}</span>
-                      <span aria-hidden="true" className="next-sheet-row-go">
-                        <Icon name="back" />
-                      </span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="next-sheet-head next-sheet-man-head">
-                <button
-                  className="next-sheet-back"
-                  onClick={parts.onBack}
-                  type="button"
-                >
-                  <Icon name="back" />
-                  All {parts.total}
-                </button>
-                <span className="next-sheet-man">
-                  {parts.picked?.mark ? (
                     <span aria-hidden="true" className="next-sheet-row-mark">
-                      {parts.picked.mark}
+                      {row.mark}
                     </span>
-                  ) : null}
-                  <strong className="next-sheet-title">
-                    {parts.picked?.title}
-                  </strong>
-                </span>
+                    <span className="next-sheet-row-job">
+                      {row.summary ?? "No job yet"}
+                    </span>
+                    <span className="next-sheet-row-role">{row.role}</span>
+                    <span aria-hidden="true" className="next-sheet-row-go">
+                      <Icon name="back" />
+                    </span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : rows === "man" ? (
+          <div className="next-sheet-columns">
+            <Rail parts={parts} />
+            <div className="next-sheet-column">
+              <div className="next-sheet-head next-sheet-man-head">
+                {parts.picked?.mark ? (
+                  <span
+                    aria-hidden="true"
+                    className="next-sheet-row-mark"
+                    data-unit={parts.picked.unit}
+                  >
+                    {parts.picked.mark}
+                  </span>
+                ) : null}
+                <strong className="next-sheet-title">
+                  {parts.picked?.title}
+                </strong>
+                <span className="next-sheet-dots" ref={setHeadEnd} />
                 <button
                   className="next-sheet-done"
-                  onClick={() => parts.onHeight("peek")}
+                  onClick={() => parts.onHeight("closed")}
                   type="button"
                 >
                   Done
                 </button>
               </div>
-              <div className="next-sheet-body" data-sheet-list="">
-                {parts.body}
+              {/* Its scroll starts over with each thing picked. */}
+              <div
+                className="next-sheet-body"
+                data-sheet-list=""
+                key={parts.picked?.id}
+              >
+                <SheetHeadEnd value={headEnd}>{parts.body}</SheetHeadEnd>
               </div>
-            </>
-          )}
-        </aside>
-      </div>
-      {shown === "man" && parts.body ? <Pager parts={parts} /> : null}
+            </div>
+          </div>
+        ) : null}
+      </aside>
     </div>
   );
 }
 
-function firstWord(words: string | undefined): string {
-  return (words ?? "").split(/[\s·]+/)[0] ?? "";
-}
-
-const said = (row: PhoneSheetRow) =>
-  row.summary ? `${row.mark} · ${firstWord(row.summary)}` : row.mark;
-
-/** Under one man's rows, the men either side of him (board 12). */
-function Pager({ parts }: { parts: PhoneSheetParts }) {
-  const index = parts.rows.findIndex(({ id }) => id === parts.selectedId);
-  if (index < 0) return null;
-  const previous = parts.rows[index - 1];
-  const next = parts.rows[index + 1];
-  return (
-    <div aria-label="Next man" className="next-sheet-pager" role="group">
-      <button
-        aria-label={previous ? `Previous, ${previous.mark}` : "Previous"}
-        className="next-sheet-page"
-        disabled={!previous}
-        onClick={() => previous && parts.onSelectPlayer(previous.id)}
-        type="button"
-      >
-        {previous ? `‹ ${said(previous)}` : null}
-      </button>
-      <span className="next-sheet-count">
-        {index + 1} of {parts.total}
-      </span>
-      <button
-        aria-label={next ? `Next, ${next.mark}` : "Next"}
-        className="next-sheet-page"
-        data-end="true"
-        disabled={!next}
-        onClick={() => next && parts.onSelectPlayer(next.id)}
-        type="button"
-      >
-        {next ? `${said(next)} ›` : null}
-      </button>
-    </div>
-  );
-}
-
-/** Whether the glass is as short as a phone held sideways. */
-function useShortGlass(): boolean {
-  const [short, setShort] = useState(
-    () => globalThis.matchMedia?.(SHORT_GLASS).matches ?? false,
-  );
+/**
+ * Down the side of one man's rows, "All 11" and then every man, so the Coach
+ * goes from one man to any other in a tap.
+ */
+function Rail({ parts }: { parts: PhoneSheetParts }) {
+  const rail = useRef<HTMLElement>(null);
+  // Held sideways the men run past the foot of the sheet. The one picked is
+  // brought into view, whether he was picked here or on the field.
   useEffect(() => {
-    const query = globalThis.matchMedia?.(SHORT_GLASS);
-    if (!query) return;
-    const read = () => setShort(query.matches);
-    read();
-    query.addEventListener("change", read);
-    return () => query.removeEventListener("change", read);
-  }, []);
-  return short;
+    const node = rail.current;
+    const tile = node?.querySelector<HTMLElement>("[aria-current]");
+    if (!node || !tile) return;
+    const top = tile.offsetTop - node.offsetTop;
+    const least = top + tile.offsetHeight - node.clientHeight;
+    node.scrollTop = Math.min(Math.max(node.scrollTop, least), top);
+  }, [parts.selectedId]);
+  return (
+    <nav
+      aria-label="Men"
+      className="next-sheet-rail"
+      data-sheet-list=""
+      ref={rail}
+    >
+      <button
+        aria-label={`All ${parts.total}`}
+        className="next-sheet-rail-tile"
+        onClick={parts.onBack}
+        type="button"
+      >
+        <Icon name="formation" />
+      </button>
+      {parts.rows.map((row) => (
+        <button
+          aria-current={row.id === parts.selectedId ? "true" : undefined}
+          aria-label={`${row.mark}, ${row.role}`}
+          className="next-sheet-rail-tile"
+          data-job={row.summary === undefined ? undefined : "true"}
+          key={row.id}
+          onClick={() => parts.onSelectPlayer(row.id)}
+          type="button"
+        >
+          {row.mark}
+        </button>
+      ))}
+    </nav>
+  );
 }

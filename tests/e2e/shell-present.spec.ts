@@ -18,8 +18,7 @@ import {
 } from "./shell-present";
 
 /**
- * Present in the new shell (#280, W-000013), behind `?shell=next`: the
- * field and one bar, from the Paper kit's boards 32 (1440×960, chromium) and
+ * Present (W-000013): the field and one bar, from the Paper kit's boards 32 (1440×960, chromium) and
  * 33 (1194×834, webkit-ipad). The scrubber is the kit's slider, bound to
  * playback, with a mark at each break. Dragging onto the second mark shows
  * that phase, ArrowRight steps playback by one step, and a Play whose lines

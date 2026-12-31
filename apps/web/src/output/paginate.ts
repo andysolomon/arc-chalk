@@ -6,7 +6,7 @@ import {
   type PageMap,
 } from "@chalk/exports";
 
-export { pageCount, pagesFromLayout, samePageMap } from "@chalk/exports";
+export { samePageMap } from "@chalk/exports";
 
 const PX_PER_INCH = 96;
 
@@ -16,7 +16,7 @@ const PX_PER_INCH = 96;
  * a table row, the header, the diagram — that the printer moves whole onto
  * the next sheet rather than cut.
  */
-export function collectBookLayout(doc: Document): readonly BookBlockLayout[] {
+function collectBookLayout(doc: Document): readonly BookBlockLayout[] {
   if (!doc.body) return [];
   return [...doc.body.querySelectorAll<HTMLElement>("[data-book-page]")].map(
     (node) => {

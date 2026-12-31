@@ -1,4 +1,5 @@
 import type {
+  Color,
   Coordinate,
   FieldLandmarks,
   FieldProfile,
@@ -14,8 +15,10 @@ import {
   buildFieldLandmarks,
   evaluatePlayAt,
   GHOST_TRAIL_OPACITY,
+  groupDesignationOf,
   holdPathsInsideSidelines,
   labelSideOfBall,
+  leavesTrail,
   lineSideOfBall,
   opposingUnit,
   playbackShowsAnimation,
@@ -100,6 +103,11 @@ export type SceneLabel = Pick<
   | "leader"
 >;
 
+export interface SceneBall {
+  readonly position: Coordinate;
+  readonly color: Color;
+}
+
 export interface RenderScene {
   readonly schemaVersion: 2;
   readonly playId: string;
@@ -114,9 +122,16 @@ export interface RenderScene {
   readonly type: TypeDensity;
   /** Route stroke width in frame pixels; absent draws the editor's 2.5. */
   readonly lineWeight?: number;
+  /**
+   * The unit this Play is not about. Its men are the look the Play is drawn
+   * against, and a screen sets them back.
+   */
+  readonly shadowUnit?: Player["unit"];
   readonly players: readonly ScenePlayer[];
   readonly paths: readonly ScenePath[];
   readonly labels: readonly SceneLabel[];
+  /** Only while the Play is running: the still diagram has no ball on it. */
+  readonly ball?: SceneBall;
 }
 
 export interface RenderSceneOptions {
@@ -232,10 +247,18 @@ export function buildRenderScene(
   const fadedOpacity = emphasis?.fadedOpacity ?? FADED_GROUP_OPACITY;
   const faded = (playerId: string): boolean =>
     emphasis !== undefined && !emphasis.playerIds.has(playerId);
+  // Read off the whole Play, as the panels read it, whichever side is hidden.
+  const designations = new Map(
+    source.players.flatMap((man) => {
+      const designation = groupDesignationOf(source, man);
+      return designation ? [[man.id, designation] as const] : [];
+    }),
+  );
   return {
     schemaVersion: 2,
     playId: play.id,
     playName: play.name,
+    shadowUnit: opposingUnit(source.unit),
     ...(options.lineWeight === undefined
       ? {}
       : { lineWeight: options.lineWeight }),
@@ -289,7 +312,9 @@ export function buildRenderScene(
         color,
         ...(role === undefined ? {} : { role }),
         ...(group === undefined ? {} : { group }),
-        ...(groupDesignation === undefined ? {} : { groupDesignation }),
+        ...(designations.has(id)
+          ? { groupDesignation: designations.get(id)! }
+          : {}),
         ...(faded(id) ? { opacity: fadedOpacity } : {}),
       }),
     ),
@@ -353,22 +378,33 @@ export function buildRenderScene(
           ...(frame === undefined ? {} : { opacity: GHOST_TRAIL_OPACITY }),
         };
       }),
-      ...(frame?.trails ?? []).flatMap((trail) => {
-        const source = play.paths.find(({ id }) => id === trail.pathId);
-        if (!source || trail.points.length < 2) return [];
+      ...(frame && plan ? plan.items : []).flatMap((item) => {
+        const source = item.path;
+        const points =
+          frame?.trails.find(({ pathId }) => pathId === source.id)?.points ??
+          [];
+        // A running Play is drawn once and then only patched (ADR 0002), so
+        // a line has its trail on the field before its man has left one.
+        if (points.length < 2 && !(options.playing && leavesTrail(item))) {
+          return [];
+        }
         return [
           {
             id: `${source.id}-trail`,
             kind: source.kind,
             playerId: source.playerId,
-            points: trail.points.map((point) => ({
+            points: points.map((point) => ({
               lateralYards: point.lateralYards,
               depthYards: point.depthYards,
             })),
             branches: [],
             style: {
               ...source.style,
-              line: "solid" as const,
+              // A flight is dotted, so it does not read as a man's track.
+              line:
+                source.kind === "ball"
+                  ? ("dotted" as const)
+                  : ("solid" as const),
               ending: "none" as const,
             },
             trail: true,
@@ -392,6 +428,9 @@ export function buildRenderScene(
           ...(label.leader === undefined ? {} : { leader: label.leader }),
         }))
       : [],
+    ...(frame?.ball && plan?.ball
+      ? { ball: { position: frame.ball, color: plan.ball.color } }
+      : {}),
   };
 }
 

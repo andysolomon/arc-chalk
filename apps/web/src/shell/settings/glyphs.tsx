@@ -42,12 +42,6 @@ const PATHS = {
   back: <path d="M9.5 4L5.5 8l4 4" />,
   chevronRight: <path d="M6.5 4.5L10 8l-3.5 3.5" />,
   check: <path d="M3.5 8.5l3 3 6-6.5" />,
-  passkey: (
-    <>
-      <circle cx="5.3" cy="8" r="2.6" />
-      <path d="M7.9 8h6M11.6 8v2.2M13.9 8v1.6" />
-    </>
-  ),
   download: <path d="M8 2.5v8M4.8 7.5L8 10.7l3.2-3.2M3 13.5h10" />,
   warning: (
     <>

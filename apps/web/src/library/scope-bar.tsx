@@ -32,7 +32,7 @@ export function ScopeBar({
   if (busy) {
     return (
       <div aria-atomic="true" aria-live="polite" className="scope-bar busy">
-        <span>Sending to the other versions…</span>
+        <span>Sending to the other variations…</span>
       </div>
     );
   }
@@ -40,7 +40,7 @@ export function ScopeBar({
     return (
       <div aria-atomic="true" aria-live="polite" className="scope-bar armed">
         <span>
-          Editing <strong>{badge.toLowerCase()} versions</strong>
+          Editing <strong>{badge.toLowerCase()} variations</strong>
           {conceptName ? ` of ${conceptName}` : ""}
           <span className="scope-bar-note"> · {LIBRARY_BROADCAST_CARRIES}</span>
         </span>
@@ -60,7 +60,7 @@ export function ScopeBar({
         <span>{what}</span>
         <button className="primary" onClick={onAccept} type="button">
           Send to the other{" "}
-          {offer.others === 1 ? "version" : `${offer.others} versions`}
+          {offer.others === 1 ? "variation" : `${offer.others} variations`}
         </button>
         <button aria-label="Keep it here" onClick={onDismiss} type="button">
           ×

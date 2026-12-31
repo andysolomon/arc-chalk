@@ -35,3 +35,5 @@ to draw.
   header on every screen.
 - The field's outline list (`Everything on the field`) stays, as it is part of the
   editor on every screen.
+- ADR 0089 amends "starts from the whole field" for a phone held upright: the whole
+  field across, with the field filling the card above and below the frame.

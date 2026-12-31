@@ -10,7 +10,7 @@ import {
 } from "../services/editor-store-service";
 
 /** Where the open Play stands on this device, as the tab bar says it. */
-export type SavePhase = "saving" | "saved" | "error";
+type SavePhase = "saving" | "saved" | "error";
 
 function makeEditorAtoms(store: EditorStore) {
   const runtime = Atom.runtime(EditorStoreService.layer(store));

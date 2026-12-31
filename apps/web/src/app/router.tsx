@@ -4,58 +4,59 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 
-import { ChalkApp } from "../components/chalk-app";
 import { controlGalleryRoute } from "../shell/gallery/route";
-import { deviceStorage, shellFromLocation } from "../shell/shell-flag";
-import { NextShell } from "../shell/shell-route";
+import NextShell from "../shell/next-shell";
 import { kitSpikeRoute } from "../spikes/kit/route";
 import { spikeFromLocation } from "../spikes/spike-flag";
 import { AtomSpike } from "../spikes/spike-route";
+import { cloudAtoms } from "../state/cloud-atoms";
 import { createBrowserLifecycle } from "./browser-lifecycle";
-import { CloudGate } from "./cloud-gate";
+import { pickCloud } from "./cloud-connection";
 import { createBrowserRuntime } from "./editor-runtime";
 
 // Registered before the data opens so a stale cached shell is caught first.
 const lifecycle = createBrowserLifecycle();
 const runtime = await createBrowserRuntime();
+const cloud = pickCloud(window.location, runtime.repository);
+const cloudState = cloudAtoms(runtime, cloud);
 
 const spike = spikeFromLocation(window.location);
-const shell = shellFromLocation(window.location, deviceStorage());
 
-const rootRoute = createRootRoute({
+const spikeOverride = {
   ...kitSpikeRoute(),
-  ...controlGalleryRoute(shell, window.location),
-});
+  ...controlGalleryRoute(window.location),
+};
+
+// The shell draws at every address: it reads the screen and the Play from
+// the address itself, so the routes under it draw nothing.
+const rootRoute = createRootRoute(
+  spikeOverride.component
+    ? spikeOverride
+    : {
+        component: () =>
+          spike === "atom" ? (
+            <AtomSpike editorStore={runtime.editorStore} />
+          ) : (
+            <NextShell
+              cloud={cloudState}
+              lifecycle={lifecycle}
+              runtime={runtime}
+            />
+          ),
+      },
+);
 const editorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: () =>
-    spike === "atom" ? (
-      <AtomSpike editorStore={runtime.editorStore} />
-    ) : (
-      <CloudGate runtime={runtime}>
-        {(session) =>
-          shell === "next" ? (
-            <NextShell
-              identity={session.identity}
-              lifecycle={lifecycle}
-              runtime={runtime}
-              sync={session.sync}
-            />
-          ) : (
-            <ChalkApp
-              identity={session.identity}
-              lifecycle={lifecycle}
-              runtime={runtime}
-              sync={session.sync}
-            />
-          )
-        }
-      </CloudGate>
-    ),
+  component: () => null,
+});
+const catchAllRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/$",
+  component: () => null,
 });
 
-const routeTree = rootRoute.addChildren([editorRoute]);
+const routeTree = rootRoute.addChildren([editorRoute, catchAllRoute]);
 
 export const router = createRouter({ routeTree });
 

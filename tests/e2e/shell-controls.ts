@@ -24,7 +24,7 @@ export const THEMES = ["Dark", "Light"] as const;
 export type ThemeName = (typeof THEMES)[number];
 
 export async function openControlGallery(page: Page): Promise<void> {
-  await page.goto("/?shell=next&gallery=controls");
+  await page.goto("/?gallery=controls");
   // The gallery loads in its own chunk, which a cold dev server can take a
   // while to serve.
   await expect(column(page, "Dark")).toBeVisible({ timeout: 30_000 });

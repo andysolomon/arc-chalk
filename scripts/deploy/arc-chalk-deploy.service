@@ -1,0 +1,13 @@
+[Unit]
+Description=Deploy Chalk's newest release to Cloudflare (ADR 0111)
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=%h/.local/share/arc-chalk-deploy/tool
+# The script comes from main, so a mistake in it is fixed by a merge.
+ExecStartPre=/usr/bin/git fetch --quiet --tags origin main
+ExecStartPre=/usr/bin/git checkout --quiet --force --detach origin/main
+ExecStart=%h/.local/share/mise/shims/bun scripts/deploy/deploy-release.ts
+TimeoutStartSec=40min
+Nice=10

@@ -1,192 +1,274 @@
 import type { PlayDocument } from "@chalk/domain";
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { savedPlay } from "./defense-helpers";
-import { shellUnderTest, undoCommand } from "./fixtures";
+import { undoCommand } from "./fixtures";
 
 /**
- * Shared by the inspector, selection and line specs, which run in both
- * shells (W-000029). Each helper finds the same thing in today's shell and
- * in the new one (#280), where the inspector's panels (W-000015) and the
- * tab bar name things differently.
+ * Shared by the inspector, selection and line specs. Each helper finds a
+ * part of the inspector's panels (W-000015) or the tab bar.
  */
-
-/** Today's locator in today's shell, the new shell's in the new one. */
-export function inShell<T>(old: T, next: T): T {
-  return shellUnderTest === "old" ? old : next;
-}
 
 export const inspector = (page: Page): Locator =>
   page.getByRole("complementary", { name: "Play inspector" });
 
 /**
- * A man's panel. Today's shell heads it with `.player-heading`. The new
- * shell draws it as a region named for his letter, "Z panel", whose first
- * section is named "Player". With no letter given, it is whichever man's
- * panel is open.
+ * The panel with nobody picked: the unit's calls, then what is left to do. The
+ * men with no job come first, and on offense the rest fold under a row.
+ */
+export const playPanel = (page: Page): Locator =>
+  inspector(page).getByRole("region", { name: "Assignments", exact: true });
+
+/** What it says is left, such as "6 of 11 need a job" or "All 11 have a job". */
+export const jobsLeft = (page: Page): Locator =>
+  playPanel(page).getByRole("heading", { level: 2 });
+
+/**
+ * The row for one of the unit's calls, which says the call that is on and
+ * opens the calls of its kind. A phone has it at the head of "All 11".
+ */
+export const unitCallRow = (
+  page: Page,
+  call: "concept" | "line" | "coverage" | "front" | "linebackers",
+): Locator => inspector(page).locator(`[data-unit-call="${call}"]`);
+
+/** What the panel with nobody picked says of one man. */
+export interface PanelMan {
+  readonly id: string;
+  readonly mark: string;
+  /** His job, or what he has none of, such as "No route yet". */
+  readonly job: string;
+  readonly role: string;
+}
+
+/**
+ * Every man in the panel with nobody picked, folded or not, in its order. Each
+ * is a button named for all of it, such as "H: DIG — Slot".
+ */
+export async function menInPanel(page: Page): Promise<readonly PanelMan[]> {
+  const buttons = await inspector(page)
+    .locator("[data-roster-player]")
+    .evaluateAll((men) =>
+      men.map((man) => ({
+        id: man.getAttribute("data-roster-player") ?? "",
+        name: man.getAttribute("aria-label") ?? "",
+      })),
+    );
+  return buttons.map(({ id, name }) => {
+    const [, mark = "", job = "", role = ""] =
+      /^(.*?): (.*) — (.*)$/.exec(name) ?? [];
+    return { id, mark, job, role };
+  });
+}
+
+/**
+ * What each man on offense plays, by his letter, as the panel with nobody
+ * picked says it, such as "Tailback" for H.
+ */
+export async function positionsInPanel(
+  page: Page,
+): Promise<Record<string, string>> {
+  const men = await menInPanel(page);
+  return Object.fromEntries(men.map(({ mark, role }) => [mark, role]));
+}
+
+/**
+ * Unfolds the men on offense who have a job, with nobody picked. There is no
+ * fold when they all have one or none does.
+ */
+export async function showMenWithJobs(page: Page): Promise<void> {
+  const row = inspector(page).getByRole("button", {
+    name: /^\d+ ha(s|ve) one$/,
+  });
+  if ((await row.count()) === 0) return;
+  if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+}
+
+/**
+ * A man's panel: a region named for his letter, "Z panel". With no letter
+ * given, it is whichever man's panel is open.
  */
 export function manPanel(page: Page, letter?: string): Locator {
-  if (shellUnderTest === "old") {
-    return page.locator(".player-heading");
-  }
-  const panels = inspector(page).getByRole("region", {
-    name: letter === undefined ? / panel$/ : `${letter} panel`,
-    exact: letter !== undefined,
-  });
-  return panels.filter({
-    has: page.getByRole("region", { name: "Player", exact: true }),
+  return inspector(page).getByRole("region", {
+    // A line's panel is named for the line too, after a dot.
+    name:
+      letter === undefined
+        ? /^(?!(Selection|Text) panel$)[^·]+ panel$/
+        : `${letter} panel`,
+    exact: true,
   });
 }
 
+/** A line's panel: a region named for its man and the line, "X · Go panel". */
+export function linePanel(page: Page): Locator {
+  return inspector(page).getByRole("region", { name: / · .+ panel$/ });
+}
+
 /**
- * A line's panel. Today's shell heads it with the line's kind in
- * `.label-heading`. The new shell draws it as a region named for the line,
- * "X · Route panel", whose first section is named "Line".
+ * Turns the panel of a man on offense to his routes, his blocks or his
+ * motions. A quarterback's routes are his calls.
  */
-export function linePanel(page: Page, kind = "Route"): Locator {
-  if (shellUnderTest === "old") {
-    return page.locator(".label-heading").getByText(kind, { exact: true });
-  }
-  return inspector(page)
-    .getByRole("region", { name: / panel$/ })
-    .filter({ has: page.getByRole("region", { name: "Line", exact: true }) });
+export async function giveHim(
+  scope: Locator,
+  job: "Route" | "Call" | "Block" | "Motion",
+): Promise<void> {
+  const tab = scope
+    .getByRole("radiogroup", { name: "Give him" })
+    .getByRole("radio", { name: job, exact: true });
+  await tab.click();
+  await expect(tab).toBeChecked();
 }
 
 /**
- * The new shell's way to draw a line off the picked man: "Draw route",
- * "Draw motion" or "Draw block" in his panel's Draw section. Today's shell
- * names the same buttons "Route", "Motion" and "Block".
+ * Opens the call a line is, at the head of its panel, and returns the picture
+ * to pick another from. A phone brings it up as a sheet.
+ */
+export async function openLineCall(page: Page): Promise<Locator> {
+  await linePanel(page).locator(".next-line-call-picker").click();
+  const calls = page.getByRole("dialog", { name: /^Change / });
+  await expect(calls).toBeVisible();
+  return calls;
+}
+
+/**
+ * Opens the three dots at the head of the open panel. A man's hold his letter,
+ * shape and color, and the ways to flip, move or clear him. While they are
+ * open, the rest of the page is out of reach of a role query.
+ */
+export async function openPanelMore(page: Page): Promise<Locator> {
+  await inspector(page)
+    .getByRole("button", { name: /^More for / })
+    .click();
+  const more = page.getByRole("dialog", { name: /^More for / });
+  await expect(more).toBeVisible();
+  return more;
+}
+
+/** Does one of the things in the panel's three dots, which close on it. */
+export async function runPanelMore(page: Page, name: string): Promise<void> {
+  const more = await openPanelMore(page);
+  await more.getByRole("button", { name, exact: true }).click();
+  await expect(more).toBeHidden();
+}
+
+/**
+ * The button that draws a line off the picked man: "Draw route", "Draw
+ * motion" or "Draw block". Each is under the calls of its kind.
  */
 export function drawLine(
   page: Page,
   kind: "route" | "motion" | "block",
 ): Locator {
-  return inspector(page)
-    .getByRole("region", { name: "Draw", exact: true })
-    .getByRole("button", { name: `Draw ${kind}`, exact: true });
+  return inspector(page).getByRole("button", {
+    name: `Draw ${kind}`,
+    exact: true,
+  });
+}
+
+/** Starts a line by hand off the picked man, from the calls of its kind. */
+export async function startLine(
+  page: Page,
+  kind: "route" | "motion" | "block",
+): Promise<void> {
+  const panel = inspector(page);
+  // A lineman is only given blocks, so he has nothing to turn to.
+  if ((await panel.getByRole("radiogroup", { name: "Give him" }).count()) > 0) {
+    const isCalled =
+      kind === "route" &&
+      (await panel.getByRole("radio", { name: "Call", exact: true }).count()) >
+        0;
+    await giveHim(
+      panel,
+      isCalled
+        ? "Call"
+        : ({ route: "Route", motion: "Motion", block: "Block" } as const)[kind],
+    );
+  }
+  await drawLine(page, kind).click();
 }
 
 /**
- * Checks whether a line in hand is drawn free or break by break. Today's
- * bar presses "Free draw" or "Breaks". The new shell's capsule ticks its
- * Free draw check box.
+ * Checks whether a line in hand is drawn free or break by break, by the
+ * capsule's Free draw check box.
  */
 export async function expectFreeDraw(page: Page, on: boolean): Promise<void> {
-  const bar = page.getByRole("group", { name: "Route in hand" });
-  if (shellUnderTest === "old") {
-    await expect(
-      bar.getByRole("button", { name: on ? "Free draw" : "Breaks" }),
-    ).toHaveAttribute("aria-pressed", "true");
-    return;
-  }
-  const box = bar.getByRole("checkbox", { name: "Free draw" });
+  const box = page
+    .getByRole("group", { name: "Route in hand" })
+    .getByRole("checkbox", { name: "Free draw" });
   if (on) await expect(box).toBeChecked();
   else await expect(box).not.toBeChecked();
 }
 
 /**
- * The button that forks a choice off the picked route. Today's shell names
- * it "+ Choice at the end". The new shell names it "Add choice branch" and
- * says why once a break has all three.
+ * The button that forks a choice off a route, "Add choice branch". A break
+ * with all three has it off, and a line under it says why.
  */
 export function addChoiceButton(page: Page): Locator {
-  return shellUnderTest === "old"
-    ? page.getByRole("button", { name: "+ Choice at the end" })
-    : inspector(page).getByRole("button", {
-        name: /^Add choice branch$|choices is the most one break takes$/,
-      });
+  return inspector(page).getByRole("button", {
+    name: "Add choice branch",
+    exact: true,
+  });
 }
 
-/**
- * Gives the picked man an alternate route from his panel. The new shell
- * keeps it in his Alternate route row.
- */
+/** Gives a man an alternate route, from his panel or from his route's. */
 export async function addAlternateRoute(page: Page): Promise<void> {
-  if (shellUnderTest === "old") {
-    await page.getByRole("button", { name: "+ Alternate route" }).click();
-    return;
-  }
-  await openFold(inspector(page), "Alternate route");
   await inspector(page)
     .getByRole("button", { name: "Add alternate route" })
     .click();
 }
 
 /**
- * The names of the picked receiver's routes in his panel, one per row.
- * Today's shell lists them as `.line-row`s. The new shell lists them in
- * his Alternate route row, each a button that opens the line.
+ * The names of the picked receiver's lines under Assignment, each a button
+ * that opens the line.
  */
-export async function hisRouteNames(page: Page): Promise<Locator> {
-  if (shellUnderTest === "old") return page.locator(".line-row .line-name");
-  await openFold(inspector(page), "Alternate route");
+export function hisRouteNames(page: Page): Locator {
   return inspector(page)
-    .getByRole("group", { name: "Alternate route" })
+    .getByRole("region", { name: "Assignment", exact: true })
     .getByRole("button", { name: /^Edit / });
 }
 
-/** Whether the open line panel is the one named `title`, such as "Alternate 1". */
+/** The open line's panel, when the line is `title`, such as "Alternate 1". */
 export function linePanelNamed(page: Page, title: string): Locator {
-  if (shellUnderTest === "old") {
-    return page.locator(".label-heading").getByText(title, { exact: true });
-  }
-  return inspector(page).getByRole("heading", {
-    level: 2,
-    name: new RegExp(`· ${title}$`),
+  return inspector(page).getByRole("region", {
+    name: new RegExp(`· ${title}( ·.*)? panel$`),
   });
 }
 
 /**
  * A call in one of the picked man's grids, such as "Go" in "Quick routes".
- * Today's shell heads each grid with `.section-heading`. The new shell
- * names each grid as a group.
+ * Each grid is a group named for it.
  */
 export function quickCallButton(
   page: Page,
   grid: string,
   name: string,
 ): Locator {
-  if (shellUnderTest === "old") {
-    return page
-      .locator(".section-heading", { hasText: grid })
-      .locator("xpath=following-sibling::div[1]")
-      .getByRole("button", { name, exact: true });
-  }
   return inspector(page)
     .getByRole("group", { name: grid, exact: true })
     .getByRole("button", { name, exact: true });
 }
 
 /**
- * Opens one of a new-shell panel's "+" rows, such as "Alternate route", if
- * it is closed. A row remembers how the Coach left it on the device.
+ * Opens one of a panel's rows that fold, such as "Timing", if it is closed. A
+ * line's rows remember how the Coach left them on the device. A man's start
+ * over each time he is picked.
  */
-export async function openFold(scope: Locator, title: string): Promise<void> {
+export async function openFold(
+  scope: Locator,
+  title: string | RegExp,
+): Promise<void> {
   const row = scope.getByRole("button", { name: title, exact: true });
   if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
   await expect(row).toHaveAttribute("aria-expanded", "true");
 }
 
 /**
- * In the new shell, opens the "+" row that holds what today's shell shows
- * without one. In today's shell it does nothing.
- */
-export async function openNextFold(
-  scope: Locator,
-  title: string,
-): Promise<void> {
-  if (shellUnderTest === "next") await openFold(scope, title);
-}
-
-/**
- * What the field says once a step is done. The new shell's tab bar has a
- * save status and its line panel says the speed in an output, so the
- * toast is the status inside the main region.
+ * What the field says once a step is done. The tab bar has a save status
+ * and the line panel says the speed in an output, so the toast is the
+ * status inside the main region.
  */
 export function toast(page: Page): Locator {
-  return shellUnderTest === "old"
-    ? page.getByRole("status")
-    : page.getByRole("main").getByRole("status");
+  return page.getByRole("main").getByRole("status");
 }
 
 const openPlays = (page: Page) =>
@@ -194,20 +276,14 @@ const openPlays = (page: Page) =>
     .getByRole("banner", { name: "Tab bar" })
     .getByRole("navigation", { name: "Open Plays" });
 
-/** The open Play's tab in the new shell. */
+/** The open Play's tab. */
 const openTab = (page: Page) => openPlays(page).locator("[aria-current=page]");
 
 /**
- * Names the open Play. Today's shell types into the header's field. The
- * new shell types into the open tab after a double click on it.
+ * Names the open Play: a double click on its tab, then typing into it. A
+ * phone's bar has no tabs and renames from its heading.
  */
 export async function renamePlay(page: Page, name: string): Promise<void> {
-  if (shellUnderTest === "old") {
-    const field = page.getByRole("textbox", { name: "Play name" });
-    await field.fill(name);
-    await field.press("Enter");
-    return;
-  }
   // A phone's bar heads itself with the name, and a tap on it renames.
   const phoneTitle = page
     .getByRole("banner", { name: "Tab bar" })
@@ -231,14 +307,8 @@ export async function renamePlay(page: Page, name: string): Promise<void> {
   ).toBeVisible();
 }
 
-/** Checks the open Play's name, in the header's field or on its tab. */
+/** Checks the open Play's name on its tab. */
 export async function expectPlayName(page: Page, name: string): Promise<void> {
-  if (shellUnderTest === "old") {
-    await expect(page.getByRole("textbox", { name: "Play name" })).toHaveValue(
-      name,
-    );
-    return;
-  }
   await expect(
     openTab(page).getByRole("button", { name, exact: true }),
   ).toBeVisible();
@@ -246,9 +316,6 @@ export async function expectPlayName(page: Page, name: string): Promise<void> {
 
 /** Reads the open Play's name, from a phone's bar where there is one. */
 export async function readPlayName(page: Page): Promise<string> {
-  if (shellUnderTest === "old") {
-    return page.getByRole("textbox", { name: "Play name" }).inputValue();
-  }
   // A phone's bar has no tabs. It heads itself with the open Play's name.
   const phoneTitle = page
     .getByRole("banner", { name: "Tab bar" })
@@ -259,16 +326,24 @@ export async function readPlayName(page: Page): Promise<string> {
 }
 
 /**
- * The open Play as this device stored it. Today's shell reads its name
- * from the header with defense-helpers' `savedPlay`. The new shell reads
- * it from the open tab.
+ * The open Play as this device stored it, found by its tab's name. A Play just
+ * made has its name on the tab a moment before the device has the Play.
  */
 export async function storedPlay(page: Page): Promise<PlayDocument> {
-  if (shellUnderTest === "old") return savedPlay(page);
+  let stored: PlayDocument | undefined;
+  await expect
+    .poll(async () => (stored = await playNamed(page)) !== undefined, {
+      message: "The open Play is stored on this device.",
+    })
+    .toBe(true);
+  return stored!;
+}
+
+async function playNamed(page: Page): Promise<PlayDocument | undefined> {
   const name = await readPlayName(page);
   return page.evaluate(
     (name) =>
-      new Promise<PlayDocument>((resolve, reject) => {
+      new Promise<PlayDocument | undefined>((resolve, reject) => {
         const open = indexedDB.open("chalk-production-beta");
         open.onerror = () => reject(new Error("No device database."));
         open.onsuccess = () => {
@@ -284,9 +359,9 @@ export async function storedPlay(page: Page): Promise<PlayDocument> {
           read.onsuccess = () => {
             db.close();
             const rows = read.result as { document: PlayDocument }[];
-            const row = rows.find(({ document }) => document.name === name);
-            if (row) resolve(row.document);
-            else reject(new Error(`No stored Play named ${name}.`));
+            resolve(
+              rows.find(({ document }) => document.name === name)?.document,
+            );
           };
         };
       }),
@@ -295,9 +370,8 @@ export async function storedPlay(page: Page): Promise<PlayDocument> {
 }
 
 /**
- * Starts a Play for `unit` and leaves the browser it opens on showing.
- * Today's shell has a group of new-play buttons under the header's New
- * play. The new shell's "+" opens a menu.
+ * Starts a Play for `unit` from the tab bar's New play menu and leaves the
+ * browser it opens on showing.
  */
 export async function newPlayInBrowser(
   page: Page,
@@ -307,19 +381,12 @@ export async function newPlayInBrowser(
     .getByRole("banner")
     .getByRole("button", { name: "New play", exact: true })
     .click();
-  if (shellUnderTest === "old") {
-    await page
-      .getByRole("group", { name: "New play" })
-      .getByRole("button", { name: new RegExp(`^New ${unit} play`) })
-      .click();
-  } else {
-    await page
-      .getByRole("menu", { name: "New play" })
-      .getByRole("menuitem", {
-        name: unit === "offensive" ? "Offensive Play" : "Defensive Play",
-      })
-      .click();
-  }
+  await page
+    .getByRole("menu", { name: "New play" })
+    .getByRole("menuitem", {
+      name: unit === "offensive" ? "Offensive Play" : "Defensive Play",
+    })
+    .click();
   const browser = page.getByRole("dialog", {
     name: unit === "offensive" ? "Formations" : "Defenses",
   });
@@ -328,15 +395,10 @@ export async function newPlayInBrowser(
 }
 
 /**
- * Runs Undo or Redo by the words it carries, such as "Undo Edit route".
- * Today's shell keeps them as the header buttons' titles. The new shell
- * keeps them as the app menu's first two items.
+ * Runs Undo or Redo, the app menu's first two items, by the words it
+ * carries, such as "Undo Edit route".
  */
 export async function runHistory(page: Page, title: string): Promise<void> {
-  if (shellUnderTest === "old") {
-    await page.getByTitle(title).click();
-    return;
-  }
   await page
     .getByRole("banner", { name: "Tab bar" })
     .getByRole("button", { name: "Menu", exact: true })
@@ -349,18 +411,8 @@ export async function runHistory(page: Page, title: string): Promise<void> {
   await expect(item).toBeHidden();
 }
 
-/**
- * Presses Undo. Today's shell has a button for it in the header. The new
- * shell has it as the app menu's first item.
- */
+/** Presses Undo, the app menu's first item. */
 export async function pressUndo(page: Page): Promise<void> {
-  if (shellUnderTest === "old") {
-    await page
-      .getByRole("banner")
-      .getByRole("button", { name: "Undo", exact: true })
-      .click();
-    return;
-  }
   await undoCommand(page).click();
 }
 
@@ -372,43 +424,25 @@ export async function meshFromGunTripsRight(
   page: Page,
   name: string,
 ): Promise<void> {
-  if (shellUnderTest === "old") {
-    await page
-      .getByRole("button", { name: "More actions", exact: true })
-      .click();
-    await page.getByRole("banner").locator("button.new-play").click();
-    const field = page.getByRole("textbox", { name: "Play name" });
-    await field.fill(name);
-    await field.press("Enter");
-    await page.getByTitle("Browse formations — ⇧⌘F").click();
-    await page
-      .getByRole("dialog", { name: "Formations" })
-      .getByText("Gun Trips Right", { exact: true })
-      .click();
-  } else {
-    const browser = await newPlayInBrowser(page, "offensive");
-    await browser.getByText("Gun Trips Right", { exact: true }).click();
-    await expect(browser).toBeHidden();
-    await renamePlay(page, name);
-  }
+  const browser = await newPlayInBrowser(page, "offensive");
+  await browser.getByText("Gun Trips Right", { exact: true }).click();
+  await expect(browser).toBeHidden();
+  await renamePlay(page, name);
   await (await conceptRow(page)).click();
   await page
-    .getByRole("dialog", { name: "Concepts and line calls" })
+    .getByRole("dialog", { name: "Concepts" })
     .getByRole("button", { name: /^Mesh/ })
     .first()
     .click();
-  await expect(
-    inspector(page).getByRole("button", { name: "H: DIG — Slot" }),
-  ).toBeVisible();
+  await expect(unitCallRow(page, "concept")).toContainText("Mesh");
 }
 
 /**
- * In the new shell a set put on picks every man in it, so the inspector
- * shows their Selection panel where today's shell shows the play call and
- * the roster. Escape puts the pick down. In today's shell it does nothing.
+ * A set put on picks every man in it, so the inspector shows their
+ * Selection panel in place of the unit's calls and the men. Escape puts
+ * the pick down.
  */
 export async function putDownSet(page: Page): Promise<void> {
-  if (shellUnderTest === "old") return;
   const group = inspector(page).getByRole("region", {
     name: "Selection panel",
   });
@@ -423,71 +457,22 @@ export async function putDownSet(page: Page): Promise<void> {
   await expect(group).toBeHidden();
 }
 
-/** The idle inspector's Concept row, with any set put down first. */
+/** The Concept row of the panel with nobody picked, any set put down first. */
 export async function conceptRow(page: Page): Promise<Locator> {
   await putDownSet(page);
-  return inspector(page).getByRole("button", { name: /Concept ›/ });
+  return unitCallRow(page, "concept");
 }
 
 /**
- * The buttons in one of the picked defender's grids. Today's shell heads
- * Quick assignments with `.section-heading` and keeps Other assignments
- * in a `.button-grid` inside its fold. The new shell names each grid as a
- * group in his panel.
- */
-export function assignmentGrid(
-  page: Page,
-  grid: "Quick assignments" | "Other assignments",
-): Locator {
-  if (shellUnderTest === "old") {
-    return grid === "Quick assignments"
-      ? page
-          .locator(".section-heading", { hasText: grid })
-          .locator("xpath=following-sibling::div[1]")
-          .getByRole("button")
-      : page
-          .locator('[data-disclosure="player-other-assignments"]')
-          .locator(".button-grid")
-          .getByRole("button");
-  }
-  return inspector(page)
-    .getByRole("group", { name: grid, exact: true })
-    .getByRole("button");
-}
-
-/** The row that folds and unfolds the picked defender's Other assignments. */
-export function otherAssignmentsToggle(page: Page): Locator {
-  return shellUnderTest === "old"
-    ? page
-        .locator('[data-disclosure="player-other-assignments"]')
-        .getByRole("button", { name: "Other assignments" })
-    : inspector(page).getByRole("button", {
-        name: "Other assignments",
-        exact: true,
-      });
-}
-
-/**
- * The picked man's whole panel, for a screenshot. Today's shell draws it
- * as `.player-inspector`. The new shell draws it as his region.
- */
-export function manPanelShot(page: Page): Locator {
-  return shellUnderTest === "old"
-    ? page.locator(".player-inspector")
-    : manPanel(page);
-}
-
-/**
- * The list of the picked defender's lines in his panel. Today's shell
- * lists them in his first `.line-list`. The new shell lists them under
- * his Assignment row, which is opened to show them.
+ * The list of the picked defender's lines, under his Assignment section.
  */
 export async function hisAssignments(page: Page): Promise<Locator> {
-  if (shellUnderTest === "old") {
-    return page.locator(".player-inspector .line-list").first();
-  }
-  await openFold(inspector(page), "Assignment");
-  return inspector(page)
+  const section = inspector(page).getByRole("region", {
+    name: "Assignment",
+    exact: true,
+  });
+  await expect(section).toBeVisible();
+  return section
     .getByRole("list")
     .filter({ has: page.getByRole("button", { name: /^Edit / }) })
     .first();

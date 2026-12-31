@@ -20,7 +20,6 @@ import {
 import type {
   ChalkLocalRepository,
   LocalConflict,
-  StoredPlay,
   SyncMutation,
 } from "@chalk/local-db";
 
@@ -50,6 +49,8 @@ export interface SyncOrchestratorOptions {
   readonly currentPlayId?: () => string | undefined;
   readonly headWatcher?: SyncHeadWatcher;
   readonly onOpenPlayChanged?: (play: PlayDocument) => void;
+  /** Another device's record of a Playbook, or a Concept in it, was stored. */
+  readonly onPlaybookChanged?: (playbookId: string) => void;
 }
 
 export interface SyncSnapshot {
@@ -347,15 +348,17 @@ export async function createSyncOrchestrator(
 
     if (change.entityKind === "play" && change.kind === "revision") {
       const openId = options.currentPlayId?.();
-      const pending = await repository.readSyncMutationBatch(MAX_PUSH_BATCH);
-      const hasLocal = pending.some(
-        (mutation) =>
-          mutation.entityKind === "play" &&
-          mutation.entityId === change.entityId,
-      );
-      if (hasLocal) {
-        return;
-      }
+      // A waiting change that holds the same Play is one the cloud already
+      // has: this device's own, whose answer was lost, or a backup's, sent by
+      // another device. Any other waiting change is sent next, and the cloud
+      // finds the conflict if there is one.
+      const waiting = await repository.matchCloudRecord({
+        entityKind: "play",
+        entityId: change.entityId,
+        documentHash: change.documentHash,
+        cloudRevisionId: change.revisionId,
+      });
+      if (waiting !== "nothing-waits") return;
       if (!change.revisionId) return;
       if (openId === change.entityId) {
         const local = await repository.getPlay(change.entityId);
@@ -384,14 +387,28 @@ export async function createSyncOrchestrator(
 
     if (change.payloadJson && change.entityKind !== "play") {
       const parsed: unknown = JSON.parse(change.payloadJson);
+      if (change.entityKind === "concept") {
+        const concept = parsed as Concept;
+        if (await repository.applyRemoteConcept(concept)) {
+          options.onPlaybookChanged?.(concept.playbookId);
+        }
+        return;
+      }
+      // A change to this record that is still waiting to be sent will be the
+      // newer one once it is. Storing the older one now would leave this
+      // device showing a record the cloud no longer holds.
+      const waiting = await repository.matchCloudRecord({
+        entityKind: change.entityKind,
+        entityId: change.entityId,
+        documentHash: change.documentHash,
+      });
+      if (waiting !== "nothing-waits") return;
       if (change.entityKind === "playbook" && isRecord(parsed)) {
         await repository.savePlaybookFromRemote(parsed as unknown as Playbook);
+        options.onPlaybookChanged?.(change.entityId);
       }
       if (change.entityKind === "formation" && isRecord(parsed)) {
         await repository.saveFormation(parsed as unknown as Formation);
-      }
-      if (change.entityKind === "concept" && isRecord(parsed)) {
-        await repository.saveConcept(parsed as unknown as Concept);
       }
     }
   };
@@ -423,20 +440,12 @@ export async function createSyncOrchestrator(
         ? {}
         : { deviceLabel: device.deviceLabel }),
     });
-    const acknowledged: string[] = [];
     for (const outcome of result.outcomes) {
       const mutation = batch.find((item) => item.id === outcome.idempotencyKey);
       if (!mutation) continue;
       if (outcome.status === "applied" || outcome.status === "duplicate") {
-        acknowledged.push(mutation.id);
-        if (mutation.entityKind === "play" && outcome.revisionId) {
-          await repository.setPlayCloudHead(
-            mutation.entityId,
-            outcome.revisionId,
-          );
-        }
+        await repository.settleSyncMutation(mutation.id, outcome.revisionId);
       } else if (outcome.status === "conflict") {
-        acknowledged.push(mutation.id);
         const local = await repository.getPlay(mutation.entityId);
         await recordConflict(mutation.entityId, {
           conflictId: outcome.conflictId,
@@ -445,6 +454,7 @@ export async function createSyncOrchestrator(
           localDocument: local?.document,
           remotePayloadJson: outcome.remotePayloadJson,
         });
+        await repository.settleSyncMutation(mutation.id);
       } else {
         await repository.scheduleSyncMutationRetry(mutation.id, {
           attempts: mutation.attempts + 1,
@@ -453,9 +463,6 @@ export async function createSyncOrchestrator(
         });
         lastError = outcome.reason;
       }
-    }
-    if (acknowledged.length > 0) {
-      await repository.acknowledgeSyncMutations(acknowledged);
     }
     await writeCursor(result.headCursor);
   };
@@ -685,5 +692,3 @@ export async function storedCoachId(
   const stored = await repository.getPreference(COACH_ID_KEY);
   return typeof stored?.value === "string" ? stored.value : undefined;
 }
-
-export type { StoredPlay };

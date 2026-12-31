@@ -10,13 +10,24 @@ import {
 } from "@chalk/render";
 import { useLayoutEffect } from "react";
 
-import { applyLiveFieldPaint, type LiveFieldPaint } from "./live-field-paint";
+import {
+  applyLiveFieldPaint,
+  movePlaybackMarks,
+  playbackMarks,
+  type LiveFieldPaint,
+} from "./live-field-paint";
 import { sceneColors, SELECTION_BLUE, selectionKey } from "./field-marks";
 import { routeDotGeometry, routeDotPressStartsRoute } from "./route-dot";
 
 const stickThunderScene = buildSvgRenderScene(
   buildRenderScene(stickThunderPlay),
 );
+
+/**
+ * How far back the other unit sits on a screen. A card's picture sets it
+ * farther back still; here the Coach still reads and moves these men.
+ */
+const SHADOW_OPACITY = 0.5;
 
 const routeDashes: Record<SvgPathStroke["style"]["line"], string | undefined> =
   {
@@ -130,6 +141,7 @@ function SceneText({ text }: { text: SvgTextPrimitive }) {
 
 export function FieldDiagram({
   camera,
+  paper,
   reveal,
   scene = stickThunderScene,
   selection,
@@ -146,6 +158,11 @@ export function FieldDiagram({
 }: {
   /** The part of the drawn frame on screen; absent shows all of it. */
   camera?: Camera;
+  /**
+   * The rectangle the field's paper covers; absent, the frame. A phone stage
+   * the field fills reaches past the frame above and below (issue #172).
+   */
+  paper?: Camera;
   /**
    * How far each entity has appeared, 0–1. Demo uses this to draw the
    * original's step reveal; absent means everything is on the field.
@@ -187,6 +204,15 @@ export function FieldDiagram({
 }) {
   const selected = (kind: "player" | "path" | "label", id: string): boolean =>
     selection?.has(selectionKey(kind, id)) === true;
+  // The other unit is the look this Play is drawn against, so it sits back
+  // on a screen. A picked man or line comes forward to be worked on.
+  const setBack = (
+    unit: "offense" | "defense" | undefined,
+    picked: boolean,
+  ): number =>
+    unit !== undefined && unit === scene.shadowUnit && !picked
+      ? SHADOW_OPACITY
+      : 1;
   const routeDot = routeDotGeometry(routeDotZoom, routeDotPrecise);
   // A line drawn heavier than the editor's 2.5 — a wristband's — keeps its
   // arrowheads and endings in proportion instead of lost in the stroke.
@@ -194,6 +220,14 @@ export function FieldDiagram({
   const viewBox = camera
     ? `${camera.x} ${camera.y} ${camera.width} ${camera.height}`
     : `0 0 ${scene.viewport.width} ${scene.viewport.height}`;
+  // Playback moves the men, the ball and the trails without React, and React
+  // writes only the marks that differ from the last scene it drew. A Play put
+  // back to the frame its run started from differs in none of them, so a new
+  // scene sets every mark itself.
+  useLayoutEffect(() => {
+    const node = svgRef && typeof svgRef !== "function" ? svgRef.current : null;
+    if (node) movePlaybackMarks(node, playbackMarks(scene));
+  }, [scene, svgRef]);
   useLayoutEffect(() => {
     const node = svgRef && typeof svgRef !== "function" ? svgRef.current : null;
     if (!node) return;
@@ -349,8 +383,9 @@ export function FieldDiagram({
       </defs>
       <rect
         className="field-paper"
-        height={scene.viewport.height}
-        width={scene.viewport.width}
+        height={paper?.height ?? scene.viewport.height}
+        width={paper?.width ?? scene.viewport.width}
+        {...(paper ? { x: paper.x, y: paper.y } : {})}
       />
       {scene.field.yardLines.map((line) => (
         <line
@@ -406,13 +441,19 @@ export function FieldDiagram({
           if (shown <= 0) return null;
           const tickOpacity =
             shown <= 0.5 ? 0 : Math.min(1, (shown - 0.5) / 0.3);
+          const pathDim = setBack(path.unit, selected("path", path.id));
           return (
             <g
               aria-label={path.ariaLabel}
               data-scene-path-group={path.id}
               {...(path.trail ? { "data-scene-trail": path.id } : {})}
               key={path.id}
-              opacity={path.opacity}
+              data-scene-unit={path.unit}
+              opacity={
+                path.opacity === undefined && pathDim === 1
+                  ? undefined
+                  : (path.opacity ?? 1) * pathDim
+              }
               role="img"
             >
               <title>{path.ariaLabel}</title>
@@ -581,7 +622,7 @@ export function FieldDiagram({
               data-label-role={label.role}
               data-scene-label={label.id}
               key={label.id}
-              opacity={shown}
+              opacity={shown * setBack(label.unit, selected("label", label.id))}
               role="img"
             >
               <title>{label.ariaLabel}</title>
@@ -669,7 +710,12 @@ export function FieldDiagram({
               onPointerLeave={
                 onHoverPlayer ? () => onHoverPlayer(undefined) : undefined
               }
-              opacity={shown * (player.opacity ?? 1)}
+              data-scene-unit={player.unit}
+              opacity={
+                shown *
+                (player.opacity ?? 1) *
+                setBack(player.unit, selected("player", player.id))
+              }
               role="img"
               transform={`translate(${player.position.x} ${player.position.y})`}
             >
@@ -762,6 +808,20 @@ export function FieldDiagram({
           );
         })}
       </g>
+      {scene.ball ? (
+        <g
+          aria-label="Football"
+          data-base-x={scene.ball.position.x}
+          data-base-y={scene.ball.position.y}
+          data-scene-ball=""
+          // It rides on top of a man, and the press is meant for him.
+          pointerEvents="none"
+          role="img"
+          transform={`translate(${scene.ball.position.x} ${scene.ball.position.y})`}
+        >
+          <SceneShape shape={scene.ball.shape} />
+        </g>
+      ) : null}
       {overlay ? <g data-print-chrome="">{overlay}</g> : null}
     </svg>
   );

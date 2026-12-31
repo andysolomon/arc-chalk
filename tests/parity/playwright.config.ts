@@ -39,7 +39,7 @@ export default defineConfig({
       use: { baseURL: "http://127.0.0.1:4174" },
     },
     {
-      // The new shell is checked against its own baseline at the boards'
+      // The editor is checked against its own baseline at the boards'
       // desktop size (#280).
       name: "next-shell",
       testMatch: "next-shell.spec.ts",

@@ -1,7 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openSeededEditor, test, undoCommand } from "./fixtures";
-import { inShell, linePanel } from "./next-inspector";
+import { linePanel } from "./next-inspector";
 
 /**
  * Select and Hand at the head of the rail (ADR 0079). Select is the standing
@@ -93,9 +93,7 @@ test("Hand moves the field from a man or a handle and leaves the route picked; V
   // The X's route, picked, with its handles out and its panel open.
   const route = await alongRoute(page, "rx");
   await page.mouse.click(route.x, route.y);
-  await expect(
-    inShell(page.locator(".label-heading").getByText("Route"), linePanel(page)),
-  ).toBeVisible();
+  await expect(linePanel(page)).toBeVisible();
   const handles = page.locator("circle.handle-target");
   await expect(handles.first()).toBeVisible();
   const before = await pathD(page, "rx");
@@ -145,9 +143,7 @@ test("Hand moves the field from a man or a handle and leaves the route picked; V
   // Nothing was edited, and the route is still the one picked, its panel
   // still open.
   await undo.expectNothing();
-  await expect(
-    inShell(page.locator(".label-heading").getByText("Route"), linePanel(page)),
-  ).toBeVisible();
+  await expect(linePanel(page)).toBeVisible();
 
   await page.mouse.move(0, 0);
   await expect(page.locator(".toast")).toBeHidden({ timeout: 10_000 });

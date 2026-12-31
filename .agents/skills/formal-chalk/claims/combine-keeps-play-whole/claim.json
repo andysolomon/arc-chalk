@@ -1,0 +1,174 @@
+{
+  "kind": "command",
+  "promise": "In the Conflict Inbox, \"Save combined Play\" gives a Play that keeps everything on the version the Coach kept, holds every item he picked from the other version, attached to what it was attached to there, and is accepted when saved, for any two versions of a Play and any picks.",
+  "harm": "He settles a conflict and the other device's note or assignment sits on his own route instead of the one it was written for, or the save is refused and the conflict stays open.",
+  "bounds": "1,000 generated cases for each property, seed 7. Each case starts from \"Stick — Thunder\" or \"Cover 3 — Nickel Fire\", makes up to 5 edits before the devices part and up to 4 on each device with the editor's own commands, keeps either version as the base, and picks any subset of the other version's men, routes, notes and assignments.",
+  "assumptions": [
+    "Both versions are Plays the editor's commands made from one stored Play: adding a man, a route, a note (bound to a route or free) or an assignment (on his route, covering another route), bending a route, rewording a note or an assignment, and deleting a route, a man or a note. Plays changed by other paths, such as reapplying a formation, a concept or mirroring, are not generated.",
+    "Two devices never make the same new id: createStableId uses crypto.randomUUID. The generator gives each device its own ids.",
+    "The check Convex runs on a combined Play is playDocumentSchema: applyResolveConflict parses it with parsePlayPayload, which calls migrateStoredPlayDocument, and a version 3 Play that playDocumentSchema refuses cannot pass the version 1 or 2 schemas.",
+    "The Inbox offers every man, route, note and assignment of the other version as a pick (PickLists in conflict-inbox.tsx), so any subset is a pick the Coach can make."
+  ],
+  "notCovered": [
+    "The Inbox's wiring of its picks into combinePlayDocuments, and which revision the orchestrator records as the parent (it sends conflict.localRevisionId even when the Coach kept the other device's version). That is sync's ground: the model in models/sync.",
+    "A pick is left out on purpose when a man or route it points at is on neither the kept version nor his picks: a route or assignment without its man, a note or assignment without its route. Nothing tells him.",
+    "A picked route that is the same on both versions is copied anyway, under a new id, so it is drawn twice. combine.ts says both sides survive, so no property calls that wrong.",
+    "Picking a man who is also on the kept version keeps the kept version of him.",
+    "An assignment action aimed at a man is never generated, so combine.ts leaving out an assignment whose target man is missing is not checked.",
+    "Formation and defensive-call slot bindings, attachments, film references and unit calls come from the kept version, and are checked only as unchanged."
+  ],
+  "properties": [
+    "keeps_base",
+    "keeps_picks",
+    "ids_unique",
+    "action_ids_unique",
+    "refs_resolve",
+    "picks_stay_attached",
+    "saves"
+  ],
+  "run": [
+    "./run.sh"
+  ],
+  "needs": [
+    "Bun 1.4 or later on the PATH, and `bun install` run in the repository"
+  ],
+  "map": [
+    {
+      "model": "the combine every property runs",
+      "code": "packages/sync/src/combine.ts",
+      "anchor": "export function combinePlayDocuments("
+    },
+    {
+      "model": "the picks the generator may make",
+      "code": "apps/web/src/shell/conflict-inbox.tsx",
+      "anchor": "function PickLists({"
+    },
+    {
+      "model": "\"Save combined Play\" calls the combine",
+      "code": "apps/web/src/shell/conflict-inbox.tsx",
+      "anchor": "const combined = combinePlayDocuments(receiver, donor, {"
+    },
+    {
+      "model": "saves: the check Convex runs on a combined Play",
+      "code": "packages/sync/src/engine.ts",
+      "anchor": "function parsePlayPayload("
+    },
+    {
+      "model": "saves, ids_unique, action_ids_unique, refs_resolve: the rules that check states",
+      "code": "packages/domain/src/schema.ts",
+      "anchor": "export const playDocumentSchema = currentPlayDocumentSchema.check("
+    },
+    {
+      "model": "the new id a colliding item gets",
+      "code": "packages/domain/src/canonical.ts",
+      "anchor": "export function createStableId("
+    }
+  ],
+  "covers": [
+    "packages/sync/src/combine.ts",
+    "apps/web/src/shell/conflict-inbox.tsx",
+    "packages/domain/src/schema.ts",
+    "packages/domain/src/canonical.ts",
+    "tests/sync/combine-properties.ts"
+  ],
+  "breaks": [
+    {
+      "name": "a copied route keeps an id the kept version already uses",
+      "in": "packages/sync/src/combine.ts",
+      "find": "const id = pathIds.has(path.id) ? createStableId(\"path\") : path.id;",
+      "replace": "const id = path.id;",
+      "fails": "run"
+    },
+    {
+      "name": "a picked route replaces the kept version's route instead of joining it",
+      "in": "packages/sync/src/combine.ts",
+      "find": "const paths = [...base.paths];",
+      "replace": "const paths = base.paths.filter((path) => !picks.pathIds.includes(path.id));",
+      "fails": "run"
+    },
+    {
+      "name": "a picked route is kept only for a man who was on the kept version",
+      "in": "packages/sync/src/combine.ts",
+      "find": "    if (!playerIds.has(path.playerId)) continue;",
+      "replace": "    if (!base.players.some((player) => player.id === path.playerId)) continue;",
+      "fails": "run"
+    },
+    {
+      "name": "a picked note is skipped when the kept version has one with its id",
+      "in": "packages/sync/src/combine.ts",
+      "find": "if (!picks.labelIds.includes(label.id)) continue;",
+      "replace": "if (!picks.labelIds.includes(label.id) || labelIds.has(label.id)) continue;",
+      "fails": "run"
+    },
+    {
+      "name": "a picked man already on the kept version is added a second time",
+      "in": "packages/sync/src/combine.ts",
+      "find": "if (!picks.playerIds.includes(player.id) || playerIds.has(player.id)) {",
+      "replace": "if (!picks.playerIds.includes(player.id)) {",
+      "fails": "run"
+    },
+    {
+      "name": "a picked man comes over standing where the kept version's first man stands",
+      "in": "packages/sync/src/combine.ts",
+      "find": "    players.push(structuredClone(player));",
+      "replace": "    players.push({ ...structuredClone(player), position: base.players[0]?.position ?? player.position });",
+      "fails": "run"
+    },
+    {
+      "name": "a picked assignment is kept only for a man who was on the kept version",
+      "in": "packages/sync/src/combine.ts",
+      "find": "    if (!playerIds.has(assignment.playerId)) continue;",
+      "replace": "    if (!base.players.some((player) => player.id === assignment.playerId)) continue;",
+      "fails": "run"
+    },
+    {
+      "name": "a copied assignment loses its actions",
+      "in": "packages/sync/src/combine.ts",
+      "find": "const copy = structuredClone(assignment);",
+      "replace": "const copy = { ...structuredClone(assignment), actions: [] };",
+      "fails": "run"
+    },
+    {
+      "name": "the combined Play takes its name and formation from the other version",
+      "in": "packages/sync/src/combine.ts",
+      "find": "  return {\n    ...base,",
+      "replace": "  return {\n    ...donor,",
+      "fails": "run"
+    },
+    {
+      "name": "a copied note or action stays on the kept version's route when its own route was copied under a new id",
+      "in": "packages/sync/src/combine.ts",
+      "find": "copiedPathIds.get(pathId) ?? (pathIds.has(pathId) ? pathId : undefined);",
+      "replace": "pathIds.has(pathId) ? pathId : copiedPathIds.get(pathId);",
+      "fails": "run"
+    },
+    {
+      "name": "a note picked without its route is copied anyway",
+      "in": "packages/sync/src/combine.ts",
+      "find": "    if (copy.binding && pathId === undefined) continue;\n",
+      "replace": "",
+      "fails": "run"
+    },
+    {
+      "name": "an assignment picked without the route it runs is copied anyway",
+      "in": "packages/sync/src/combine.ts",
+      "find": "return pathId === undefined ? undefined : { ...action, pathId };",
+      "replace": "return { ...action, pathId: pathId ?? action.pathId };",
+      "fails": "run"
+    },
+    {
+      "name": "a copied coverage of a route keeps the old route id",
+      "in": "packages/sync/src/combine.ts",
+      "find": ": { ...action, target: { ...target, pathId } };",
+      "replace": ": action;",
+      "fails": "run"
+    },
+    {
+      "name": "a copied action keeps an id the kept version already uses",
+      "in": "packages/sync/src/combine.ts",
+      "find": "? createStableId(\"action\")",
+      "replace": "? action.id",
+      "fails": "run"
+    }
+  ]
+}

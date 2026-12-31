@@ -1,42 +1,45 @@
-# Game plans
+# Game Plans and the Game Day reader
 
-A Coach builds a Game Plan for one game from the Plays in his library, gives each Call a number, and prepares the plan. Preparing freezes a revision that the call sheet reads. The plan is kept on the device.
+Game Plans is drawn from the Paper kit's boards 08 and 22, and the Game Day reader from boards 21 and 20. The page lists the open plan's Sections and Calls, each Call with its number, its Play, its Formation and its note. The "Prepared packet" says whether the plan is prepared, prepared and behind, or not prepared, and offers the three prints and "Open Game Day reader". The reader shows the plan's Prepared Revision, or the live plan with a notice when the plan was never prepared.
 
 ## Sub-features
 
-- `plans-create` makes a named plan with an opponent.
-- `plans-add` adds Plays from the library after stating how many new Calls that makes.
-- `plans-number` gives each Call a number and refuses a number already in the plan.
-- `plans-prepare` freezes a Prepared Revision.
-- `plans-sheet` opens the call sheet for the prepared plan in a new window.
-- `plans-persist` shows the plan, its numbers and its prepared state after a reload.
+- `next-game-plans-page` lays out the plan list, the Calls and the packet panel at 1024 px and wider.
+- `next-game-plans-folded` folds the packet into the page as a card above the Calls under 1024 px, and puts the plan list in a drawer.
+- `next-game-plans-new` starts a plan from "+" or "+ New Game Plan", and adds Calls from "+ Add calls".
+- `next-game-plans-codes` takes a call number and a note on a desk, and refuses a number another Call holds.
+- `next-game-plans-phone-calls` gives each Call on a phone its number, its note across the row and its "More" menu, which moves it; a Section's "More" menu moves, renames, sorts or removes it. `phone-plan-notes.spec.ts` and `phone-plans.spec.ts` drive it.
+- `next-game-plans-plan-menu` renames, duplicates or deletes a plan from its "More" menu on the list of plans. `game-plans.spec.ts` drives it on a desk and `phone-plans.spec.ts` on a phone.
+- `next-game-plans-behind` says "The plan is behind Revision N" once a Play the plan calls changes after "Prepare for game".
+- `next-game-day-reader` shows one Call large with its field and note, steps with the previous and next buttons or the arrow keys, and reads the Prepared Revision.
+- `next-game-day-reader-live` opens a plan never prepared on its live version, with a notice that it is not prepared.
+- `next-game-day-reader-phone` puts the Sections across the top and the previous and next Calls at the bottom on a phone.
 
 ## How to get to it (user POV)
 
-- Choose `Playbooks` in the header, then `Game plans` in the open book's pages. This is the only way in.
+- From the editor, press "Game Plans" in the tab bar. Under 668 px the tab bar hides it.
+- From the editor, open the command palette with Control+K and run "Game plans".
+- Open Chalk with `?page=game-plans`.
+- The reader opens from "Open Game Day reader" in the packet, or with G on the page at 1024 px and wider.
 
 ## Driving it with chalk-verify
 
 Preconditions:
 
 - `$V doctor` reads `ok` on every line.
-- The starter Playbook is open, so the library holds `Stick — Thunder` and `Four Verticals`.
+- The starter Playbook is open with `/?seed=starter`. A clean device has no plans, so the page shows "No Game Plans yet".
 
-The spec `tests/e2e/game-plans.spec.ts` drives every sub-feature. Run `$V drive tests/e2e/game-plans.spec.ts`.
+`tests/e2e/game-plans.spec.ts` drives the desktop, iPad and reader sub-features. `tests/e2e/phone-game-day-reader.spec.ts` drives the phone reader. `seedGamePlans` in `tests/e2e/next-game-plans.ts` writes the board's plan, "Week 4 vs Central", into the starter book for the baselines.
 
-- **Open.** Run `const workspace = await openGamePlans(page)` from the fixtures. A region named `Game plans` is visible.
-- **Create.** Run `workspace.getByRole("button", { name: "New plan" }).click()`, fill `workspace.getByLabel("Plan name")` with `Week 3` and `workspace.getByLabel("Opponent")` with `Central`, then run `workspace.getByRole("button", { name: "Create plan" }).click()`. A button named `Openers` appears.
-- **Add.** Check `workspace.getByRole("checkbox", { name: /^Stick — Thunder$/ })` and `workspace.getByRole("checkbox", { name: /^Four Verticals/ })`. `workspace.locator("[data-preview]")` contains `2 new calls`. Run `workspace.getByRole("button", { name: /^Add 2 to plan/ }).click()`.
-- **Number.** The fields are `workspace.getByLabel(/^Call number for/)`. Fill the first with `12` and press `Enter`. Fill the second with `12` and press `Enter`. The text `already a call in this plan` appears. Fill the second with `7`.
-- **Prepare.** Run `workspace.getByRole("button", { name: "Prepare for game" }).click()`. Text starting `Prepared` appears.
-- **Call sheet.** Wait for `page.waitForEvent("popup")`, then run `workspace.getByRole("button", { name: "Call sheet" }).click()`. The popup's body contains `Week 3`, `12` and `Stick — Thunder`.
-- **Persist.** Run `page.reload()`, open game plans again, and choose the button whose name starts `Week 3 `. The first number field reads `12` and the text starting `Prepared` is there.
-- **Proof.** The spec writes `game-plan-editor.png` with the prepared plan on screen.
+- **Page.** `page.getByRole("main", { name: "Game Plans" })` holds the plan's heading and its `.gp-call` rows. The plan list is `getByRole("navigation", { name: "Plans" })`.
+- **Prepare.** `getByRole("button", { name: "Prepare for game" })`. The packet's `role="status"` line then reads "Revision 1 is frozen for print and the Game Day reader."
+- **Behind.** Press "Edit Four Verticals" on its Call, double-click the Play's tab, type a new name, then go back to "Game Plans". The status line reads "The plan is behind Revision 1. … changed since. Prepare for game again before you print." and the pill reads "Behind".
+- **Reader.** `getByRole("button", { name: "Open Game Day reader" })` opens `getByRole("region", { name: "Game Day reader" })`. Its bar reads "Call 1 of 9 · Revision 1". The list is `getByRole("navigation", { name: "Calls" })`, and the step buttons are named "Previous call, …" and "Next call, …".
+- **Live.** On a plan never prepared the reader's `role="status"` reads "This plan is not prepared, so you are reading its live version. Prepare for game to freeze it for the sideline."
+- **Proof.** The specs keep the baselines `game-plans-board-08-1440x960.png`, `game-plans-board-22-834x1194.png`, `game-day-reader-board-21.png` (webkit-ipad) and `game-day-reader-board-20.png` (phone-webkit), and save `game-plans-behind.png`, `game-day-reader-prepared.png`, `game-day-reader-not-prepared.png` and `game-plans-new-plan.png`.
 
 ## Gotchas
 
-- The call sheet opens in a new window. Start waiting for the popup before the click, or the event is missed.
-- A number field commits on `Enter`. Filling it without `Enter` saves nothing.
-- A duplicate number is refused with the message `already a call in this plan`. Give the Call another number before you prepare.
-- Editing a Play after Prepare for game marks the plan as behind its revision. The call sheet keeps reading the frozen revision.
-- On a narrow header the views are a combobox named `Workspace view`. `chooseWorkspaceView(page, "Playbooks")` handles both.
+- A plan's "prepared just now" reads the clock. A baseline taken more than 45 seconds after "Prepare for game" reads "1 min ago".
+- WebKit may lack system libraries on this machine. The two WebKit baselines were taken in the `mcr.microsoft.com/playwright` image of the repo's Playwright version.
+- Rows of the "+ Add calls" list are options named by the Play alone. The unit, the book and "In the plan as N" are each option's description.

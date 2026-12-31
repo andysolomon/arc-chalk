@@ -22,6 +22,8 @@
   --color-accent-ring: rgba(96, 165, 250, 0.55);
   --color-unit-offense: #60a5fa;
   --color-unit-defense: #d982b5;
+  --color-zone-deep: #7c8cf5;
+  --color-zone-under: #b98bec;
   --color-status-ready: #4ade80;
   --color-status-warn: #f59e0b;
   --color-status-error: #f87171;
@@ -86,6 +88,8 @@
   --color-accent-ring: rgba(37, 99, 235, 0.45);
   --color-unit-offense: #255a96;
   --color-unit-defense: #8a3365;
+  --color-zone-deep: #2f47c4;
+  --color-zone-under: #8a3fcf;
   --color-status-ready: #1a6b36;
   --color-status-warn: #9a4708;
   --color-status-error: #c81e1e;

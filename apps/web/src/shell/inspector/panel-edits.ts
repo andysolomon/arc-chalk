@@ -4,8 +4,10 @@
  * it and returns the difference as one command, so one Ctrl+Z undoes it.
  */
 import {
+  ballPosition,
   diffPlayDocuments,
   resetAlignment,
+  type Coordinate,
   type MovementPath,
   type PlayCommand,
   type PlayDocument,
@@ -27,6 +29,41 @@ export function lineDepth(path: MovementPath): number {
   return Math.max(...path.points.map(({ depthYards }) => depthYards));
 }
 
+/**
+ * The least depth a line can be set to: a half yard past where it starts. A
+ * back's flat ends behind the ball, so that can be less than none.
+ */
+export function leastDepth(path: MovementPath): number {
+  return toHalfYard(path.points[0]!.depthYards) + YARD_STEP;
+}
+
+/** Closer to the ball than this, a man has no sideline of his own. */
+const OVER_BALL_YARDS = 0.5;
+
+/**
+ * How far from where it starts a line ends across the field, and which way:
+ * in toward the ball or out from it, or left and right for a man over it.
+ */
+export function acrossFrom(
+  document: PlayDocument,
+  start: Coordinate,
+  end: Coordinate,
+): { readonly yards: number; readonly way: "in" | "out" | "left" | "right" } {
+  const across = end.lateralYards - start.lateralYards;
+  const wide = start.lateralYards - ballPosition(document).lateralYards;
+  return {
+    yards: Math.abs(across),
+    way:
+      Math.abs(wide) < OVER_BALL_YARDS
+        ? across < 0
+          ? "left"
+          : "right"
+        : across < 0 === wide < 0
+          ? "out"
+          : "in",
+  };
+}
+
 /** How far off the ball a man stands, in yards, on either side of it. */
 export function manDepth(player: Player): number {
   return Math.abs(player.position.depthYards);
@@ -44,6 +81,34 @@ function changed(
   const command = diffPlayDocuments(from, to, label);
   if (command.commands.length === 1) return command.commands[0];
   return command.commands.length > 0 ? command : undefined;
+}
+
+/** A line with every one of its points, bends and choices moved by `move`. */
+function moved(
+  document: PlayDocument,
+  pathId: string,
+  move: (spot: Coordinate) => Coordinate,
+): PlayDocument {
+  const point = (each: PathPoint): PathPoint => ({
+    ...each,
+    ...move(each),
+    ...(each.control ? { control: move(each.control) } : {}),
+  });
+  return {
+    ...document,
+    paths: document.paths.map((each) =>
+      each.id === pathId
+        ? {
+            ...each,
+            points: each.points.map(point),
+            branches: each.branches.map((branch) => ({
+              ...branch,
+              points: branch.points.map(point),
+            })),
+          }
+        : each,
+    ),
+  };
 }
 
 /**
@@ -64,35 +129,36 @@ export function setLineDepthCommand(
   const reach = lineDepth(path) - start;
   if (reach <= 0.01 || depth <= start) return undefined;
   const scale = (depth - start) / reach;
-  const stretch = (y: number) => start + (y - start) * scale;
-  const point = (each: PathPoint): PathPoint => ({
-    ...each,
-    depthYards: stretch(each.depthYards),
-    ...(each.control
-      ? {
-          control: {
-            ...each.control,
-            depthYards: stretch(each.control.depthYards),
-          },
-        }
-      : {}),
-  });
-  const next: PlayDocument = {
-    ...document,
-    paths: document.paths.map((each) =>
-      each.id === pathId
-        ? {
-            ...each,
-            points: each.points.map(point),
-            branches: each.branches.map((branch) => ({
-              ...branch,
-              points: branch.points.map(point),
-            })),
-          }
-        : each,
-    ),
-  };
+  const next = moved(document, pathId, ({ lateralYards, depthYards }) => ({
+    lateralYards,
+    depthYards: start + (depthYards - start) * scale,
+  }));
   return changed(document, next, "Route depth");
+}
+
+/**
+ * A line widened or narrowed so it ends `yards` across from where it starts,
+ * the same way it runs now. Every break keeps its share of the space, as it
+ * does its share of the stem. A line that ends straight ahead of its start
+ * runs neither way.
+ */
+export function setLineAcrossCommand(
+  document: PlayDocument,
+  pathId: string,
+  yards: number,
+): PlayCommand | undefined {
+  const points = document.paths.find(({ id }) => id === pathId)?.points;
+  const start = points?.[0]?.lateralYards;
+  const end = points?.at(-1)?.lateralYards;
+  if (start === undefined || end === undefined) return undefined;
+  const reach = Math.abs(end - start);
+  if (reach <= 0.01 || yards <= 0) return undefined;
+  const scale = yards / reach;
+  const next = moved(document, pathId, ({ lateralYards, depthYards }) => ({
+    lateralYards: start + (lateralYards - start) * scale,
+    depthYards,
+  }));
+  return changed(document, next, "Route width");
 }
 
 /** Men stood on new spots, each carrying his lines, as one edit. */

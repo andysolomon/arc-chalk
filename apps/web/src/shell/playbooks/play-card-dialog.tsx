@@ -164,7 +164,7 @@ export function PlayCardDialog({
                 )}
                 <span className="pb-card-type">{playKind(play, set)}</span>
               </div>
-              <div className="pb-playcard-art">
+              <div className="field-wrap pb-playcard-art">
                 {document ? (
                   <PlayCardDiagram
                     play={document}

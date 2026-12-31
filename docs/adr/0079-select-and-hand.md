@@ -1,5 +1,6 @@
 ---
 status: accepted
+amended_by: 0092-the-defense-is-adjusted-beside-the-field
 ---
 
 # Select and Hand (amends ADR 0016 and ADR 0077)
@@ -54,6 +55,10 @@ on a desktop, the sheet on a phone — whose _Defensive adjustments_ row
 opens the dialog on him; with nobody picked the same row opens it on the
 whole defense, and the dialog widens from one to the other. Two defenders
 or more keep _Adjust defense_ on the bar.
+
+ADR 0092 removes that dialog. A lone defender has _Technique_ and _Reads_ in his
+own panel, and the _Defensive adjustments_ row holds its controls in the panel
+for the whole defense or for the defenders picked.
 
 ## Consequences
 

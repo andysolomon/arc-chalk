@@ -50,10 +50,8 @@ async function defendersLettered(page: Page, label: string) {
 }
 
 /**
- * Selects a defender and presses one of his calls — among his Quick
- * assignments, or under Other assignments when his position does not play
- * it. Pressing the call the defender already has takes it off, so the button
- * reads unpressed.
+ * Selects a defender and presses one of the calls on his map. Pressing the
+ * call the defender already has takes it off, so the button reads unpressed.
  */
 async function call(
   page: Page,

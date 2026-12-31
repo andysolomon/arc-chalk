@@ -25,6 +25,8 @@ import { describe, expect, it } from "vitest";
  * 8. The fix moves a route across the field off where the original draws it.
  * 9. Two routes' words print over each other with nothing behind them.
  * 10. A hand-placed label lands on a route's words with nothing behind it.
+ * 11. Labels stacked by hand cut each other: the backing behind one covers
+ *     the words of the one above or below it.
  */
 
 const FRAME = { width: 1000, height: 620 };
@@ -369,4 +371,40 @@ describe("where a route's words land", () => {
     expect(outlined.box?.kind).toBe("rect");
     expect(outlined.box?.stroke).toBeDefined();
   });
+
+  it.each(["the order he placed them", "the other order"])(
+    "does not cover a label with the backing of the one stacked on it, in %s",
+    (order) => {
+      // "2X2", "OUTLET" and "3 Yds" stand in one stack on the starter Play.
+      const labels = stickThunderPlay.labels;
+      // Present draws for the Players, whose type is the largest.
+      const scene = buildSvgRenderScene(
+        buildRenderScene(
+          {
+            ...stickThunderPlay,
+            labels:
+              order === "the other order" ? [...labels].reverse() : [...labels],
+          },
+          { presentation: { ...allLayers, typePreset: "player" } },
+        ),
+      );
+      const covered = scene.labels.flatMap((above, index) =>
+        scene.labels.slice(index + 1).flatMap((over) => {
+          const card = over.box;
+          if (card?.kind !== "rect" || card.stroke) return [];
+          const words = boxOf(above.text);
+          // Capitals and figures stand on the baseline and reach no lower.
+          return card.x < words.right &&
+            card.x + card.width > words.left &&
+            card.y < above.text.y &&
+            card.y + card.height > words.top
+            ? [`${over.text.text} covers ${above.text.text}`]
+            : [];
+        }),
+      );
+      expect(covered).toEqual([]);
+      // It is still kept clear of what is under it.
+      expect(scene.labels.some(({ box }) => box && !box.stroke)).toBe(true);
+    },
+  );
 });

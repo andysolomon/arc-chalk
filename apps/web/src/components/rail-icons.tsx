@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
 /**
+ * The Demo tour's rail, as the original was filmed: the editor's own tool
+ * row draws from `chalk-toolbar-icons.tsx`.
+ *
  * The original's `toolIcon` — one 18-unit drawing per rail button, stamped
  * with width/height attributes and stroke on each mark rather than a wrapping
  * group. A group with `stroke` on it outlines the Text "T"; the original's T
@@ -16,16 +19,7 @@ const stroke = {
 } as const;
 
 export type RailGlyph =
-  | "select"
-  | "player"
-  | "route"
-  | "motion"
-  | "block"
-  | "zone"
-  | "text"
-  | "snap"
-  | "pointer"
-  | "hand";
+  "select" | "player" | "route" | "motion" | "block" | "zone" | "text" | "snap";
 
 const icons: Record<RailGlyph, ReactNode> = {
   select: (
@@ -82,99 +76,12 @@ const icons: Record<RailGlyph, ReactNode> = {
       />
     </>
   ),
-  pointer: (
-    // Select (ADR 0079): the original's arrow, drawn in outline so it reads
-    // as a pair with the Hand beside it.
-    <path
-      d="M4.5 2.5 L4.5 14.5 L8 11.6 L10 16 L12 15.1 L10 10.8 L14.5 10.5 Z"
-      {...stroke}
-    />
-  ),
-  hand: (
-    // Hand (ADR 0079): an open hand, four fingers and the thumb, that takes
-    // hold of the field rather than of what is on it.
-    <>
-      <path
-        d="M5.2 11.2 L5.2 4.6 A1.2 1.2 0 0 1 7.6 4.6 L7.6 8.6"
-        {...stroke}
-      />
-      <path d="M7.6 8.6 L7.6 3.2 A1.2 1.2 0 0 1 10 3.2 L10 8.6" {...stroke} />
-      <path d="M10 8.6 L10 3.9 A1.2 1.2 0 0 1 12.4 3.9 L12.4 8.6" {...stroke} />
-      <path
-        d="M12.4 8.6 L12.4 5.6 A1.2 1.2 0 0 1 14.8 5.6 L14.8 10.8 C14.8 14 12.5 16.5 9.4 16.5 L8.6 16.5 C7.1 16.5 6 16 5 14.9 L2.6 12 A1.2 1.2 0 0 1 4.3 10.3 L5.2 11.2"
-        {...stroke}
-      />
-    </>
-  ),
 };
 
 export function RailIcon({ glyph }: { glyph: RailGlyph }) {
   return (
     <svg aria-hidden="true" height="18" viewBox="0 0 18 18" width="18">
       {icons[glyph]}
-    </svg>
-  );
-}
-
-/**
- * The header's icon buttons (ADR 0057, ADR 0074): Undo and Redo as hook-back
- * arrows, one the mirror of the other; Reset positions as a turn back round
- * the man; Present as the board he is shown on. All on the rail's own 18-unit
- * grid and stroke, so the header and the rail read as one set.
- */
-const header = {
-  undo: (
-    <>
-      <path d="M6.5 4 L3.5 7 L6.5 10" {...stroke} />
-      <path
-        d="M3.5 7 L10.75 7 A3.75 3.75 0 0 1 10.75 14.5 L7.5 14.5"
-        {...stroke}
-      />
-    </>
-  ),
-  redo: (
-    <>
-      <path d="M11.5 4 L14.5 7 L11.5 10" {...stroke} />
-      <path
-        d="M14.5 7 L7.25 7 A3.75 3.75 0 0 0 7.25 14.5 L10.5 14.5"
-        {...stroke}
-      />
-    </>
-  ),
-  reset: (
-    <>
-      <path d="M3 9a6 6 0 1 0 1.76-4.24L3 6.5" {...stroke} />
-      <path d="M3 3v3.5h3.5" {...stroke} />
-      <circle cx="9" cy="9" fill="currentColor" r="1.4" />
-    </>
-  ),
-  present: (
-    <>
-      <path d="M2 3h14" {...stroke} />
-      <path
-        d="M3 3v7.5A1.5 1.5 0 0 0 4.5 12h9a1.5 1.5 0 0 0 1.5-1.5V3"
-        {...stroke}
-      />
-      <path d="M6 15.5 9 12.5l3 3" {...stroke} />
-      <path d="M7.75 5.25v4.5L11.5 7.5z" {...stroke} />
-    </>
-  ),
-  chevron: <path d="M5.5 7.5 9 11l3.5-3.5" {...stroke} />,
-  // New play on a phone's header: a plain plus.
-  plus: (
-    <>
-      <path d="M9 3.5 L9 14.5" {...stroke} />
-      <path d="M3.5 9 L14.5 9" {...stroke} />
-    </>
-  ),
-} as const;
-
-export type HeaderGlyph = keyof typeof header;
-
-export function HeaderIcon({ glyph }: { glyph: HeaderGlyph }) {
-  return (
-    <svg aria-hidden="true" height="18" viewBox="0 0 18 18" width="18">
-      {header[glyph]}
     </svg>
   );
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import {
   Header,
   Keyboard,
@@ -60,14 +60,24 @@ export function MenuRule() {
  * editor listens for its shortcuts on the window, so without this a "t"
  * typed into the palette would also pick the Text tool. React still hands
  * each key to the menu's own handlers, Escape included.
+ *
+ * A panel whose controls change the Play lets the shortcuts with ⌘ or Ctrl
+ * through, so ⌘Z takes back a color picked in it.
  */
-export function KeepKeys({ children }: { readonly children: ReactNode }) {
+export function KeepKeys({
+  children,
+  shortcuts = false,
+}: {
+  readonly children: ReactNode;
+  /** Lets a key held with ⌘ or Ctrl reach the editor. */
+  readonly shortcuts?: boolean;
+}) {
+  const keep = (event: KeyboardEvent) => {
+    if (shortcuts && (event.metaKey || event.ctrlKey)) return;
+    event.nativeEvent.stopPropagation();
+  };
   return (
-    <div
-      className="nm-keep-keys"
-      onKeyDown={(event) => event.nativeEvent.stopPropagation()}
-      onKeyUp={(event) => event.nativeEvent.stopPropagation()}
-    >
+    <div className="nm-keep-keys" onKeyDown={keep} onKeyUp={keep}>
       {children}
     </div>
   );

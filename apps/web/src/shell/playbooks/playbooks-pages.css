@@ -33,6 +33,10 @@
 }
 
 /* A set's men as they stand, on the line of scrimmage. */
+.pb-card[data-unit="offense"] .pb-set-thumb {
+  /* Low enough that the card's plus covers no split end. */
+  padding-top: 20px;
+}
 .pb-set-thumb svg {
   width: 100%;
   height: 100%;
@@ -47,7 +51,6 @@
 .pb-set-man {
   fill: var(--color-field);
   stroke: var(--color-ink-soft);
-  stroke-width: 1;
 }
 .pb-set-man[data-filled] {
   fill: var(--color-ink-soft);

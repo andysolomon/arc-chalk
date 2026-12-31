@@ -2,7 +2,10 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { openGamePlans, playNameField } from "./fixtures";
+import { openGamePlans, savedOnDevice } from "./fixtures";
+import { backToEditor } from "./next-chrome";
+import { prepareForGame } from "./next-game-plans";
+import { renamePlay } from "./next-inspector";
 import {
   cleanDevice,
   expectBoard,
@@ -11,19 +14,18 @@ import {
 } from "./print-formats";
 
 /**
- * W-000025 (#299): the other four print formats in the new shell's Print &
- * export (`?shell=next`), drawn from the Paper kit's boards 52 to 56.
+ * W-000025 (#299): the other four print formats in Print & export, drawn
+ * from the Paper kit's boards 52 to 56.
  * "Coordinator call sheet", "Wristband", "Binder playbook" and "Handout"
  * open on the Field sheet's screen with Options of their own, and each
  * saves a PDF. A Game Plan prints from its Prepared Revision: a Play
  * renamed after the plan was prepared prints under its old name until the
  * Coach picks the plan's current plays.
  *
- * The plan is made and prepared in today's shell, whose Game plans page
- * the new shell still draws until its own story lands. The clock is fixed
+ * The plan is made and prepared on the Game Plans page. The clock is fixed
  * so the prepared stamp, and so every baseline, is the same on each run.
  */
-test.describe("the other four print formats in the new shell (W-000025)", () => {
+test.describe("the other four print formats (W-000025)", () => {
   test.skip(
     ({ browserName }) => browserName !== "chromium",
     "The boards are drawn in Chromium",
@@ -40,30 +42,31 @@ test.describe("the other four print formats in the new shell (W-000025)", () => 
       page.getByRole("img", { name: "Stick — Thunder football play" }),
     ).toBeVisible({ timeout: 30_000 });
     const plans = await openGamePlans(page);
-    await plans.getByRole("button", { name: "New plan" }).click();
-    await plans.getByLabel("Plan name").fill("Week 5");
-    await plans.getByRole("button", { name: "Create plan" }).click();
-    await plans.getByRole("checkbox", { name: /^Stick — Thunder$/ }).check();
-    await plans.getByRole("checkbox", { name: /^Four Verticals/ }).check();
-    await plans.getByRole("button", { name: /^Add 2 to plan/ }).click();
-    const codes = plans.getByLabel(/^Call number for/);
+    await plans.getByRole("button", { name: "+ New Game Plan" }).click();
+    const created = page.getByRole("dialog", { name: "New Game Plan" });
+    await created.getByRole("textbox", { name: "Plan name" }).fill("Week 5");
+    await created.getByRole("button", { name: "Create plan" }).click();
+    await plans.getByRole("button", { name: "+ Add calls" }).click();
+    const picker = page.getByRole("dialog", { name: "Add calls" });
+    await picker
+      .getByRole("option", { name: "Stick — Thunder", exact: true })
+      .click();
+    await picker.getByRole("option", { name: "Four Verticals" }).click();
+    await picker.getByRole("button", { name: "Add 2 to plan" }).click();
+    await expect(picker).toBeHidden();
+    const codes = plans.getByRole("textbox", { name: /^Call number for/ });
     await codes.first().fill("12");
     await codes.first().press("Enter");
     await codes.nth(1).fill("7");
     await codes.nth(1).press("Enter");
-    await plans.getByRole("button", { name: "Prepare for game" }).click();
-    await expect(plans.getByText(/^Prepared/)).toBeVisible();
-    await page.keyboard.press("Escape");
+    await prepareForGame(page);
 
-    const name = await playNameField(page);
-    await name.fill("Stick — Lightning");
-    await name.press("Enter");
+    await backToEditor(page, "Stick — Thunder");
+    await renamePlay(page, "Stick — Lightning");
     await expect(
       page.getByRole("img", { name: "Stick — Lightning football play" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Saved on this device" }),
-    ).toBeVisible();
+    await expect(savedOnDevice(page)).toBeVisible();
   }
 
   async function pickFormat(screen: Locator, name: string) {

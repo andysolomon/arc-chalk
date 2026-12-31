@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openSeededEditor, shellUnderTest, test } from "./fixtures";
+import { expect, openSeededEditor, test } from "./fixtures";
 import { zoomField } from "./next-phone";
 
 /**
@@ -15,8 +15,8 @@ import { zoomField } from "./next-phone";
  * field's: it moves the view from anywhere, a man included, and leaves the
  * selection and the Play as they were. Both buttons are a finger tall and
  * on the glass at every width the phone specs walk. The field with the line
- * picked out, moved under the Hand, is the run's artifact. The new shell
- * (#280) has no zoom buttons on a phone, so its zoom shortcut zooms the field.
+ * picked out, moved under the Hand, is the run's artifact. A phone has no
+ * zoom buttons, so the zoom shortcut zooms the field.
  */
 
 const VIEWPORTS = [
@@ -197,11 +197,7 @@ for (const viewport of VIEWPORTS) {
 
       // Zoomed in, so there is somewhere for the field to go.
       for (let step = 0; step < 2; step += 1) {
-        if (shellUnderTest === "old") {
-          await page.getByRole("button", { name: "Zoom in" }).tap();
-        } else {
-          await zoomField(page, "in");
-        }
+        await zoomField(page, "in");
       }
       await expect
         .poll(async () => (await cameraOf(page)).width)
@@ -216,12 +212,14 @@ for (const viewport of VIEWPORTS) {
       const qBefore = await manInFrame(page, "q");
       const standing = await stances(page);
       const q = await manOnGlass(page, "q");
-      await fingerDrag(page, 2, q, { x: q.x + 70, y: q.y - 50 });
+      // Down and to the right: Fit centres the Play, which sits low in the
+      // frame, so the zoomed camera has room above it and none below.
+      await fingerDrag(page, 2, q, { x: q.x + 70, y: q.y + 50 });
       await expect
         .poll(async () => (await cameraOf(page)).x)
         .toBeLessThan(zoomed.x);
       const moved = await cameraOf(page);
-      expect(moved.y).toBeGreaterThan(zoomed.y);
+      expect(moved.y).toBeLessThan(zoomed.y);
       expect(await stances(page)).toEqual(standing);
       await expect(picked(page)).toHaveCount(5);
 

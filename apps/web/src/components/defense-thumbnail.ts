@@ -7,6 +7,8 @@ import {
 } from "@chalk/domain";
 import { coverageFills } from "@chalk/render";
 
+import { cardMan, type CardMan } from "./formation-thumbnail";
+
 /**
  * A card for a call carries the front and the secondary in their real
  * relationship, and with assignments on it shows the very lines that will
@@ -27,6 +29,7 @@ export function defenseThumbnail(
     radiusY: number;
     fill: string;
   }[];
+  readonly man: CardMan;
   readonly lineOfScrimmage: number;
 } {
   const drawn = call.formation.slots.map((slot) =>
@@ -106,6 +109,7 @@ export function defenseThumbnail(
     })),
     art,
     areas,
+    man: cardMan(Math.min(scaleX, scaleY), 4.6),
     lineOfScrimmage: down(busiest + 30),
   };
 }

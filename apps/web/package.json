@@ -16,17 +16,14 @@
     "@chalk/local-db": "workspace:*",
     "@chalk/render": "workspace:*",
     "@chalk/sync": "workspace:*",
-    "@clerk/react": "latest",
     "@effect/atom-react": "4.1.7",
-    "@tanstack/react-query": "*",
     "@tanstack/react-router": "*",
     "@tanstack/react-virtual": "*",
     "convex": "*",
     "effect": "4.1.7",
     "react": "*",
     "react-aria-components": "1.22.1",
-    "react-dom": "*",
-    "zustand": "*"
+    "react-dom": "*"
   },
   "devDependencies": {
     "fake-indexeddb": "6.2.5"

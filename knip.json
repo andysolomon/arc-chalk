@@ -1,0 +1,54 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "alchemy.run.ts",
+        "scripts/**/*.ts",
+        "tests/**/*.ts",
+        "docs/design/paper-chrome-overhaul/build-kit.ts",
+        "docs/design/paper-chrome-overhaul/check.ts"
+      ],
+      "project": [
+        "scripts/**/*.ts",
+        "tests/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "ignoreDependencies": [
+        "@semantic-release/*",
+        "tailwindcss",
+        "@tanstack/react-router",
+        "@tanstack/react-virtual",
+        "zod",
+        "zustand",
+        "knip"
+      ]
+    },
+    "apps/cloud": {
+      "entry": [
+        "src/worker.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
+    },
+    "apps/web": {
+      "entry": [
+        "src/library/search.worker.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "ignoreDependencies": [
+        "workbox-core",
+        "workbox-precaching",
+        "workbox-routing"
+      ]
+    },
+    "packages/*": {
+      "project": [
+        "src/**/*.ts"
+      ]
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import { localSaveDetail, localSaveMessage } from "@chalk/editor";
 import { useAtomValue } from "@effect/atom-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { Atom } from "effect/reactivity";
 
@@ -9,8 +9,13 @@ import type { Connectivity } from "../app/app-lifecycle";
 import type { ChalkRuntime } from "../app/editor-runtime";
 import { askToType, useFocusWhenAsked } from "../components/ask-to-type";
 import type { EditorAtoms } from "../state/editor-atoms";
-import type { ChromePage, TabBarParts } from "./chrome";
-import { ChromeIcon } from "./chrome-icons";
+import type {
+  ChromePage,
+  PanelToggle,
+  PanelToggles,
+  TabBarParts,
+} from "./chrome";
+import { ChromeIcon, type ChromeIconName } from "./chrome-icons";
 import { TabBar, TabBarSeparator, TabLabel } from "./kit/controls";
 import { Icon } from "./kit/icons";
 import "./conflict-inbox.css";
@@ -159,10 +164,27 @@ function PlayTabs({ parts }: { parts: TabBarParts }) {
   useTrackOpenTabs(parts);
   const { shown, active, close } = usePlayTabs(parts);
   const [renaming, setRenaming] = useState(false);
+  // More tabs than the bar holds scroll, and the open Play's tab stays in
+  // view whichever one that is.
+  const strip = useRef<HTMLElement>(null);
+  useEffect(() => {
+    strip.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active, shown.length]);
 
   return (
     <div className="next-tab-strip">
-      <nav aria-label="Open Plays" className="kit-tabs next-tabs">
+      <nav
+        aria-label="Open Plays"
+        className="kit-tabs next-tabs"
+        onWheel={(event) => {
+          // A mouse wheel turns one way; the tabs run the other.
+          if (event.deltaX === 0)
+            event.currentTarget.scrollLeft += event.deltaY;
+        }}
+        ref={strip}
+      >
         {shown.map((tab) => {
           const current = tab.id === active;
           return (
@@ -222,11 +244,79 @@ function PlayTabs({ parts }: { parts: TabBarParts }) {
 }
 
 /**
+ * One panel's button, pressed while its panel shows. It is a plain button, as
+ * "Retry" is, so that its title reaches the page.
+ */
+function PanelButton({
+  icon,
+  keys,
+  name,
+  panel: { control, disabled, shown, toggle },
+}: {
+  icon: ChromeIconName;
+  keys: string;
+  name: string;
+  panel: PanelToggle;
+}) {
+  return (
+    <button
+      aria-label={name}
+      aria-pressed={shown}
+      className="kit-tile next-panel-toggle"
+      data-panel={icon}
+      disabled={disabled}
+      onClick={(event) => {
+        toggle();
+        // A click leaves the keys to the field, as it does in Safari, so the
+        // space bar plays. The keyboard's own press has no detail.
+        if (event.detail > 0) event.currentTarget.blur();
+      }}
+      ref={control}
+      title={`${name} on / off — ${keys}`}
+      type="button"
+    >
+      <ChromeIcon name={icon} />
+    </button>
+  );
+}
+
+/**
+ * The panels around the field (ADR 0094), in the order and the place T3 Code
+ * keeps its own: the card over the field, the bar under it, and the panel at
+ * its right.
+ */
+function PanelButtons({ panels }: { panels: PanelToggles }) {
+  return (
+    <div aria-label="Panels" className="next-panels" role="group">
+      <PanelButton
+        icon="details"
+        keys="⌥4"
+        name="Play details"
+        panel={panels.details}
+      />
+      <PanelButton
+        icon="bottomPanel"
+        keys="⌥5"
+        name="Playback bar"
+        panel={panels.playback}
+      />
+      <PanelButton
+        icon="rightPanel"
+        keys="⌥1"
+        name="Inspector"
+        panel={panels.inspector}
+      />
+    </div>
+  );
+}
+
+/**
  * The new shell's tab bar, drawn from the Paper chrome kit's boards 02 and
- * 13 and 49: the menu, Playbooks and Game Plans, a tab for each open Play
- * and "+", then the way into the Conflict Inbox while a Play differs between
- * two devices, the save state, Zoom, Share and the avatar. Zoom and Share
- * show only while a Play is open.
+ * 13 and 49: the menu, Game Plans, a tab for each open Play and "+", then the way into the Conflict Inbox while a Play differs between
+ * two devices, the save state, Zoom, Share, the panels' buttons and the
+ * avatar. Zoom, Share and the panels show only while a Play is open. The
+ * boards' Playbooks is in the menu, since the sidebar lists the Plays (ADR
+ * 0095).
  */
 export function NextTabBar({
   atoms,
@@ -263,6 +353,16 @@ export function NextTabBar({
   );
   return (
     <TabBar>
+      {parts.showPlays ? (
+        // A phone's other pages lead back to its first screen (ADR 0096).
+        <Button
+          aria-label="Back to plays"
+          className="kit-tile"
+          onPress={parts.showPlays}
+        >
+          <Icon name="back" />
+        </Button>
+      ) : null}
       <AppMenu parts={parts} />
       {nav("Playbooks", "playbooks", parts.actions.playbooks)}
       {nav("Game Plans", "game-plans", parts.actions.gamePlans)}
@@ -273,6 +373,7 @@ export function NextTabBar({
       <RetrySave atoms={atoms} runtime={runtime} />
       {playOpen ? <ZoomMenu zoom={parts.zoom} /> : null}
       {playOpen ? <ShareButton parts={parts} runtime={runtime} /> : null}
+      {playOpen && parts.panels ? <PanelButtons panels={parts.panels} /> : null}
       <AccountMenu
         conflicts={conflicts}
         onOpenConflicts={onOpenConflicts}

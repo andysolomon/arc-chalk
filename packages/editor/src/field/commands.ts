@@ -26,6 +26,7 @@ import {
   defensiveLineKinds,
   deletePathsCommand,
   diffPlayDocuments,
+  drawnByStoredCall,
   frontCallByKey,
   frontCallOf,
   frontJobsOf,
@@ -33,6 +34,7 @@ import {
   isAcrossTheLine,
   isLineLetter,
   isLineman,
+  isManLine,
   isOnTheLine,
   isQuarterback,
   OFF_THE_LINE_YARDS,
@@ -928,6 +930,19 @@ export function insertedEntityIds(command: PlayCommand): readonly string[] {
     : fromPrimitive(command);
 }
 
+/** The id of the new line a command draws off one man, if it draws him one. */
+export function insertedLineOf(
+  command: PlayCommand,
+  playerId: string,
+): string | undefined {
+  const primitives = command.kind === "batch" ? command.commands : [command];
+  return primitives
+    .flatMap((primitive) =>
+      primitive.kind === "insert-paths" ? primitive.paths : [],
+    )
+    .find(({ item }) => item.playerId === playerId)?.item.id;
+}
+
 /**
  * Which line of a route an edit is aimed at, and whether it was narrowed to
  * one segment of it. This is what segment selection is for: the original
@@ -1037,9 +1052,41 @@ export function setRouteStyleCommand(
     scope.branchIndex,
     nextStyle,
   );
+  // A defender's zone line is man or a drop by how it ends (ADR 0060), so
+  // the ending alone can make it the other one.
+  if (isManLine(next) !== isManLine(path)) {
+    return turnedInto(document, path, next);
+  }
   return canonicalStringify(next) === canonicalStringify(path)
     ? undefined
     : { kind: "update-path", path: next };
+}
+
+/**
+ * A line turned into another job — a drop into a blitz, a zone into a man
+ * call, a route into the ball's flight — with everything that said which call
+ * it was taken off it. Left on, a blitz would still be named and lit as the
+ * Hook it was, pressing Hook would take it off, and the coverage would go on
+ * counting him in his zone: it is his own call now (ADR 0075). The name the
+ * old call wrote on the field goes too; the Coach's own words stay.
+ */
+function turnedInto(
+  document: PlayDocument,
+  path: MovementPath,
+  next: MovementPath,
+): PlayCommand {
+  const own = { ...next };
+  delete own.preset;
+  delete own.concept;
+  delete own.unitCall;
+  delete own.fills;
+  delete own.coverageAdjustment;
+  delete own.covers;
+  const turn: PrimitivePlayCommand = { kind: "update-path", path: own };
+  const renamed = renameForCall(document, path, undefined);
+  return renamed
+    ? { kind: "batch", label: "Edit route", commands: [turn, renamed] }
+    : turn;
 }
 
 /**
@@ -1064,15 +1111,12 @@ export function setRouteKindCommand(
     delete cleared.segmentStyle;
     return cleared;
   });
-  return {
-    kind: "update-path",
-    path: {
-      ...path,
-      kind,
-      points,
-      style: routeKindStyle(kind, path.style),
-    },
-  };
+  return turnedInto(document, path, {
+    ...path,
+    kind,
+    points,
+    style: routeKindStyle(kind, path.style),
+  });
 }
 
 /** Takes the bends out of the line the Coach is working on. */
@@ -2661,9 +2705,9 @@ function withUnitCalls(
 /**
  * The front's call put on the line (ADR 0075, issue #189): every man on the
  * front is given the job it asks of him, drawn as the quick assignment it is
- * and marked as the front's. On a front with no call yet it is every man's
- * job, whatever he had; changing the call redraws only the lines it drew, so
- * an end's own call stays. Pressing the call that is on takes it off: its
+ * and marked as the front's. It redraws the lines a call drew, whichever call
+ * that was, so an end's own call stays, through the first front call too
+ * (ADR 0093). Pressing the call that is on takes it off: its
  * lines go and the men's own calls stay. A man the coverage has dropped off
  * the front into a zone is the coverage's, and the front call leaves him
  * there. The zone shell settles in the same step, since a call can take an
@@ -2702,12 +2746,15 @@ export function applyFrontCallCommand(
     return command.commands.length > 0 ? command : undefined;
   }
 
+  const storedArt = current === undefined && drawnByStoredCall(document, men);
   const replaced = (path: MovementPath) =>
     ids.has(path.playerId) &&
     defensiveLineKinds.has(path.kind) &&
     path.trigger !== "scramble" &&
     path.unitCall !== "coverage" &&
-    (current === undefined || path.unitCall === "front");
+    (path.unitCall === undefined
+      ? storedArt
+      : current === undefined || path.unitCall === "front");
   const cleared = removing(document.paths.filter(replaced));
   // A man keeps what the call does not take from him: his own call, or a
   // zone the coverage dropped him into.
@@ -2858,9 +2905,9 @@ export function applyCoverageCallCommand(
  * The linebackers' call (ADR 0075, issue #190): the backers it names are sent
  * through the gap their alignment owns, or put on the quarterback, and marked
  * as the call's; every other backer plays the coverage — his coverage job
- * when a coverage is on, and what he has when there is none. On a defense
- * with no linebacker call yet, that is every backer's job, whatever he had;
- * changing the call redraws only what it drew, so a backer's own call stays.
+ * when a coverage is on, and what he has when there is none. It redraws the
+ * lines a call drew, so a backer's own call stays, through the first
+ * linebackers' call too (ADR 0093).
  * Pressing the call that is on takes it off, and the men it sent go back to
  * the coverage. The zones the men sent leave are refilled as every edit
  * settles (`settleRefills`), in the same step.
@@ -2893,11 +2940,13 @@ export function applyLinebackerCallCommand(
         defensiveLineKinds.has(path.kind) &&
         path.trigger !== "scramble",
     );
+  const storedArt =
+    current === undefined && drawnByStoredCall(document, backers);
   const redrawn = new Map<string, MovementPath | null>();
   for (const backer of backers) {
     const lines = linesOf(backer.id);
     const own = lines.some(({ unitCall }) => unitCall === undefined);
-    if (own && current !== undefined) continue;
+    if (own && !storedArt) continue;
     const sent = sends.get(backer.id);
     if (sent) {
       redrawn.set(

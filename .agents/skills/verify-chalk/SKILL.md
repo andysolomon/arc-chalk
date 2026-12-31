@@ -35,7 +35,7 @@ $V launch
 
 Launch starts `bun run dev` from `apps/web` on a free port, not on 4173. It waits for the server to answer, then opens the editor once in Chromium and waits for the field to draw. It prints the URL when the editor is usable. The state is in `.verify/instance.json` and the server log is in `.verify/server.log`.
 
-Launch blanks `VITE_CONVEX_URL` and `VITE_CLERK_PUBLISHABLE_KEY`, so the app runs signed out and on this device only, as it does in CI. Pass `--cloud` to keep the keys from the environment.
+Launch blanks `VITE_CONVEX_URL` and `VITE_GOOGLE_CLIENT_ID`, so the app runs signed out and on this device only, as it does in CI. Pass `--cloud` to keep the keys from the environment.
 
 One checkout runs one instance. A second `launch` reports the first one. Another worktree can run its own instance at the same time.
 

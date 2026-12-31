@@ -54,7 +54,7 @@ export async function openKitSpike(
   page: Page,
   density: "pointer" | "touch",
 ): Promise<void> {
-  await page.goto(`/?shell=next&spike=kit&density=${density}`);
+  await page.goto(`/?spike=kit&density=${density}`);
   // The spike loads in its own chunk, which a cold dev server can take a
   // while to serve.
   await expect(page.getByRole("button", { name: "App menu" })).toBeVisible({

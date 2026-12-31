@@ -4,7 +4,6 @@ import {
   chooseWorkspaceView,
   expect,
   openSeededEditor,
-  shellUnderTest,
   test,
 } from "./fixtures";
 import { chooseInLibrary } from "./next-library";
@@ -33,14 +32,6 @@ const focusedField = (page: Page) =>
 test("opening a panel leaves its search alone", async ({ page }, testInfo) => {
   await openSeededEditor(page);
 
-  // The Concept picker, from the inspector's play call (#87).
-  await page.locator(".play-call .preset-summary").first().click();
-  const picker = page.locator(".preset-picker");
-  await expect(picker.getByRole("textbox").first()).toBeVisible();
-  expect(await focusedField(page)).toBeNull();
-  await page.keyboard.press("Escape");
-  await expect(picker).toHaveCount(0);
-
   // The Formations browser (#59).
   await page.keyboard.press("Control+Shift+f");
   const formations = page.getByRole("dialog", { name: "Formations" });
@@ -53,11 +44,8 @@ test("opening a panel leaves its search alone", async ({ page }, testInfo) => {
 
   // The Playbooks page.
   await chooseWorkspaceView(page, "Playbooks");
-  // The new shell's Playbooks draws its search as a search box.
   await expect(
-    page.getByRole(shellUnderTest === "old" ? "textbox" : "searchbox", {
-      name: "Search plays",
-    }),
+    page.getByRole("searchbox", { name: "Search plays" }),
   ).toBeVisible();
   expect(await focusedField(page)).toBeNull();
   await backToEditor(page, "Stick — Thunder");
@@ -87,24 +75,17 @@ test("a key or a press that asks to type puts the caret in the field", async ({
   ).toBeFocused();
   await page.keyboard.press("Escape");
 
-  if (shellUnderTest === "next") {
-    // The open Play's new name, from a double click on its tab.
-    const tabs = page
-      .getByRole("banner", { name: "Tab bar" })
-      .getByRole("navigation", { name: "Open Plays" });
-    await tabs.locator("[aria-current=page] .next-tab-open").dblclick();
-    await expect(
-      tabs.getByRole("textbox", { name: "Play name" }),
-    ).toBeFocused();
-    await page.keyboard.press("Escape");
-  }
+  // The open Play's new name, from a double click on its tab.
+  const tabs = page
+    .getByRole("banner", { name: "Tab bar" })
+    .getByRole("navigation", { name: "Open Plays" });
+  await tabs.locator("[aria-current=page] .next-tab-open").dblclick();
+  await expect(tabs.getByRole("textbox", { name: "Play name" })).toBeFocused();
+  await page.keyboard.press("Escape");
 
-  // A playbook's new name, from Rename on the open book: on its bar in
-  // today's shell, on its own page in the new one.
+  // A playbook's new name, from Rename on the open book's own page.
   await chooseWorkspaceView(page, "Playbooks");
-  if (shellUnderTest === "next") {
-    await chooseInLibrary(page, /^Chalk Starter Playbook/);
-  }
+  await chooseInLibrary(page, /^Chalk Starter Playbook/);
   await page
     .getByRole("button", { name: "Rename Chalk Starter Playbook" })
     .click();

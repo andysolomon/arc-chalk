@@ -1,7 +1,8 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
-import { manPanel } from "./next-inspector";
+import { manPanel, unitCallRow } from "./next-inspector";
+import { openFormations } from "./next-chrome";
 
 /**
  * ADR 0081: a screen is a call. Screen is on the route tree a back, a
@@ -94,10 +95,9 @@ async function lineFrom(page: Page, spot: Point): Promise<Point[]> {
 /** The whole-line call, picked from the catalogue off the play's own panel. */
 async function lineCall(page: Page, name: RegExp): Promise<void> {
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /Line call ›/ }).click();
-  const picker = page.getByRole("dialog", { name: "Concepts and line calls" });
-  // A call just given is listed under Recent as well; either row will do.
-  await picker.getByRole("button", { name }).first().click();
+  await unitCallRow(page, "line").click();
+  const picker = page.getByRole("dialog", { name: "Line calls" });
+  await picker.getByRole("button", { name }).click();
   await expect(picker).toBeHidden();
 }
 
@@ -120,7 +120,7 @@ function expectPassSet(line: Point[], from: Point): void {
 
 async function gunDoublesRight(page: Page): Promise<void> {
   await openBlankEditor(page);
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   await page
     .getByRole("dialog", { name: "Formations" })
     .getByText("Gun Doubles Right", { exact: true })
@@ -161,9 +161,7 @@ test("a back's screen goes back and out, a lineman releases to it, and the line 
   expectRelease(await lineFrom(page, SPOT.rt), SPOT.rt, 1);
   expectPassSet(await lineFrom(page, SPOT.lg), SPOT.lg);
   expectPassSet(await lineFrom(page, SPOT.lt), SPOT.lt);
-  await expect(page.getByRole("button", { name: /Line call ›/ })).toContainText(
-    "Screen",
-  );
+  await expect(unitCallRow(page, "line")).toContainText("Screen");
 
   await page.keyboard.press("Escape");
   await expect(page.locator(".toast")).toHaveCount(0);
@@ -204,7 +202,5 @@ test("the line's screen follows a receiver's screen, and comes off again", async
   // Picked again, the call comes off the whole line.
   await lineCall(page, /^Screen/);
   await expect(blocks(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Line call ›/ })).toContainText(
-    "No line call yet",
-  );
+  await expect(unitCallRow(page, "line")).toContainText("None yet");
 });

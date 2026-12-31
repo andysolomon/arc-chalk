@@ -1,7 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
-import { addChoiceButton, inShell } from "./next-inspector";
+import { addChoiceButton } from "./next-inspector";
 
 /**
  * A choice heads upfield unless the Coach drags it somewhere else. X in Gun
@@ -125,11 +125,8 @@ test("a choice off a hitch heads upfield, at the end and at the top", async ({
     handle.x + handle.width / 2,
     handle.y + handle.height / 2,
   );
-  // The new shell's button keeps its name wherever the choice goes.
-  const atBreak = inShell(
-    panel.getByRole("button", { name: /^\+ Choice at/ }),
-    addChoiceButton(page),
-  );
+  // The button keeps its name wherever the choice goes.
+  const atBreak = addChoiceButton(page);
   await expect(atBreak).not.toHaveText(/end/);
   await atBreak.click();
   const atTop = await choice(page, 1);

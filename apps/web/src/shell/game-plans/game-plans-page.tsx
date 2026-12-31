@@ -16,6 +16,7 @@ import {
   defaultGamePlanSections,
   describeAddition,
   gamePlanSubtitle,
+  nextFreeCallCode,
   planRows,
   playUnits,
   previewAddition,
@@ -81,6 +82,8 @@ import {
   type GamePlansState,
 } from "../../library/use-game-plans";
 import { prepareReportWords } from "../../library/prepare-report-words";
+import { createThumbnailScheduler } from "../../library/thumbnail-scheduler";
+import { Thumbnail } from "../playbooks/play-grid";
 import { SegmentedControl } from "../kit/controls";
 import { Icon } from "../kit/icons";
 import { GameDayReader } from "./game-day-reader";
@@ -458,23 +461,36 @@ const UNITS = ["All", "Offense", "Defense"] as const;
 /** "+ Add calls": picks Plays from this book or every book, into one Section. */
 function AddCallsDialog({
   layout,
+  library,
   members,
   bookNames,
   plan,
   state,
   now,
+  defaultSectionId,
+  triggerLabel = "+ Add calls",
 }: {
   readonly layout: GamePlansLayout;
+  readonly library: ChalkLibrary;
   readonly members: readonly PlaySearchProjection[];
   readonly bookNames: ReadonlyMap<string, string>;
   readonly plan: GamePlan;
   readonly state: GamePlansState;
   readonly now: () => number;
+  readonly defaultSectionId?: string;
+  readonly triggerLabel?: string;
 }) {
   const [query, setQuery] = useState("");
   const [unit, setUnit] = useState<(typeof UNITS)[number]>("All");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [sectionId, setSectionId] = useState<string>();
+  const [sectionId, setSectionId] = useState<string | undefined>(
+    defaultSectionId,
+  );
+  const thumbnails = useMemo(
+    () => createThumbnailScheduler(library),
+    [library],
+  );
+  useEffect(() => () => thumbnails.dispose(), [thumbnails]);
   const section =
     plan.sections.find(({ id }) => id === sectionId) ?? plan.sections[0];
   const text = query.trim().toLowerCase();
@@ -513,7 +529,9 @@ function AddCallsDialog({
   return (
     <DialogTrigger
       onOpenChange={(open) => {
-        if (!open) {
+        if (open) {
+          setSectionId(defaultSectionId);
+        } else {
           setPicked(new Set());
           setQuery("");
           setUnit("All");
@@ -521,7 +539,7 @@ function AddCallsDialog({
       }}
     >
       <Button className="gp-button" onPress={leaveField}>
-        + Add calls
+        {triggerLabel}
       </Button>
       <ModalOverlay className="gp-scrim" isDismissable>
         <Modal className="gp-modal" data-layout={layout}>
@@ -600,14 +618,24 @@ function AddCallsDialog({
                         <span aria-hidden="true" className="gp-pick-box">
                           <Icon name="check" />
                         </span>
-                        <Text className="gp-pick-name" slot="label">
-                          {member.name}
-                        </Text>
-                        <Text className="gp-pick-sub" slot="description">
-                          {[unitName(member.unit), book, inPlan]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </Text>
+                        <span aria-hidden="true" className="gp-pick-thumb">
+                          <Thumbnail
+                            play={member}
+                            urlFor={(request, signal) =>
+                              thumbnails.urlFor(request, signal)
+                            }
+                          />
+                        </span>
+                        <span className="gp-pick-info">
+                          <Text className="gp-pick-name" slot="label">
+                            {member.name}
+                          </Text>
+                          <Text className="gp-pick-sub" slot="description">
+                            {[unitName(member.unit), book, inPlan]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </Text>
+                        </span>
                       </ListBoxItem>
                     );
                   })}
@@ -654,14 +682,28 @@ function AddCallsDialog({
                     data-kind="primary"
                     isDisabled={preview.total === 0}
                     onPress={() => {
-                      void state.revise(
-                        plan.id,
-                        (current) =>
-                          addCalls(current, [...picked], {
-                            nowMs: now(),
-                            ...(section ? { sectionId: section.id } : {}),
-                          }).plan,
-                      );
+                      void state.revise(plan.id, (current) => {
+                        const existingIds = new Set(
+                          current.calls.map(({ id }) => id),
+                        );
+                        const stamp = now();
+                        const added = addCalls(current, [...picked], {
+                          nowMs: stamp,
+                          ...(section ? { sectionId: section.id } : {}),
+                        });
+                        let next = added.plan;
+                        for (const callId of added.callIds) {
+                          if (existingIds.has(callId)) continue;
+                          const assigned = assignCallCode(
+                            next,
+                            callId,
+                            nextFreeCallCode(next),
+                            stamp,
+                          );
+                          if (assigned.ok) next = assigned.plan;
+                        }
+                        return next;
+                      });
                       close();
                     }}
                   >
@@ -684,18 +726,32 @@ function CodeChip({
   code,
   name,
   editable,
+  refusal,
   onCommit,
+  onEdit,
 }: {
   readonly code: string;
   readonly name: string;
   readonly editable: boolean;
+  /** Counts the numbers the plan refused for this call; unset while none was. */
+  readonly refusal: number | undefined;
   readonly onCommit: (code: string) => void;
+  /** The Coach is typing a number again. */
+  readonly onEdit: () => void;
 }) {
   const [draft, setDraft] = useState(code);
   const [shown, setShown] = useState(code);
   if (shown !== code) {
     setShown(code);
     setDraft(code);
+  }
+  // A number the plan refused was never saved, so the chip goes back to the
+  // one the plan holds. Left in the chip it would read as the call's number
+  // while the wristband printed another.
+  const [refused, setRefused] = useState(refusal);
+  if (refused !== refusal) {
+    setRefused(refusal);
+    if (refusal !== undefined) setDraft(code);
   }
   if (!editable) return <span className="gp-code">{code}</span>;
   return (
@@ -705,7 +761,10 @@ function CodeChip({
       onBlur={() => {
         if (draft !== code) onCommit(draft);
       }}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        onEdit();
+      }}
       onKeyDown={(event) => {
         if (event.key === "Enter") event.currentTarget.blur();
         if (event.key === "Escape") {
@@ -713,6 +772,7 @@ function CodeChip({
           event.currentTarget.blur();
         }
       }}
+      placeholder="#"
       spellCheck={false}
       value={draft}
     />
@@ -836,9 +896,15 @@ export function GamePlansPage({
   const phone = layout === "phone";
   const state = useGamePlans(library);
   const [reading, setReading] = useState(false);
+  /**
+   * Why a call's number was refused. It stays under that call until the
+   * Coach types a number for it again.
+   */
   const [codeNotice, setCodeNotice] = useState<{
     readonly callId: string;
     readonly text: string;
+    /** Counts refusals, so the chip resets on each one. */
+    readonly count: number;
   }>();
   /** The plan as a removal left it, and the plan before it, while Undo can put it back. */
   const [undo, setUndo] = useState<{
@@ -982,13 +1048,14 @@ export function GamePlansPage({
         const holder = current.calls.find(
           ({ id }) => id === result.holderCallId,
         );
-        setCodeNotice({
+        setCodeNotice((last) => ({
           callId,
           text: `${result.reason} It belongs to ${holder ? (nameOf(holder.playId) ?? "another call") : "another call"}.`,
-        });
+          count: (last?.count ?? 0) + 1,
+        }));
         return current;
       }
-      setCodeNotice(undefined);
+      setCodeNotice((last) => (last?.callId === callId ? undefined : last));
       return result.plan;
     });
   };
@@ -1174,6 +1241,7 @@ export function GamePlansPage({
       <AddCallsDialog
         bookNames={bookNames}
         layout={layout}
+        library={library}
         members={members}
         now={now}
         plan={plan}
@@ -1273,7 +1341,8 @@ export function GamePlansPage({
             No calls yet
           </Heading>
           <span className="gp-empty-text">
-            Add calls from your Playbooks, then give each one its number.
+            Add calls from your Playbooks. Each one gets a number you can
+            change.
           </span>
         </div>
       ) : null}
@@ -1317,7 +1386,24 @@ export function GamePlansPage({
               </div>
             )}
             {section.calls.length === 0 ? (
-              <p className="gp-section-empty">No calls in this Section yet.</p>
+              <div className="gp-section-empty">
+                <p className="gp-section-empty-text">
+                  No calls in this Section yet.
+                </p>
+                {sectionId ? (
+                  <AddCallsDialog
+                    bookNames={bookNames}
+                    defaultSectionId={sectionId}
+                    layout={layout}
+                    library={library}
+                    members={members}
+                    now={now}
+                    plan={plan}
+                    state={state}
+                    triggerLabel="Add calls"
+                  />
+                ) : null}
+              </div>
             ) : null}
             {section.calls.map((row, index) => {
               const member = memberById.get(row.playId);
@@ -1394,6 +1480,16 @@ export function GamePlansPage({
                     editable={desk || phone}
                     name={name}
                     onCommit={(code) => commitCode(row.callId, code)}
+                    onEdit={() =>
+                      setCodeNotice((last) =>
+                        last?.callId === row.callId ? undefined : last,
+                      )
+                    }
+                    refusal={
+                      codeNotice?.callId === row.callId
+                        ? codeNotice.count
+                        : undefined
+                    }
                   />
                   {phone ? (
                     <>

@@ -1,18 +1,17 @@
 # Share Links
 
-Someone who opens a Share Link sees the shared Play on its field, can play it, and can open its attached images and Film References. Nothing on the page edits, keeps history or shows the Coach's notes. With `?shell=next` the page is drawn to boards 38, 39 and 40 of the Paper kit. Without the flag it is today's page.
+Someone who opens a Share Link sees the shared Play on its field, can play it, and can open its attached images and Film References. Nothing on the page edits, keeps history or shows the Coach's notes. The page is drawn to boards 38, 39 and 40 of the Paper kit.
 
 ## Sub-features
 
 - `share-link-play` draws the Play, its name and "1 / 1 · <title>", and plays it with Space, the play tile, the scrubber, the speeds and "Reset positions".
-- `share-link-assets` opens an attached image over the page and links each Film Reference in a new tab. The Coach attaches both to the open Play from "Attach image" and "Film Reference" in the Share panel in the new shell, or from More's "Share & assets" in today's shell. `share-link.spec.ts` "attaches an image and a Film Reference to the open Play, and keeps both" drives it in either shell.
+- `share-link-assets` opens an attached image over the page and links each Film Reference in a new tab. The Coach attaches both to the open Play from "Attach image" and "Film Reference" in the Share panel. `share-link.spec.ts` "attaches an image and a Film Reference to the open Play, and keeps both" drives it.
 - `share-link-states` says "This Share Link has been revoked.", "This Share Link has expired.", "This Share Link is not valid." or that the address needs the part after #, and "Opening the publication…" while it loads.
 - `share-link-read-only` offers no editor controls, no history and no notes.
-- `share-link-flag` opens the redrawn page with `?shell=next`, remembers it, and goes back to today's page with `?shell=old`.
 
 ## How to get to it (user POV)
 
-- Open a link of the form `/s/<public id>#<secret>`. Add `?shell=next` for the redrawn page.
+- Open a link of the form `/s/<public id>#<secret>`.
 - On the dev server, `?cloud=test` sends the page's share calls to `/__test-cloud/sharesOpen` and `/__test-cloud/shareAttachment`, which a spec answers with `page.route`. `$V launch` runs with no cloud, so every link there reads "This Share Link is not valid."
 
 ## Driving it with chalk-verify
@@ -28,7 +27,6 @@ Run `$V drive tests/e2e/share-link.spec.ts` and `$V drive tests/e2e/phone-share-
 - **Assets.** `getByRole("button", { name: "Attached image" })` opens `getByRole("dialog", { name: "Attached image" })`. `getByRole("link", { name: "Film Reference" })` points at the Film Reference.
 - **States.** `getByRole("alert")` has each state's words.
 - **Read only.** No button named "Undo", "Redo", "More actions", "Versions…", "Share", "Present" or "Delete", no textbox, and none of the Play's notes.
-- **Flag.** Today's page is `.present-mode.share-shell`. The redrawn page is `.share-next`.
 - **Proof.** Baselines `share-link-board-38.png`, `share-link-revoked.png` and `share-link-board-39.png`, and a picture of each state.
 
 ## Gotchas

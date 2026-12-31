@@ -1,18 +1,29 @@
 import { type Page } from "@playwright/test";
 
-import { expect, shellUnderTest, test } from "./fixtures";
-import { phonePlaybooks, phoneSheet } from "./next-phone";
+import { expect, test } from "./fixtures";
+import { assignmentButton } from "./defense-helpers";
+import { storedPlay } from "./next-inspector";
+import {
+  phonePlaybooks,
+  phoneSheet,
+  sheetSettled,
+  sheetToRows,
+  tapManOnPhone,
+  toastGone,
+  showAll,
+} from "./next-phone";
 
 /**
- * The coverage on a phone (ADR 0075, issue #188): the assignments sheet's
- * peek names it, its full height reaches the Coverage row, and a coverage
- * picked there drops the sheet back to its peek so the field shows what was
- * called. The field with the new coverage drawn is the run's artifact.
+ * The coverage on a phone (ADR 0075, issue #188): the button on
+ * the field names it, "All 11" reaches the Coverage row, and a coverage
+ * picked there puts the sheet away so the field shows what was
+ * called. The Coverages and the field with the
+ * new one drawn are the run's artifacts.
  *
- * The new shell (#280) starts a defensive Play from the Playbooks page's
- * "+ New", which opens on the Defenses browser. Its sheet's peek names the
- * coverage after the count, and "All 11" heads its list with the unit
- * calls.
+ * A defensive Play starts from the Playbooks page's "+ New", which opens
+ * on the Defenses browser. The button on its field names the
+ * coverage after the count, and "All 11" heads its list with the zones
+ * nobody is in, then the unit calls (ADR 0106).
  */
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -24,30 +35,20 @@ async function pickFrom(page: Page, dialog: string, name: string) {
   await expect(browser).toBeHidden();
 }
 
-test("names the coverage in the sheet's peek and changes it from the sheet", async ({
-  page,
-}, testInfo) => {
+/** 4-3 Cover 3 with its lines over Gun Doubles Right, nobody picked. */
+async function openCover3(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.locator(".chalk-shell.phone-workspace")).toBeVisible({
     timeout: 30_000,
   });
 
-  if (shellUnderTest === "next") {
-    const main = await phonePlaybooks(page);
-    await main.getByRole("button", { name: "+ New" }).tap();
-    await page.getByRole("menuitem", { name: "Defensive Play" }).tap();
-  } else {
-    await page.getByRole("button", { name: "New play", exact: true }).tap();
-    await page
-      .getByRole("group", { name: "New play" })
-      .getByRole("button", { name: /^New defensive play/ })
-      .tap();
-  }
+  const main = await phonePlaybooks(page);
+  await main.getByRole("button", { name: "+ New" }).tap();
+  await page.getByRole("menuitem", { name: "Defensive Play" }).tap();
   await expect(page.locator("[data-scene-player]")).toHaveCount(0);
 
-  // 4-3 Cover 3 with its lines, over Gun Doubles Right. The new shell opens
-  // the new Play on the Defenses browser already.
-  if (shellUnderTest === "old") await page.keyboard.press("Control+Shift+d");
+  // 4-3 Cover 3 with its lines, over Gun Doubles Right. The new Play opens
+  // on the Defenses browser already.
   const defenses = page.getByRole("dialog", { name: "Defenses" });
   const toggle = defenses.getByRole("button", { name: "With assignments" });
   if ((await toggle.getAttribute("aria-pressed")) !== "true") {
@@ -61,52 +62,94 @@ test("names the coverage in the sheet's peek and changes it from the sheet", asy
   await pickFrom(page, "Formations", "Gun Doubles Right");
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
 
-  if (shellUnderTest === "next") {
-    // A set put on picks every man in it; Escape puts the pick down.
-    await page.keyboard.press("Escape");
-    const sheet = phoneSheet(page);
-    await expect(sheet).toHaveAttribute("data-height", "peek");
-    await expect(sheet).toContainText("11 of 11 · Cover 3");
+  // A set put on picks every man in it; Escape puts the pick down.
+  await page.keyboard.press("Escape");
+}
 
-    // "All 11" heads its list with the Coverage row, a finger's height tall.
-    await sheet.getByRole("button", { name: /^Show all \d+$/ }).tap();
-    await expect(sheet).toHaveAttribute("data-height", "all");
-    const row = sheet.locator('[data-unit-call="coverage"]');
-    await expect(row).toContainText("Cover 3");
-    expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await row.tap();
+test("names the coverage on the field and changes it from the sheet", async ({
+  page,
+}, testInfo) => {
+  await openCover3(page);
+  const sheet = phoneSheet(page);
+  const words = showAll(page).locator(".next-phone-all-words > span");
+  await expect(sheet).toHaveAttribute("data-height", "closed");
+  await expect(words).toHaveText(["11 of 11", "Cover 3"]);
 
-    // A coverage picked drops the sheet to its peek, naming the new one.
-    await pickFrom(page, "Unit calls", "Cover 4");
-    await expect(sheet).toHaveAttribute("data-height", "peek");
-    await expect(sheet).toContainText("11 of 11 · Cover 4");
-    await page
-      .locator("svg.field-diagram")
-      .first()
-      .screenshot({ path: testInfo.outputPath("phone-cover-4.png") });
-    return;
-  }
-
-  // The peek says what the defense is in.
-  const sheet = page.getByRole("complementary", { name: "Play inspector" });
-  await expect(sheet).toHaveAttribute("data-sheet", "peek");
-  await expect(sheet.locator(".sheet-calls")).toHaveText("Cover 3");
-
-  // Full, the sheet reaches the Coverage row, a finger's height tall.
-  await page.getByRole("button", { name: "Show all assignments" }).tap();
-  await expect(sheet).toHaveAttribute("data-sheet", "full");
-  const row = sheet.locator('.play-call [data-unit-call="coverage"]');
+  // "All 11" heads its list with the Coverage row, a finger's height tall.
+  await showAll(page).tap();
+  await expect(sheet).toHaveAttribute("data-height", "all");
+  const row = sheet.locator('[data-unit-call="coverage"]');
   await expect(row).toContainText("Cover 3");
-  expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  // While the sheet moves, a 44 px row can measure 43.99997.
+  const { height } = (await row.boundingBox())!;
+  expect(Math.round(height * 100) / 100).toBeGreaterThanOrEqual(44);
   await row.tap();
 
-  // A coverage picked drops the sheet to its peek, naming the new one.
-  await pickFrom(page, "Unit calls", "Cover 4");
-  await expect(sheet).toHaveAttribute("data-sheet", "peek");
-  await expect(sheet.locator(".sheet-calls")).toHaveText("Cover 4");
-
+  // A coverage picked puts the sheet away, and the field names the new one.
+  const coverages = page.getByRole("dialog", { name: "Coverages" });
+  await expect(coverages.locator(".call-card")).toHaveCount(8);
+  await expect(coverages.locator('[aria-pressed="true"]')).toHaveText(
+    "Cover 3Take off",
+  );
+  await page.screenshot({ path: testInfo.outputPath("phone-coverages.png") });
+  await pickFrom(page, "Coverages", "Cover 4");
+  await expect(sheet).toHaveAttribute("data-height", "closed");
+  await expect(words).toHaveText(["11 of 11", "Cover 4"]);
   await page
     .locator("svg.field-diagram")
     .first()
     .screenshot({ path: testInfo.outputPath("phone-cover-4.png") });
+});
+
+test("names the zone a man's own call leaves open, and moves nobody else", async ({
+  page,
+}, testInfo) => {
+  await openCover3(page);
+  const sheet = phoneSheet(page);
+  await showAll(page).tap();
+  await sheet.locator('[data-unit-call="coverage"]').tap();
+  await pickFrom(page, "Coverages", "Cover 2");
+  await toastGone(page);
+
+  const jobs = async () => {
+    const { paths, players } = await storedPlay(page);
+    return Object.fromEntries(
+      players
+        .filter(({ unit }) => unit === "defense")
+        .map(({ id }) => [
+          id,
+          paths
+            .filter(({ playerId }) => playerId === id)
+            .map(({ preset }) => preset),
+        ]),
+    );
+  };
+  const called = await jobs();
+  const mike = (await storedPlay(page)).players.find(
+    ({ label, unit }) => unit === "defense" && label === "M",
+  )!;
+  expect(called[mike.id]).toEqual(["hook"]);
+
+  // The Mike sent by hand: his is the only job that changes.
+  await tapManOnPhone(page, mike.id);
+  await sheetToRows(page);
+  await (await assignmentButton(page, "A gap")).tap();
+  await expect.poll(jobs).toEqual({ ...called, [mike.id]: ["agap"] });
+
+  // "All 11" names the hook he left over the calls, in sight at once.
+  await expect(sheet).toHaveAttribute("data-height", "closed");
+  await showAll(page).tap();
+  await expect(sheet).toHaveAttribute("data-height", "all");
+  const open = sheet.getByRole("listitem", { name: /^Open: / });
+  await expect(open).toHaveCount(1);
+  await expect(open).toHaveAccessibleName("Open: Hook middle");
+  await expect(open).toBeInViewport({ ratio: 1 });
+  await sheetSettled(page);
+  const openBox = (await open.boundingBox())!;
+  const callBox = (await sheet
+    .locator('[data-unit-call="coverage"]')
+    .boundingBox())!;
+  expect(openBox.y + openBox.height).toBeLessThanOrEqual(callBox.y);
+  await toastGone(page);
+  await page.screenshot({ path: testInfo.outputPath("phone-open-hook.png") });
 });

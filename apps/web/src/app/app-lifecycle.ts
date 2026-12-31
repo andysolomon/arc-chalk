@@ -11,7 +11,7 @@
 
 export type Connectivity = "online" | "offline";
 
-export type UpdateState =
+type UpdateState =
   /** The shell that is running is the newest one this device has. */
   | "current"
   /** A newer shell is installed and waiting; the Coach chooses when. */
@@ -19,14 +19,14 @@ export type UpdateState =
   /** The Coach accepted; the page reloads once the new shell takes over. */
   | "applying";
 
-export type InstallState =
+type InstallState =
   /** The browser never offered, or this shell is already running installed. */
   | "unavailable"
   /** The browser is holding an install prompt for the Coach to accept. */
   | "available"
   | "installed";
 
-export type ShellFault =
+type ShellFault =
   /**
    * The cached shell is older than the data on this device: a rollback or a
    * stale cache would otherwise read Plays it does not understand.
@@ -53,8 +53,8 @@ export interface LifecycleSnapshot {
    */
   readonly offlineReady: boolean;
   /**
-   * What the Coach has already read. An acknowledged note condenses to a
-   * quiet indicator in the status bar instead of a band over the field.
+   * What the Coach has already read. An acknowledged note leaves the field;
+   * an acknowledged install offer stays in the app menu as "Install Chalk".
    */
   readonly acknowledged: ReadonlySet<Acknowledgement>;
   readonly fault?: ShellFault;
@@ -78,11 +78,11 @@ export interface AppLifecycle {
    * Local data is untouched — it lives in IndexedDB, never in a cache.
    */
   readonly repairShell: () => Promise<void>;
-  /** The offline-ready note has been read; it becomes a quiet indicator. */
+  /** The offline-ready note has been read; it is not shown again. */
   readonly dismissOfflineReady: () => void;
   /**
-   * The install offer has been read. The browser's prompt is kept, so a
-   * quiet Install in the status bar can still use it.
+   * The install offer has been read. The browser's prompt is kept, so
+   * "Install Chalk" in the app menu can still use it.
    */
   readonly dismissInstall: () => void;
 }
@@ -157,7 +157,7 @@ export interface LifecycleOptions {
 }
 
 /** A shell with nothing registered: how tests and the demo shell run. */
-export const idleLifecycleSnapshot: LifecycleSnapshot = {
+const idleLifecycleSnapshot: LifecycleSnapshot = {
   connectivity: "online",
   update: "current",
   install: "unavailable",
@@ -261,10 +261,11 @@ export function createAppLifecycle(options: LifecycleOptions): AppLifecycle {
       try {
         await prompt.prompt();
         const { outcome } = await prompt.userChoice;
-        if (outcome === "accepted") {
-          pendingPrompt = undefined;
-          publish({ install: "installed" });
-        }
+        // The browser shows a prompt once, so a dismissed one is spent too.
+        pendingPrompt = undefined;
+        publish({
+          install: outcome === "accepted" ? "installed" : "unavailable",
+        });
       } catch (error) {
         publish({
           error:
@@ -299,3 +300,10 @@ export function createAppLifecycle(options: LifecycleOptions): AppLifecycle {
     },
   };
 }
+
+/**
+ * The install offer, once read, while the browser still holds its prompt:
+ * the app menu keeps an "Install Chalk" row for it.
+ */
+export const installQuiet = (snapshot: LifecycleSnapshot): boolean =>
+  snapshot.install === "available" && snapshot.acknowledged.has("install");

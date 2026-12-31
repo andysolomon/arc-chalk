@@ -1,5 +1,16 @@
-/** The icons the controls draw, copied from `primitives.ts` in the Paper kit. */
+/**
+ * The icons the controls draw, copied from `primitives.ts` in the Paper kit.
+ * The three line ends are drawn the way the field draws them.
+ */
 const PATHS = {
+  endArrow: <path d="M2 8h11M9.2 4.2L13 8l-3.8 3.8" />,
+  endDot: (
+    <>
+      <path d="M2 8h7" />
+      <circle cx="11.4" cy="8" fill="currentColor" r="2.4" stroke="none" />
+    </>
+  ),
+  endStop: <path d="M2 8h10.6M12.6 3.8v8.4" />,
   menu: <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />,
   more: <path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth={2.6} />,
   undo: (
@@ -38,12 +49,20 @@ const PATHS = {
   plus: <path d="M8 3.2v9.6M3.2 8h9.6" />,
   minus: <path d="M3.5 8h9" />,
   chevronDown: <path d="M4.5 6.5L8 10l3.5-3.5" />,
+  upDown: <path d="M5.5 6.2L8 3.7l2.5 2.5M5.5 9.8L8 12.3l2.5-2.5" />,
   check: <path d="M3.5 8.5l3 3 6-6.5" />,
   close: <path d="M4 4l8 8M12 4l-8 8" />,
   cloud: (
     <path d="M4.5 12a2.8 2.8 0 0 1-.3-5.6A3.8 3.8 0 0 1 11.6 6a3 3 0 0 1 .2 6H4.5z" />
   ),
   back: <path d="M9.5 4L5.5 8l4 4" />,
+  next: <path d="M6.5 4l4 4-4 4" />,
+  warn: (
+    <>
+      <path d="M8 2.6L14 13H2L8 2.6z" />
+      <path d="M8 6.6v3M8 11.3h.01" />
+    </>
+  ),
   flipH: <path d="M8 2.5v11M3 11l3-6v6H3zM13 11l-3-6v6h3z" />,
   mirror: <path d="M2.5 8h11M5 3l3 3 3-3M5 13l3-3 3 3" />,
   reset: (

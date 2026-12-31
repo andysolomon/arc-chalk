@@ -15,9 +15,8 @@ import {
 } from "./shell-controls";
 
 /**
- * The control gallery (#280, W-000010), behind `?shell=next&gallery=controls`.
- * It draws board 01 of the Paper kit in both themes with the new shell's
- * controls. Each control is 28 px under POINTER and 44 px under TOUCH, the
+ * The control gallery (#280, W-000010), behind `?gallery=controls`. It
+ * draws board 01 of the Paper kit in both themes with the app's controls. Each control is 28 px under POINTER and 44 px under TOUCH, the
  * active segment, tile and row carry an edge, and keyboard focus is a 2 px
  * ring outside a 2 px gap. The scrub number is a spinbutton that steps with
  * the arrow keys and refuses a typed value out of its range.

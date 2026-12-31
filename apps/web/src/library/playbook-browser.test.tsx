@@ -100,7 +100,7 @@ describe("the Playbook browser", () => {
   });
 });
 
-describe("the Playbooks page", () => {
+describe("the Playbook's filters and sort", () => {
   const book = [
     member(1, "Stick — Thunder"),
     member(2, "Cover 3 — Fire Zone", "defense"),
@@ -108,15 +108,13 @@ describe("the Playbooks page", () => {
   ];
 
   it("narrows with a chip, opens back up with a second press, and clears", async () => {
-    const closed: string[] = [];
     render(
       <PlaybookBrowser
         currentPlayId="play_1"
-        embedded
         initial={{ scrollTop: 0, query: "" }}
         library={createMemoryLibrary()}
         members={book}
-        onClose={() => closed.push("page")}
+        onClose={() => undefined}
         onOpen={() => undefined}
         onRemember={() => undefined}
         playTypes={blankPlaybook().playTypes}
@@ -142,15 +140,6 @@ describe("the Playbooks page", () => {
     const search = screen.getByLabelText("Search plays");
     await userEvent.type(search, "zzz");
     expect(await screen.findByText("No plays match")).toBeVisible();
-    // Escape empties the search before it would leave the page.
-    await userEvent.keyboard("{Escape}");
-    expect(search).toHaveValue("");
-    expect(closed).toEqual([]);
-    await userEvent.keyboard("{Escape}");
-    expect(closed).toEqual(["page"]);
-
-    await userEvent.type(search, "zzz");
-    expect(await screen.findByText("No plays match")).toBeVisible();
     await userEvent.click(
       screen.getByRole("button", { name: "Clear search and filters" }),
     );
@@ -165,7 +154,6 @@ describe("the Playbooks page", () => {
     render(
       <PlaybookBrowser
         currentPlayId="play_1"
-        embedded
         initial={{ scrollTop: 0, query: "" }}
         library={createMemoryLibrary()}
         members={book}
@@ -187,54 +175,6 @@ describe("the Playbooks page", () => {
         ),
       ).toEqual(["play_3", "play_2", "play_1"]),
     );
-  });
-
-  it("deletes a Play only after it is asked twice", async () => {
-    const deleted: string[] = [];
-    const opened: string[] = [];
-    const closed: string[] = [];
-    render(
-      <PlaybookBrowser
-        currentPlayId="play_1"
-        deletePrompt={() => "It goes for good."}
-        embedded
-        initial={{ scrollTop: 0, query: "" }}
-        library={createMemoryLibrary()}
-        members={book}
-        onClose={() => closed.push("page")}
-        onDelete={(playId) => deleted.push(playId)}
-        onOpen={(playId) => opened.push(playId)}
-        onRemember={() => undefined}
-        playTypes={blankPlaybook().playTypes}
-      />,
-    );
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: "Actions for Four Verticals",
-      }),
-    );
-    const sheet = screen.getByRole("dialog", { name: "Four Verticals" });
-    await userEvent.keyboard("{Escape}");
-    expect(sheet).not.toBeInTheDocument();
-    expect(closed).toEqual([]);
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "Actions for Four Verticals" }),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Delete…" }));
-    expect(screen.getByText("It goes for good.")).toBeVisible();
-    expect(deleted).toEqual([]);
-    await userEvent.click(screen.getByRole("button", { name: "Delete play" }));
-    expect(deleted).toEqual(["play_3"]);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "Actions for Stick — Thunder" }),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Back to the editor" }),
-    );
-    expect(opened).toEqual(["play_1"]);
   });
 });
 

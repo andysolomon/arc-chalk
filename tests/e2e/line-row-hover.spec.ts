@@ -3,7 +3,7 @@ import { type Page } from "@playwright/test";
 import { expect, openSeededEditor, test } from "./fixtures";
 import {
   meshFromGunTripsRight as meshPlay,
-  openNextFold,
+  showMenWithJobs,
 } from "./next-inspector";
 
 /**
@@ -26,12 +26,12 @@ async function meshFromGunTripsRight(page: Page): Promise<void> {
 test("lights the hovered line on the field", async ({ page }, testInfo) => {
   test.setTimeout(60_000);
   await meshFromGunTripsRight(page);
+  await showMenWithJobs(page);
   await inspector(page).getByRole("button", { name: "H: DIG — Slot" }).click();
-  await openNextFold(inspector(page), "Alternate route");
 
   const lit = page.locator("[data-highlighted-path]");
   const dig = page.getByRole("img", { name: "H route: DIG" });
-  const row = inspector(page).getByRole("button", { name: "Edit Route" });
+  const row = inspector(page).getByRole("button", { name: "Edit Dig" });
   await expect(lit).toHaveCount(0);
 
   // Over the row, his Dig and nothing else is lit.

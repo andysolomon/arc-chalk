@@ -6,6 +6,7 @@ import {
   coverageJobsOf,
   deletePathsCommand,
   diffPlayDocuments,
+  groupDesignationOf,
   isLineman,
   type PlayCommand,
   type PlayDocument,
@@ -35,6 +36,28 @@ export function selectionAssignmentOptions(
       men.every((man) => man.unit === "offense" && isLineman(man)),
     coverage: men.length >= 2 && men.every((man) => coverageJobs.has(man.id)),
   };
+}
+
+/**
+ * The designation everyone picked shares, as the Play stands now. Men from
+ * two groups, or one of them in none, share nothing.
+ */
+export function selectionDesignation(
+  document: PlayDocument,
+  ids: readonly string[],
+): Player["groupDesignation"] {
+  const [first, ...rest] = document.players.filter(({ id }) =>
+    ids.includes(id),
+  );
+  const shared = first && groupDesignationOf(document, first);
+  return shared &&
+    rest.every(
+      (man) =>
+        man.group === first.group &&
+        groupDesignationOf(document, man)?.name === shared.name,
+    )
+    ? shared
+    : undefined;
 }
 
 function designate(

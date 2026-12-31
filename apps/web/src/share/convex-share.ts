@@ -1,7 +1,7 @@
 import { ConvexHttpClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
 
-import type { ShareAccessOutcome, SharePublication } from "@chalk/domain";
+import type { ShareAccessOutcome } from "@chalk/domain";
 
 import { parsePublicationJson, type ShareOpenResult } from "./share-location";
 
@@ -16,7 +16,7 @@ const r2RequestShareDownload = makeFunctionReference<"action">(
   "r2:requestShareDownload",
 );
 
-export interface ShareLinkSummary {
+interface ShareLinkSummary {
   readonly publicId: string;
   readonly publicationId: string;
   readonly title: string;
@@ -124,8 +124,4 @@ export function createShareCloud(convexUrl: string): ShareCloudPort {
       await client.mutation(assetsConfirm, input);
     },
   };
-}
-
-export function publicationFromJson(json: string): SharePublication {
-  return parsePublicationJson(json);
 }

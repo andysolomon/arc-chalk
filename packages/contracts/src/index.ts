@@ -8,6 +8,7 @@ export {
   SYNC_BACKOFF_MS,
   SYNC_BACKOFF_JITTER,
   CURRENT_WIRE_SCHEMA_VERSION,
+  COACH_HEADER,
 } from "./limits";
 export type SyncCursor = string & { readonly __syncCursor: unique symbol };
 export {

@@ -1,6 +1,6 @@
 # Conflict Inbox
 
-With the new shell on (`?shell=next`), a Play changed on two devices shows "Conflict Inbox (1)" in the tab bar, before the save state. It opens the Conflict Inbox: a dialog over the editor on a desktop, a full sheet under 668 px. The inbox shows both copies of the Play, each with the button that keeps it, and "Keep both as separate Plays" and "Combine manually" under them. Under 1024 px the tab bar shows the cloud alone, named "Conflict Inbox (1)".
+A Play changed on two devices shows "Conflict Inbox (1)" in the tab bar, before the save state. It opens the Conflict Inbox: a dialog over the editor on a desktop, a full sheet under 668 px. The inbox shows both copies of the Play, each with the button that keeps it, and "Keep both as separate Plays" and "Combine manually" under them. Under 1024 px the tab bar shows the cloud alone, named "Conflict Inbox (1)".
 
 ## Sub-features
 
@@ -12,15 +12,15 @@ With the new shell on (`?shell=next`), a Play changed on two devices shows "Conf
 
 ## How to get to it (user POV)
 
-- The tab bar's "Conflict Inbox (N)" in the new shell.
-- The status bar's "conflict" button, and "Conflict Inbox" on Settings' Account page. In the new shell both open the new inbox.
+- The tab bar's "Conflict Inbox (N)".
+- The status bar's "conflict" button, and "Conflict Inbox" on Settings' Account page. Both open the same inbox.
 
 ## Driving it with chalk-verify
 
 Preconditions:
 
 - `$V doctor` reads `ok` on every line.
-- Two devices need one cloud. `tests/e2e/two-devices.ts` opens two browser contexts on `/?shell=next&seed=starter&cloud=test` and answers both from one sync engine over a store in memory.
+- Two devices need one cloud. `tests/e2e/two-devices.ts` opens two browser contexts on `/?seed=starter&cloud=test` and answers both from one sync engine over a store in memory.
 
 `tests/e2e/shell-conflicts.spec.ts` drives `conflict-entry`, `conflict-compare`, `conflict-keep-other` and `conflict-empty` at 1440×960. `tests/e2e/phone-shell-conflicts.spec.ts` drives the full sheet and `conflict-keep-both` at 390×844.
 
@@ -28,7 +28,7 @@ Preconditions:
 - **Open it.** `getByRole("banner", { name: "Tab bar" }).getByRole("button", { name: "Conflict Inbox (1)" })`.
 - **Compare.** `getByRole("dialog", { name: "Conflict Inbox" })` holds the regions "This device" with "11P · 4R" and "Other device" with "22P · 16R".
 - **Keep one.** The button under a copy, or "Keep both as separate Plays". The dialog then reads "No unresolved conflicts.", and the tab bar's button is gone.
-- **Proof.** The specs save `conflict-inbox-desktop.png`, `conflict-inbox-empty.png`, `conflict-inbox-phone.png` and `conflict-settled-phone.png`.
+- **Proof.** The specs save `conflict-inbox-desktop.png`, `conflict-inbox-desktop-dark.png`, `conflict-inbox-empty.png`, `conflict-inbox-phone.png`, `conflict-inbox-phone-dark.png` and `conflict-settled-phone.png`. The dark ones show both copies on the dark field.
 
 ## Gotchas
 

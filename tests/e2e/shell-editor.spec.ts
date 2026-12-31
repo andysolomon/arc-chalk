@@ -1,14 +1,22 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { closeNewPlayBrowser, expect, test } from "./fixtures";
+import { closeNewPlayBrowser, expect, pinClock, test } from "./fixtures";
+import {
+  choosePlaybooks,
+  openPlayDetails,
+  panelButton,
+  settingRow,
+} from "./next-chrome";
 import { coarsePointer, POINTER, TOUCH } from "./shell-controls";
+import { giveHim, linePanel, openFold, openPanelMore } from "./next-inspector";
 
 /**
  * W-000014 (#288): the desktop editor in the new shell, with nothing
  * selected, drawn from boards 02, 13 and 28 of the Paper kit. The tab bar
  * holds the menu, Playbooks, Game Plans, a tab for each open Play and "+",
- * then the save state, Zoom, Share and the avatar. Zoom and Share show only
- * while a Play is open. ⇧. folds the sidebar to the rail and back. Closing
+ * then the save state, Zoom, Share, the three panels' buttons and the
+ * avatar. Zoom, Share and the panels' buttons show only while a Play is
+ * open. ⇧. folds the sidebar to the rail and back. Closing
  * every tab leaves board 28's empty state, and twelve tabs with long names
  * keep to one row.
  *
@@ -30,18 +38,22 @@ const openPlays = (page: Page) =>
 const sidebar = (page: Page) =>
   page.getByRole("navigation", { name: "Sidebar" });
 
-/** The four parts at the tab bar's right end, in order. */
+/** The parts at the tab bar's right end, in order. */
 function rightEnd(page: Page) {
   const bar = tabBar(page);
   return {
     save: bar.getByRole("status"),
     zoom: bar.getByRole("button", { name: /^Zoom, \d+%$/ }),
     share: bar.getByRole("button", { name: "Share", exact: true }),
+    details: panelButton(page, "Play details"),
+    playback: panelButton(page, "Playback bar"),
+    inspector: panelButton(page, "Inspector"),
     avatar: bar.getByRole("button", { name: "Account", exact: true }),
   };
 }
 
 async function openEditor(page: Page): Promise<void> {
+  await pinClock(page);
   // A clean device, in the dark theme the boards are drawn in, once per
   // test; a reload keeps its Plays.
   await page.addInitScript(() => {
@@ -52,7 +64,7 @@ async function openEditor(page: Page): Promise<void> {
     indexedDB.deleteDatabase("chalk-production-beta");
     window.localStorage.setItem("chalk.theme", "dark");
   });
-  await page.goto("/?shell=next&seed=starter");
+  await page.goto("/?seed=starter");
   await expect(
     page.getByRole("img", { name: `${PLAY} football play` }),
   ).toBeVisible({ timeout: 30_000 });
@@ -92,13 +104,10 @@ test("draws the editor with nothing selected, as board 02 and board 13 at 1440 d
   ).toBeVisible();
   await expect(page.locator(".field-wrap")).toBeVisible();
   await expect(page.locator(".inspector")).toBeVisible();
-  // The "Play" page of the sidebar opens first.
+  // The sidebar lists the Plays, with the open one marked (ADR 0094).
   await expect(
-    sidebar(page).getByRole("radio", { name: "Play" }),
-  ).toBeChecked();
-  await expect(
-    sidebar(page).getByRole("button", { name: /^Formation/ }),
-  ).toBeVisible();
+    sidebar(page).locator("[data-play][aria-current=page]"),
+  ).toHaveAccessibleName(new RegExp(`^${PLAY}, `));
 
   await pinFonts(page);
   await expect(tabBar(page)).toHaveScreenshot("shell-editor-tab-bar.png", {
@@ -119,8 +128,9 @@ test("keeps the save state, Zoom, Share and the avatar at the tab bar's right en
   await openEditor(page);
   const end = rightEnd(page);
 
-  // On a Play: all four, in board 13's order, past the last tab.
-  const parts = [end.save, end.zoom, end.share, end.avatar];
+  // On a Play: every part, in board 13's order with the panels' buttons
+  // before the avatar, past the last tab.
+  const parts = Object.values(end);
   for (const part of parts) await expect(part).toBeVisible();
   const lefts = await Promise.all(
     parts.map(async (part) => (await part.boundingBox())?.x ?? 0),
@@ -128,21 +138,22 @@ test("keeps the save state, Zoom, Share and the avatar at the tab bar's right en
   expect([...lefts].sort((a, b) => a - b)).toEqual(lefts);
   const tabs = await openPlays(page).boundingBox();
   expect(lefts[0]).toBeGreaterThan((tabs?.x ?? 0) + (tabs?.width ?? 0));
-  await expect(end.zoom).toHaveAccessibleName("Zoom, 100%");
+  await expect(end.zoom).toHaveAccessibleName("Zoom, 105%");
 
   // On Playbooks: the save state and the avatar, and no Zoom or Share.
-  await tabBar(page).getByRole("button", { name: "Playbooks" }).click();
+  await choosePlaybooks(page);
   await expect(page.getByRole("main", { name: "Playbooks" })).toBeVisible();
   await expect(end.save).toBeVisible();
   await expect(end.avatar).toBeVisible();
   await expect(end.zoom).toHaveCount(0);
   await expect(end.share).toHaveCount(0);
+  await expect(end.details).toHaveCount(0);
   await tabBar(page).screenshot({
     path: testInfo.outputPath("tab-bar-on-playbooks.png"),
     animations: "disabled",
   });
 
-  // Back on the Play, by its tab: all four again.
+  // Back on the Play, by its tab: every part again.
   await openPlays(page)
     .getByRole("button", { name: PLAY, exact: true })
     .click();
@@ -154,7 +165,8 @@ test("folds the sidebar to the rail with ⇧. and opens it again", async ({
 }, testInfo) => {
   await openEditor(page);
   const sizes = (await coarsePointer(page)) ? TOUCH : POINTER;
-  const sidebarWidth = sizes === TOUCH ? 300 : 244;
+  // The editor's sidebar is 300 px under a mouse too (ADR 0097).
+  const sidebarWidth = 300;
   const rail = page.getByRole("navigation", { name: "Drawing tools" });
   const field = page.locator(".field-wrap");
 
@@ -209,17 +221,16 @@ test("shows board 28's empty state once every tab is closed", async ({
   await expect(openPlays(page).locator("[aria-current=page]")).toHaveCount(1);
 });
 
-test("sends theme and field ground from the Field page to Settings, under Appearance", async ({
+test("sends theme and field ground from Show on field to Settings, under Appearance", async ({
   page,
 }, testInfo) => {
   await openEditor(page);
-  await sidebar(page).getByRole("radio", { name: "Field" }).click();
+  const details = await openPlayDetails(page);
+  await settingRow(page, "show-on-field").click();
   await expect(
-    sidebar(page)
-      .getByRole("group", { name: "Show on field" })
-      .or(sidebar(page).getByRole("region", { name: "Show on field" })),
+    details.getByRole("region", { name: "Show on field" }),
   ).toBeVisible();
-  await sidebar(page)
+  await details
     .getByRole("button", { name: /^Theme and field ground/ })
     .click();
 
@@ -229,7 +240,7 @@ test("sends theme and field ground from the Field page to Settings, under Appear
     settings.getByRole("tab", { name: "Appearance" }),
   ).toHaveAttribute("aria-selected", "true");
   await page.screenshot({
-    path: testInfo.outputPath("field-page-appearance.png"),
+    path: testInfo.outputPath("show-on-field-appearance.png"),
     animations: "disabled",
   });
 });
@@ -397,15 +408,12 @@ async function boardShot(page: Page, name: string): Promise<void> {
   });
 }
 
-/** Y's route, opened from his panel's "Alternate route" row. */
+/** Y's route, opened from the row that names it in his panel. */
 async function openYRoute(page: Page): Promise<void> {
   await pickMen(page, ["y"]);
   const panel = inspector(page);
-  await panel.getByRole("button", { name: "Alternate route" }).click();
-  await panel.getByRole("button", { name: "Edit Route", exact: true }).click();
-  await expect(
-    panel.getByRole("heading", { name: "Y · Route", exact: true }),
-  ).toBeVisible();
+  await panel.getByRole("button", { name: "Edit Over", exact: true }).click();
+  await expect(linePanel(page)).toHaveAccessibleName(/^Y · /);
 }
 
 test("draws a man's panel as board 03", async ({ page }, testInfo) => {
@@ -419,15 +427,22 @@ test("draws a man's panel as board 03", async ({ page }, testInfo) => {
   await expect(
     panel.getByRole("heading", { name: "Tight end", exact: true }),
   ).toBeVisible();
-  await expect(panel.getByRole("textbox", { name: "Letter" })).toHaveValue("Y");
+  // His routes are drawn as a tree, with the line he has under them. His
+  // blocks and motions are each a tab away.
+  const jobs = panel.getByRole("radiogroup", { name: "Give him" });
+  await expect(jobs.getByRole("radio")).toHaveCount(3);
+  await expect(jobs.getByRole("radio", { name: "Route" })).toBeChecked();
   await expect(
     panel.getByRole("group", { name: "Quick routes" }).getByRole("button"),
   ).toHaveCount(11);
+  await expect(
+    panel.getByRole("button", { name: "Edit Over", exact: true }),
+  ).toBeVisible();
   await pinFonts(page);
   await boardShot(page, "shell-editor-board-03.png");
 });
 
-test("draws a route's panel as board 04, and its Motion and Block tabs as boards 50 and 51", async ({
+test("draws a route's panel as board 04, and a man's motions and blocks as boards 50 and 51", async ({
   page,
 }, testInfo) => {
   test.setTimeout(60_000);
@@ -438,13 +453,22 @@ test("draws a route's panel as board 04, and its Motion and Block tabs as boards
   await openEditor(page);
   await openYRoute(page);
   const panel = inspector(page);
-  await expect(panel.getByRole("radio", { name: "Route" })).toBeChecked();
-  await expect(panel.getByRole("slider", { name: "Speed" })).toBeVisible();
+  // How deep it breaks and what it ends in are in sight. Its timing folds.
+  await expect(panel.getByRole("spinbutton", { name: "Depth" })).toBeVisible();
+  await expect(
+    panel
+      .getByRole("group", { name: "Ending" })
+      .getByRole("button", { name: "Dot", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    panel.getByRole("button", { name: "Timing", exact: true }),
+  ).toHaveAttribute("aria-expanded", "false");
   await pinFonts(page);
   await boardShot(page, "shell-editor-board-04.png");
 
-  // The Motion tab gives him a jet without leaving his route.
-  await panel.getByRole("radio", { name: "Motion" }).click();
+  // Back on the man, his Motion tab gives him a jet beside his route.
+  await panel.getByRole("button", { name: "Back to Y" }).click();
+  await giveHim(panel, "Motion");
   await panel
     .getByRole("group", { name: "Add a pre-snap motion" })
     .getByRole("button", { name: "Jet" })
@@ -460,7 +484,7 @@ test("draws a route's panel as board 04, and its Motion and Block tabs as boards
   await page.mouse.move(0, 959);
   await boardShot(page, "shell-editor-board-50.png");
 
-  await panel.getByRole("radio", { name: "Block" }).click();
+  await giveHim(panel, "Block");
   await expect(panel.getByRole("button", { name: "Draw block" })).toBeVisible();
   await page.mouse.move(0, 959);
   await boardShot(page, "shell-editor-board-51.png");
@@ -482,7 +506,7 @@ test("draws two men picked as board 06, with the sidebar folded", async ({
   await pickMen(page, ["y", "z"]);
   const panel = inspector(page);
   await expect(
-    panel.getByRole("heading", { name: "2 players selected" }),
+    panel.getByRole("heading", { name: "Y and Z", exact: true }),
   ).toBeVisible();
   await expect(panel.getByRole("spinbutton", { name: "Split" })).toBeVisible();
   await expect(panel.getByRole("spinbutton", { name: "Depth" })).toBeVisible();
@@ -526,7 +550,9 @@ test("draws a defender's panel as board 27", async ({ page }, testInfo) => {
       .getByRole("group", { name: "Quick assignments" })
       .getByRole("button", { name: "Hook", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.getByRole("spinbutton", { name: "Depth" })).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Reads", exact: true }),
+  ).toHaveAttribute("aria-expanded", "false");
   await pinFonts(page);
   await boardShot(page, "shell-editor-board-27.png");
 });
@@ -588,10 +614,13 @@ test("changes a man's letter in his panel, and one Ctrl+Z puts it back", async (
 }, testInfo) => {
   await openEditor(page);
   await pickMen(page, ["y"]);
-  const letter = inspector(page).getByRole("textbox", { name: "Letter" });
+  const more = await openPanelMore(page);
+  const letter = more.getByRole("textbox", { name: "Letter" });
   await expect(letter).toHaveValue("Y");
   await letter.fill("K");
+  // Enter is the answer: the dots close, and the next key is the Play's.
   await letter.press("Enter");
+  await expect(more).toBeHidden();
   await expect
     .poll(
       async () =>
@@ -604,13 +633,14 @@ test("changes a man's letter in his panel, and one Ctrl+Z puts it back", async (
   );
 
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(letter).toHaveValue("Y");
   await expect
     .poll(
       async () =>
         (await savedPlay(page)).players.find(({ id }) => id === "y")?.label,
     )
     .toBe("Y");
+  await openPanelMore(page);
+  await expect(letter).toHaveValue("Y");
   await page.screenshot({
     path: testInfo.outputPath("letter-undone.png"),
     animations: "disabled",
@@ -626,6 +656,7 @@ test("drags the Speed slider and scrubs the Depth well, and the Play keeps both"
   const depth = depthOf(before);
   await openYRoute(page);
   const panel = inspector(page);
+  await openFold(panel, "Timing");
 
   // Speed: the handle dragged to the track's right end is the fastest, 2.0×.
   const thumb = panel.locator(".kit-slider-thumb");
@@ -641,13 +672,13 @@ test("drags the Speed slider and scrubs the Depth well, and the Play keeps both"
   await page.mouse.up();
   await expect(panel.locator(".next-slider-value")).toHaveText("2.0×");
 
-  // Depth: dragging the well's letter 16 px to the right is four half-yard
-  // steps, two yards deeper.
-  const prefix = panel
+  // Depth: dragging the "yd" of its number 16 px to the right is four
+  // half-yard steps, two yards deeper.
+  const unit = panel
     .locator(".kit-scrub")
     .filter({ has: page.getByRole("spinbutton", { name: "Depth" }) })
-    .locator(".kit-scrub-prefix");
-  const grip = await prefix.boundingBox();
+    .locator(".kit-scrub-unit");
+  const grip = await unit.boundingBox();
   if (!grip) throw new Error("The Depth well is not on screen.");
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();

@@ -46,6 +46,17 @@ const forbiddenByBoundary: Record<string, readonly string[]> = {
     "@chalk/sync",
     "@chalk/exports",
   ],
+  "apps/cloud": [
+    "react",
+    "dexie",
+    "convex",
+    "@tanstack/",
+    "@clerk",
+    "@chalk/editor",
+    "@chalk/render",
+    "@chalk/local-db",
+    "@chalk/exports",
+  ],
   "packages/sync": [
     "react",
     "dexie",

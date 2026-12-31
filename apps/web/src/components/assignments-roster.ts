@@ -1,13 +1,18 @@
 import {
   assignRoles,
   assignmentForPath,
+  defensiveLineKinds,
   defensivePlayers,
   defensivePositions,
+  isManLine,
   lineKindNames,
   manCallName,
   offensivePlayers,
   offensivePositions,
+  openZonesOf,
   quickCallName,
+  zoneLevelOf,
+  type MovementPath,
   type PlayDocument,
   type Player,
 } from "@chalk/domain";
@@ -21,7 +26,7 @@ import {
  * reading the printed pages use. Shadow men are the other unit's and never
  * appear here.
  */
-export type RosterGroupId =
+type RosterGroupId =
   "skill" | "backs" | "line" | "front" | "linebackers" | "secondary";
 
 export interface RosterRow {
@@ -52,7 +57,7 @@ export interface RosterRow {
   readonly group: RosterGroupId;
 }
 
-export interface RosterGroup {
+interface RosterGroup {
   readonly id: RosterGroupId;
   readonly name: string;
   readonly rows: readonly RosterRow[];
@@ -170,9 +175,38 @@ function offenseRows(play: PlayDocument): readonly RosterRow[] {
 
 function defenseRows(play: PlayDocument): readonly RosterRow[] {
   const positions = defensivePositions(play);
-  return defensivePlayers(play).map((player, index) =>
-    row(play, player, positions[index]!.group, positions[index]!.name, ""),
+  return withSides(
+    defensivePlayers(play).map((player, index) =>
+      row(play, player, positions[index]!.group, positions[index]!.name, ""),
+    ),
   );
+}
+
+/** Positions that are a man's name, so they keep their capital mid-phrase. */
+const NAMED_POSITIONS: ReadonlySet<string> = new Set(["Mike", "Will", "Sam"]);
+
+/**
+ * Two corners in thirds read the same in a list, letter and all. Of the men
+ * who share a letter and a position, the one farthest left and the one
+ * farthest right say which side, as the field is drawn: "Left corner" plays
+ * "Deep 1/3 left". A man between them keeps the plain name.
+ */
+function withSides(rows: readonly RosterRow[]): readonly RosterRow[] {
+  const alike = (entry: RosterRow) =>
+    rows
+      .filter(({ mark, role }) => mark === entry.mark && role === entry.role)
+      .sort((left, right) => byLateral(left.player, right.player));
+  return rows.map((entry) => {
+    const men = alike(entry);
+    if (men.length < 2) return entry;
+    const side =
+      men[0] === entry ? "Left" : men.at(-1) === entry ? "Right" : undefined;
+    if (!side) return entry;
+    const position = NAMED_POSITIONS.has(entry.role)
+      ? entry.role
+      : entry.role.charAt(0).toLowerCase() + entry.role.slice(1);
+    return { ...entry, role: `${side} ${position}` };
+  });
 }
 
 function row(
@@ -222,4 +256,90 @@ export function rosterFor(play: PlayDocument): Roster {
     textOnly: rows.filter(({ textOnly }) => textOnly).length,
     total: rows.length,
   };
+}
+
+/** A part of the defense's picture, from the deepest down to the rush. */
+type JobBandId = "deep" | "underneath" | "man" | "rush" | "words";
+
+/** What a band holds: a man at his job, or a zone the coverage plays that nobody is in. */
+interface JobSpot {
+  /** His job, in as few words as the band leaves to say. */
+  readonly job: string;
+  readonly row?: RosterRow;
+  /** The open zone's whole name, such as "Curl / flat right". */
+  readonly open?: string;
+}
+
+export interface JobBand {
+  readonly id: JobBandId;
+  readonly name: string;
+  /** Left to right, as the field is drawn. */
+  readonly spots: readonly JobSpot[];
+}
+
+const JOB_BANDS: readonly { readonly id: JobBandId; readonly name: string }[] =
+  [
+    { id: "deep", name: "Deep" },
+    { id: "underneath", name: "Under" },
+    { id: "man", name: "Man" },
+    { id: "rush", name: "Rush" },
+    { id: "words", name: "Words only" },
+  ];
+
+const bandOf = (job: MovementPath | undefined): JobBandId => {
+  if (!job) return "words";
+  if (job.kind !== "zone") return "rush";
+  return isManLine(job) ? "man" : zoneLevelOf(job);
+};
+
+/** The band says "Deep", and where a zone stands in it says which side. */
+const shortJob = (job: string): string =>
+  job
+    .replace(/^Deep /, "")
+    .replace(/^Man on /, "On ")
+    .replace(/ (left|middle|right)$/, "");
+
+/**
+ * The defense by where its men are going rather than where they stand: who
+ * drops deep, who drops underneath, who has a man and who comes. A man in a
+ * zone stands where his zone is, and a zone nobody is in keeps its place
+ * among them (ADR 0075), so a hole shows where it is on the field. A man with
+ * nothing to do is in no band.
+ */
+export function defenseMap(
+  play: PlayDocument,
+  roster: Roster,
+): readonly JobBand[] {
+  const placed: { band: JobBandId; across: number; spot: JobSpot }[] = [];
+  for (const row of roster.rows) {
+    if (row.summary === undefined) continue;
+    const job = play.paths.find(
+      (path) =>
+        path.playerId === row.player.id &&
+        defensiveLineKinds.has(path.kind) &&
+        // Where he goes when the play breaks down is not his job in the call.
+        path.trigger !== "scramble",
+    );
+    const band = bandOf(job);
+    const drops = band === "deep" || band === "underneath";
+    placed.push({
+      band,
+      across: (drops ? job?.points.at(-1) : row.player.position)!.lateralYards,
+      spot: { job: shortJob(row.summary), row },
+    });
+  }
+  for (const { name, level, lateralYards } of openZonesOf(play)) {
+    placed.push({
+      band: level,
+      across: lateralYards,
+      spot: { job: shortJob(name), open: name },
+    });
+  }
+  return JOB_BANDS.flatMap(({ id, name }) => {
+    const spots = placed
+      .filter(({ band }) => band === id)
+      .sort((left, right) => left.across - right.across)
+      .map(({ spot }) => spot);
+    return spots.length > 0 ? [{ id, name, spots }] : [];
+  });
 }

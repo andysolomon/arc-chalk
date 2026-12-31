@@ -170,6 +170,26 @@ function levelOf(type: CoverageArea["type"]): ZoneShellLevel | undefined {
 }
 
 /**
+ * The ground a drop owns, read the way the field draws it: a drop never sized
+ * owns the default bubble, at the level where it ends.
+ */
+const areaOf = (
+  path: Pick<MovementPath, "coverageArea">,
+  end: Coordinate,
+): CoverageArea =>
+  path.coverageArea ?? {
+    type: classifyZoneCoverage(end),
+    ...DEFAULT_ZONE_COVERAGE_RADII,
+  };
+
+/** Whether a defender's zone line drops him deep or underneath. */
+export function zoneLevelOf(path: MovementPath): ZoneShellLevel {
+  return areaOf(path, path.points.at(-1)!).type === "deep"
+    ? "deep"
+    : "underneath";
+}
+
+/**
  * The drops the shell is made of: a defender's zone line that ends in a
  * bubble. A man assignment is a zone line too, but it follows a receiver
  * instead of owning ground, so it ends in an arrow and has no place here; nor
@@ -194,12 +214,7 @@ function dropsOf(play: ZoneShellPlay): readonly Drop[] {
     ) {
       return [];
     }
-    // Read the way the field draws it: a drop never sized owns the default
-    // bubble, at the level where it ends.
-    const area = path.coverageArea ?? {
-      type: classifyZoneCoverage(end),
-      ...DEFAULT_ZONE_COVERAGE_RADII,
-    };
+    const area = areaOf(path, end);
     const level = levelOf(area.type);
     const ground =
       (path.fills === undefined ? undefined : stances.get(path.fills)) ??

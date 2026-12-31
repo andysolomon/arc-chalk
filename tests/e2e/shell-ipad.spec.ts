@@ -1,6 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
+import { expect, pinClock, test } from "./fixtures";
+import { openFieldControls } from "./next-chrome";
+import { openPanelMore } from "./next-inspector";
 
 /**
  * W-000017 (#291): the new shell's editor on an iPad, from the Paper kit's
@@ -43,6 +45,7 @@ const inspector = (page: Page) =>
 const field = (page: Page) => page.locator(".field-wrap");
 
 async function openEditor(page: Page): Promise<void> {
+  await pinClock(page);
   // A clean device, in the dark theme the boards are drawn in, once per
   // test; a reload keeps its Plays.
   await page.addInitScript(() => {
@@ -53,7 +56,7 @@ async function openEditor(page: Page): Promise<void> {
     indexedDB.deleteDatabase("chalk-production-beta");
     window.localStorage.setItem("chalk.theme", "dark");
   });
-  await page.goto("/?shell=next&seed=starter");
+  await page.goto("/?seed=starter");
   await expect(
     page.getByRole("img", { name: `${PLAY} football play` }),
   ).toBeVisible({ timeout: 30_000 });
@@ -186,7 +189,9 @@ test.describe("upright", () => {
       .tap();
     const drawer = sidebar(page);
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByRole("radio", { name: "Play" })).toBeChecked();
+    await expect(
+      drawer.locator("[data-play][aria-current=page]"),
+    ).toHaveAccessibleName(new RegExp(`^${PLAY}, `));
 
     // The drawer covers the field's left side, on top of it, and the field
     // keeps its width under it.
@@ -250,7 +255,7 @@ test.describe("sideways", () => {
     });
   });
 
-  test("gives every target under a finger 44 px: the tab's close mark, the avatar, the eye toggles and the swatches", async ({
+  test("gives every target under a finger 44 px: the tab's close mark, the avatar, the panels, the sidebar, the eye toggles and the swatches", async ({
     page,
   }, testInfo) => {
     await openEditor(page);
@@ -267,8 +272,18 @@ test.describe("sideways", () => {
     );
     await measure("avatar", bar.getByRole("button", { name: "Account" }));
 
-    await sidebar(page).getByRole("radio", { name: "Field" }).tap();
-    const eyes = sidebar(page)
+    for (const name of ["Play details", "Playback bar", "Inspector"]) {
+      await measure(name, bar.getByRole("button", { name, exact: true }));
+    }
+    for (const name of ["Filter plays", "New play", "Settings"]) {
+      await measure(
+        name,
+        sidebar(page).getByRole("button", { name, exact: true }),
+      );
+    }
+
+    const details = await openFieldControls(page);
+    const eyes = details
       .getByRole("region", { name: "Show on field" })
       .locator("button[aria-pressed]");
     await expect(eyes.first()).toBeVisible();
@@ -276,8 +291,11 @@ test.describe("sideways", () => {
       await measure(`eye ${(await eye.textContent()) ?? ""}`, eye);
     }
 
+    // The list of eyes covers part of the field; put the card away first.
+    await bar.getByRole("button", { name: "Play details" }).tap();
+    await expect(details).toHaveCount(0);
     await tapMan(page, "y");
-    const swatches = inspector(page)
+    const swatches = (await openPanelMore(page))
       .getByRole("group", { name: "Color" })
       .getByRole("button");
     await expect(swatches.first()).toBeVisible();

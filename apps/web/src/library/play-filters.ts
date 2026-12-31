@@ -2,6 +2,9 @@ import {
   describePersonnel,
   formationFamilies,
   formationGroupOf,
+  stockConceptByKey,
+  stockConceptId,
+  stockConceptKeyOf,
   type Concept,
   type Formation,
   type PlayUnit,
@@ -84,10 +87,61 @@ export function playFacets(
   };
 }
 
+/**
+ * Every Concept on the shelf: the Coach's saved Concepts plus any stock
+ * Concept called on a Play's routes that has no saved Concept of that name.
+ */
+export function shelfConceptsOf(
+  saved: readonly Concept[],
+  plays: readonly PlaySearchProjection[],
+): readonly Concept[] {
+  const byName = new Map(
+    saved.map((entry) => [entry.name.toLowerCase(), entry]),
+  );
+  const extra: Concept[] = [];
+  const seen = new Set<string>();
+  for (const play of plays) {
+    const key = play.routeConceptKey;
+    if (!key || seen.has(key)) continue;
+    const def = stockConceptByKey(key);
+    if (!def || byName.has(def.name.toLowerCase())) continue;
+    seen.add(key);
+    extra.push({
+      schemaVersion: 1,
+      id: stockConceptId(key),
+      playbookId: play.playbookId,
+      revision: 1,
+      name: def.name,
+      unit: "offense",
+      notes: "",
+      tags: [],
+    });
+  }
+  return [...saved, ...extra];
+}
+
+/** Which Concept card (saved or called on the Play's routes) a Play files under. */
+export function playConceptId(
+  play: Pick<PlaySearchProjection, "conceptId" | "routeConceptKey">,
+  concepts: readonly Concept[] = [],
+): string | undefined {
+  if (play.conceptId) return play.conceptId;
+  if (!play.routeConceptKey) return undefined;
+  const def = stockConceptByKey(play.routeConceptKey);
+  if (!def) return undefined;
+  const saved = concepts.find(
+    (entry) =>
+      !stockConceptKeyOf(entry.id) &&
+      entry.name.toLowerCase() === def.name.toLowerCase(),
+  );
+  return saved ? saved.id : stockConceptId(play.routeConceptKey);
+}
+
 export function matchesPlayFilters(
   member: PlaySearchProjection,
   values: PlayFilterValues,
   formationsById: ReadonlyMap<string, Formation>,
+  concepts: readonly Concept[] = [],
 ): boolean {
   if (values.unit !== ANY && member.unit !== values.unit) return false;
   if (values.playType !== ANY) {
@@ -98,7 +152,10 @@ export function matchesPlayFilters(
   if (values.playbookId !== ANY && member.playbookId !== values.playbookId) {
     return false;
   }
-  if (values.conceptId !== ANY && member.conceptId !== values.conceptId) {
+  if (
+    values.conceptId !== ANY &&
+    playConceptId(member, concepts) !== values.conceptId
+  ) {
     return false;
   }
   if (values.tag !== ANY && !member.tags.includes(values.tag)) return false;
@@ -269,7 +326,7 @@ export function playFilterChoices({
     sets: setChoices(countBy(facets, (facet) => facet.set)),
     personnel: personnelChoices(countBy(facets, (facet) => facet.personnel)),
     concepts: choicesFromCounts(
-      countBy(inUnit, (member) => member.conceptId),
+      countBy(inUnit, (member) => playConceptId(member, concepts)),
       (id) => conceptNames.get(id) ?? "Concept",
     ),
     tags: choicesFromCounts(

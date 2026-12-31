@@ -31,7 +31,7 @@ export function LibraryAside({
         <button
           className="sidebar-popover-action"
           onClick={onStartVariation}
-          title="Keep what is on the field as another version of this concept"
+          title="Keep what is on the field as another variation of this concept"
           type="button"
         >
           + Variation
@@ -141,8 +141,8 @@ export function LibraryPanel({
               type="button"
             >
               {family.length > 1
-                ? `All ${family.length} versions`
-                : "All versions"}
+                ? `All ${family.length} variations`
+                : "All variations"}
             </button>
           </div>
         </div>
@@ -349,7 +349,7 @@ function ConceptBlock({
             event.stopPropagation();
             onToggle();
           }}
-          title="Show the versions of this concept"
+          title="Show the variations of this concept"
           type="button"
         >
           {row.variations.length ? (open ? "▾" : "▸") : ""}
@@ -367,7 +367,7 @@ function ConceptBlock({
           <DeleteAsk
             ask={
               row.variations.length
-                ? "Delete concept — versions stay?"
+                ? "Delete concept — variations stay?"
                 : "Delete play?"
             }
             onCancel={() => onArm(undefined)}
@@ -395,7 +395,7 @@ function ConceptBlock({
                       event.stopPropagation();
                       onPush(row.conceptId!);
                     }}
-                    title="Push this alignment down to its versions — their routes stay attached"
+                    title="Push this alignment down to its variations — their routes stay attached"
                     type="button"
                   >
                     push

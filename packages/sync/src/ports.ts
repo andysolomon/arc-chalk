@@ -28,14 +28,12 @@ export interface CloudReplica {
 }
 
 export interface IdentityPort {
-  readonly configured: boolean;
+  /** The OAuth client Google's sign-in button is made for. A build with no cloud has none. */
+  readonly googleClientId?: string;
   getSession(): AuthSession;
   subscribe(listener: () => void): () => void;
-  sendEmailCode(email: string): Promise<void>;
-  verifyEmailCode(code: string): Promise<void>;
-  signInWithPasskey(): Promise<void>;
-  enrollPasskey(): Promise<void>;
-  hasPasskey(): boolean;
+  /** Signs this device in with the ID token Google's button gave the page. */
+  signInWithGoogle(credential: string): Promise<void>;
   signOut(): Promise<void>;
 }
 

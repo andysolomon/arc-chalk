@@ -1,38 +1,32 @@
 import { type Page } from "@playwright/test";
 
-import { expect, openBlankEditor, shellUnderTest, test } from "./fixtures";
-import { sidebarRow } from "./next-chrome";
+import { expect, openBlankEditor, test } from "./fixtures";
+import { openPlayDetails, settingRow } from "./next-chrome";
 
 /**
- * A popover the left sidebar opens goes away on a press anywhere past it:
- * the field, the tools at the column's head, the header, or another part of
- * the sidebar itself. A press inside it keeps it, and its own row still
- * toggles it. The sidebar after the last dismissal is the artifact.
- *
- * The new shell (#280) keeps its tools in a rail beside the sidebar, heads
- * its groups with their own headings, and has a tab bar for a header.
+ * A popover the Play details card opens goes away on a press anywhere past
+ * it: the field, the rail of tools, the sidebar, the tab bar, or another
+ * part of the card itself, such as its heading. A press inside it keeps it,
+ * and its own row still toggles it. The card after the last
+ * dismissal is the artifact.
  */
 
 const sidebar = (page: Page) =>
   page.getByRole("navigation", { name: "Sidebar" });
 const popover = (page: Page) => page.locator(".sidebar-popover");
-const row = (page: Page, id: string) =>
-  shellUnderTest === "old"
-    ? sidebar(page).locator(
-        `.sidebar-row-wrap[data-row="${id}"] > .sidebar-row`,
-      )
-    : sidebarRow(page, id);
+const row = (page: Page, id: string) => settingRow(page, id);
 
 test.skip(
   ({ viewport }) => (viewport?.width ?? 0) < 1180,
-  "a docked sidebar's popovers need a desktop's width",
+  "the card and the docked sidebar need a desktop's width",
 );
 
-test("a sidebar popover closes on a press anywhere outside it", async ({
+test("a Play details popover closes on a press anywhere outside it", async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await openBlankEditor(page);
+  const card = await openPlayDetails(page);
 
   // The field.
   await row(page, "shadow").click();
@@ -54,7 +48,7 @@ test("a sidebar popover closes on a press anywhere outside it", async ({
   await row(page, "shadow").click();
   await expect(popover(page)).toHaveCount(0);
 
-  // The sidebar's own empty space, below its rows.
+  // The sidebar's own empty space, below its Plays.
   await row(page, "ball").click();
   await expect(popover(page)).toBeVisible();
   const nav = await sidebar(page).boundingBox();
@@ -62,41 +56,25 @@ test("a sidebar popover closes on a press anywhere outside it", async ({
   await page.mouse.click(nav.x + nav.width / 2, nav.y + nav.height - 120);
   await expect(popover(page)).toHaveCount(0);
 
-  // The sidebar's headings.
-  if (shellUnderTest === "old") {
-    const fold = sidebar(page).getByRole("button", { name: "View & library" });
-    if ((await fold.getAttribute("aria-expanded")) !== "true") {
-      await fold.click();
-    }
-  }
+  // The card's own heading.
   await row(page, "library").click();
   await expect(popover(page)).toBeVisible();
-  if (shellUnderTest === "old") {
-    await sidebar(page).locator(".sidebar-heading").first().click();
-  } else {
-    await sidebar(page)
-      .getByRole("heading", { name: "On the field", exact: true })
-      .click();
-  }
+  await card
+    .getByRole("heading", { name: "Play details", exact: true })
+    .click();
   await expect(popover(page)).toHaveCount(0);
 
-  // The tools heading the column. The new shell's stand in a rail beside
-  // the sidebar, so the press lands on the rail below its last tool.
+  // The tools stand in a rail beside the sidebar, so the press lands on
+  // the rail below its last tool.
   await row(page, "library").click();
   await expect(popover(page)).toBeVisible();
-  if (shellUnderTest === "old") {
-    await page
-      .locator(".sidebar-tools-group .sidebar-heading")
-      .click({ force: true });
-  } else {
-    const rail = page.getByRole("navigation", { name: "Drawing tools" });
-    const railBox = await rail.boundingBox();
-    if (!railBox) throw new Error("no rail");
-    await page.mouse.click(
-      railBox.x + railBox.width / 2,
-      railBox.y + railBox.height - 40,
-    );
-  }
+  const rail = page.getByRole("navigation", { name: "Drawing tools" });
+  const railBox = await rail.boundingBox();
+  if (!railBox) throw new Error("no rail");
+  await page.mouse.click(
+    railBox.x + railBox.width / 2,
+    railBox.y + railBox.height - 40,
+  );
   await expect(popover(page)).toHaveCount(0);
 
   // Another row swaps one popover for the other.
@@ -114,7 +92,7 @@ test("a sidebar popover closes on a press anywhere outside it", async ({
     .click({ position: { x: 700, y: 10 } });
   await expect(popover(page)).toHaveCount(0);
 
-  await (
-    shellUnderTest === "old" ? page.locator(".sidebar-column") : sidebar(page)
-  ).screenshot({ path: testInfo.outputPath("sidebar-dismissed.png") });
+  await card.screenshot({
+    path: testInfo.outputPath("details-dismissed.png"),
+  });
 });

@@ -3,8 +3,8 @@ import { expect, type Locator, type Page } from "@playwright/test";
 /**
  * Shared by game-plans.spec.ts (desktop and iPad) and
  * phone-game-day-reader.spec.ts: a Game Plan written into the starter book
- * the way the library keeps one, and how to reach the new shell's Game
- * Plans page (#280, W-000020) and its Game Day reader.
+ * the way the library keeps one, and how to reach the Game Plans page
+ * (W-000020) and its Game Day reader.
  */
 
 const DATABASE = "chalk-production-beta";
@@ -138,13 +138,13 @@ export async function seedGamePlans(page: Page): Promise<void> {
   );
 }
 
-/** The starter book in the new shell, in the dark theme the boards draw. */
+/** The starter book, in the dark theme the boards draw. */
 export async function openNextEditor(page: Page): Promise<void> {
   await page.addInitScript(() => {
     if (window !== window.top) return;
     localStorage.setItem("chalk.theme", "dark");
   });
-  await page.goto("/?shell=next&seed=starter");
+  await page.goto("/?seed=starter");
   await expect(
     page.getByRole("img", { name: "Stick — Thunder football play" }),
   ).toBeVisible({ timeout: 30_000 });

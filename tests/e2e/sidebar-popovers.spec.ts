@@ -1,16 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
 
-import {
-  expect,
-  openSeededEditor,
-  openViewAndLibrary,
-  shellUnderTest,
-  test,
-} from "./fixtures";
-import { sidebarRow } from "./next-chrome";
+import { expect, openSeededEditor, test } from "./fixtures";
+import { openPlayDetails, settingRow } from "./next-chrome";
 
 /**
- * Every sidebar row's popover opens the same way: the row's name as its
+ * Every row in Play details opens its popover the same way: the row's name as its
  * title with any count, action or ? beside it, then the control, then words,
  * on one even inset. The Library used to nest an inspector section inside the
  * popover — 27 px over its heading and 10 px under its last button, a letter-
@@ -20,27 +14,18 @@ import { sidebarRow } from "./next-chrome";
  */
 test.use({ viewport: { width: 1440, height: 960 }, colorScheme: "dark" });
 
-const rowButton = (page: Page, id: string) =>
-  shellUnderTest === "old"
-    ? page.locator(`[data-row="${id}"] > button.sidebar-row`)
-    : sidebarRow(page, id);
+const rowButton = (page: Page, id: string) => settingRow(page, id);
 
 const popover = (page: Page) =>
-  shellUnderTest === "old"
-    ? page.locator(".sidebar-row-wrap .sidebar-popover")
-    : page.locator(".next-sidebar-row-wrap .sidebar-popover");
+  page.locator(".next-sidebar-row-wrap .sidebar-popover");
 
 /**
- * The rows that open a popover. The new shell's Show on field is no
- * popover: its eye toggles stand on the sidebar's Field page (board 05), so
- * the new shell checks the other three.
+ * The rows whose popover holds one control. Show on field is a list of eye
+ * toggles, which shell-play-details.spec.ts covers.
  */
 const ROWS = [
   { id: "ball", title: "Ball on" },
   { id: "shadow", title: "Shadow defense" },
-  ...(shellUnderTest === "old"
-    ? [{ id: "layers", title: "Show on field" }]
-    : []),
   { id: "library", title: "Library" },
 ];
 
@@ -69,11 +54,11 @@ const insets = (pop: Locator) =>
     };
   });
 
-test("each sidebar popover leads with its name and sits on one even inset", async ({
+test("each Play details popover leads with its name and sits on one even inset", async ({
   page,
 }, testInfo) => {
   await openSeededEditor(page);
-  if (shellUnderTest === "old") await openViewAndLibrary(page);
+  await openPlayDetails(page);
 
   for (const { id, title } of ROWS) {
     await rowButton(page, id).click();

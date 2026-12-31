@@ -44,6 +44,9 @@ export interface ThemePalette {
   readonly offenseTint: string;
   readonly defense: string;
   readonly defenseTint: string;
+  /** The edge of a zone deep, and of one underneath, close to what the field fills them with. */
+  readonly zoneDeep: string;
+  readonly zoneUnder: string;
   readonly ready: string;
   readonly readyTint: string;
   readonly warn: string;
@@ -81,6 +84,8 @@ export const DARK: ThemePalette = {
   offenseTint: "rgba(96, 165, 250, 0.15)",
   defense: "#d982b5",
   defenseTint: "rgba(217, 130, 181, 0.14)",
+  zoneDeep: "#7c8cf5",
+  zoneUnder: "#b98bec",
   ready: "#4ade80",
   readyTint: "rgba(74, 222, 128, 0.14)",
   warn: "#f59e0b",
@@ -118,6 +123,8 @@ export const LIGHT: ThemePalette = {
   offenseTint: "rgba(46, 107, 176, 0.12)",
   defense: "#8a3365",
   defenseTint: "rgba(138, 51, 101, 0.1)",
+  zoneDeep: "#2f47c4",
+  zoneUnder: "#8a3fcf",
   ready: "#1a6b36",
   readyTint: "rgba(31, 122, 62, 0.12)",
   warn: "#9a4708",
@@ -255,6 +262,8 @@ function themeVars(p: ThemePalette): string {
   --color-accent-ring: ${p.accentRing};
   --color-unit-offense: ${p.offense};
   --color-unit-defense: ${p.defense};
+  --color-zone-deep: ${p.zoneDeep};
+  --color-zone-under: ${p.zoneUnder};
   --color-status-ready: ${p.ready};
   --color-status-warn: ${p.warn};
   --color-status-error: ${p.error};

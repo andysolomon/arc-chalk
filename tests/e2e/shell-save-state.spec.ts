@@ -2,6 +2,7 @@ import type { Locator, Page, Route } from "@playwright/test";
 
 import { addDefense, selectPlayers } from "./defense-helpers";
 import { expect, test } from "./fixtures";
+import { startLine } from "./next-inspector";
 
 /**
  * W-000011 (#285): the new tab bar says where the open Play stands. Saved
@@ -166,7 +167,7 @@ test("a refused write says save failed, and a retry that lands says Saved", asyn
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "The iPad test below.");
-  await open(page, "/?shell=next&seed=starter");
+  await open(page, "/?seed=starter");
   await expect(saveState(page)).toHaveText("Saved");
 
   const written = await restampStoredPlay(page, PLAY, "another-writer");
@@ -190,7 +191,7 @@ test("Offline while the network is gone, Synced once edits reach the cloud, Sync
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "The iPad test below.");
   const cloud = await fakeCloud(page);
-  await open(page, "/?shell=next&seed=starter&cloud=test");
+  await open(page, "/?seed=starter&cloud=test");
   await expect(saveState(page)).toHaveText("Synced", { timeout: 15_000 });
   const playId = await openPlayId(page, PLAY);
 
@@ -223,7 +224,7 @@ test.describe("on an iPad upright", () => {
   test("Saved is a check named Saved, and save failed keeps its words", async ({
     page,
   }, testInfo) => {
-    await open(page, "/?shell=next&seed=starter");
+    await open(page, "/?seed=starter");
     const saved = tabBar(page).getByRole("status", { name: "Saved" });
     await expect(saved).toBeVisible();
     await expect(saved.locator("svg")).toBeVisible();
@@ -243,6 +244,130 @@ test.describe("on an iPad upright", () => {
     });
   });
 });
+
+/** Holds the device's Plays open, so a write waits, until it is let go. */
+async function holdWrites(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(
+    (database) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open(database);
+        open.onerror = () => reject(new Error("No device database."));
+        open.onsuccess = () => {
+          const connection = open.result;
+          const plays = connection
+            .transaction("plays", "readwrite")
+            .objectStore("plays");
+          document.documentElement.dataset.holdWrites = "true";
+          const wait = () => {
+            if (document.documentElement.dataset.holdWrites) {
+              plays.count().onsuccess = wait;
+            } else {
+              connection.close();
+            }
+          };
+          wait();
+          resolve();
+        };
+      }),
+    DATABASE,
+  );
+  return () =>
+    page.evaluate(() => {
+      delete document.documentElement.dataset.holdWrites;
+    });
+}
+
+/** Everything in the tab bar stands clear of what is beside it. */
+async function expectClear(page: Page, width: number) {
+  const boxes = await tabBar(page)
+    .locator("button:visible, [role=status]:visible")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { x, right } = node.getBoundingClientRect();
+        const name = node.getAttribute("aria-label") ?? node.textContent ?? "";
+        return { name, x, right };
+      }),
+    );
+  expect(boxes.length).toBeGreaterThan(5);
+  for (const [index, box] of boxes.entries()) {
+    const before = boxes[index - 1];
+    const what = `${box.name} beside ${before?.name ?? "the bar's edge"}`;
+    expect(box.x, what).toBeGreaterThanOrEqual((before?.right ?? 0) - 1);
+    expect(box.right, `${box.name} on the glass`).toBeLessThanOrEqual(width);
+  }
+}
+
+// An iPad mini, an iPad and an iPad's Split View. The panels' buttons share
+// the bar with the save state here, so its words give way (ADR 0094).
+for (const width of [668, 744, 820]) {
+  test.describe(`on a touch screen ${width} px wide`, () => {
+    test.use({
+      viewport: { width, height: 1133 },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test("no save state covers what is beside it", async ({
+      context,
+      page,
+    }, testInfo) => {
+      const picture = async (name: string) => {
+        await settleFonts(page);
+        await tabBar(page).screenshot({
+          path: testInfo.outputPath(`tab-bar-${width}-${name}.png`),
+        });
+      };
+      const cloud = await fakeCloud(page);
+      await open(page, "/?seed=starter&cloud=test");
+      const state = saveState(page);
+      await expect(state).toHaveAccessibleName("Synced", { timeout: 15_000 });
+      await expectClear(page, width);
+      await picture("synced");
+
+      const letGo = await holdWrites(page);
+      await addDefense(page);
+      await expect(state).toHaveAccessibleName("Saving…");
+      await expectClear(page, width);
+      await picture("saving");
+      await letGo();
+      await expect(state).toHaveAccessibleName("Synced", { timeout: 15_000 });
+
+      await context.setOffline(true);
+      await expect(state).toHaveAccessibleName("Offline");
+      await expectClear(page, width);
+      await context.setOffline(false);
+      await expect(state).toHaveAccessibleName("Synced", { timeout: 15_000 });
+
+      cloud.down = true;
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(state).toHaveAccessibleName("Sync failed", {
+        timeout: 15_000,
+      });
+      await expectClear(page, width);
+      await picture("sync-failed");
+
+      // A refused write is stored nowhere, so it keeps its words, and Retry
+      // stands beside them where Zoom and the panels' buttons were.
+      const written = await restampStoredPlay(page, PLAY, "another-writer");
+      await page.keyboard.press("ControlOrMeta+Shift+z");
+      await expect(state).toHaveAccessibleName("save failed");
+      const words = await state.locator(".kit-save-words").boundingBox();
+      expect(words!.width).toBeGreaterThan(20);
+      const panels = tabBar(page).getByRole("group", { name: "Panels" });
+      await expect(panels).toBeHidden();
+      await expectClear(page, width);
+      await picture("save-failed");
+
+      // Retry stores it, and the panels' buttons come back.
+      await restampStoredPlay(page, PLAY, written);
+      await tabBar(page)
+        .getByRole("button", { name: "Local save failed — retry" })
+        .click();
+      await expect(state).not.toHaveAccessibleName("save failed");
+      await expect(panels).toBeVisible();
+    });
+  });
+}
 
 function overlaps(a: Box, b: Box): boolean {
   return (
@@ -267,7 +392,7 @@ test("the offline notice, playback, a toast and the drawing capsule never overla
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium", "A desktop layout.");
-  await open(page, "/?shell=next&seed=starter");
+  await open(page, "/?seed=starter");
   await context.setOffline(true);
   await expect(saveState(page)).toHaveText("Offline");
 
@@ -278,10 +403,7 @@ test("the offline notice, playback, a toast and the drawing capsule never overla
   // The drawing capsule takes the playback bar's place (board 24).
   await addDefense(page);
   await selectPlayers(page, ["z"]);
-  await page
-    .getByRole("complementary", { name: "Play inspector" })
-    .getByRole("button", { name: "Draw route" })
-    .click();
+  await startLine(page, "route");
   await expect(page.locator(".timeline-dock")).toBeHidden();
 
   const parts = [

@@ -28,7 +28,7 @@ export type DemoToolId = (typeof demoToolIds)[number];
 export const demoToolShortcuts: Readonly<Record<DemoToolId, string>> =
   Object.freeze({
     select: "V",
-    player: "P",
+    player: "⇧⌘F",
     route: "R",
     motion: "M",
     block: "B",

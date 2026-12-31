@@ -53,6 +53,22 @@
   max-width: none;
   aspect-ratio: auto;
 }
+/* A dark field takes the card's colour, so no edge shows between them. A
+   field kept on paper stays white. */
+:root[data-theme="dark"]:not([data-field="paper"])
+  .next-present-field
+  .field-diagram {
+  --paper: var(--color-field);
+}
+:root[data-theme="dark"]:not([data-field="paper"])
+  .next-present-field
+  .field-diagram
+  .field-paper {
+  stroke: none;
+}
+:root[data-field="paper"] .next-present-field {
+  background: #ffffff;
+}
 
 /* The one bar. */
 .next-present-bar {

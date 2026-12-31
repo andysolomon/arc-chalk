@@ -1,19 +1,50 @@
 /*
  * The new shell's editor on an iPhone (W-000018), drawn from the Paper
- * kit's boards 11, 12, 16, 17, 44, 45 and 69. Under 668 px the bar keeps
- * the menu, the Play's name, Undo, Redo and More; the tabs fold into the
- * drawer; one sheet moves between four heights; playback sits on the
- * field. Nothing sits in the status bar's 47 px or the home indicator's
- * 34 px.
+ * kit's boards 11, 12, 16, 17, 44, 45 and 69. Under 668 px the first
+ * screen lists the Plays (ADR 0096). An open Play's bar keeps the way back,
+ * its name, Undo, Redo and More. The field takes every pixel the bar and the
+ * tools leave it (ADR 0090), with playback at the bottom right and the "All
+ * 11" button (and "Edit route" while a line is selected) at the bottom left.
+ * A panel never shares the glass with the field: the inspector panel and Play
+ * details each float over it, and it is dimmed under them (ADR 0110).
+ *
+ * What stands over what: the bar 10, the tools 12, playback beside them on a
+ * phone held sideways 13, the sheet opened 14, and the list of Plays and Play
+ * details 15.
  */
 
 .chalk-shell.next-phone {
-  --next-phone-top: max(env(safe-area-inset-top), var(--spacing-safe-top));
-  --next-phone-bottom: max(
-    env(safe-area-inset-bottom),
-    var(--spacing-safe-bottom)
-  );
+  /* Only what the browser says it covers. Safari lays the page out under
+     the status bar and above its own bars and answers 0; a floor here left
+     81 px of the glass blank. */
+  --next-phone-top: env(safe-area-inset-top, 0px);
+  --next-phone-bottom: env(safe-area-inset-bottom, 0px);
   --next-phone-tray: 52px;
+  /* A panel over the field stands this far in from the edges of the glass. */
+  --next-sheet-gap: 8px;
+  --next-sheet-left: max(var(--next-sheet-gap), env(safe-area-inset-left, 0px));
+  --next-sheet-right: max(
+    var(--next-sheet-gap),
+    env(safe-area-inset-right, 0px)
+  );
+  --next-sheet-round: 36px;
+  --next-sheet-card: 14px;
+  --next-sheet-on-card: color-mix(
+    in srgb,
+    var(--color-ink) 7%,
+    var(--color-well)
+  );
+  /* About three quarters of a tall phone, and all a short one has. It is in
+     whole pixels, or WebKit blurs the words in it. */
+  --next-sheet-tall: min(
+    100% - var(--next-phone-top) - 2 * var(--next-sheet-gap),
+    max(100% - 228px, 600px)
+  );
+  /* Its last row clears the round corners and the home indicator. */
+  --next-sheet-foot: max(
+    12px,
+    var(--next-phone-bottom) - var(--next-sheet-gap)
+  );
   box-sizing: border-box;
   padding-top: var(--next-phone-top);
   padding-bottom: var(--next-phone-bottom);
@@ -24,7 +55,8 @@
 .next-phone-bar {
   position: relative;
   z-index: 10;
-  height: var(--dim-bar);
+  /* A finger's height and the rule under it. */
+  height: calc(var(--spacing-touch) + 1px);
   flex: none;
   display: flex;
   align-items: center;
@@ -105,19 +137,17 @@
   min-width: 240px;
 }
 
-/* The field, on its card, between the bar and the sheet. */
+/* The field, edge to edge between the bar and the tools. */
 .next-phone .workspace {
   flex-direction: column;
 }
 .next-phone .editor-stage {
   position: relative;
-  padding: 8px 8px calc(8px + var(--next-sheet-rest, 125px));
-  background: var(--color-chrome);
+  padding: 0;
+  background: var(--color-field);
   box-shadow: none;
 }
 .next-phone .field-wrap {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
   background: var(--color-field);
   /* The card hands a press past the field's box to the field, so the
      browser must not take a drag that starts there as a page pan. */
@@ -145,10 +175,34 @@
     display: none;
   }
 }
+/* Upright, the card is taller than the frame. The field fills it and the
+   camera takes the card's proportion, so the bands above and below the
+   frame are drawn as field rather than left empty (issue #172, ADR 0089).
+   The editor sets data-fills only once the camera has the card's
+   proportion, so the box and the camera always agree. Held sideways the
+   card is wider than the frame and keeps the letterbox. */
+.next-phone .field-wrap[data-fills] > .field-diagram {
+  /* Pinned to the card, so a notice laid out in the card's grid cannot
+     stretch the row the field sits in. */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+/* There is no grass under the field to tuck the map into, so it waits in
+   the deep field's upper right, under the chips and the selection bar,
+   where a Play rarely draws. The second selector outweighs the line
+   count's own placement of the map. */
+.next-phone .field-wrap[data-fills] > .minimap,
+.next-phone .field-wrap[data-fills]:has(> .line-count) > .minimap {
+  top: 76px;
+  bottom: auto;
+}
 
 /* The tools, in a row above the home indicator, over the sheet's foot. */
 .next-phone .tool-rail {
-  z-index: 9;
+  z-index: 12;
   height: var(--next-phone-tray);
   border-top: 1px solid var(--color-border);
   background: var(--color-chrome-alt);
@@ -166,18 +220,121 @@
   background: transparent;
   box-shadow: none;
 }
+.next-phone .tool-rail .rail-pointer > button {
+  height: var(--spacing-touch);
+}
+/* The tint alone says which side the Play is for. A ring as well made it
+   look like a second tool in hand beside Select's. */
+.next-phone .tool-rail > .rail-unit,
+.next-phone .tool-rail > .rail-unit:hover {
+  box-shadow: none;
+}
 
-/* Playback on the field (board 11). */
-.next-phone-playback {
+/*
+ * Compact field buttons at the field's bottom left, across from Playback:
+ * "All 11" with the count and call, and "Edit route" while a line is selected.
+ */
+.next-phone-field-actions {
   position: absolute;
-  bottom: calc(22px + var(--next-sheet-rest, 125px));
-  left: 50%;
+  bottom: 12px;
+  left: 12px;
   z-index: 3;
-  height: 52px;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 14px 0 4px;
+  max-width: calc(100% - 76px);
+  pointer-events: none;
+}
+.next-phone-all,
+.next-phone-edit-line {
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-popover);
+  font: inherit;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+.next-phone-all {
+  max-width: 140px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-popover);
+  color: var(--color-ink-soft);
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  text-align: left;
+}
+.next-phone-all .kit-icon {
+  flex: none;
+  color: var(--color-ink);
+}
+.next-phone-all-words {
+  min-width: 0;
+  display: grid;
+}
+.next-phone-all-words > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-phone-all-words > span:first-child {
+  color: var(--color-muted);
+}
+.next-phone-all-words > span:only-child {
+  color: var(--color-ink);
+  font-size: var(--dim-small);
+  font-weight: 500;
+}
+.next-phone-all-words > span + span {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.next-phone-edit-line {
+  flex: none;
+  padding: 0 16px;
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--dim-body);
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Playback opened reaches over most of the row. The first button keeps to
+   what is left, and the line's button waits for playback to fold. */
+@media (min-height: 451px) {
+  .next-phone-field-actions:has(~ .next-phone-playback[data-open="true"]) {
+    max-width: calc(100% - 246px);
+  }
+  .next-phone-field-actions:has(~ .next-phone-playback[data-open="true"])
+    > .next-phone-edit-line {
+    display: none;
+  }
+}
+.next-phone-all:focus-visible,
+.next-phone-edit-line:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+
+/*
+ * Playback on the field (board 11). At rest it is one round button in the
+ * field's bottom right corner. Its right edge is pinned and its width
+ * grows, so it opens leftward and the button does not move. Everything in
+ * the pill has a set width, so the text never changes the pill's size.
+ */
+.next-phone-playback {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-popover);
@@ -185,39 +342,87 @@
   color: var(--color-ink-soft);
   font-size: var(--dim-small);
   white-space: nowrap;
-  transform: translateX(-50%);
   box-sizing: border-box;
+  contain: layout;
+  transition: width var(--next-playback-fold);
+}
+.next-phone-playback[data-open="true"] {
+  z-index: 4;
+  width: 214px;
+  transition: width 420ms var(--next-sheet-spring);
+}
+/* The row keeps its place beside the button, and the pill uncovers it. Once
+   folded away it is hidden, so neither a key nor a screen reader finds it. */
+.next-phone-details {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+  overflow: clip;
+}
+.next-phone-details-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(10px);
+  transition:
+    visibility 0s linear 240ms,
+    opacity 120ms ease-out,
+    transform var(--next-playback-fold);
+}
+.next-phone-playback[data-open="true"] .next-phone-details-row {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    visibility 0s,
+    opacity 200ms ease-out 80ms,
+    transform 420ms var(--next-sheet-spring);
 }
 .next-phone-toggle,
 .next-phone-rate {
-  height: var(--dim-ctl);
+  height: 42px;
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: inherit;
   font: inherit;
 }
 .next-phone-toggle {
-  width: var(--dim-ctl);
-  border-radius: var(--radius-pill);
-  background: var(--color-well);
+  position: relative;
+  width: 42px;
+  flex: none;
   color: var(--color-ink);
 }
-.next-phone-toggle svg {
-  width: 14px;
-  height: 14px;
-  fill: currentColor;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+/* The border counts as the button, which makes it 44 px to a finger. */
+.next-phone-toggle::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+}
+.next-phone-toggle[data-pressed] .play-pause-icon {
+  transform: scale(0.85);
+}
+.next-phone-rate {
+  width: 44px;
+}
+.next-phone-phase {
+  width: 72px;
+  text-align: center;
 }
 .next-phone-clock {
+  width: 44px;
   color: var(--color-ink);
   font-family: var(--font-mono);
   font-size: var(--dim-small);
+  text-align: right;
 }
 .next-phone-rule {
   width: 1px;
@@ -227,42 +432,176 @@
 .next-phone-toggle[data-focus-visible],
 .next-phone-rate[data-focus-visible] {
   outline: 2px solid var(--color-accent-text);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
+@media (prefers-reduced-motion: reduce) {
+  .next-phone-playback,
+  .next-phone-details-row {
+    transition: none !important;
+  }
+}
+/* The toast sits above the bottom floating pills. */
 .next-phone .editor-stage .toast {
-  bottom: calc(84px + var(--next-sheet-rest, 125px));
+  bottom: 66px;
+}
+/* A line in hand hides the bottom pills, so the capsule sits cleanly above
+   the tool row; the count on the line stands above the pills. */
+.next-phone .field-wrap > .next-capsule {
+  bottom: 12px;
+}
+@media (min-height: 541px) {
+  .next-phone .field-wrap > .line-count {
+    bottom: 66px;
+  }
 }
 
-/* The drawer (board 16): Playbooks, Game Plans and the open Plays above
-   the sidebar, inside the safe areas. */
-.next-phone .next-sidebar[data-drawer] {
+/* The first screen, the list of Plays (ADR 0096). It takes the whole glass,
+   with its controls inside the safe areas. The editor stands ready under it. */
+.next-phone .next-phone-plays {
   position: fixed;
-  top: var(--next-phone-top);
-  bottom: var(--next-phone-bottom);
-  left: 0;
+  inset: 0;
   z-index: 15;
-  width: var(--dim-sidebar);
-  max-width: 88vw;
-  box-shadow: var(--shadow-popover);
+  width: auto;
+  padding: var(--next-phone-top) env(safe-area-inset-right, 0px)
+    var(--next-phone-bottom) env(safe-area-inset-left, 0px);
+  border-right: 0;
 }
-/* A drawer taller than the glass, held sideways or with a popover open,
-   scrolls its body. The head and the foot keep their height, so nothing
-   is squeezed under the next. */
-.next-phone .next-sidebar[data-drawer] > * {
-  flex-shrink: 0;
+.next-phone .next-phone-plays > .lifecycle-notices,
+.next-phone .next-phone-plays > .device-notices {
+  flex: none;
+  margin: 0 8px 8px;
 }
-.next-phone .next-sidebar[data-drawer] > .next-sidebar-body {
+
+/* What a panel floats over is dimmed, and a tap there puts the panel away. */
+.next-sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--color-scrim);
+  opacity: 0;
+  transition: opacity 240ms ease-out;
+}
+.next-sheet-frame[data-open] > .next-sheet-scrim,
+.next-phone-over > .next-sheet-scrim {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The open Play's settings (board 16), on a panel of the sheet's own shape. */
+.next-phone-over {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  overflow: clip;
+}
+.next-phone .next-phone-settings {
+  position: absolute;
+  right: var(--next-sheet-right);
+  bottom: var(--next-sheet-gap);
+  left: var(--next-sheet-left);
+  width: auto;
+  height: var(--next-sheet-tall);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--next-sheet-round);
+  background: var(--color-chrome);
+  animation: next-sheet-rise 420ms var(--next-sheet-spring);
+}
+.next-phone-over > .next-sheet-scrim {
+  animation: next-sheet-dim 240ms ease-out;
+}
+@keyframes next-sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes next-sheet-dim {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .next-sheet-scrim,
+  .next-phone .next-phone-settings {
+    animation: none !important;
+    transition: none;
+  }
+}
+/* The settings scroll under their head, which holds the way out. */
+.next-phone-settings-head {
+  flex: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.next-phone-settings-head > .next-sidebar-top {
+  padding: 0 10px 0 20px;
+}
+.next-phone-details-title {
+  margin: 0;
+}
+.next-phone .next-phone-settings > .next-sidebar-body {
   flex: 1 1 0;
   min-height: 0;
+  padding: 0 12px var(--next-sheet-foot);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-/* A row's popover opens in the drawer's column and pushes the rows under
+/* Each group is a card under its name. */
+.next-phone .next-phone-settings .next-sidebar-group {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.next-phone .next-phone-settings .next-sidebar-head {
+  padding: 0 8px;
+}
+.next-phone-settings .next-sidebar-head ~ *,
+.next-phone-settings .next-sidebar-body > .next-sidebar-row-wrap {
+  border-radius: 0;
+  background: var(--color-well);
+}
+.next-phone-settings .next-sidebar-head + *,
+.next-phone-settings .next-sidebar-body > .next-sidebar-row-wrap {
+  border-top-left-radius: var(--next-sheet-card);
+  border-top-right-radius: var(--next-sheet-card);
+}
+.next-phone-settings .next-sidebar-group > :last-child,
+.next-phone-settings .next-sidebar-body > .next-sidebar-row-wrap {
+  border-bottom-right-radius: var(--next-sheet-card);
+  border-bottom-left-radius: var(--next-sheet-card);
+}
+.next-phone .next-phone-settings .next-sidebar-row {
+  padding: 0 14px;
+}
+/* What the field shows is a switch, on or off. */
+.next-phone-settings .next-sidebar-layer .kit-icon {
+  display: none;
+}
+.next-phone-settings .next-sidebar-layer[aria-pressed="false"] {
+  color: var(--color-ink-soft);
+}
+.next-phone-settings .next-sidebar-layer::after {
+  content: "";
+  width: 48px;
+  height: 28px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: radial-gradient(circle closest-side, #fff 88%, transparent 94%) 0
+    0 / 28px 28px no-repeat var(--color-edge);
+  transition: background-position 160ms ease-out;
+}
+.next-phone-settings .next-sidebar-layer[aria-pressed="true"]::after {
+  background-color: var(--color-accent);
+  background-position: 100% 0;
+}
+/* A row's popover opens in the settings' card and pushes the rows under
    it down; its action is a finger tall. */
-.next-phone .next-sidebar[data-drawer] .next-sidebar-popover {
+.next-phone .next-phone-settings .next-sidebar-popover {
   position: static;
   width: auto;
-  margin: 4px 0 8px;
+  margin: 0;
 }
 .next-phone .next-sidebar-popover .sidebar-popover-action {
   min-height: var(--dim-ctl);
@@ -272,26 +611,22 @@
 .next-phone .next-sidebar-popover .sidebar-popover-head {
   align-content: flex-start;
 }
-.next-phone .sidebar-scrim {
-  z-index: 14;
-  background: var(--color-scrim);
+/* Playbooks and Game Plans end the title's line (ADR 0097), so the list
+   keeps the height. */
+.next-phone .next-phone-plays > .next-sidebar-top {
+  height: auto;
+  min-height: var(--dim-row);
+  gap: 2px;
+  padding: 0 6px 4px 12px;
 }
-.next-phone-plays {
+.next-phone .next-phone-plays .next-sidebar-title {
+  margin-left: 6px;
+}
+.next-phone-nav {
+  height: var(--dim-ctl);
   flex: none;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 8px 8px;
-  border-bottom: 1px solid var(--color-border);
-  margin: 0 4px 10px;
-}
-.next-phone-nav,
-.next-phone-play-open {
-  min-width: 0;
-  height: var(--dim-ctl);
-  display: flex;
   align-items: center;
-  gap: 10px;
   padding: 0 8px;
   border: 0;
   border-radius: var(--radius-control);
@@ -300,97 +635,51 @@
   font: inherit;
   font-size: var(--dim-body);
   text-align: left;
-}
-.next-phone-nav .nm-icon {
-  width: var(--dim-icon);
-  height: var(--dim-icon);
-  color: var(--color-muted);
-}
-.next-phone-plays-head {
-  height: var(--dim-ctl);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 4px;
-  padding-left: 8px;
-}
-.next-phone-plays-head .next-sidebar-head {
-  margin: 0;
-}
-.next-phone-plays-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.next-phone-play {
-  display: flex;
-  align-items: center;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-}
-.next-phone-play[aria-current="page"] {
-  border-color: var(--color-edge);
-  background: var(--color-active);
-}
-.next-phone-play[aria-current="page"] .next-phone-play-open {
-  color: var(--color-ink);
-  font-weight: 500;
-}
-.next-phone-play[data-unit="defense"] .kit-tab-dot {
-  background: var(--color-unit-defense);
-}
-.next-phone-play-open {
-  flex: 1;
-}
-.next-phone-play-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 /*
- * The sheet. Its frame spans from the status bar to the tools; the sheet
- * inside it is as tall as the frame and slides down to show only its
- * height, so a drag moves it without laying anything out.
+ * The floating inspector panel (ADR 0110). Closed, it rests off the bottom of
+ * the screen and takes no taps. Open, it floats over the dimmed field, in from
+ * the edges and round at every corner.
  */
 .next-sheet-frame {
   position: fixed;
-  top: var(--next-phone-top);
-  right: 0;
-  bottom: calc(var(--next-phone-bottom) + var(--next-phone-tray));
-  left: 0;
-  z-index: 8;
+  inset: 0;
+  z-index: 11;
   /* Clip, not hidden: a hidden box can still be scrolled, and WebKit
-     scrolled it after a drag down the sheet's list, which left the sheet
-     drawn near the top while it read peek. */
+     scrolled it after a drag down the sheet's list. */
   overflow: hidden;
   overflow: clip;
   pointer-events: none;
 }
+.next-sheet-frame[data-open] {
+  z-index: 14;
+}
 .next-sheet {
-  --next-sheet-spring: linear(
-    0,
-    0.13 3.2%,
-    0.43 8.6%,
-    0.72 15.4%,
-    0.89 22.8%,
-    0.96 30.6%,
-    0.99 40%,
-    1.003 52%,
-    1
-  );
-  height: 100%;
+  position: absolute;
+  right: var(--next-sheet-right);
+  bottom: var(--next-sheet-gap);
+  left: var(--next-sheet-left);
+  height: var(--next-sheet-tall);
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--next-sheet-round);
   background: var(--color-chrome);
   box-sizing: border-box;
-  pointer-events: auto;
+  pointer-events: none;
   touch-action: none;
+  transform: translateY(calc(100% + var(--next-sheet-gap) + 2px));
   transition: transform 420ms var(--next-sheet-spring);
   will-change: transform;
+}
+.next-sheet-frame[data-open] > .next-sheet {
+  pointer-events: auto;
+}
+.next-sheet-frame[data-open] > .next-sheet:not([data-moving]) {
+  transform: none;
 }
 .next-sheet[data-moving] {
   transition: none;
@@ -399,11 +688,6 @@
   .next-sheet {
     transition: none;
   }
-}
-.next-sheet[data-height="man"] {
-  border-top: 0;
-  border-radius: 0;
-  background: var(--color-chrome);
 }
 .next-sheet-grabber {
   height: 14px;
@@ -427,6 +711,9 @@
   gap: 8px;
   padding: 0 4px 0 14px;
   box-sizing: border-box;
+  /* A drag from here moves the sheet, so it must not mark the words. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 .next-sheet-title {
   color: var(--color-ink);
@@ -443,85 +730,34 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.next-sheet-caret,
 .next-sheet-toggle {
   color: var(--color-muted);
 }
-.next-sheet-caret {
-  width: var(--dim-ctl);
-  display: grid;
-  place-items: center;
-}
-.next-sheet-caret .kit-icon,
 .next-sheet-toggle:not([data-down]) .kit-icon {
   transform: rotate(180deg);
 }
 
-/* The peek: a chip for each man with a job. */
-.next-sheet-chips {
-  flex: none;
-  display: flex;
-  gap: 7px;
-  padding: 0 12px 10px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  touch-action: pan-x;
-}
-.next-sheet-chips::-webkit-scrollbar {
-  display: none;
-}
-.next-sheet-chip {
-  width: 54px;
-  height: 56px;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 0 2px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--color-well);
-  color: var(--color-ink);
-  font: inherit;
-  box-sizing: border-box;
-}
-.next-sheet-chip[aria-pressed="true"] {
-  border-color: var(--color-accent-text);
-  background: var(--color-accent-fill);
-}
-.next-sheet-chip-mark {
-  font-size: var(--text-lg);
-  font-weight: 700;
-  line-height: 1.1;
-}
-.next-sheet-chip[aria-pressed="true"] .next-sheet-chip-mark {
-  color: var(--color-accent-text);
-}
-.next-sheet-chip-job {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--color-muted);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.next-sheet-chip[aria-pressed="true"] .next-sheet-chip-job {
-  color: var(--color-ink);
-}
-
-/* "All 11" and one man's rows scroll inside the sheet. The padding at the
-   foot is the part of the sheet below the tools, so the last row comes up
-   into view. */
+/* "All 11" and one man's rows scroll inside the sheet. */
 .next-sheet-body {
   min-height: 0;
   flex: 1;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  padding-bottom: var(--next-sheet-hidden, 0px);
+  padding-bottom: var(--next-sheet-foot);
   box-sizing: border-box;
+}
+/* The controls in a panel are rounder, as its corners are. */
+.next-sheet-body,
+.next-phone-settings {
+  --radius-control: 12px;
+  --radius-panel: 14px;
+}
+.next-sheet-list {
+  padding-right: 8px;
+  padding-left: 8px;
+}
+.next-sheet[data-rows="all"] > .next-sheet-head {
+  padding: 0 8px 0 20px;
 }
 .next-sheet-row {
   width: 100%;
@@ -529,9 +765,9 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 0;
-  border-top: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-ink-soft);
   font: inherit;
@@ -562,10 +798,14 @@
   color: var(--color-ink);
 }
 .next-sheet-row[aria-current="true"] .next-sheet-row-mark,
-.next-sheet-man .next-sheet-row-mark {
+.next-sheet-man-head .next-sheet-row-mark {
   border: 0;
   background: var(--color-accent);
   color: var(--color-on-accent);
+}
+.next-sheet-man-head .next-sheet-row-mark[data-unit="defense"] {
+  background: var(--color-unit-defense);
+  color: var(--color-chrome);
 }
 .next-sheet-row-job {
   flex: 1;
@@ -578,16 +818,43 @@
   color: var(--color-muted);
   font-size: var(--dim-small);
 }
-/* A unit call: its kind at the left, as wide as a man's mark, then the call. */
+/* The Play's calls and the defense's adjustments are cards over the men: what
+   each is at the left, what it is set to at the right. */
+.next-sheet-calls {
+  margin: 0 4px 10px;
+  overflow: hidden;
+  border-radius: var(--next-sheet-card);
+  background: var(--color-well);
+}
+/* What fills a control on the panel would not show on a card. */
+.next-sheet-calls > *,
+.next-phone-settings .next-sidebar-popover {
+  --color-well: var(--next-sheet-on-card);
+}
 .next-sheet-call .next-sheet-row-role {
-  width: 72px;
   flex: none;
+  color: var(--color-ink);
+  font-size: var(--dim-body);
 }
 .next-sheet-call .next-sheet-row-job {
-  color: var(--color-ink);
+  color: var(--color-muted);
+  text-align: right;
 }
 .next-sheet-call:disabled {
   opacity: 0.5;
+}
+/* A zone the coverage plays that nobody is in (ADR 0093): said, not picked. */
+.next-sheet-open {
+  margin: 0;
+}
+.next-sheet-open,
+.next-sheet-open .next-sheet-row-mark,
+.next-sheet-open .next-sheet-row-role {
+  border-color: var(--color-border);
+  color: var(--warn);
+}
+.next-sheet-open .next-sheet-row-mark {
+  border-color: var(--warn);
 }
 .next-sheet-row-go {
   display: grid;
@@ -599,90 +866,94 @@
   transform: rotate(180deg);
 }
 
-/* One man's rows (board 12): back to "All 11", who he is, and Done. */
-.next-sheet-man-head {
-  justify-content: space-between;
-  padding: 0 4px;
-  border-bottom: 1px solid var(--color-border);
-}
-.next-sheet-back,
-.next-sheet-done {
-  height: var(--dim-ctl);
+/* One man's rows (board 12), beside the rail of all the men. */
+.next-sheet-columns {
+  min-height: 0;
+  flex: 1;
   display: flex;
+}
+.next-sheet-column {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.next-sheet-rail {
+  width: 56px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 2px;
+  padding: 0 0 var(--next-sheet-foot);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid var(--color-border);
+  scrollbar-width: none;
+  box-sizing: border-box;
+}
+.next-sheet-rail::-webkit-scrollbar {
+  display: none;
+}
+.next-sheet-rail-tile {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--dim-body);
+  font-weight: 600;
+}
+.next-sheet-rail-tile[data-job] {
+  color: var(--color-ink);
+}
+.next-sheet-rail-tile[aria-current="true"] {
+  background: var(--color-active);
+  color: var(--color-ink);
+}
+.next-sheet-man-head {
+  padding: 0 6px 0 14px;
+}
+.next-sheet-man-head > .next-sheet-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.next-sheet-done {
+  height: var(--dim-ctl);
   padding: 0 10px;
   border: 0;
   background: transparent;
-  color: var(--color-ink-soft);
+  color: var(--color-accent-text);
   font: inherit;
   font-size: var(--dim-body);
-}
-.next-sheet-back .kit-icon {
-  width: 14px;
-  height: 14px;
-}
-.next-sheet-done {
-  color: var(--color-accent-text);
   font-weight: 600;
 }
-.next-sheet-man {
-  min-width: 0;
+.next-sheet-dots {
   display: flex;
-  align-items: center;
-  gap: 8px;
 }
-.next-sheet[data-height="man"] .next-sheet-body > .inspector-section,
-.next-sheet[data-height="man"] .next-sheet-body > * {
+.next-sheet-dots .kit-tile.next-more {
+  margin: 0;
+}
+.next-sheet[data-rows="man"] .next-sheet-body > * {
   border-radius: 0;
 }
-.next-sheet-root {
-  display: contents;
-}
-.next-sheet-pager {
-  position: fixed;
-  right: 0;
-  bottom: var(--next-phone-bottom);
-  left: 0;
-  z-index: 10;
-  height: var(--next-phone-tray);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 4px;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-chrome-alt);
-  box-sizing: border-box;
-}
-.next-sheet-page {
-  min-width: 0;
-  height: var(--dim-ctl);
-  padding: 0 12px;
-  border: 0;
-  background: transparent;
-  color: var(--color-ink-soft);
-  font: inherit;
-  font-size: var(--dim-body);
-  white-space: nowrap;
-}
-.next-sheet-page:disabled {
-  visibility: hidden;
-}
-.next-sheet-count {
-  color: var(--color-muted);
-  font-family: var(--font-mono);
-  font-size: var(--dim-small);
-}
-.next-sheet-chip:focus-visible,
 .next-sheet-row:focus-visible,
-.next-sheet-back:focus-visible,
-.next-sheet-done:focus-visible,
-.next-sheet-page:focus-visible {
+.next-sheet-rail-tile:focus-visible,
+.next-sheet-done:focus-visible {
   outline: 2px solid var(--color-accent-text);
   outline-offset: -2px;
 }
 
-/* The Share panel as a sheet from More (board 69). */
+/* A sheet of its own from the foot of the glass: the Share panel from More
+   (board 69), and the three dots at the head of a man's rows. */
 .kit-sheet-scrim {
   position: fixed;
   inset: 0;
@@ -695,7 +966,7 @@
   width: 100%;
   max-height: calc(100% - var(--spacing-safe-top));
   overflow: auto;
-  padding-bottom: max(env(safe-area-inset-bottom), var(--spacing-safe-bottom));
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
   border-top: 1px solid var(--color-border-strong);
   border-radius: var(--radius-panel) var(--radius-panel) 0 0;
   background: var(--color-popover);
@@ -742,17 +1013,30 @@
   outline: 2px solid var(--color-accent-text);
   outline-offset: -2px;
 }
-.nm-share-sheet .nm-share-body {
+.kit-sheet .kit-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   padding: 0 16px 8px;
   outline: none;
 }
 
-/* One man's rows cover the bar from the status bar down (board 12), and
-   the sheet's own head names him, so the panel's head stands down. */
-.next-sheet-frame:has(> .next-sheet[data-height="man"]) {
-  z-index: 11;
+/* The sheet's own head names the man, so the panel's head stands down. */
+.next-sheet-body .next-head {
+  display: none;
 }
-.next-sheet[data-height="man"] .next-sheet-body .next-head {
+
+/* The whole route tree is in view under his tag, with nothing to scroll to. */
+.next-sheet .next-tree .next-picture-stage {
+  max-width: 252px;
+}
+/* A line's numbers are in view under its drawing. */
+.next-sheet .next-profile .next-picture-stage {
+  max-width: 288px;
+}
+
+/* A phone has no keyboard, so a row does not say its key. */
+:is(.next-phone, .kit-sheet) .next-action .kit-keys {
   display: none;
 }
 
@@ -772,57 +1056,49 @@
 }
 
 /*
- * On a short phone, such as Safari's 390×664, playback on the card would
- * cover the field at Fit and the men under it once zoomed in. It takes a
- * strip of its own under the card, 52 px with 8 px either side, and the
- * peek leaves out its chips to give the field the room back.
+ * On a very short phone the pills would cover the field at Fit and the men
+ * under them once zoomed in. They take a strip of their own under the field.
  */
-@media (max-height: 699px) {
-  .next-phone .next-sheet-chips {
-    display: none;
-  }
+@media (max-height: 540px) {
   .next-phone .editor-stage {
-    padding-bottom: calc(68px + var(--next-sheet-rest, 125px));
+    padding-bottom: 62px;
+    background: var(--color-chrome);
   }
-  .next-phone-playback {
-    bottom: calc(8px + var(--next-sheet-rest, 125px));
+  .next-phone-playback,
+  .next-phone-field-actions {
+    bottom: 8px;
+  }
+  .next-phone .field-wrap > .line-count {
+    bottom: 10px;
   }
 }
 
 /*
  * Held sideways, about 390 px high. The status bar and the home indicator
- * move to the sides and shrink, and playback joins the tool row. The field
- * keeps the rest.
+ * move to the sides, and playback joins the tool row. The field keeps the
+ * rest.
  */
 @media (max-height: 450px) {
   .chalk-shell.next-phone {
-    --next-phone-top: env(safe-area-inset-top, 0px);
-    --next-phone-bottom: max(env(safe-area-inset-bottom), 21px);
     padding-right: env(safe-area-inset-right);
     padding-left: env(safe-area-inset-left);
   }
   .next-phone .editor-stage {
-    padding: 4px 8px calc(4px + var(--next-sheet-rest, 59px));
+    padding-bottom: 0;
   }
   .next-phone-playback {
     right: 56px;
     bottom: calc((var(--next-phone-tray) - 44px) / 2 - var(--next-phone-tray));
-    left: auto;
-    z-index: 10;
-    height: 44px;
-    transform: none;
+    z-index: 13;
+  }
+  .next-phone-field-actions {
+    bottom: 8px;
+  }
+  /* The count stands over "All 11", in the grass beside the field. */
+  .next-phone .field-wrap > .line-count {
+    bottom: 62px;
   }
   .next-phone .editor-stage .toast {
-    bottom: calc(14px + var(--next-sheet-rest, 59px));
-  }
-  /* The head and the open Plays alone nearly fill the glass, so the whole
-     drawer scrolls, and the body keeps its height. */
-  .next-phone .next-sidebar[data-drawer] {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .next-phone .next-sidebar[data-drawer] > .next-sidebar-body {
-    flex: 1 0 auto;
-    overflow-y: visible;
+    bottom: 14px;
   }
 }

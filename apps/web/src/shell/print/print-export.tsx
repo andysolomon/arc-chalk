@@ -161,7 +161,10 @@ function useLayout(): Layout {
 /** The note at a format's right, as boards 35 and 50 to 53 write it. */
 function formatNote(format: OutputFormat, source: OutputSourceKind): string {
   if (!format.sources.includes(source)) {
-    return format.sources.includes("plan") ? "Needs a plan" : "One play";
+    if (format.takes === "one") return "One play";
+    return format.sources.length === 1 && format.sources[0] === "plan"
+      ? "Needs a plan"
+      : "Multiple plays";
   }
   if (!format.paper) return "File";
   return format.paper.size === "a4" ? "A4" : "Letter";
@@ -709,16 +712,18 @@ export function PrintExport({
     </div>
   );
   const said = outcome ? <OutcomeLine outcome={outcome} /> : null;
+  const printableFormats = outputFormats.filter((candidate) =>
+    prints(candidate.id),
+  );
   const formatPicker = (variant: "well" | "row") => (
     <WellPicker
       aside={formatNote(format, source.kind)}
       label="Format"
       rowLabel="2 · Format"
       onChange={(id) => pickFormat(id as OutputFormatId)}
-      options={outputFormats.map((candidate) => ({
+      options={printableFormats.map((candidate) => ({
         id: candidate.id,
         name: candidate.name,
-        disabled: !prints(candidate.id),
       }))}
       value={format.id}
       variant={variant}
@@ -951,29 +956,35 @@ export function PrintExport({
                 value={format.id}
               >
                 <h2 className="pe-step-head">2 · Format</h2>
-                {outputGroups.map((group) => (
-                  <div className="pe-format-group" key={group}>
-                    <div className="pe-group-head">{group}</div>
-                    {outputFormats
-                      .filter((candidate) => candidate.group === group)
-                      .map((candidate) => (
-                        <Radio
-                          className="pe-format"
-                          data-unfit={factsFor(candidate).ok ? undefined : ""}
-                          isDisabled={!prints(candidate.id)}
-                          key={candidate.id}
-                          value={candidate.id}
-                        >
-                          <span className="pe-radio-label">
-                            {candidate.name}
-                          </span>
-                          <span className="pe-radio-note">
-                            {formatNote(candidate, source.kind)}
-                          </span>
-                        </Radio>
-                      ))}
-                  </div>
-                ))}
+                {outputGroups
+                  .filter((group) =>
+                    printableFormats.some(
+                      (candidate) => candidate.group === group,
+                    ),
+                  )
+                  .map((group) => (
+                    <div className="pe-format-group" key={group}>
+                      <div className="pe-group-head">{group}</div>
+                      {printableFormats
+                        .filter((candidate) => candidate.group === group)
+                        .map((candidate) => (
+                          <Radio
+                            className="pe-format"
+                            data-unfit={factsFor(candidate).ok ? undefined : ""}
+                            isDisabled={!prints(candidate.id)}
+                            key={candidate.id}
+                            value={candidate.id}
+                          >
+                            <span className="pe-radio-label">
+                              {candidate.name}
+                            </span>
+                            <span className="pe-radio-note">
+                              {formatNote(candidate, source.kind)}
+                            </span>
+                          </Radio>
+                        ))}
+                    </div>
+                  ))}
               </RadioGroup>
             </div>
           </aside>

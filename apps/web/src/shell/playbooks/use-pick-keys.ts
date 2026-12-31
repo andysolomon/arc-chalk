@@ -56,3 +56,26 @@ export function usePickKeys({
       window.removeEventListener("keydown", onKey, { capture: true });
   }, [picking, undoable]);
 }
+
+/**
+ * Escape folds an open row of the page before the shell's Escape leaves the
+ * page, the way it stops picking first.
+ */
+export function useEscapeFolds(open: boolean, onFold: () => void) {
+  const fold = useEffectEvent(onFold);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (typingIn(event.target)) return;
+      // A menu or dialog open over the page takes its own Escape.
+      if (document.querySelector(".pb-popover, .pb-confirm")) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      fold();
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () =>
+      window.removeEventListener("keydown", onKey, { capture: true });
+  }, [open]);
+}

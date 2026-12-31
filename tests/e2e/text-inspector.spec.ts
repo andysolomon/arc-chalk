@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, openBlankEditor, test } from "./fixtures";
+import { panelButton } from "./next-chrome";
 
 /**
  * A note the Coach writes or picks on its own brings out its Text panel
@@ -30,10 +31,7 @@ const layouts = [
     viewport: { width: 1440, height: 960 },
     // The Coach folds the docked inspector before he writes anything.
     fold: async (page: Page) => {
-      await page
-        .getByRole("complementary", { name: "Play inspector" })
-        .getByRole("button", { name: "Hide the inspector" })
-        .click();
+      await panelButton(page, "Inspector").click();
     },
   },
   {
@@ -76,9 +74,7 @@ for (const { name, viewport, fold } of layouts) {
       // Back to the play and put away, then picked again on the field: the
       // panel comes back on it.
       await inspector.getByRole("button", { name: "Back to the play" }).click();
-      await inspector
-        .getByRole("button", { name: "Hide the inspector" })
-        .click();
+      await panelButton(page, "Inspector").click();
       await expect(inspector).toHaveCount(0);
       await pickNote(page);
       await expect(text).toHaveValue("MAX SPLIT");

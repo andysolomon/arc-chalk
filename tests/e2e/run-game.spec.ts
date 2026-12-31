@@ -1,6 +1,8 @@
 import { type Page } from "@playwright/test";
-import { expect, openBlankEditor, shellUnderTest, test } from "./fixtures";
-import { drawLine, inShell, manPanel, openNextFold } from "./next-inspector";
+import { expect, openBlankEditor, test } from "./fixtures";
+import { giveHim, manPanel, startLine } from "./next-inspector";
+import { openFormations } from "./next-chrome";
+import { openScrubber } from "./playback-dock";
 
 /**
  * Issue #164: the run game. On an I-Form Right power a pull goes right, the
@@ -89,7 +91,7 @@ async function lineFrom(page: Page, spot: Point): Promise<Point[]> {
 
 async function iFormRight(page: Page): Promise<void> {
   await openBlankEditor(page);
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   await page
     .getByRole("dialog", { name: "Formations" })
     .getByText("I-Form Right", { exact: true })
@@ -120,20 +122,9 @@ test("pulls on a power right go right, and the fullback kicks out upfield", asyn
   expect(wrap.at(-1)!.x).toBeGreaterThan(SPOT.rg.x);
   expect(wrap.at(-1)!.y).toBeLessThan(SPOT.lg.y);
 
-  // The fullback's blocks are folded, and the summary says the pulls are
-  // there before he is opened. The new shell's "+" row, as board 03 draws
-  // it, carries only its title.
+  // The fullback's panel is turned from his routes to his blocks.
   await pick(page, SPOT.f);
-  if (shellUnderTest === "old") {
-    const summary = inspector(page).locator(
-      '[data-disclosure="player-quick-blocks"] .disclosure-summary',
-    );
-    await expect(summary).toContainText("Pull — kick");
-    await expect(summary).toContainText("Trap");
-  }
-  await inspector(page)
-    .getByRole("button", { name: /^Quick blocks/ })
-    .click();
+  await giveHim(inspector(page), "Block");
   await inspector(page)
     .getByRole("button", { name: "Pull — kick", exact: true })
     .click();
@@ -164,18 +155,16 @@ test("a jet motion leads into the sweep as one path", async ({
 
   // Z comes in motion across the formation, behind the tight end.
   await pick(page, SPOT.z);
-  await inShell(
-    inspector(page).getByRole("button", { name: /^Motion/ }),
-    drawLine(page, "motion"),
-  ).click();
+  await startLine(page, "motion");
   await clickField(page, { x: 700, y: 470 });
   await clickField(page, motionEnd);
   await page.keyboard.press("Enter");
 
   // The clock stays at rest: nobody greyed out, Z still at his stance.
+  // Its bar is folded away here, and it still carries the Play's times.
   const slider = page
     .getByLabel("Playback controls")
-    .getByRole("slider", { name: "Scrub the play" });
+    .getByRole("slider", { name: "Scrub the play", includeHidden: true });
   const start = await slider.getAttribute("aria-valuemin");
   expect(Number(start)).toBeLessThan(0);
   await expect(slider).toHaveAttribute("aria-valuenow", start!);
@@ -189,10 +178,7 @@ test("a jet motion leads into the sweep as one path", async ({
   // Then takes the handoff and sweeps left: the route sets out from where
   // the motion left him, not from his stance.
   await pick(page, SPOT.z);
-  await inShell(
-    inspector(page).getByRole("button", { name: /^Route/ }),
-    drawLine(page, "route"),
-  ).click();
+  await startLine(page, "route");
   await clickField(page, { x: 400, y: 470 });
   await clickField(page, { x: 300, y: 380 });
   await page.keyboard.press("Enter");
@@ -206,8 +192,6 @@ test("a jet motion leads into the sweep as one path", async ({
 
   // It is his route, not an alternate to his motion.
   await pick(page, SPOT.z);
-  await openNextFold(inspector(page), "Motion at snap");
-  await openNextFold(inspector(page), "Alternate route");
   await expect(
     inspector(page).getByRole("button", {
       name: "Edit Motion · set at the snap",
@@ -223,7 +207,7 @@ test("a jet motion leads into the sweep as one path", async ({
   // Played, he runs on from the end of his motion rather than going back to
   // where he lined up.
   await page.keyboard.press("Escape");
-  await slider.focus();
+  await (await openScrubber(page)).focus();
   await page.keyboard.press("Home");
   const toSnap = -Number(start) / 100;
   for (let step = 0; step < toSnap + 3; step += 1) {
@@ -248,10 +232,7 @@ test("a break in the box lands in the gap it is aimed at", async ({
   // The backside guard's pull, drawn by hand with snap on: back off the
   // line, along behind it, and up through the B gap on the right.
   await pick(page, SPOT.lg);
-  await inShell(
-    inspector(page).getByRole("button", { name: /^Block/ }),
-    drawLine(page, "block"),
-  ).click();
+  await startLine(page, "block");
   await clickField(page, { x: 470, y: 468 });
   await clickField(page, { x: 549, y: 468 });
   await clickField(page, { x: 551, y: 412 });

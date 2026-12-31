@@ -50,6 +50,8 @@ function insertionSchema<Item extends z.ZodMiniType>(item: Item) {
 const setPlayNameSchema = z.object({
   kind: z.literal("set-play-name"),
   name: nameSchema,
+  /** Given with a name Chalk chose. Left out, the name is the Coach's. */
+  autoName: z.optional(nameSchema),
 });
 const setNotesSchema = z.object({
   kind: z.literal("set-notes"),
@@ -339,11 +341,23 @@ function applyPrimitive(
   command: PrimitivePlayCommand,
 ): PrimitiveStep {
   switch (command.kind) {
-    case "set-play-name":
+    case "set-play-name": {
+      const { autoName, ...rest } = play;
       return {
-        document: { ...play, name: command.name },
-        inverse: { kind: "set-play-name", name: play.name },
+        document: {
+          ...rest,
+          name: command.name,
+          ...(command.autoName === undefined
+            ? {}
+            : { autoName: command.autoName }),
+        },
+        inverse: {
+          kind: "set-play-name",
+          name: play.name,
+          ...(autoName === undefined ? {} : { autoName }),
+        },
       };
+    }
     case "set-notes":
       return {
         document: { ...play, notes: command.notes },
@@ -1249,8 +1263,13 @@ export function diffPlayDocuments(
   }
 
   const commands: PrimitivePlayCommand[] = [];
-  if (from.name !== to.name)
-    commands.push({ kind: "set-play-name", name: to.name });
+  if (from.name !== to.name || from.autoName !== to.autoName) {
+    commands.push({
+      kind: "set-play-name",
+      name: to.name,
+      ...(to.autoName === undefined ? {} : { autoName: to.autoName }),
+    });
+  }
   if (from.unit !== to.unit) commands.push({ kind: "set-unit", unit: to.unit });
   if (from.notes !== to.notes)
     commands.push({ kind: "set-notes", notes: to.notes });

@@ -81,7 +81,7 @@ function roomFor(panel: HTMLElement): Room {
  * A panel laid into the page (a drawer's page, a phone's sheet) is left
  * where it is.
  */
-export function fitInViewport(panel: HTMLElement): void {
+function fitInViewport(panel: HTMLElement): void {
   if (!panel.isConnected || panel.hidden) return;
   const { position } = getComputedStyle(panel);
   if (position !== "absolute" && position !== "fixed") {

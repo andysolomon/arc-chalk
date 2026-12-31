@@ -34,6 +34,8 @@
   --color-unit-offense-tint: rgba(96, 165, 250, 0.15);
   --color-unit-defense: #d982b5;
   --color-unit-defense-tint: rgba(217, 130, 181, 0.14);
+  --color-zone-deep: #7c8cf5;
+  --color-zone-under: #b98bec;
   --color-status-ready: #4ade80;
   --color-status-ready-tint: rgba(74, 222, 128, 0.14);
   --color-status-warn: #f59e0b;
@@ -73,6 +75,8 @@
   --color-unit-offense-tint: rgba(46, 107, 176, 0.12);
   --color-unit-defense: #8a3365;
   --color-unit-defense-tint: rgba(138, 51, 101, 0.1);
+  --color-zone-deep: #2f47c4;
+  --color-zone-under: #8a3fcf;
   --color-status-ready: #1a6b36;
   --color-status-ready-tint: rgba(31, 122, 62, 0.12);
   --color-status-warn: #9a4708;

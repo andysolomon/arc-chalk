@@ -1,6 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { renameOpenPlay } from "../e2e/next-library";
+
 const PLAY = "Stick — Thunder football play";
+
+/** The tab bar's save state: "Saved" once the Play is on this device. */
+const saveState = (page: Page) =>
+  page.getByRole("banner", { name: "Tab bar" }).getByRole("status");
 
 async function shellReady(page: Page) {
   await page.addInitScript(() => {
@@ -51,12 +57,8 @@ test("opens the shell and the Coach's saved Play with the network off", async ({
   page,
 }) => {
   await shellReady(page);
-  const playName = page.getByRole("textbox", { name: "Play name" });
-  await playName.fill("Saved before the network dropped");
-  await playName.press("Enter");
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await renameOpenPlay(page, "Saved before the network dropped");
+  await expect(saveState(page)).toHaveText("Saved");
 
   await context.setOffline(true);
   await expect(
@@ -109,12 +111,8 @@ test("a stale cached shell is refused and repaired without touching data", async
   page,
 }) => {
   await shellReady(page);
-  const playName = page.getByRole("textbox", { name: "Play name" });
-  await playName.fill("Kept across the repair");
-  await playName.press("Enter");
-  await expect(
-    page.getByRole("button", { name: "Saved on this device" }),
-  ).toBeVisible();
+  await renameOpenPlay(page, "Kept across the repair");
+  await expect(saveState(page)).toHaveText("Saved");
 
   // Pretend a newer shell already ran against this device's data.
   await page.evaluate(() =>

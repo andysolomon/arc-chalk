@@ -11,15 +11,15 @@ import {
   TITLE,
 } from "./share-link";
 
-// The redrawn page loads in its own chunk, which a busy dev server can take
+// The Share Link page loads in its own chunk, which a busy dev server can take
 // a few seconds to build on first use.
 const expect = baseExpect.configure({ timeout: 15_000 });
 
 /**
- * W-000012 (#286): the page a Share Link opens on a phone, redrawn to board
- * 39 of the Paper kit behind `?shell=next`. The Play's name sits at the top,
- * the timeline and the attachments in two bars under the field, and the
- * note about the link last. Every control takes a finger. Ends on
+ * W-000012 (#286): the page a Share Link opens on a phone, drawn to board
+ * 39 of the Paper kit. The Play's name sits at the top, the timeline and
+ * the attachments in two bars under the field, and the note about the link
+ * last. Every control takes a finger. Ends on
  * share-link-board-39.png and share-link-board-77.png, its light version,
  * baselines at 390 by 844. The desktop checks are
  * in share-link.spec.ts.
@@ -32,7 +32,7 @@ const CI_RASTERIZATION_DELTA = 0.02;
 /** Boards 39 and 77: the shared Play on a phone, dark and light. */
 async function drawsSharedPlay(page: Page, name: string) {
   await answerShare(page, { outcome: "granted" });
-  await page.goto(shareLink("shell=next"));
+  await page.goto(shareLink());
 
   const shared = page.getByRole("main", { name: "Share Link" });
   await expect(shared).toHaveAttribute("data-layout", "phone");
@@ -104,7 +104,7 @@ test.describe("in the light theme", () => {
 
 test("states a revoked link on a phone", async ({ page }, testInfo) => {
   await answerShare(page, { outcome: "revoked" });
-  await page.goto(shareLink("shell=next"));
+  await page.goto(shareLink());
   await expect(page.getByRole("alert")).toHaveText(
     "This Share Link has been revoked.",
   );

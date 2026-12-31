@@ -1,20 +1,15 @@
 import type { Page } from "@playwright/test";
 
+import { expect, openSeededEditor, test } from "./fixtures";
 import {
-  expect,
-  inShellUnderTest,
-  openSeededEditor,
-  shellUnderTest,
-  test,
-} from "./fixtures";
-import {
+  choosePlaybooks,
   expectChosen,
   fieldChoice,
   openSettingsPage,
   pickField,
-  tabBar,
   themeChoice,
 } from "./next-chrome";
+import { toPlaybooks } from "./next-library";
 
 /**
  * Light and dark (ADR 0061): Settings → Appearance picks the theme, the
@@ -24,22 +19,12 @@ import {
  * ends with a screenshot of the shell it left dark.
  */
 
-/**
- * The colours each shell paints. The new shell (#280) has its own greys:
- * its light chrome, its dark chrome and its dark field.
- */
-const COLORS =
-  shellUnderTest === "old"
-    ? {
-        lightShell: "rgb(250, 250, 250)",
-        darkShell: "rgb(17, 17, 17)",
-        darkField: "rgb(24, 24, 24)",
-      }
-    : {
-        lightShell: "rgb(246, 246, 247)",
-        darkShell: "rgb(24, 24, 25)",
-        darkField: "rgb(20, 20, 21)",
-      };
+/** The shell's greys: its light chrome, its dark chrome and its dark field. */
+const COLORS = {
+  lightShell: "rgb(246, 246, 247)",
+  darkShell: "rgb(24, 24, 25)",
+  darkField: "rgb(20, 20, 21)",
+};
 
 const theme = (page: Page) =>
   page.evaluate(() => document.documentElement.dataset.theme);
@@ -90,7 +75,7 @@ test("Dark turns the shell and the field dark, and is remembered", async ({
   // Another tab on this device opens dark, before the Coach touches anything.
   const other = await context.newPage();
   await other.emulateMedia({ colorScheme: "light" });
-  await other.goto(inShellUnderTest("/"));
+  await other.goto("/");
   await expect(
     other.getByRole("img", { name: "Stick — Thunder football play" }),
   ).toBeVisible({ timeout: 30_000 });
@@ -128,7 +113,7 @@ test("Paper keeps the field white under a dark shell, on every tab", async ({
   // Another tab opens with the field on paper before the first paint.
   const other = await context.newPage();
   await other.emulateMedia({ colorScheme: "dark" });
-  await other.goto(inShellUnderTest("/"));
+  await other.goto("/");
   expect(
     await other.evaluate(() => document.documentElement.dataset.field),
   ).toBe("paper");
@@ -145,6 +130,34 @@ test("Paper keeps the field white under a dark shell, on every tab", async ({
 
   await page.evaluate(async () => document.fonts.ready);
   await page.screenshot({ path: testInfo.outputPath("editor-dark-field.png") });
+});
+
+test("a yellow sticky keeps its dark words on the dark field", async ({
+  page,
+}, testInfo) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openSeededEditor(page);
+  const main = await toPlaybooks(page);
+  await main.getByText("Cover 3 — Fire Zone", { exact: true }).click();
+  const field = page.getByRole("img", {
+    name: "Cover 3 — Fire Zone football play",
+  });
+  await expect(field).toBeVisible();
+  expect(await fieldPaper(page)).toBe(COLORS.darkField);
+
+  // The note stays yellow, so its words stay ink. The men's letters go light.
+  const sticky = field.locator("[data-scene-label]", { hasText: "COVER 3" });
+  await expect(sticky.locator("rect").first()).toHaveCSS(
+    "fill",
+    "rgb(245, 217, 10)",
+  );
+  await expect(sticky.locator("text")).toHaveCSS("fill", "rgb(23, 23, 23)");
+  await expect(
+    field.locator("[data-scene-player] text", { hasText: "M" }).first(),
+  ).toHaveCSS("fill", "rgb(237, 237, 237)");
+
+  await page.evaluate(async () => document.fonts.ready);
+  await page.screenshot({ path: testInfo.outputPath("sticky-dark.png") });
 });
 
 test("System follows the device from light to dark and back", async ({
@@ -175,40 +188,17 @@ test("System follows the device from light to dark and back", async ({
 test("the Playbooks page reads in the dark", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await openSeededEditor(page);
-  if (shellUnderTest === "next") {
-    // The new shell's Playbooks is a page of its own, with its Library
-    // pages down its left.
-    await tabBar(page)
-      .getByRole("button", { name: "Playbooks", exact: true })
-      .click();
-    const library = page.getByRole("navigation", { name: "Library" });
-    await expect(library).toBeVisible();
-    expect(await background(page, ".pb-shell")).toBe("rgb(15, 15, 16)");
+  // Playbooks is a page of its own, with its Library pages down its left.
+  await choosePlaybooks(page);
+  const library = page.getByRole("navigation", { name: "Library" });
+  await expect(library).toBeVisible();
+  expect(await background(page, ".pb-shell")).toBe("rgb(15, 15, 16)");
 
-    // A formation's picture is a sketch on the dark card, not paper.
-    await library.getByRole("button", { name: /^Formations/ }).click();
-    const shape = page.locator(".pb-set-thumb").first();
-    await expect(shape).toBeVisible();
-    expect(await background(page, ".pb-set-thumb")).toBe(COLORS.darkField);
-  } else {
-    await page
-      .getByRole("navigation", { name: "Workspace views" })
-      .getByRole("button", { name: "Playbooks", exact: true })
-      .click();
-    await expect(
-      page.getByRole("navigation", { name: "Playbooks pages" }),
-    ).toBeVisible();
-    expect(await background(page, ".chalk-shell")).toBe("rgb(17, 17, 17)");
-
-    // A formation's picture is a sketch on the dark card, not paper.
-    await page
-      .getByRole("navigation", { name: "Playbooks pages" })
-      .getByRole("button", { name: "Formations", exact: true })
-      .click();
-    const shape = page.locator(".browser-shape").first();
-    await expect(shape).toBeVisible();
-    expect(await background(page, ".browser-shape")).toBe("rgb(17, 17, 17)");
-  }
+  // A formation's picture is a sketch on the dark card, not paper.
+  await library.getByRole("button", { name: /^Formations/ }).click();
+  const shape = page.locator(".pb-set-thumb").first();
+  await expect(shape).toBeVisible();
+  expect(await background(page, ".pb-set-thumb")).toBe(COLORS.darkField);
 
   await page.screenshot({ path: testInfo.outputPath("formations-dark.png") });
 });

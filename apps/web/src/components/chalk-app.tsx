@@ -1,17 +1,5 @@
-import { DefensiveAdjustmentsDialog } from "./defensive-adjustments-dialog";
 import { TipsPage, type DefensiveTip } from "../coaching/tips-page";
 import { SelectionToolbar } from "./selection-toolbar";
-import {
-  endingChoices,
-  lineStyleChoices,
-  playerFillChoices,
-  playerSymbolChoices,
-  quarterbackPassCalls,
-  quarterbackRunCalls,
-  quickBackBlockCalls,
-  quickBlockCalls,
-  routeColorChoices,
-} from "./inspector-choices";
 import {
   assignmentForPath,
   applyPlayCommand,
@@ -48,10 +36,7 @@ import {
   type DemoPlayback,
   type DemoTour,
   defensiveLineKinds,
-  evaluatePlayAt,
   formatPlaybackClock,
-  isLineman,
-  labelRolePresets,
   planPlay,
   playbackShowsAnimation,
   resolvePathTiming,
@@ -61,11 +46,9 @@ import {
   motionAtSnap,
   motionCallOf,
   motionCalls,
-  labelSizeChoices,
   playErasureCommand,
   playErasures,
   legacyCanvasToYards,
-  PRODUCT_NAME,
   blockPresets,
   defensiveCallsOfferedTo,
   defensivePresetsFor,
@@ -100,7 +83,6 @@ import {
   type Concept,
   scrimmageLine,
   type Coordinate,
-  type LabelRole,
   type CoverageDepths,
   type Playbook,
   type FieldProfile,
@@ -115,7 +97,7 @@ import {
   type PlayerSideOfBall,
   type PlayUnit,
   type PlayErasure,
-  type TextLabel,
+  defaultEditorFieldWindow,
 } from "@chalk/domain";
 import {
   addAlternateRouteCommand,
@@ -123,6 +105,7 @@ import {
   buildDeleteCommand,
   setMotionAtSnapCommand,
   defensiveAdjustmentCommand,
+  type DefensiveAdjustment,
   addDepthLabelCommand,
   alignPlayersCommand,
   formationFix,
@@ -130,14 +113,14 @@ import {
   cameraZoom,
   type FrameBounds,
   centreCamera,
+  clampCamera,
   fitCamera,
-  isAtFit,
   panCamera,
+  playCamera,
   zoomCamera,
   type Camera,
+  type CameraFrame,
   addRouteChoiceCommand,
-  canAddRouteChoice,
-  MAX_ROUTE_CHOICES_PER_BREAK,
   applyConceptCommand,
   applyDefensiveCallCommand,
   applyFormationCommand,
@@ -175,6 +158,7 @@ import {
   removeRouteChoiceCommand,
   setPlayerCommand,
   insertedEntityIds,
+  insertedLineOf,
   affectedLiveEntities,
   createLiveSnapshotStore,
   createPaintLoop,
@@ -182,7 +166,6 @@ import {
   liveHandlePath,
   livePaintCanHold,
   setLabelAppearanceCommand,
-  ROUTE_COACHING_LIMITS,
   setLabelTextCommand,
   setRouteAssignmentCommand,
   setRouteCoachingTextCommand,
@@ -202,9 +185,6 @@ import {
   type PlaybackRate,
   type RouteTimingField,
   straightenRouteCommand,
-  localSaveDetail,
-  localSaveMessage,
-  localSaveStatus,
   pruneFieldSelection,
   pickedItems,
   routePart,
@@ -217,8 +197,6 @@ import {
   stylusUp,
   touchNavigates,
   type StylusState,
-  type EditorUndoState,
-  type EditorVersionSummary,
   type FieldDrawingKind,
   type FieldDrawingMode,
   type FieldDrawingState,
@@ -230,8 +208,6 @@ import {
   type FieldInteractionModel,
   type FieldItemRef,
   type PaintLoopSample,
-  type LabelAppearance,
-  type PlayerAppearance,
   repeatableIds,
   type ApplyCommandOptions,
   type BuildEdit,
@@ -244,6 +220,7 @@ import {
   createSvgProjection,
   projectTranslation,
   editorSvgViewport,
+  pageKindSpec,
   projectCoordinate,
   unprojectPoint,
   type RenderScene,
@@ -253,6 +230,7 @@ import {
   defaultPresentation,
   fieldLayerCatalog,
   shadowShown,
+  withoutShadow,
   resolveTypeDensity,
   type FieldLayerId,
   type Presentation,
@@ -268,21 +246,45 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ComponentProps,
   type ComponentType,
   type ReactNode,
   type Ref,
 } from "react";
 
-import type { AppLifecycle } from "../app/app-lifecycle";
-import type { NextChrome, TabBarParts } from "../shell/chrome";
+import { installQuiet, type AppLifecycle } from "../app/app-lifecycle";
+import type {
+  IdleCall,
+  NextChrome,
+  PanelStep,
+  PhoneScreen,
+  PickedActions,
+  PlaySettingsParts,
+  RouteCoachingField,
+  SidebarParts,
+  SidebarRowSpec,
+  TabBarParts,
+} from "../shell/chrome";
+import {
+  forgetPhonePlay,
+  keepPhoneScreen,
+  readPhoneScreen,
+} from "../shell/phone/phone-screen";
 import {
   defaultChromeState,
   SHELF_SORT_KEY,
   type ChalkRuntime,
   type ChromeState,
+  type LibrarySnapshot,
   type PlayMove,
 } from "../app/editor-runtime";
+import { accountSwitched } from "../app/device-accounts";
+import {
+  parseLocationPlace,
+  placePath,
+  readSavedPlace,
+  writeSavedPlace,
+  type PlaceView,
+} from "../app/session-place";
 import { useFieldPreference, useThemePreference } from "../app/theme";
 import {
   FieldProfileSection,
@@ -291,24 +293,30 @@ import {
 import { LibraryAside, LibraryPanel } from "../library/library-panel";
 import { ScopeBar } from "../library/scope-bar";
 import { PlaybookBrowser } from "../library/playbook-browser";
-import { PlaybookNameForm, PlaybooksShelf } from "../library/playbooks-shelf";
-import { askToType, useFocusWhenAsked } from "./ask-to-type";
+
+import { askToType } from "./ask-to-type";
 import { sortShelf, type ShelfSort } from "../library/shelf-order";
-import { canSwitchPlay, createUntitledPlay } from "../library/library-actions";
-import { FormationsPage } from "../library/formations-page";
-import type { PlaySearchProjection, PlaybookSummary } from "@chalk/local-db";
-import { GamePlansWorkspace } from "../library/game-plans-workspace";
+import {
+  canSwitchPlay,
+  createUntitledPlay,
+  deleteLibraryPlay,
+} from "../library/library-actions";
+
+import {
+  projectionFor,
+  type PlaySearchProjection,
+  type PlaybookSummary,
+} from "@chalk/local-db";
 import { defaultOutputSpec, type OutputSpec } from "../output/output-spec";
 import { bookDefaultOrder, bookPlaysInOrder } from "../output/book-order";
-import { OutputWorkspace } from "../output/output-workspace";
+
 import type { PrintExportProps } from "../shell/print/print-export";
 import { usePlaybookLibrary } from "../library/use-playbook-library";
 import type { PlaybooksPageData } from "../shell/playbooks/playbooks-page";
 import type { GamePlansPageData } from "../shell/game-plans/game-plans-page";
-import { AccountPanel } from "./account-panel";
-import { LifecycleIndicator, LifecycleNotices } from "./lifecycle-notices";
-import { syncStatusLabel } from "./sync-status";
-import { ConflictInboxHost } from "./conflict-inbox";
+
+import { LifecycleNotices } from "./lifecycle-notices";
+
 import {
   callSheetHtml,
   exportFileName,
@@ -336,26 +344,13 @@ import {
   type MenuEntry,
 } from "./editor-command-surface";
 import {
-  CommandPalette,
   ContextMenu,
   DefenseBrowser,
-  ExportMenu,
   FormationBrowser,
-  HelpEntries,
-  HelpMenu,
-  MoreMenu,
-  NewPlayMenu,
-  VersionsMenu,
   ShortcutReference,
-  type WristbandPicker,
 } from "./editor-overlays";
-import {
-  Disclosure,
-  type FieldLayerToggle,
-  Hint,
-  LayerToggles,
-  PresetPicker,
-} from "./inspector-sections";
+import { type FieldLayerToggle, Hint } from "./inspector-sections";
+import { CallCards } from "./call-cards";
 import type { PresetChoice } from "./preset-choices";
 import {
   editorStatusHint,
@@ -363,107 +358,70 @@ import {
   SMALL_LABEL_PX,
 } from "./editor-status-hint";
 import {
-  drawChoicesFor,
   drawKindForKey,
   pointerTools,
   tools,
   type ToolId,
 } from "./tool-labels";
 import { FieldMinimap } from "./field-minimap";
-import { BackButton, LineHeading, MotionInspector } from "./motion-inspector";
 import { LineCountChip, SnapGuideMark } from "./alignment-guides";
+import { defenseStatusWords } from "./defense-status";
 import { lineFaultWords, lineStatusWords } from "./line-count";
-import { applyLiveFieldPaint, type LiveFieldPaint } from "./live-field-paint";
+import {
+  applyLiveFieldPaint,
+  livePlaybackPaint,
+  type LiveFieldPaint,
+} from "./live-field-paint";
 import { FieldDiagram } from "./field-diagram";
-import { SELECTION_BLUE, sceneColors, selectionKey } from "./field-marks";
-import { PlaybackBar } from "./playback-bar";
+import { SELECTION_BLUE, selectionKey } from "./field-marks";
+import { PlaybackDock } from "./playback-dock";
 import {
   SettingsCard,
-  SettingsOverlay,
   type SettingsDialogProps,
   type SettingsTab,
 } from "./settings-overlay";
 import { CoverageDepthsSection } from "./coverage-depths-section";
 import { swallowRestOfPress, useDismissOnPressOutside } from "./page-press";
-import { PlaySidebar, SidebarIcon, type SidebarRowSpec } from "./play-sidebar";
-import { rosterFor, type Roster, type RosterRow } from "./assignments-roster";
+import { rosterFor } from "./assignments-roster";
 import {
   ClassificationPanel,
-  PlayClassificationControl,
   type AddPlayTypeOutcome,
 } from "./play-classification-control";
-import { PlaySharePanel } from "./play-share-panel";
+
 import { readPlaybackNow } from "./playback-now";
 import { createDiagramRenderer } from "./export-diagram";
 import { downloadBlob, downloadText, pngFromSvg } from "./export-files";
 import { openPrintField, svgMarkupForPrint } from "./print-field";
-import {
-  bestMatchName,
-  coverageNote,
-  type PlayerCoverage,
-} from "./cover-words";
-import { openPrintWindow } from "./print-window";
+import { type PlayerCoverage } from "./cover-words";
+import { openPrintWindow, openPrintWindowFor } from "./print-window";
 import {
   downloadFrameSequence,
   openProgressionStrip,
 } from "./print-progression";
-import { HeaderIcon, RailIcon } from "./rail-icons";
+import { RailIcon } from "./rail-icons";
 import { ChalkToolbarIcon, UnitLetter } from "./chalk-toolbar-icons";
 import { renderToStaticMarkup } from "react-dom/server";
 
-export { FieldDiagram };
-
 /**
- * Where the Coach can be. Editor and Playbooks are the destinations in the
- * header (issue #65); Tips opens from Defensive adjustments, Demo lives
+ * Where the Coach can be. Editor and Playbooks are reached from the tab
+ * bar (issue #65); Tips opens from Defensive adjustments, Demo lives
  * under Help, Present is an action, and Print is the preview behind
  * Print & export.
  */
 type View = "Editor" | "Playbooks" | "Tips" | "Demo" | "Present" | "Print";
-type Menu =
-  | "more"
-  | "export"
-  | "versions"
-  | "help"
-  | "classify"
-  | "new"
-  /** The Playbooks page's own New play, apart from the header's. */
-  | "newPage"
-  | null;
+/** The one menu the editor holds open: Versions (⌘S). */
+type Menu = "versions" | null;
 type Overlay =
   | "palette"
   | "shortcuts"
   | "formations"
   | "defenses"
   | "playbook"
-  | "game-plans"
   | "presets"
   | "conflicts"
   | "settings"
   | null;
 type Tool = ToolId;
-
-/** The destinations in the header (issue #65). */
-const destinations: readonly { readonly view: View; readonly label: string }[] =
-  [
-    { view: "Editor", label: "Editor" },
-    { view: "Playbooks", label: "Playbooks" },
-  ];
-
-/**
- * The three pages of the Playbooks destination (ADR 0060): the shelf of
- * books and the open book's own pages, the book of sets and calls, and
- * every Play with the filters that find one.
- */
-type PlaybooksPage = "playbooks" | "formations" | "plays";
-const playbooksPages: readonly {
-  readonly id: PlaybooksPage;
-  readonly label: string;
-}[] = [
-  { id: "playbooks", label: "Playbooks" },
-  { id: "formations", label: "Formations" },
-  { id: "plays", label: "Plays" },
-];
 
 /** The original's own wait before a held press becomes a menu. */
 const LONG_PRESS_MS = 480;
@@ -483,8 +441,31 @@ const EDITOR_FRAME = Object.freeze({
   width: editorSvgViewport.width,
   height: editorSvgViewport.height,
 });
+/**
+ * A field box taller than this, for each unit of its width, is a phone stage
+ * that the field fills (issue #172). Just over the frame's own 620 / 1000, so
+ * a box drawn at the frame's proportion never counts.
+ */
+const TALL_STAGE_ASPECT = EDITOR_FRAME.height / EDITOR_FRAME.width + 0.002;
+/**
+ * The tallest card the field fills. The card's first measure can land before
+ * the phone's layout does, 40 px wide and 842 tall, and a camera that tall
+ * asks the field for more yard lines than it will draw. No phone card comes
+ * near four times taller than wide, so a taller card keeps the letterbox.
+ */
+const TALLEST_STAGE_ASPECT = 4;
 /** How long the original leaves what just happened on screen. */
+/** No Play group is folded until the Coach folds one (ADR 0098). */
+const NO_GROUPS: readonly string[] = [];
 const TOAST_MS = 4200;
+/** How long the screen gets to catch up when Back or Forward had no Play to load. */
+const PLACE_SETTLE_MS = 400;
+interface OpeningPlay {
+  /** The Play in the editor when this one was asked for. */
+  readonly from: string;
+  /** It did not open, so the next Play to is a step of its own. */
+  failed: boolean;
+}
 /** How long what the shelf just did stays said (issue #166). */
 const NOTICE_MS = 6000;
 /** What the status bar says while a defender's man is picked on the field. */
@@ -497,8 +478,6 @@ const COVER_PICK_HINT =
  * the Notes layer is on; all of them ride along with the route wherever it
  * goes.
  */
-type RouteCoachingField =
-  "readOrder" | "assignment" | "conversion" | "coachingNote";
 
 /** Whether the device's own pointer is a blunt one, as the browser sees it. */
 function deviceIsCoarse(): boolean {
@@ -563,6 +542,53 @@ function selectionFrameBounds(
         }
       }
     }
+  }
+  if (points.length === 0) return undefined;
+  return {
+    minX: Math.min(...points.map(({ x }) => x)),
+    minY: Math.min(...points.map(({ y }) => y)),
+    maxX: Math.max(...points.map(({ x }) => x)),
+    maxY: Math.max(...points.map(({ y }) => y)),
+  };
+}
+
+/**
+ * Every visible player, route and note on a Play as a rectangle of the drawn
+ * frame, so the default camera can crop the empty grass around the Play.
+ */
+function playFrameBounds(
+  document: PlayDocument,
+  projection: SvgProjection,
+  showShadow: boolean,
+): FrameBounds | undefined {
+  const points: SvgPoint[] = [];
+  const visiblePlayers = showShadow
+    ? document.players
+    : document.players.filter(({ unit }) => unit === document.unit);
+  const visibleIds = new Set(visiblePlayers.map(({ id }) => id));
+  for (const player of visiblePlayers) {
+    const at = projectCoordinate(player.position, projection);
+    points.push(
+      { x: at.x - 18, y: at.y - 18 },
+      { x: at.x + 18, y: at.y + (player.sublabel ? 36 : 18) },
+    );
+  }
+  const visiblePathIds = new Set<string>();
+  for (const path of document.paths) {
+    if (!visibleIds.has(path.playerId)) continue;
+    visiblePathIds.add(path.id);
+    for (const point of path.points) {
+      points.push(projectCoordinate(point, projection));
+    }
+    for (const branch of path.branches) {
+      for (const point of branch.points) {
+        points.push(projectCoordinate(point, projection));
+      }
+    }
+  }
+  for (const label of document.labels) {
+    if (label.binding && !visiblePathIds.has(label.binding.pathId)) continue;
+    points.push(projectCoordinate(label.position, projection));
   }
   if (points.length === 0) return undefined;
   return {
@@ -1168,168 +1194,6 @@ function FieldLiveOverlay({
   );
 }
 
-const labelBoxChoices: ReadonlyArray<{ box: TextLabel["box"]; name: string }> =
-  [
-    { box: "none", name: "None" },
-    { box: "fill", name: "Fill" },
-    { box: "outline", name: "Outline" },
-  ];
-
-const labelColorChoices: ReadonlyArray<TextLabel["color"]> = [
-  "ink",
-  "blue",
-  "red",
-  "yellow",
-  "green",
-  "orange",
-  "gray",
-];
-
-/**
- * The original's Text panel, shown only while one label is selected. The
- * idle panels stay exactly as they were when nothing is — which is the state
- * every parity golden captures.
- */
-function LabelInspector({
-  backLabel,
-  bare = false,
-  label,
-  onAppearance,
-  onDelete,
-  onDeselect,
-  onRole,
-  onText,
-  onTextCommitted,
-  text,
-}: {
-  /** Where the back arrow goes: the panel before this one, or the play. */
-  backLabel?: string | undefined;
-  /** Without its own heading — the phone sheet's head names it instead. */
-  bare?: boolean;
-  label: TextLabel;
-  /** The draft the Coach is typing, which leads the committed text. */
-  text: string;
-  onAppearance: (appearance: LabelAppearance) => void;
-  onDelete: () => void;
-  onDeselect: () => void;
-  onRole: (role: LabelRole) => void;
-  onText: (text: string) => void;
-  onTextCommitted: () => void;
-}) {
-  const boxed = label.box !== "none";
-  // A note just placed says "5 Yds" until the Coach types over it, so its
-  // text is selected for him: one gesture from the field to the note.
-  const textField = useFocusWhenAsked("note-text", {
-    id: label.id,
-    select: true,
-  });
-  return (
-    <div className="label-inspector">
-      {bare ? null : (
-        <div className="section-heading label-heading">
-          <BackButton label={backLabel} onBack={onDeselect} />
-          <span>Text</span>
-        </div>
-      )}
-      <input
-        aria-label="Label text"
-        className="label-text"
-        onBlur={onTextCommitted}
-        onChange={(event) => onText(event.target.value)}
-        ref={textField}
-        spellCheck={false}
-        value={text}
-      />
-      <span className="field-label">Belongs to</span>
-      <div className="segments">
-        {(["offense", "defense"] as const).map((unit) => (
-          <button
-            className={
-              (label.unit ?? "offense") === unit ? "active" : undefined
-            }
-            key={unit}
-            onClick={() => onAppearance({ unit })}
-            type="button"
-          >
-            {unit === "offense" ? "Offense" : "Defense"}
-          </button>
-        ))}
-      </div>
-      <span className="field-label">Meaning</span>
-      <div className="button-grid">
-        {(Object.keys(labelRolePresets) as ReadonlyArray<LabelRole>).map(
-          (role) => (
-            <button
-              className={label.role === role ? "active" : undefined}
-              key={role}
-              onClick={() => onRole(role)}
-              type="button"
-            >
-              {labelRolePresets[role].name}
-            </button>
-          ),
-        )}
-      </div>
-      <span className="field-label">Size</span>
-      <div className="segments">
-        {labelSizeChoices.map(({ name, size }) => (
-          <button
-            className={label.size === size ? "active" : undefined}
-            key={name}
-            onClick={() => onAppearance({ size })}
-            type="button"
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      <span className="field-label">Box</span>
-      <div className="segments">
-        {labelBoxChoices.map(({ box, name }) => (
-          <button
-            className={label.box === box ? "active" : undefined}
-            key={box}
-            onClick={() => onAppearance({ box })}
-            type="button"
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      {/* A boxed label's colour is its box; an unboxed one's is its text. */}
-      <span className="field-label">{boxed ? "Box color" : "Text color"}</span>
-      <div className="color-row">
-        {labelColorChoices.map((color) => (
-          <button
-            aria-label={color}
-            aria-pressed={(boxed ? label.boxColor : label.color) === color}
-            className={
-              (boxed ? label.boxColor : label.color) === color
-                ? "swatch active"
-                : "swatch"
-            }
-            key={color}
-            onClick={() =>
-              onAppearance(boxed ? { boxColor: color } : { color })
-            }
-            style={{ background: sceneColors[color] }}
-            type="button"
-          />
-        ))}
-      </div>
-      <p>
-        Boxed labels are for calls and reminders — a yellow fill for coaching
-        notes like “MAX SPLIT +4”, a red outline for a decision like “YES / NO”.
-      </p>
-      <div className="help-row">
-        <button className="danger" onClick={onDelete} type="button">
-          Delete
-        </button>
-      </div>
-    </div>
-  );
-}
-
 /**
  * What the Coach calls each of a man's lines in his list (ADR 0080): what
  * it is, never how it is drawn — the field already shows that. A route is
@@ -1337,6 +1201,16 @@ function LabelInspector({
  * says how many ways it forks; the call it was drawn as is in the picker
  * beside it. A motion says its type and what he is doing at the snap.
  */
+/** Formats an all-caps concept assignment like "SHALLOW" into "Shallow". */
+function readableCallName(words: string): string {
+  const trimmed = words.trim();
+  if (!trimmed) return "";
+  if (trimmed === trimmed.toUpperCase() && /[A-Z]/.test(trimmed)) {
+    return trimmed.charAt(0) + trimmed.slice(1).toLowerCase();
+  }
+  return trimmed;
+}
+
 function lineName(
   path: MovementPath,
   index: number,
@@ -1353,7 +1227,15 @@ function lineName(
     return `${motionCallOf(path)?.name ?? "Motion"} · ${motionAtSnap(path)} at the snap`;
   }
   if (path.kind === "ball") return lineKindNames.ball;
-  const stem = lineTitle(path, index);
+  const called =
+    quickCallName(path) ??
+    (assignment?.trim() ? readableCallName(assignment) : undefined);
+  const stem =
+    index > 0
+      ? called
+        ? `Alternate ${index} · ${called}`
+        : `Alternate ${index}`
+      : (called ?? lineTitle(path, index));
   const forks = path.branches.length;
   return forks > 0
     ? `${stem} · ${forks} ${forks === 1 ? "choice" : "choices"}`
@@ -1402,105 +1284,6 @@ const assignmentOfferFor = (
   };
 };
 
-/**
- * A catalogue as a grid of buttons, which is how the original offers one: the
- * Coach has already picked the man out, so the calls he could be given are
- * right there rather than behind a picker on a line he has not got yet.
- */
-function QuickCallGrid({
-  calls,
-  columns = 2,
-  heading,
-  hint,
-  kind,
-  onApply,
-  running,
-}: {
-  calls: readonly { readonly key: string; readonly name: string }[];
-  /** Three across for the short route names, two for the calls. */
-  columns?: 2 | 3;
-  heading?: string;
-  hint?: string;
-  /** A route reshapes his stem; everything else is a whole call he is given. */
-  kind: "route" | "line";
-  onApply: (presetKey: string, kind: "route" | "line") => void;
-  /** The calls he is already running. */
-  running: ReadonlySet<string>;
-}) {
-  return (
-    <>
-      {heading ? <span className="section-heading">{heading}</span> : null}
-      <div className={`button-grid${columns === 2 ? " pairs" : ""}`}>
-        {calls.map(({ key, name }) => (
-          <button
-            aria-pressed={running.has(key)}
-            className={running.has(key) ? "active" : undefined}
-            key={key}
-            onClick={() => onApply(key, kind)}
-            title={
-              kind === "route"
-                ? `Run ${name} — drawn from his own stance`
-                : running.has(key)
-                  ? `Click again to take ${name} off him`
-                  : `Give him ${name}`
-            }
-            type="button"
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      {hint === undefined ? null : <p>{hint}</p>}
-    </>
-  );
-}
-
-/**
- * The phone's quick tray: a row above the tools that offers what the Coach
- * could give the thing he has picked out, so a route is one tap on the glass
- * rather than a trip into the inspector sheet. It follows the editor — a man
- * gets the calls his kind can run, a line gets the calls it can be redrawn
- * as — and it is not there at all when nothing is picked, so the field keeps
- * the glass.
- */
-function QuickTray({
-  calls,
-  heading,
-  onApply,
-  ref,
-  running,
-  title,
-}: {
-  calls: readonly { readonly key: string; readonly name: string }[];
-  /** What the row offers, said short: Routes, Blocks, Assignments. */
-  heading: string;
-  onApply: (presetKey: string) => void;
-  ref: Ref<HTMLElement>;
-  /** The calls already on him, or the one this line was drawn as. */
-  running: ReadonlySet<string>;
-  /** Whom or what the row is for, said the way the Coach would. */
-  title: string;
-}) {
-  return (
-    <nav aria-label="Quick calls" className="quick-tray" ref={ref}>
-      <span className="quick-tray-heading" title={title}>
-        {heading}
-      </span>
-      {calls.map(({ key, name }) => (
-        <button
-          aria-pressed={running.has(key)}
-          key={key}
-          onClick={() => onApply(key)}
-          title={`${name} — ${title}`}
-          type="button"
-        >
-          {name}
-        </button>
-      ))}
-    </nav>
-  );
-}
-
 const receiverKindNames: Readonly<Record<ReceiverKind, string>> = {
   wide: "wide",
   slot: "slot",
@@ -1516,1016 +1299,8 @@ function receiverName({ player, kind, side }: CoverableReceiver): string {
     : `${letter} — ${receiverKindNames[kind]} ${side}`;
 }
 
-/**
- * The Covers row: a defender in man is matched to his man by the defense,
- * and the Coach can give him another — from the list, or by picking the
- * receiver on the field — or hand him back to the best match.
- */
-function CoverRow({
-  coverage,
-  onCover,
-  onPickCover,
-  picking,
-}: {
-  coverage: PlayerCoverage;
-  onCover: (receiverId: string | undefined) => void;
-  onPickCover: () => void;
-  picking: boolean;
-}) {
-  return (
-    <div aria-label="Man coverage" className="cover-row" role="group">
-      <span className="section-heading">Covers</span>
-      <select
-        aria-label="Covers"
-        disabled={coverage.receivers.length === 0}
-        onChange={(event) => onCover(event.target.value || undefined)}
-        title="Who he covers. Best match gives him the receiver the defense would, and follows the offense when it changes"
-        value={coverage.chosen ? (coverage.receiverId ?? "") : ""}
-      >
-        <option value="">{bestMatchName(coverage)}</option>
-        {coverage.receivers.map(({ id, name }) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-      <button
-        aria-pressed={picking}
-        disabled={coverage.receivers.length === 0}
-        onClick={onPickCover}
-        title="Pick his man on the field — esc cancels"
-        type="button"
-      >
-        Pick on field
-      </button>
-      <p data-coverage-scheme={coverage.scheme?.name}>
-        {coverageNote(coverage)}
-      </p>
-    </div>
-  );
-}
-
-/**
- * One of a man's lines in his list (ADR 0080). The row itself opens the
- * line's panel — the whole name is the way in, not a small Edit beside it —
- * with the calls the line can be redrawn as and the way to take it off him
- * after it.
- */
-function LineRow({
-  line,
-  onApplyPreset,
-  onHoverLine,
-  onRemoveLine,
-  onSelectLine,
-}: {
-  line: PlayerLine;
-  onApplyPreset: (pathId: string, presetKey: string) => void;
-  /** Lights the line on the field while a mouse is over its row. */
-  onHoverLine: (pathId: string, hovering: boolean) => void;
-  onRemoveLine: (pathId: string) => void;
-  onSelectLine: (pathId: string) => void;
-}) {
-  // Opening the line or deleting it takes the row away under the pointer,
-  // and no pointerleave comes after it — the light goes with the row.
-  useEffect(() => () => onHoverLine(line.id, false), [line.id, onHoverLine]);
-  return (
-    <div
-      className="line-row"
-      onPointerEnter={(event) => {
-        // A finger's tap is a choice, not a look: only a pointer that can
-        // hover lights the line.
-        if (event.pointerType !== "touch") onHoverLine(line.id, true);
-      }}
-      onPointerLeave={() => onHoverLine(line.id, false)}
-    >
-      <button
-        aria-label={`Edit ${line.name}`}
-        className="line-open"
-        onClick={() => onSelectLine(line.id)}
-        title="Open this line"
-        type="button"
-      >
-        <span className="line-name">{line.name}</span>
-        <span aria-hidden="true" className="line-chevron">
-          ›
-        </span>
-      </button>
-      {line.presets.length > 0 ? (
-        <select
-          aria-label={`Quick call for ${line.name}`}
-          onChange={(event) => {
-            if (event.target.value === "") return;
-            onApplyPreset(line.id, event.target.value);
-          }}
-          title="Redraw this line as one of the calls it can be"
-          value={line.preset ?? ""}
-        >
-          <option value="">Quick call…</option>
-          {line.presets.map(({ key, name }) => (
-            <option key={key} value={key}>
-              {name}
-            </option>
-          ))}
-        </select>
-      ) : null}
-      <button
-        aria-label={`Delete ${line.name}`}
-        className="remove"
-        onClick={() => onRemoveLine(line.id)}
-        title={
-          line.kind === "motion"
-            ? "Take this motion off him"
-            : "Delete this option"
-        }
-        type="button"
-      >
-        ×
-      </button>
-    </div>
-  );
-}
-
-/** One of a man's lines, as his panel lists it. */
-interface PlayerLine {
-  readonly id: string;
-  readonly kind: MovementPath["kind"];
-  readonly name: string;
-  /** The calls that belong to this kind of line, if it has any. */
-  readonly presets: readonly {
-    readonly key: string;
-    readonly name: string;
-  }[];
-  /** Which call off the tree it was last drawn as, if it was. */
-  readonly preset?: string;
-}
-
-/**
- * The Player panel (ADR 0058, ADR 0080): the man himself, then what he does
- * in the order he does it — his pre-snap motion, then only the kind of
- * assignment that pertains to him: his route and its alternates for a
- * receiver or back, blocking for a lineman, a call for a defender — with
- * the quick calls he can be given right there, and how he is drawn folded
- * under Appearance. Nothing about the play, the formation or the field
- * lives here.
- */
-function PlayerInspector({
-  activePresets,
-  assignmentCalls,
-  backLabel,
-  bare = false,
-  coverage,
-  freeDraw,
-  scopeBadge,
-  lines,
-  onAddAlternate,
-  onAddMotion,
-  onApplyPreset,
-  onAppearance,
-  onCover,
-  onHoverLine,
-  onDeselect,
-  onDraw,
-  onFlip,
-  onFreeDraw,
-  onPickCover,
-  onQuickCall,
-  onRemoveLine,
-  onSelectLine,
-  onText,
-  onTextCommitted,
-  onToggle,
-  open,
-  otherAssignmentCalls,
-  pickingCover,
-  player,
-  quarterback,
-  role,
-  mark,
-  text,
-}: {
-  /** Every call he is already running, so a button can say so. */
-  activePresets: ReadonlySet<string>;
-  /** What a defender's own position plays, in the order he is offered it. */
-  assignmentCalls: readonly { readonly key: string; readonly name: string }[];
-  /** The rest of the defense's calls, folded away under his own. */
-  otherAssignmentCalls: readonly {
-    readonly key: string;
-    readonly name: string;
-  }[];
-  /** Where the back arrow goes: the panel before this one, or the play. */
-  backLabel?: string | undefined;
-  /** Without its own heading — the phone sheet's head names him instead. */
-  bare?: boolean;
-  /** Whom his man call follows, while he is in man (ADR 0060). */
-  coverage?: PlayerCoverage;
-  /** Gives him the receiver picked, or the best match when there is none. */
-  onCover: (receiverId: string | undefined) => void;
-  /** Picks his receiver on the field instead, the way Arc Play Flag does. */
-  onPickCover: () => void;
-  pickingCover: boolean;
-  /** Start a line of this kind by hand from his stance (ADR 0052). */
-  onDraw: (kind: FieldDrawingKind) => void;
-  /** Whether a line by hand is traced under the pointer or clicked in breaks. */
-  freeDraw: boolean;
-  onFreeDraw: (enabled: boolean) => void;
-  lines: readonly PlayerLine[];
-  onAddAlternate: () => void;
-  /** Gives him a motion of this type, drawn from his stance (ADR 0080). */
-  onAddMotion: (key: string) => void;
-  onApplyPreset: (pathId: string, presetKey: string) => void;
-  onAppearance: (appearance: PlayerAppearance) => void;
-  /** Lights one of his lines on the field while its row is hovered. */
-  onHoverLine: (pathId: string, hovering: boolean) => void;
-  onDeselect: () => void;
-  onFlip: () => void;
-  onQuickCall: (presetKey: string, kind: "route" | "line") => void;
-  onRemoveLine: (pathId: string) => void;
-  onSelectLine: (pathId: string) => void;
-  onText: (field: "label" | "sublabel", value: string) => void;
-  onTextCommitted: (field: "label" | "sublabel") => void;
-  onToggle: (id: string) => void;
-  open: Readonly<Record<string, boolean>>;
-  player: Player;
-  /** He takes the snap: he drops, fakes and hands off rather than runs routes. */
-  quarterback: boolean;
-  /** What he plays, said the way the roster says it: Tight end, Mike. */
-  role: string;
-  /** His letter, or the spot he plays when he has none (LT, C). */
-  mark?: string;
-  text: Readonly<Record<"label" | "sublabel", string>>;
-  scopeBadge?: string;
-}) {
-  const lineman = isLineman(player);
-  const defense = player.unit === "defense";
-  // A receiver or a back runs routes; the quarterback is given calls.
-  const runner = !defense && !lineman && !quarterback;
-  const heading =
-    defense || quarterback ? "Assignments" : lineman ? "Blocking" : "Route";
-  // What he does before the snap, and what he does after it.
-  const motions = lines.filter(({ kind }) => kind === "motion");
-  const assigned = lines.filter(({ kind }) => kind !== "motion");
-  const nothingYet = defense
-    ? "No assignment yet. Pick one below, or draw his zone drop or blitz path from here."
-    : lineman
-      ? "No block yet. Pick one below, or draw one from here."
-      : quarterback
-        ? "No assignment yet. Pick a drop, a fake or a run below, or draw his path from here."
-        : "No route yet. Pick one below, or draw one from here.";
-  const drawChoices = drawChoicesFor(player);
-  // The quarterback is given one call: with a line already on him, a route
-  // drawn by hand would be a second one beside it (ADR 0086).
-  const hasCall = quarterback && lines.some(({ kind }) => kind === "route");
-  const symbolName =
-    playerSymbolChoices.find(({ symbol }) => symbol === player.symbol)?.name ??
-    player.symbol;
-  const fillName =
-    playerFillChoices.find(({ fill }) => fill === player.fill)?.name ??
-    player.fill;
-  const letter = player.label.trim();
-  const quickBlocksSummary = quickBackBlockCalls
-    .slice(0, 4)
-    .map(({ name }) => name)
-    .join(" · ");
-  // Folded, the other positions' calls say the one he is running, so a
-  // corner sent through a gap still reads as sent; otherwise what is there.
-  const otherAssignmentsRunning = otherAssignmentCalls.filter(({ key }) =>
-    activePresets.has(key),
-  );
-  const otherAssignmentsSummary = (
-    otherAssignmentsRunning.length > 0
-      ? otherAssignmentsRunning
-      : otherAssignmentCalls.slice(0, 4)
-  )
-    .map(({ name }) => name)
-    .join(" · ");
-
-  return (
-    <div className="label-inspector player-inspector">
-      {bare ? null : (
-        <div className="section-heading label-heading player-heading">
-          <BackButton label={backLabel} onBack={onDeselect} />
-          <span aria-hidden="true" className="player-chip">
-            {mark ?? letter}
-          </span>
-          <span className="player-role">{role || "Player"}</span>
-          {scopeBadge ? <span className="scope-tag">{scopeBadge}</span> : null}
-          <span className="unit-tag" data-unit={player.unit}>
-            {unitName(player.unit)}
-          </span>
-        </div>
-      )}
-      <div className="player-name-row">
-        <input
-          aria-label="Letter"
-          className="player-letter"
-          onBlur={() => onTextCommitted("label")}
-          onChange={(event) => onText("label", event.target.value)}
-          placeholder="X"
-          spellCheck={false}
-          value={text.label}
-        />
-        <input
-          aria-label="Tag under"
-          onBlur={() => onTextCommitted("sublabel")}
-          onChange={(event) => onText("sublabel", event.target.value)}
-          placeholder="Tag under — FLAT, STICK…"
-          spellCheck={false}
-          value={text.sublabel}
-        />
-      </div>
-      {runner || motions.length > 0 ? (
-        <>
-          <span className="section-heading">Pre-snap motion</span>
-          {motions.length > 0 ? (
-            <div className="line-list">
-              {motions.map((line) => (
-                <LineRow
-                  key={line.id}
-                  line={line}
-                  onApplyPreset={onApplyPreset}
-                  onHoverLine={onHoverLine}
-                  onRemoveLine={onRemoveLine}
-                  onSelectLine={onSelectLine}
-                />
-              ))}
-            </div>
-          ) : (
-            <div
-              aria-label="Add a pre-snap motion"
-              className="button-grid fives"
-              role="group"
-            >
-              {motionCalls.map((call) => (
-                <button
-                  key={call.key}
-                  onClick={() => onAddMotion(call.key)}
-                  title={`${call.about} — drawn from his stance`}
-                  type="button"
-                >
-                  {call.name}
-                </button>
-              ))}
-            </div>
-          )}
-        </>
-      ) : null}
-      <span className="section-heading">{heading}</span>
-      {assigned.length === 0 ? (
-        <p>{nothingYet}</p>
-      ) : (
-        <div className="line-list">
-          {assigned.map((line) => (
-            <LineRow
-              key={line.id}
-              line={line}
-              onApplyPreset={onApplyPreset}
-              onHoverLine={onHoverLine}
-              onRemoveLine={onRemoveLine}
-              onSelectLine={onSelectLine}
-            />
-          ))}
-        </div>
-      )}
-      {runner && assigned.length > 0 ? (
-        // Another call he could run goes with the ones he has, not at the
-        // foot of the panel under the quick calls. The quarterback is given
-        // one call, not a tree to choose from, so he has none (ADR 0086).
-        <div className="help-row alternate-row">
-          <button className="alternate" onClick={onAddAlternate} type="button">
-            + Alternate route
-          </button>
-          <Hint about="alternates and choices">
-            An <strong>alternate</strong> starts over at his stance: a different
-            call he could be asked to run, drawn dotted. A{" "}
-            <strong>choice</strong> stays inside one stem — he runs it, then
-            reads and forks. Open a line to add one.
-          </Hint>
-        </div>
-      ) : null}
-      <div className="draw-row" role="group" aria-label="Draw by hand">
-        <span className="section-heading">Draw</span>
-        {drawChoices.map((choice) => (
-          <button
-            disabled={hasCall && choice.kind === "route"}
-            key={choice.kind}
-            onClick={() => onDraw(choice.kind)}
-            title={
-              hasCall && choice.kind === "route"
-                ? "He has his call — pick another below to replace it, or delete it to draw his own"
-                : `Draw his ${choice.label.toLowerCase()} from his stance — ${choice.shortcut}, then ${
-                    freeDraw
-                      ? "draw it on the field with the pointer held down; lifting finishes"
-                      : "click the field for each break, or drag from the end of the line to draw it by hand; Done or Enter finishes"
-                  }`
-            }
-            type="button"
-          >
-            {choice.label}
-            <kbd aria-hidden="true">{choice.shortcut}</kbd>
-          </button>
-        ))}
-        <button
-          // A switch, not another line: on, every line by hand — these
-          // buttons, the keys and the blue dot — is traced under the pointer
-          // and finished the moment it lifts; off, each click is a break.
-          aria-checked={freeDraw}
-          className="draw-mode"
-          onClick={() => onFreeDraw(!freeDraw)}
-          role="switch"
-          title={
-            freeDraw
-              ? "Free draw is on: trace his line with the pointer held down; lifting finishes it. Switch off to click each break"
-              : "Free draw is off: click each break, or drag from the blue dot or the end of the line to draw it by hand. Switch on to trace every line and finish it when the pointer lifts"
-          }
-          type="button"
-        >
-          Free draw
-        </button>
-      </div>
-      {lines.length > 0 && (
-        <div className="help-row">
-          <button
-            onClick={onFlip}
-            title="Mirror every line he has about his stance"
-            type="button"
-          >
-            {defense || quarterback
-              ? "Flip his assignments"
-              : lineman
-                ? "Flip his block"
-                : "Flip his routes"}
-          </button>
-        </div>
-      )}
-      {runner && (
-        <QuickCallGrid
-          calls={routePresetNames}
-          columns={3}
-          heading="Quick routes"
-          kind="route"
-          onApply={onQuickCall}
-          running={activePresets}
-        />
-      )}
-      {quarterback && (
-        <>
-          <QuickCallGrid
-            calls={quarterbackPassCalls}
-            heading="Quick pass calls"
-            kind="route"
-            onApply={onQuickCall}
-            running={activePresets}
-          />
-          <QuickCallGrid
-            calls={quarterbackRunCalls}
-            heading="Quick run calls"
-            hint="Each is drawn from where he takes the snap, and a drop is shorter from the gun, where he is already deep. A fake, handoff or read opens to the side the run is going."
-            kind="route"
-            onApply={onQuickCall}
-            running={activePresets}
-          />
-        </>
-      )}
-      {runner && (
-        // A back or a tight end blocks too, but it is the second thing he is
-        // asked for, so the calls fold until they are wanted.
-        <Disclosure
-          id="player-quick-blocks"
-          onToggle={onToggle}
-          open={open["player-quick-blocks"] ?? false}
-          summary={quickBlocksSummary}
-          title="Quick blocks"
-        >
-          <QuickCallGrid
-            calls={quickBackBlockCalls}
-            hint="Backs and tight ends block too — a block sits alongside his route rather than replacing it. From the backfield a kick-out or lead heads upfield to the play-side edge."
-            kind="line"
-            onApply={onQuickCall}
-            running={activePresets}
-          />
-        </Disclosure>
-      )}
-      {lineman && (
-        <QuickCallGrid
-          calls={quickBlockCalls}
-          heading="Quick blocks"
-          hint="Bar endings for contact, dashed for a pull — a pull or trap runs to the play side the down blocks and the ball carrier show. A tick where he chips before releasing. Click the one he has to take it off."
-          kind="line"
-          onApply={onQuickCall}
-          running={activePresets}
-        />
-      )}
-      {defense && (
-        <QuickCallGrid
-          calls={assignmentCalls}
-          heading="Quick assignments"
-          hint="Coverage drops draw dashed to a zone bubble, man dotted, blitz solid red, stunt orange. Each one replaces what he was doing and names it under the line."
-          kind="line"
-          onApply={onQuickCall}
-          running={activePresets}
-        />
-      )}
-      {defense && coverage ? (
-        <CoverRow
-          coverage={coverage}
-          onCover={onCover}
-          onPickCover={onPickCover}
-          picking={pickingCover}
-        />
-      ) : null}
-      {defense && otherAssignmentCalls.length > 0 ? (
-        // The panel is about the man picked out, so the grid above is what
-        // his position plays. The rest of the defense's calls are still his
-        // to be given, folded until the scheme asks for one.
-        <Disclosure
-          id="player-other-assignments"
-          onToggle={onToggle}
-          open={open["player-other-assignments"] ?? false}
-          summary={otherAssignmentsSummary}
-          title="Other assignments"
-        >
-          <QuickCallGrid
-            calls={otherAssignmentCalls}
-            hint="What the rest of the defense plays — his when the call asks for it, like a corner sent through a gap or a lineman dropped off the front."
-            kind="line"
-            onApply={onQuickCall}
-            running={activePresets}
-          />
-        </Disclosure>
-      ) : null}
-      {lineman && (
-        <p>
-          One block per lineman. Select the line and drag its break to set where
-          contact happens.
-        </p>
-      )}
-      <Disclosure
-        id="player-appearance"
-        onToggle={onToggle}
-        open={open["player-appearance"] ?? false}
-        summary={`${symbolName} · ${fillName} · ${player.color}`}
-        title="Appearance"
-      >
-        <div className="symbol-row">
-          {playerSymbolChoices.map((choice) => (
-            <button
-              aria-label={choice.name}
-              aria-pressed={player.symbol === choice.symbol}
-              className={player.symbol === choice.symbol ? "active" : undefined}
-              key={choice.symbol}
-              onClick={() => onAppearance({ symbol: choice.symbol })}
-              title={choice.name}
-              type="button"
-            >
-              <span aria-hidden="true">{choice.glyph}</span>
-            </button>
-          ))}
-        </div>
-        <span className="field-label">Fill</span>
-        <div className="segments">
-          {playerFillChoices.map((choice) => (
-            <button
-              className={player.fill === choice.fill ? "active" : undefined}
-              key={choice.fill}
-              onClick={() => onAppearance({ fill: choice.fill })}
-              type="button"
-            >
-              {choice.name}
-            </button>
-          ))}
-        </div>
-        <span className="field-label">Color</span>
-        <div className="color-row">
-          {routeColorChoices.map((color) => (
-            <button
-              aria-label={color}
-              aria-pressed={player.color === color}
-              className={player.color === color ? "swatch active" : "swatch"}
-              key={color}
-              onClick={() => onAppearance({ color })}
-              style={{ background: sceneColors[color] }}
-              type="button"
-            />
-          ))}
-        </div>
-      </Disclosure>
-    </div>
-  );
-}
-
-/**
- * The original's Route panel. What it changes follows what the Coach has
- * picked out: a segment takes the line style on its own, a branch takes it
- * for that line, and otherwise the whole route does. The coaching — read,
- * assignment, conversion, note — comes first; how the line is drawn and when
- * it runs fold away under Appearance and Advanced (issue #64).
- */
-function RouteInspector({
-  backLabel,
-  bare = false,
-  branchIndex,
-  coaching,
-  forks = true,
-  lineTitle,
-  ownerLetter,
-  scopeBadge,
-  nodeIndex,
-  onAddChoice,
-  onCoaching,
-  onCoachingCommitted,
-  onDelete,
-  onDeselect,
-  onFlip,
-  onKind,
-  onRemoveChoice,
-  onStraighten,
-  onStyle,
-  onTiming,
-  onTimingCommitted,
-  onToggle,
-  open,
-  path,
-  kinds,
-  quickCalls,
-  segmentIndex,
-  timing,
-}: {
-  /** Where the back arrow goes: the panel before this one, or the play. */
-  backLabel?: string | undefined;
-  /** Without its own heading — the phone sheet's head names it instead. */
-  bare?: boolean;
-  branchIndex?: number;
-  /**
-   * The calls off the tree this route can be redrawn as, the same grids his
-   * own panel offers: a route and its alternate are both his to shape, so a
-   * new alternate is given a call where it lands rather than through a
-   * dropdown back in his panel. Absent for a line that is not a route.
-   */
-  quickCalls?: {
-    readonly groups: readonly {
-      readonly heading: string;
-      readonly calls: readonly {
-        readonly key: string;
-        readonly name: string;
-      }[];
-      readonly columns?: 2 | 3;
-    }[];
-    readonly onApply: (presetKey: string) => void;
-  };
-  coaching: Readonly<Record<RouteCoachingField, string>>;
-  /**
-   * Whether a route of his can fork into a choice. A quarterback's line is
-   * his whole call — a drop, a boot, a handoff — not a stem he reads off
-   * (ADR 0086).
-   */
-  forks?: boolean;
-  /** What the line is: Route, Alternate 1, Block, Man. */
-  lineTitle?: string;
-  /** Whose line it is. */
-  ownerLetter?: string;
-  scopeBadge?: string;
-  nodeIndex?: number;
-  onAddChoice: () => void;
-  onCoaching: (field: RouteCoachingField, value: string) => void;
-  onCoachingCommitted: (field: RouteCoachingField) => void;
-  onDelete: () => void;
-  onDeselect: () => void;
-  onFlip: () => void;
-  onKind: (kind: MovementPath["kind"]) => void;
-  onRemoveChoice: () => void;
-  onStraighten: () => void;
-  onStyle: (style: Partial<MovementPath["style"]>) => void;
-  onTiming: (field: RouteTimingField, value: string) => void;
-  onTimingCommitted: (field: RouteTimingField) => void;
-  onToggle: (id: string) => void;
-  open: Readonly<Record<string, boolean>>;
-  path: MovementPath;
-  segmentIndex?: number;
-  timing: Readonly<Record<RouteTimingField, string>>;
-  /**
-   * What this line can still be turned into — a back's route can become the
-   * ball's flight, a defender's drop a blitz or a stunt, and a receiver's
-   * route or a lineman's block only ever what it is (ADR 0080). With nothing
-   * else to offer, no picker is shown.
-   */
-  kinds: readonly MovementPath["kind"][];
-}) {
-  // With no break picked, a choice forks off the end, which is where the
-  // original puts it too.
-  const lastNode = path.points.length - 1;
-  const forkAt = Math.max(0, Math.min(lastNode, nodeIndex ?? lastNode));
-  const nodeName =
-    forkAt === 0
-      ? "the start"
-      : forkAt === lastNode
-        ? "the end"
-        : `break ${forkAt}`;
-  const line =
-    branchIndex === undefined
-      ? path.points
-      : (path.branches[branchIndex]?.points ?? path.points);
-  const style =
-    branchIndex === undefined
-      ? path.style
-      : (path.branches[branchIndex]?.style ?? path.style);
-  // With a segment picked out, its own override is what the buttons reflect.
-  const shownLine =
-    segmentIndex !== undefined
-      ? (line[segmentIndex]?.segmentStyle?.line ?? style.line)
-      : style.line;
-  const shownEnding =
-    segmentIndex !== undefined
-      ? (line[segmentIndex]?.segmentStyle?.ending ?? style.ending)
-      : style.ending;
-  // The head says what the panel is narrowed to, when it is: with the whole
-  // line picked there is nothing to add to its name (ADR 0080).
-  const scope =
-    segmentIndex !== undefined
-      ? `Segment ${segmentIndex}`
-      : branchIndex !== undefined
-        ? `Branch ${branchIndex + 1}`
-        : undefined;
-  const lineName =
-    lineStyleChoices.find((choice) => choice.line === shownLine)?.name ??
-    shownLine;
-  const endingName =
-    endingChoices.find((choice) => choice.ending === shownEnding)?.name ??
-    shownEnding;
-  // What the fields show is always a number — the default when the Coach has
-  // set none — so whether timing is set is read off the line itself.
-  const timed = path.timing !== undefined;
-  // A read number, a conversion and a choice are a route's: the quarterback
-  // reads receivers, not blocks or drops. One already written on a line that
-  // was since retyped stays in view, so it can be cleared.
-  const isRoute = path.kind === "route";
-  const forkable = isRoute && forks;
-  const showRead = isRoute || coaching.readOrder !== "";
-  const showConversion = isRoute || coaching.conversion !== "";
-  const bent = line.some(({ control }) => control !== undefined);
-  const kindName = lineKindWord(path);
-
-  return (
-    <div className="label-inspector route-inspector">
-      {bare ? null : (
-        <LineHeading
-          backLabel={backLabel}
-          onDeselect={onDeselect}
-          owner={ownerLetter}
-          scope={scope}
-          scopeBadge={scopeBadge}
-          title={lineTitle ?? kindName}
-        />
-      )}
-      {kinds.length > 1 ? (
-        <div aria-label="Kind of line" className="segments" role="group">
-          {kinds.map((kind) => (
-            <button
-              aria-pressed={path.kind === kind}
-              className={path.kind === kind ? "active" : undefined}
-              key={kind}
-              onClick={() => onKind(kind)}
-              type="button"
-            >
-              {lineKindNames[kind]}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <span className="section-heading">
-        Coaching
-        <Hint about="coaching">
-          {showRead && showConversion
-            ? "Read number, assignment and conversion print on the field. "
-            : showRead
-              ? "Read number and assignment print on the field. "
-              : showConversion
-                ? "Assignment and conversion print on the field. "
-                : "The assignment prints on the field. "}
-          The note prints when Show on field → Notes is on. All of it rides
-          along with the line — through mirror, duplicate and save.
-        </Hint>
-      </span>
-      <div className="coaching-row">
-        {showRead ? (
-          <label className="read-field">
-            <span>Read</span>
-            <input
-              inputMode="numeric"
-              onBlur={() => onCoachingCommitted("readOrder")}
-              onChange={(event) =>
-                onCoaching(
-                  "readOrder",
-                  event.target.value.replaceAll(/\D/g, "").slice(0, 2),
-                )
-              }
-              spellCheck={false}
-              value={coaching.readOrder}
-            />
-          </label>
-        ) : null}
-        <input
-          aria-label="Assignment"
-          maxLength={ROUTE_COACHING_LIMITS.assignment}
-          onBlur={() => onCoachingCommitted("assignment")}
-          onChange={(event) => onCoaching("assignment", event.target.value)}
-          placeholder="Assignment — STICK"
-          spellCheck={false}
-          value={coaching.assignment}
-        />
-      </div>
-      {showConversion ? (
-        <input
-          aria-label="Conversion"
-          maxLength={ROUTE_COACHING_LIMITS.conversion}
-          onBlur={() => onCoachingCommitted("conversion")}
-          onChange={(event) => onCoaching("conversion", event.target.value)}
-          placeholder="Conversion — vs man / vs zone"
-          spellCheck={false}
-          value={coaching.conversion}
-        />
-      ) : null}
-      <input
-        aria-label="Coaching note"
-        maxLength={ROUTE_COACHING_LIMITS.coachingNote}
-        onBlur={() => onCoachingCommitted("coachingNote")}
-        onChange={(event) => onCoaching("coachingNote", event.target.value)}
-        placeholder="Coaching note"
-        spellCheck={false}
-        value={coaching.coachingNote}
-      />
-      <div className="help-row">
-        {forkable ? (
-          <button
-            disabled={!canAddRouteChoice(path, forkAt)}
-            onClick={onAddChoice}
-            title={
-              canAddRouteChoice(path, forkAt)
-                ? undefined
-                : `${MAX_ROUTE_CHOICES_PER_BREAK} choices is the most one break takes`
-            }
-            type="button"
-          >
-            + Choice at {nodeName}
-          </button>
-        ) : null}
-        <button
-          onClick={onFlip}
-          title="Mirror this line about where it starts — turns it in the other direction without redrawing"
-          type="button"
-        >
-          Flip
-        </button>
-        {/* A line with no bends in it has nothing to straighten. */}
-        {bent ? (
-          <button onClick={onStraighten} type="button">
-            Straighten
-          </button>
-        ) : null}
-        {forkable ? (
-          <Hint about="choices">
-            A <strong>choice</strong> forks this same stem at the break you
-            picked — one release, then he reads. For a whole second line off his
-            stance, use <strong>+ Alternate route</strong> in his own panel.
-          </Hint>
-        ) : null}
-      </div>
-      {branchIndex === undefined ? undefined : (
-        <div className="help-row">
-          <button className="danger" onClick={onRemoveChoice} type="button">
-            Remove this choice
-          </button>
-        </div>
-      )}
-      {/*
-        A call redraws the whole stem, so it is offered while the whole line
-        is what is picked — not with a choice narrowed to, which it would
-        reshape out from under.
-      */}
-      {quickCalls && branchIndex === undefined
-        ? quickCalls.groups.map((group) => (
-            <QuickCallGrid
-              calls={group.calls}
-              columns={group.columns}
-              heading={group.heading}
-              key={group.heading}
-              kind="route"
-              onApply={(key) => quickCalls.onApply(key)}
-              running={new Set(path.preset === undefined ? [] : [path.preset])}
-            />
-          ))
-        : null}
-      <Disclosure
-        id="route-appearance"
-        onToggle={onToggle}
-        open={open["route-appearance"] ?? false}
-        summary={`${lineName} · ${endingName} · ${style.color}`}
-        title="Appearance"
-      >
-        <span className="field-label">Line</span>
-        <div className="button-grid">
-          {lineStyleChoices.map((choice) => (
-            <button
-              // The glyph is the picture of the line; the name is what it is.
-              // Without this a screen reader announces "– –".
-              aria-label={choice.name}
-              className={shownLine === choice.line ? "active" : undefined}
-              key={choice.line}
-              onClick={() => onStyle({ line: choice.line })}
-              title={choice.name}
-              type="button"
-            >
-              <span aria-hidden="true">{choice.glyph}</span>
-            </button>
-          ))}
-        </div>
-        <span className="field-label">Ending</span>
-        <div className="button-grid">
-          {endingChoices.map((choice) => (
-            <button
-              className={shownEnding === choice.ending ? "active" : undefined}
-              key={choice.ending}
-              onClick={() => onStyle({ ending: choice.ending })}
-              type="button"
-            >
-              {choice.name}
-            </button>
-          ))}
-        </div>
-        <span className="field-label">Color</span>
-        <div className="color-row">
-          {routeColorChoices.map((color) => (
-            <button
-              aria-label={color}
-              aria-pressed={style.color === color}
-              className={style.color === color ? "swatch active" : "swatch"}
-              key={color}
-              onClick={() => onStyle({ color })}
-              style={{ background: sceneColors[color] }}
-              type="button"
-            />
-          ))}
-        </div>
-        <p>
-          The ending carries the coaching. Arrow means run through, a dot means
-          throttle down and sit, a bar is a block.
-        </p>
-      </Disclosure>
-      <Disclosure
-        id="route-advanced"
-        onToggle={onToggle}
-        open={open["route-advanced"] ?? false}
-        summary={timed ? "Timing set" : "Timing · delete"}
-        title="Advanced"
-      >
-        <span className="section-heading">Timing</span>
-        <div className="timing-row">
-          <label className="read-field">
-            <span>Delay</span>
-            <input
-              aria-label="Delay"
-              inputMode="decimal"
-              onBlur={() => onTimingCommitted("delay")}
-              onChange={(event) => onTiming("delay", event.target.value)}
-              spellCheck={false}
-              value={timing.delay}
-            />
-          </label>
-          <label className="read-field">
-            <span>Speed</span>
-            <input
-              aria-label="Speed"
-              inputMode="decimal"
-              onBlur={() => onTimingCommitted("speed")}
-              onChange={(event) => onTiming("speed", event.target.value)}
-              spellCheck={false}
-              value={timing.speed}
-            />
-          </label>
-          <label className="read-field">
-            <span>Hold</span>
-            <input
-              aria-label="Hold"
-              inputMode="decimal"
-              onBlur={() => onTimingCommitted("hold")}
-              onChange={(event) => onTiming("hold", event.target.value)}
-              spellCheck={false}
-              value={timing.hold}
-            />
-          </label>
-        </div>
-        <p>
-          Delay is beats after the snap. Hold is how long he sits down at the
-          end.
-        </p>
-        <div className="help-row">
-          <button className="danger" onClick={onDelete} type="button">
-            Delete this {kindName.toLowerCase()}
-          </button>
-        </div>
-      </Disclosure>
-    </div>
-  );
-}
+/** The inspector row Defensive adjustments folds under, on this device. */
+const ADJUSTMENTS_FOLD = "defensive-adjustments";
 
 /** How many panels back the back arrow remembers. */
 const PANEL_TRAIL_LIMIT = 20;
@@ -2643,8 +1418,6 @@ function clearedWords(command: PlayCommand): { name: string; text: string } {
 interface UnitCallRow {
   readonly group: PresetChoice["group"];
   readonly label: string;
-  /** What the row says while nothing of its kind is on. */
-  readonly empty: string;
   readonly title: string;
   /** The call of its kind on the field now, if one is. */
   readonly current?: string;
@@ -2661,413 +1434,19 @@ const DEFENSIVE_UNIT_ROWS: readonly UnitCallRow[] = Object.freeze([
   {
     group: "coverage",
     label: "Coverage",
-    empty: "No coverage yet",
     title: "Coverages — give the secondary and the linebackers one call",
   },
   {
     group: "front",
     label: "Front",
-    empty: "No front call yet",
     title: "Front calls — give the whole line one call",
   },
   {
     group: "linebackers",
     label: "Linebackers",
-    empty: "No linebacker call yet",
     title: "Linebacker calls — say which backers are sent",
   },
 ]);
-
-/** The play's own men as rows the Coach can pick from, grouped by position. */
-function RosterList({
-  onSelectPlayer,
-  openZones = [],
-  roster,
-  selectedId,
-}: {
-  onSelectPlayer: (playerId: string) => void;
-  /** Zones the coverage plays that nobody is in, named under the secondary. */
-  openZones?: readonly string[];
-  roster: Roster;
-  selectedId?: string;
-}) {
-  return (
-    <div className="roster">
-      {roster.groups.map((group) => (
-        <section className="roster-group" key={group.id}>
-          <div className="section-heading roster-heading">{group.name}</div>
-          {group.rows.map((row) => (
-            <button
-              aria-label={`${row.mark}: ${row.summary ?? row.nothingYet}${row.textOnly ? " · text only" : ""} — ${row.role}`}
-              aria-pressed={row.player.id === selectedId}
-              className="roster-row"
-              data-roster-player={row.player.id}
-              key={row.player.id}
-              onClick={() => onSelectPlayer(row.player.id)}
-              title={`${row.role || "Player"} — open his assignments`}
-              type="button"
-            >
-              <span aria-hidden="true" className="roster-symbol">
-                {row.mark}
-              </span>
-              <span
-                className={`roster-summary${row.summary === undefined ? " empty" : ""}`}
-              >
-                {row.summary ?? row.nothingYet}
-              </span>
-              {row.textOnly ? (
-                // Words with nothing drawn under them (issue #153): his to
-                // keep, but not a route by name, so the row says so — beside
-                // the words, where a long instruction cannot crowd it out.
-                <span className="roster-text-only">· text only</span>
-              ) : null}
-              <span className="roster-role">{row.role}</span>
-              <span aria-hidden="true" className="roster-chevron">
-                ›
-              </span>
-            </button>
-          ))}
-          {group.id === "secondary"
-            ? openZones.map((zone) => (
-                <p
-                  aria-label={`Open: ${zone}`}
-                  className="roster-row roster-open"
-                  key={zone}
-                >
-                  <span aria-hidden="true" className="roster-symbol">
-                    !
-                  </span>
-                  <span className="roster-summary">{zone}</span>
-                  <span className="roster-role">Open</span>
-                </p>
-              ))
-            : null}
-        </section>
-      ))}
-      {roster.total === 0 ? (
-        <p className="roster-empty">
-          Nobody on the field yet. Pick a formation from the tools or the
-          sidebar to start.
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * The right inspector is assignments only (ADR 0058): what each man on the
- * play's own unit is asked to do. Idle, it lists the play call — concept and
- * line call — and the roster; a picked man, line or note gets his own panel.
- * Formation, ball, shadow, library, layers and print live in the sidebar and
- * in Settings, not here. On a phone it is a sheet with two heights: peeked,
- * a single bar above the tools; full, the roster or the picked man.
- */
-function Inspector({
-  defensiveAdjustments,
-  currentConcept,
-  currentLineCall,
-  labelEditor,
-  linemanCount,
-  onCollapse,
-  onDeselect,
-  onOpenPresets,
-  onSelectPlayer,
-  onSheetSnap,
-  openZones,
-  ref,
-  roster,
-  scopeBadge,
-  selected,
-  sheet = false,
-  sheetSnap = "full",
-  unit,
-  unitCalls = [],
-}: {
-  defensiveAdjustments?: React.ReactNode;
-  /** The concept drawn on the field now, if one is. */
-  currentConcept?: string;
-  currentLineCall?: string;
-  /** The panel for what is picked out, when something is. */
-  labelEditor?: React.ReactNode;
-  linemanCount: number;
-  onCollapse: () => void;
-  onDeselect: () => void;
-  onOpenPresets: (group: PresetChoice["group"]) => void;
-  onSelectPlayer: (playerId: string) => void;
-  onSheetSnap?: (snap: "peek" | "full") => void;
-  openZones?: readonly string[];
-  ref: Ref<HTMLElement>;
-  roster: Roster;
-  scopeBadge?: string;
-  /** What is picked out, for the sheet's head and the pager. */
-  selected?:
-    | { readonly kind: "player"; readonly row?: RosterRow }
-    | { readonly kind: "path"; readonly name: string }
-    | { readonly kind: "label" };
-  /** A sheet over a phone's field. */
-  sheet?: boolean;
-  sheetSnap?: "peek" | "full";
-  unit: PlayDocument["unit"];
-  /** The defense's unit calls, one row each, in the order they are called (ADR 0075). */
-  unitCalls?: readonly UnitCallRow[];
-}) {
-  const defense = unit === "defense";
-  // A man on words alone is counted — the words are his instruction (ADR
-  // 0011) — and said apart, because nothing is drawn for him (issue #153).
-  const count = `${roster.assigned} of ${roster.total}${
-    roster.textOnly > 0 ? ` · ${roster.textOnly} text only` : ""
-  }`;
-  const selectedId =
-    selected?.kind === "player" ? selected.row?.player.id : undefined;
-  const playCall = defense ? (
-    <section className="inspector-section play-call">
-      <div className="section-heading">
-        Play call
-        {scopeBadge ? <span className="scope-tag">{scopeBadge}</span> : null}
-      </div>
-      {unitCalls.map((row) => (
-        <button
-          className="wide-picker preset-summary"
-          data-unit-call={row.group}
-          disabled={row.disabled}
-          key={row.group}
-          onClick={() => onOpenPresets(row.group)}
-          title={row.title}
-          type="button"
-        >
-          <span>{row.current ?? row.empty}</span>
-          <span>{row.label} &nbsp;›</span>
-        </button>
-      ))}
-    </section>
-  ) : (
-    <section className="inspector-section play-call">
-      <div className="section-heading">
-        Play call
-        {scopeBadge ? <span className="scope-tag">{scopeBadge}</span> : null}
-      </div>
-      <button
-        className="wide-picker preset-summary"
-        onClick={() => onOpenPresets("concept")}
-        title="Concepts — draw the whole distribution by role"
-        type="button"
-      >
-        <span>{currentConcept ?? "No concept yet"}</span>
-        <span>Concept &nbsp;›</span>
-      </button>
-      <button
-        className="wide-picker preset-summary"
-        onClick={() => onOpenPresets("line")}
-        title={`Line calls — give all ${linemanCount} linemen the same call`}
-        type="button"
-      >
-        <span>{currentLineCall ?? "No line call yet"}</span>
-        <span>Line call &nbsp;›</span>
-      </button>
-    </section>
-  );
-  const rosterList = (
-    <RosterList
-      onSelectPlayer={onSelectPlayer}
-      openZones={defense ? openZones : undefined}
-      roster={roster}
-      selectedId={selectedId}
-    />
-  );
-
-  if (!sheet) {
-    if (labelEditor) {
-      return (
-        <aside className="inspector" aria-label="Play inspector" ref={ref}>
-          {defensiveAdjustments}
-          {labelEditor}
-        </aside>
-      );
-    }
-    return (
-      <aside className="inspector" aria-label="Play inspector" ref={ref}>
-        <div className="inspector-bar assignments-bar">
-          <strong>Assignments</strong>
-          <span className="assignments-count">{count}</span>
-          <span className="top-spacer" />
-          <button
-            aria-label="Hide the inspector"
-            className="inspector-bar-button inspector-collapse"
-            onClick={onCollapse}
-            title="Hide the inspector — ⌥1"
-            type="button"
-          >
-            ›
-          </button>
-        </div>
-        {playCall}
-        {defensiveAdjustments}
-        {rosterList}
-      </aside>
-    );
-  }
-
-  // The sheet. Peeked: its head bar alone, so the field keeps the glass.
-  // Full: the roster, or the picked thing with a pager through the unit.
-  const snap = (next: "peek" | "full") => onSheetSnap?.(next);
-  const calls = (
-    defense
-      ? unitCalls.map(({ current }) => current)
-      : [currentConcept, currentLineCall]
-  )
-    .filter(Boolean)
-    .join(" · ");
-  if (sheetSnap === "peek") {
-    return (
-      <aside
-        ref={ref}
-        aria-label="Play inspector"
-        className="inspector sheet sheet-peek"
-        data-sheet="peek"
-      >
-        <button
-          aria-label="Show all assignments"
-          className="sheet-handle"
-          onClick={() => snap("full")}
-          title="Show all assignments"
-          type="button"
-        >
-          <span aria-hidden="true" className="sheet-grab" />
-          <strong>Assignments</strong>
-          <span className="assignments-count">{count}</span>
-          <span className="top-spacer" />
-          {calls ? <span className="sheet-calls">{calls}</span> : null}
-          <span aria-hidden="true" className="sheet-caret">
-            ⌃
-          </span>
-        </button>
-      </aside>
-    );
-  }
-  // The full sheet's head is its grip, as the peek's bar is: a tap on it
-  // anywhere past its own controls puts the sheet away. Field is the way
-  // there for a keyboard or a reader.
-  const onHeadClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest("a, button, input, select, textarea")) return;
-    snap("peek");
-  };
-  const fieldButton = (
-    <button
-      aria-label="Show the field"
-      className="sheet-field"
-      onClick={() => snap("peek")}
-      title="Put the sheet away and show the field"
-      type="button"
-    >
-      Field <span aria-hidden="true">⌄</span>
-    </button>
-  );
-  if (labelEditor && selected) {
-    const index =
-      selectedId === undefined
-        ? -1
-        : roster.rows.findIndex(({ player }) => player.id === selectedId);
-    const previous = index > 0 ? roster.rows[index - 1] : undefined;
-    const next =
-      index >= 0 && index < roster.rows.length - 1
-        ? roster.rows[index + 1]
-        : undefined;
-    const title =
-      selected.kind === "player" ? (
-        <>
-          <span aria-hidden="true" className="player-chip">
-            {selected.row?.mark}
-          </span>
-          <span className="player-role">{selected.row?.role ?? "Player"}</span>
-        </>
-      ) : selected.kind === "path" ? (
-        <span className="player-role">{selected.name}</span>
-      ) : (
-        <span className="player-role">Text</span>
-      );
-    return (
-      <aside
-        ref={ref}
-        aria-label="Play inspector"
-        className="inspector sheet sheet-full"
-        data-sheet="full"
-      >
-        <div className="sheet-head" onClick={onHeadClick}>
-          <span aria-hidden="true" className="sheet-grab" />
-          <button
-            aria-label={`All ${roster.total} — back to the roster`}
-            className="sheet-back"
-            onClick={onDeselect}
-            type="button"
-          >
-            <span aria-hidden="true">‹</span> All {roster.total}
-          </button>
-          <span className="sheet-title">{title}</span>
-          {fieldButton}
-        </div>
-        <div className="sheet-body">
-          {defensiveAdjustments}
-          {labelEditor}
-        </div>
-        {selected.kind === "player" && index >= 0 ? (
-          <div aria-label="Next man" className="sheet-pager" role="group">
-            <button
-              className="sheet-prev"
-              disabled={!previous}
-              onClick={() => previous && onSelectPlayer(previous.player.id)}
-              type="button"
-            >
-              <span aria-hidden="true">‹</span>{" "}
-              {previous ? (
-                <>
-                  <strong>{previous.mark}</strong> {previous.summary ?? ""}
-                </>
-              ) : null}
-            </button>
-            <span className="sheet-pager-count">
-              {index + 1} of {roster.total}
-            </span>
-            <button
-              className="sheet-next"
-              disabled={!next}
-              onClick={() => next && onSelectPlayer(next.player.id)}
-              type="button"
-            >
-              {next ? (
-                <>
-                  {next.summary ?? ""} <strong>{next.mark}</strong>
-                </>
-              ) : null}{" "}
-              <span aria-hidden="true">›</span>
-            </button>
-          </div>
-        ) : null}
-      </aside>
-    );
-  }
-  return (
-    <aside
-      ref={ref}
-      aria-label="Play inspector"
-      className="inspector sheet sheet-full"
-      data-sheet="full"
-    >
-      <div className="sheet-head" onClick={onHeadClick}>
-        <span aria-hidden="true" className="sheet-grab" />
-        <strong>Assignments</strong>
-        <span className="assignments-count">{count}</span>
-        <span className="top-spacer" />
-        {fieldButton}
-      </div>
-      <div className="sheet-body">
-        {playCall}
-        {defensiveAdjustments}
-        {rosterList}
-      </div>
-    </aside>
-  );
-}
 
 const unsignedIdentity = new UnavailableIdentity();
 const localSyncSnapshot: SyncSnapshot = {
@@ -3076,11 +1455,7 @@ const localSyncSnapshot: SyncSnapshot = {
   conflictCount: 0,
 };
 
-/** What Present draws, for a shell that draws Present its own way (#280). */
-/** Today's panels' props, which the new shell's panels take too (W-000015). */
-export type PlayerInspectorProps = ComponentProps<typeof PlayerInspector>;
-export type RouteInspectorProps = ComponentProps<typeof RouteInspector>;
-
+/** What Present is handed to draw (#280). */
 export interface PresentView {
   readonly playName: string;
   readonly positionLine: string;
@@ -3095,6 +1470,12 @@ export interface PresentView {
   readonly onStep: (direction: 1 | -1) => void;
   readonly onLeave: () => void;
 }
+
+/** A subscription for a load with no installed-app lifecycle. */
+const noLifecycle = (listener: () => void) => {
+  void listener;
+  return () => undefined;
+};
 
 /** One part of the new shell's chrome, drawn from what the editor hands it. */
 function ChromeSlot<P>({
@@ -3113,7 +1494,6 @@ export function ChalkApp({
   lifecycle,
   settingsDialog,
   sync,
-  tabBar,
   printExport,
   present,
   conflictInbox,
@@ -3127,27 +1507,24 @@ export function ChalkApp({
   /** The installed shell's offline, update, and install states. */
   lifecycle?: AppLifecycle;
   sync?: SyncOrchestrator;
-  /** The new shell's tab bar, drawn in place of today's header (#280). */
-  tabBar?: ReactNode;
-  /** The new shell's Print & export, drawn in place of today's (#280). */
-  printExport?: (props: PrintExportProps) => ReactNode;
-  /** The new shell's Present, drawn in place of today's (#280). */
-  present?: ComponentType<PresentView>;
-  /** The new shell's Conflict Inbox, opened in place of today's (#280). */
+  /** Print & export (#280). */
+  printExport: (props: PrintExportProps) => ReactNode;
+  /** Present (#280). */
+  present: ComponentType<PresentView>;
+  /** The Conflict Inbox, where there is sync to have conflicts. */
   conflictInbox?: (close: () => void) => ReactNode;
-  /** The new shell's Settings, drawn in place of today's dialog (#280). */
-  settingsDialog?: (settings: SettingsDialogProps) => ReactNode;
-  /** The new shell's tab bar, sidebar and rail (#280, W-000014). */
-  nextChrome?: NextChrome;
-  /** The new shell's Playbooks page, drawn in place of today's (W-000019). */
-  nextPlaybooks?: ComponentType<PlaybooksPageData>;
+  /** The Settings dialog (#280). */
+  settingsDialog: (settings: SettingsDialogProps) => ReactNode;
+  /** The tab bar, sidebar, rail, panels and the phone's bar and sheet (#280, W-000014). */
+  nextChrome: NextChrome;
+  /** The Playbooks page (W-000019). */
+  nextPlaybooks: ComponentType<PlaybooksPageData>;
   /** Where this load opens. */
   initialView?: "Editor" | "Playbooks" | "Game Plans";
-  /** The new shell's Game Plans page, drawn in place of today's (W-000020). */
-  nextGamePlans?: ComponentType<GamePlansPageData>;
+  /** The Game Plans page (W-000020). */
+  nextGamePlans: ComponentType<GamePlansPageData>;
 }) {
   const { editorStore } = runtime;
-  const hasChrome = nextChrome !== undefined;
   const identitySession = useSyncExternalStore(
     (listener) => identity.subscribe(listener),
     () => identity.getSession(),
@@ -3160,35 +1537,40 @@ export function ChalkApp({
       }),
     sync?.getSnapshot ?? (() => localSyncSnapshot),
   );
-  const [activeView, setActiveView] = useState<View>(
-    initialView === "Game Plans" ? "Playbooks" : initialView,
+  /** The browser's install offer, once the Coach set its notice aside. */
+  const installLater = useSyncExternalStore(
+    lifecycle?.subscribe ?? noLifecycle,
+    () => (lifecycle ? installQuiet(lifecycle.getSnapshot()) : false),
   );
-  const [defenseAdjustmentScope, setDefenseAdjustmentScope] = useState<
-    readonly string[] | null
-  >(null);
+  /** The screen Chalk opens on: the one asked for, or the one in the address. */
+  const [resolvedInitialPlace] = useState(
+    (): { readonly view: View; readonly bookTab: "plays" | "plans" } => {
+      if (initialView === "Game Plans") {
+        return { view: "Playbooks", bookTab: "plans" };
+      }
+      if (initialView !== "Editor") {
+        return { view: initialView, bookTab: "plays" };
+      }
+      const target =
+        typeof globalThis.location?.pathname === "string"
+          ? (parseLocationPlace(globalThis.location.pathname)?.view ?? "Editor")
+          : "Editor";
+      if (target === "GamePlans")
+        return { view: "Playbooks", bookTab: "plans" };
+      return { view: target, bookTab: "plays" };
+    },
+  );
+  const [activeView, setActiveView] = useState<View>(resolvedInitialPlace.view);
   const [presentation, setPresentation] =
     useState<Presentation>(defaultPresentation);
-  const [demoPlayName, setDemoPlayName] = useState(
-    () => demoTour("tools").playName,
-  );
   /** Which tour Help opened; the Demo tabs take over from there. */
   const [demoTourId, setDemoTourId] = useState<DemoTour["id"]>("tools");
-  /** Which page of the Playbooks destination is showing (ADR 0060). */
-  const [playbooksPage, setPlaybooksPage] =
-    useState<PlaybooksPage>("playbooks");
   /** Inside the open book: its Plays or its Game plans. */
   const [bookTab, setBookTab] = useState<"plays" | "plans">(
-    initialView === "Game Plans" ? "plans" : "plays",
+    resolvedInitialPlace.bookTab,
   );
   /** The shelf shows the open book's pages until the Coach steps out to the books. */
   const [bookOpen, setBookOpen] = useState(true);
-  /** The open book's name is a field on its bar while the Coach renames it. */
-  const [renamingBook, setRenamingBook] = useState(false);
-  /** The set the Plays page opens narrowed to, when a Coach came from the Formations page. */
-  const [playsPreset, setPlaysPreset] = useState<{
-    readonly formationId: string;
-    readonly key: number;
-  }>();
   /** The books on this device, for the shelf and the Playbook filter. */
   const [playbookSummaries, setPlaybookSummaries] = useState<
     readonly PlaybookSummary[]
@@ -3220,42 +1602,62 @@ export function ChalkApp({
     [],
   );
   const openBookPage = (tab: "plays" | "plans") => {
-    setPlaybooksPage("playbooks");
     setBookOpen(true);
     setBookTab(tab);
   };
   const [activeTool, setActiveTool] = useState<Tool>("select");
   const [openMenu, setOpenMenu] = useState<Menu>(null);
-  /**
-   * The library the paper outputs read — wristband, scout cards, practice
-   * cards, call sheet, playbook. Read from the repository when the Export
-   * menu opens, so the action itself stays inside the click that raises the
-   * print window; the open Play's current revision stands in for its stored
-   * copy. Until the read lands, or where there is no library, the open Play
-   * is the library.
-   */
-  const [library, setLibrary] = useState<{
-    readonly plays: readonly PlayDocument[];
-    readonly concepts: readonly Concept[];
-  }>();
-  /** Which library Plays the wristband prints, at most eight. */
-  const [wristbandPicks, setWristbandPicks] = useState<readonly string[]>();
-  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [overlay, setOverlay] = useState<Overlay>(() => {
+    if (accountSwitched) return "settings";
+    // On a Coach's very first blank Play, open Formations right away just as
+    // every later "+ New play" does. An empty Playbook he comes back to is
+    // not that: the browser would cover the page he reopened.
+    return runtime.opensOnFirstPlay && resolvedInitialPlace.view === "Editor"
+      ? "formations"
+      : null;
+  });
   // The original gives each panel its own toggle and calls hiding both "Focus
   // mode"; it does not carry a third piece of state for focus.
   const [railOpen, setRailOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(true);
-  /** The left sidebar (ADR 0058): docked on a desktop, a drawer on a phone. */
+  /** The left sidebar (ADR 0058): docked on a desktop, a drawer on an upright iPad. */
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  /** Which sidebar row's control is open — a popover, or a page in the drawer. */
-  const [sidebarPopover, setSidebarPopover] = useState<string | null>(null);
-  /** A phone's assignments sheet: peeked above the tools, or full height. */
   /**
-   * The phone's sheet: its peek, or full. The new shell's sheet also rests
-   * at "All 11", half the height (W-000018).
+   * What a phone shows (ADR 0096): the list of Plays, the open Play, or that
+   * Play with its details over it. A load opens on the list, and a reload on
+   * what the tab last showed.
    */
-  const [sheetSnap, setSheetSnap] = useState<"peek" | "all" | "full">("peek");
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>("field");
+  const [phoneScreen, setPhoneScreen] = useState<PhoneScreen>(readPhoneScreen);
+  /**
+   * The open Play's settings, on a card over the field (ADR 0094). It starts
+   * closed, because on most screens it stands over the right receiver's route.
+   */
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  /**
+   * On an offensive Play, Defensive adjustments starts folded so it never
+   * pushes the offense's 11 assignments off the screen.
+   */
+  const [shadowAdjustOpen, setShadowAdjustOpen] = useState(false);
+  /**
+   * The playback bar kept open (ADR 0094). Otherwise it folds into its play
+   * button and opens as the Play runs.
+   */
+  const [playbackOpen, setPlaybackOpen] = useState(false);
+  /** The Inspector's button in the tab bar, which closes what it opened. */
+  const inspectorToggleRef = useRef<HTMLButtonElement>(null);
+  const detailsToggleRef = useRef<HTMLButtonElement>(null);
+  /** Which of those settings has its control open: a popover, or a page in the drawer. */
+  const [sidebarPopover, setSidebarPopover] = useState<string | null>(null);
+  /**
+   * The phone's floating panel (W-000018, ADR 0110): closed off the field, or
+   * open over the dimmed field on "All 11" or on the rows of what is picked.
+   */
+  const [sheetSnap, setSheetSnap] = useState<"closed" | "all" | "full">(
+    "closed",
+  );
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(
+    accountSwitched ? "account" : "field",
+  );
   const [themePreference, setThemePreference] = useThemePreference();
   const [fieldPreference, setFieldPreference] = useFieldPreference();
   /**
@@ -3401,9 +1803,13 @@ export function ChalkApp({
    * an edit and none of it is undoable — so it lives beside the interaction
    * model rather than in the document.
    */
-  const [camera, setCameraState] = useState<Camera>(() =>
-    fitCamera(EDITOR_FRAME),
-  );
+  const [camera, setCameraState] = useState<Camera>(() => {
+    const doc = editorStore.getSnapshot().document;
+    return playCamera(
+      playFrameBounds(doc, createSvgProjection(doc.fieldProfile), true),
+      EDITOR_FRAME,
+    );
+  });
   const cameraRef = useRef(camera);
   const setCamera = (next: Camera | ((current: Camera) => Camera)) => {
     setCameraState((current) => {
@@ -3431,6 +1837,29 @@ export function ChalkApp({
   };
   /** How wide the field is really drawn, watched so a resize is felt. */
   const [fieldWidthPx, setFieldWidthPx] = useState(EDITOR_FRAME.width);
+  /** The field card's height over its width, so a tall phone stage is felt. */
+  const [fieldCardAspect, setFieldCardAspect] = useState(
+    EDITOR_FRAME.height / EDITOR_FRAME.width,
+  );
+  /**
+   * Watches the card the field sits in whenever it mounts. The editor's card
+   * comes and goes with Playbooks, Present and the rest, so a watch taken
+   * once at start would keep a card that is gone and miss the one that
+   * replaced it (PR #347 review).
+   */
+  const observeFieldCard = useCallback((card: HTMLDivElement | null) => {
+    if (!card) return;
+    const read = () => {
+      const { clientWidth: width, clientHeight: height } = card;
+      if (width > 0 && height > 0)
+        setFieldCardAspect(Math.round((height / width) * 1000) / 1000);
+    };
+    read();
+    if (typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(read);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, []);
   /** The set or call under the Coach's pointer in a browser, drawn on the field. */
   const [previewFormationId, setPreviewFormationId] = useState<string>();
   /**
@@ -3448,6 +1877,12 @@ export function ChalkApp({
   const [toast, setToast] = useState<{
     readonly name: string;
     readonly text: string;
+    /**
+     * What its Undo does when that is not taking back the last edit. "none"
+     * is for a message about something else: its Undo would take back an edit
+     * the message does not name.
+     */
+    readonly undo?: "none" | (() => void);
   }>();
   // A press held still on a touch or a Pencil opens the same menu the mouse
   // opens with its right button, so the timer is armed on the press and
@@ -3478,6 +1913,39 @@ export function ChalkApp({
    */
   const [phoneWorkspace, setPhoneWorkspace] = useState(false);
   /**
+   * What the camera looks at, with the proportion of the box that shows it.
+   * A phone held upright has a stage taller than the frame; the field fills
+   * it and the camera takes its proportion, so the bands above and below the
+   * frame are drawn as field (issue #172, ADR 0089). Everywhere else the box
+   * keeps the frame's proportion and so does the camera.
+   */
+  const cameraFrame = useMemo<CameraFrame>(
+    () =>
+      phoneWorkspace &&
+      fieldCardAspect > TALL_STAGE_ASPECT &&
+      fieldCardAspect <= TALLEST_STAGE_ASPECT
+        ? { ...EDITOR_FRAME, viewAspect: fieldCardAspect }
+        : EDITOR_FRAME,
+    [fieldCardAspect, phoneWorkspace],
+  );
+  /** The same, for handlers that outlive the render that made them. */
+  const cameraFrameRef = useRef(cameraFrame);
+  // When the stage changes shape, as when the phone is turned over, the
+  // camera keeps its middle and its zoom and takes the new proportion, so
+  // the men stay where they were on the glass.
+  useLayoutEffect(() => {
+    cameraFrameRef.current = cameraFrame;
+    setCamera((current) => {
+      const fit = fitCamera(cameraFrame);
+      const height = current.width * (fit.height / fit.width);
+      if (Math.abs(height - current.height) < 0.01) return current;
+      return clampCamera(
+        { ...current, height, y: current.y + (current.height - height) / 2 },
+        cameraFrame,
+      );
+    });
+  }, [cameraFrame]);
+  /**
    * Below the docked inspector's floor the inspector is a drawer over the
    * field (issue #68). Watched, because a tablet turns over.
    */
@@ -3491,20 +1959,21 @@ export function ChalkApp({
   const inspectorFloats = compact || phoneWorkspace;
   /** The sidebar is a drawer over the field's left edge on the same screens. */
   const sidebarFloats = compact || phoneWorkspace;
+  /** The list of Plays is up, over the editor (ADR 0096). */
+  const phoneListsPlays = phoneWorkspace && phoneScreen === "plays";
+  /** The list or Play details is up. Either takes every tap on a phone. */
+  const phoneLeavesPlay = phoneWorkspace && phoneScreen !== "play";
+  /** An errand taken from a drawer is done: the drawer goes, the Play stays. */
+  const putSidebarAway = () => {
+    if (sidebarFloats) setSidebarOpen(false);
+    setPhoneScreen((screen) => (screen === "details" ? "play" : screen));
+  };
   /**
-   * The new shell draws its own sidebar, rail and panels everywhere but a
-   * phone (#280). Under 1024 px, on an upright iPad, the panel slides over
-   * the field and the sidebar is a drawer (W-000017).
+   * Under 1024 px, on an upright iPad, the panel slides over the field and
+   * the sidebar is a drawer (W-000017). Under 668 px a phone has its own
+   * bar, drawer and sheet, and playback sits on the field (W-000018).
    */
-  const nextFrame = nextChrome !== undefined && !phoneWorkspace;
-  const nextTablet = nextFrame && compact;
-  /**
-   * Under 668 px the new shell draws a phone's bar, its drawer and its one
-   * sheet, and puts playback on the field (W-000018).
-   */
-  const nextPhone = nextChrome !== undefined && phoneWorkspace;
-  /** The new shell's marks over the field: the line chip and the drawing capsule. */
-  const nextField = nextFrame || nextPhone;
+  const tablet = !phoneWorkspace && compact;
   /** Whether space is down, which turns any drag into a pan. */
   const spaceHeldRef = useRef(false);
   /** A space-drag consumed the key, so keyup must not also play. */
@@ -3533,6 +2002,23 @@ export function ChalkApp({
     if (activeView !== "Playbooks") return;
     void refreshLibrary();
   }, [activeView, refreshLibrary]);
+  // The list of Plays is where the Coach looks for what he drew on another
+  // device, so it is read again after each sync. A phone's list is also read
+  // when it comes up. A wider screen's is in the sidebar, always there.
+  const listSync = syncSnapshot.status;
+  const listConflicts = syncSnapshot.conflictCount;
+  const listShows =
+    phoneListsPlays || (!phoneWorkspace && listSync !== "local");
+  useEffect(() => {
+    if (!listShows || listSync === "syncing") return;
+    void refreshLibrary();
+  }, [listConflicts, listShows, listSync, refreshLibrary]);
+  // A Playbook's name and Play groups can change on the Coach's other
+  // device. Sync says when it stored such a change, on any screen.
+  useEffect(
+    () => runtime.subscribePlaybookChanged(() => void refreshLibrary()),
+    [runtime, refreshLibrary],
+  );
   // What the shelf last did is said once, then goes, as a toast does.
   useEffect(() => {
     if (!libraryNotice) return;
@@ -3553,6 +2039,93 @@ export function ChalkApp({
       cancelled = true;
     };
   }, [runtime.library, playbook.snapshot]);
+  // The Play in the editor is stored with every edit, and the library is read
+  // again only when a Play opens or the shelf changes. So each save puts what
+  // was stored into the list, and the sidebar names and orders it from that.
+  useEffect(
+    () =>
+      editorStore.subscribe(() => {
+        const { document, localSave } = editorStore.getSnapshot();
+        if (localSave.phase !== "saved" || localSave.savedAtMs === undefined) {
+          return;
+        }
+        const { documentHash, savedAtMs } = localSave;
+        setEveryPlay((plays) => {
+          const at = plays.findIndex(({ playId }) => playId === document.id);
+          if (plays[at]?.documentHash === documentHash) return plays;
+          const saved = projectionFor(document, documentHash, savedAtMs);
+          return at < 0
+            ? [...plays, saved]
+            : plays.map((play, index) => (index === at ? saved : play));
+        });
+      }),
+    [editorStore],
+  );
+  // A new Play is written on its first edit, after the book was last read.
+  // The book is read again then, so the Library row counts the Play.
+  const openPlaySaved = everyPlay.some(
+    ({ playId }) => playId === editor.document.id,
+  );
+  const openPlayListed = playbook.snapshot.members.some(
+    ({ playId }) => playId === editor.document.id,
+  );
+  useEffect(() => {
+    if (openPlaySaved && !openPlayListed) void refreshLibrary();
+  }, [openPlayListed, openPlaySaved, refreshLibrary]);
+  // Crop the default camera to the Play's own men and routes rather than
+  // empty grass. Re-frames when opening another Play, when men first land on
+  // a blank field, or when the stage changes shape on a phone while at fit.
+  const defaultCamera = useMemo(
+    () =>
+      playCamera(
+        playFrameBounds(
+          editor.document,
+          createSvgProjection(editor.document.fieldProfile),
+          shadowShown(presentation),
+        ),
+        cameraFrame,
+      ),
+    [cameraFrame, editor.document, presentation],
+  );
+  const defaultCameraRef = useRef(defaultCamera);
+  useLayoutEffect(() => {
+    defaultCameraRef.current = defaultCamera;
+  });
+  const framedPlayRef = useRef<{
+    id: string;
+    hasMen: boolean;
+    aspect: number | undefined;
+  }>({
+    id: editor.document.id,
+    hasMen: editor.document.players.length > 0,
+    aspect: cameraFrame.viewAspect,
+  });
+  useLayoutEffect(() => {
+    const prev = framedPlayRef.current;
+    const hasMen = editor.document.players.length > 0;
+    const switched = prev.id !== editor.document.id;
+    const populated = !prev.hasMen && hasMen;
+    const stageChanged = prev.aspect !== cameraFrame.viewAspect;
+    framedPlayRef.current = {
+      id: editor.document.id,
+      hasMen,
+      aspect: cameraFrame.viewAspect,
+    };
+    if (switched) {
+      setShadowAdjustOpen(false);
+      // A phone's sheet covers most of the field, so the Coach could miss
+      // that Back or Forward opened another Play.
+      setSheetSnap("closed");
+    }
+    if (switched || populated || stageChanged) {
+      setCamera(defaultCamera);
+    }
+  }, [
+    cameraFrame.viewAspect,
+    defaultCamera,
+    editor.document.id,
+    editor.document.players.length,
+  ]);
   const animationPlan = useMemo(
     () => planPlay(editor.document),
     [editor.document],
@@ -3664,7 +2237,11 @@ export function ChalkApp({
     ];
     setFavoriteFormationIds(next);
     void runtime.setFavoriteFormations(next);
-    setToast({ name: formation.name, text: "— saved as a formation" });
+    setToast({
+      name: formation.name,
+      text: "— saved as a formation",
+      undo: "none",
+    });
   };
 
   /**
@@ -3706,7 +2283,11 @@ export function ChalkApp({
     ];
     setFavoriteCallIds(next);
     void runtime.setFavoriteCalls(next);
-    setToast({ name: formation.name, text: "— saved as a defense" });
+    setToast({
+      name: formation.name,
+      text: "— saved as a defense",
+      undo: "none",
+    });
   };
 
   const removeCoachFormation = (formationId: string): void => {
@@ -3751,6 +2332,50 @@ export function ChalkApp({
   const sceneTimeMs = playback.playing
     ? (sceneAnchorMs ?? visibleClock.timeMs)
     : visibleClock.timeMs;
+  /**
+   * On a phone stage the field fills, the markings reach the top and bottom
+   * of the glass at fit instead of stopping at the full field's −10 to +30
+   * yards. A half field or a scout card keeps its own window.
+   */
+  const fieldPaper = useMemo(() => {
+    if (cameraFrame.viewAspect === undefined) return undefined;
+    // Past the Fit camera by the clamp's overscroll (30 across, 20 deep), so
+    // a pan at Fit never uncovers the card past the paper.
+    const fit = fitCamera(cameraFrame);
+    return {
+      x: fit.x - 30,
+      y: fit.y - 20,
+      width: fit.width + 60,
+      height: fit.height + 40,
+    };
+  }, [cameraFrame]);
+  const fieldWindow = useMemo(() => {
+    if (!fieldPaper) return undefined;
+    const page = pageKindSpec(presentation.pageKind).window;
+    if (page !== defaultEditorFieldWindow) return undefined;
+    const depthAt = (y: number) =>
+      (editorSvgViewport.lineOfScrimmageY - y) /
+      editorSvgViewport.depthPixelsPerYard;
+    return {
+      minDepthYards: Math.min(
+        page.minDepthYards,
+        Math.floor(depthAt(fieldPaper.y + fieldPaper.height)),
+      ),
+      maxDepthYards: Math.max(
+        page.maxDepthYards,
+        Math.ceil(depthAt(fieldPaper.y)),
+      ),
+    };
+  }, [fieldPaper, presentation.pageKind]);
+  /**
+   * The Play less a hidden shadow: whom the Coach can see, and so whom he can
+   * pick. What he cannot see is not his to move by accident (ADR 0053).
+   */
+  const shadowHidden = !shadowShown(presentation);
+  const playInView = useMemo(
+    () => (shadowHidden ? withoutShadow(editor.document) : editor.document),
+    [editor.document, shadowHidden],
+  );
   const scene = useMemo(() => {
     const forView: Presentation =
       activeView === "Present"
@@ -3759,6 +2384,9 @@ export function ChalkApp({
     return buildSvgRenderScene(
       buildRenderScene(editor.document, {
         presentation: forView,
+        ...(fieldWindow === undefined || activeView === "Present"
+          ? {}
+          : { fieldWindow }),
         ...(showAnimation
           ? { atMs: sceneTimeMs, playing: playback.playing }
           : {}),
@@ -3767,6 +2395,7 @@ export function ChalkApp({
   }, [
     activeView,
     editor.document,
+    fieldWindow,
     playback.playing,
     presentation,
     sceneTimeMs,
@@ -3868,33 +2497,13 @@ export function ChalkApp({
   const paintPlaybackFrame = (clock: PlaybackClock): void => {
     const svg = fieldSvgRef.current;
     const timeline = timelineRef.current;
-    const frame = evaluatePlayAt(
-      editorStore.getSnapshot().document,
-      clock.timeMs,
-      animationPlan,
-    );
-    const projection = createSvgProjection(
-      editorStore.getSnapshot().document.fieldProfile,
-    );
     if (svg) {
       applyLiveFieldPaint(svg, {
-        playback: {
-          players: editorStore.getSnapshot().document.players.map((player) => {
-            const position =
-              frame.playerPositions[player.id] ?? player.position;
-            const point = projectCoordinate(position, projection);
-            return { id: player.id, x: point.x, y: point.y };
-          }),
-          trails: frame.trails.map((trail) => ({
-            pathId: `${trail.pathId}-trail`,
-            d: trail.points
-              .map((point, index) => {
-                const projected = projectCoordinate(point, projection);
-                return `${index === 0 ? "M" : "L"} ${projected.x.toFixed(1)} ${projected.y.toFixed(1)}`;
-              })
-              .join(" "),
-          })),
-        },
+        playback: livePlaybackPaint(
+          editorStore.getSnapshot().document,
+          animationPlan,
+          clock.timeMs,
+        ),
       });
       svg.setAttribute("data-playback-time", String(clock.timeMs));
     }
@@ -3911,10 +2520,7 @@ export function ChalkApp({
       );
       const clockNode = timeline.querySelector("code");
       if (clockNode) {
-        clockNode.textContent =
-          clockNode.getAttribute("data-clock") === "elapsed"
-            ? formatPlaybackClock(clock.timeMs)
-            : `${formatPlaybackClock(clock.timeMs)} / ${(bounds.endMs / 1000).toFixed(1)}s`;
+        clockNode.textContent = `${formatPlaybackClock(clock.timeMs)} / ${(bounds.endMs / 1000).toFixed(1)}s`;
       }
       const fill = timeline.querySelector<HTMLElement>(".scrubber-fill");
       if (fill) fill.style.width = `${progress * 100}%`;
@@ -3939,6 +2545,7 @@ export function ChalkApp({
     );
   };
   const togglePlayRef = useRef(togglePlay);
+  const paintPlaybackFrameRef = useRef(paintPlaybackFrame);
   const changeRate = (rate: PlaybackRate): void => {
     runPlayback(setPlaybackRate(playbackRef.current, rate, readPlaybackNow()));
   };
@@ -3975,50 +2582,50 @@ export function ChalkApp({
     const his = editor.document.paths.filter(
       ({ playerId }) => playerId === player.id,
     );
-    return his.map((path, index) => ({
-      id: path.id,
-      kind: path.kind,
-      // A route is his base stem or an alternate to it, counted among his
-      // routes: a motion or a block before it is not a route he could run
-      // instead (issue #164).
-      name: lineName(
-        path,
-        his.slice(0, index).filter(({ kind }) => kind === path.kind).length,
-        assignmentForPath(editor.document, path.id)?.text,
-      ),
-      // Each kind of line is offered the calls that belong to it: a route
-      // gets the tree — the quarterback's, his own calls — a block gets the
-      // blocking calls, and a defender's
-      // line gets the drops, the man calls and the rushes. A motion and a
-      // ball flight have no catalogue of their own, so they are offered
-      // none rather than somebody else's.
-      presets:
-        path.kind === "route"
-          ? routeCallsFor(editor.document, player)
-          : path.kind === "block"
-            ? blockPresets.map(({ key, name }) => ({ key, name }))
-            : defensiveLineKinds.has(path.kind)
-              ? assignmentCallsFor(editor.document, player)
-              : [],
-      ...(path.preset === undefined ? {} : { preset: path.preset }),
-    }));
-  };
-  /**
-   * The new shell's line panel redraws a block or a defender's line as one
-   * of the calls it can be, as today's line rows do from their Quick call
-   * list. A route has its own quick calls, and a motion has none.
-   */
-  const redrawCalls = (path: MovementPath, owner: Player) => {
-    const calls =
-      playerLines(owner).find(({ id }) => id === path.id)?.presets ?? [];
-    if (calls.length === 0) return undefined;
-    return {
-      heading: path.kind === "block" ? "Quick blocks" : "Quick assignments",
-      calls,
-      columns: 3 as const,
-    };
+    return his.map((path, index) => {
+      const sameKindBefore = his
+        .slice(0, index)
+        .filter(({ kind }) => kind === path.kind).length;
+      const routeSublabel =
+        path.kind === "route" && sameKindBefore === 0
+          ? player.sublabel
+          : undefined;
+      return {
+        id: path.id,
+        kind: path.kind,
+        // A route is his base stem or an alternate to it, counted among his
+        // routes: a motion or a block before it is not a route he could run
+        // instead (issue #164).
+        name: lineName(
+          path,
+          sameKindBefore,
+          assignmentForPath(editor.document, path.id)?.text ?? routeSublabel,
+        ),
+        // Each kind of line is offered the calls that belong to it: a route
+        // gets the tree — the quarterback's, his own calls — a block gets the
+        // blocking calls, and a defender's
+        // line gets the drops, the man calls and the rushes. A motion and a
+        // ball flight have no catalogue of their own, so they are offered
+        // none rather than somebody else's.
+        presets:
+          path.kind === "route"
+            ? routeCallsFor(editor.document, player)
+            : path.kind === "block"
+              ? blockPresets.map(({ key, name }) => ({ key, name }))
+              : defensiveLineKinds.has(path.kind)
+                ? assignmentCallsFor(editor.document, player)
+                : [],
+        ...(path.preset === undefined ? {} : { preset: path.preset }),
+      };
+    });
   };
   /** Whom a defender in man covers, and whom he could (ADR 0060). */
+  /** The receivers a defender can be given, named the way the field reads them. */
+  const receiverChoices = () =>
+    coverableReceivers(editor.document).map((receiver) => ({
+      id: receiver.player.id,
+      name: receiverName(receiver),
+    }));
   const playerCoverage = (player: Player): PlayerCoverage | undefined => {
     if (player.unit !== "defense") return undefined;
     const coverage = manCoverageFor(editor.document, player.id);
@@ -4028,18 +2635,36 @@ export function ChalkApp({
       ...(coverage.receiver ? { receiverId: coverage.receiver.player.id } : {}),
       chosen: coverage.chosen,
       ...(scheme ? { scheme } : {}),
-      receivers: coverableReceivers(editor.document).map((receiver) => ({
-        id: receiver.player.id,
-        name: receiverName(receiver),
-      })),
+      receivers: receiverChoices(),
     };
+  };
+  /**
+   * The call off a catalogue one of his lines is, by its key. A route drawn
+   * with no key, such as a concept's, is the call its words name.
+   */
+  const callOf = (path: MovementPath, player: Player): string | undefined => {
+    if (path.preset !== undefined || path.kind !== "route") return path.preset;
+    const isHisOnlyRoute =
+      editor.document.paths.filter(
+        ({ kind, playerId }) => kind === "route" && playerId === player.id,
+      ).length === 1;
+    const text = (
+      assignmentForPath(editor.document, path.id)?.text ||
+      (isHisOnlyRoute ? player.sublabel : "")
+    )
+      .trim()
+      .toLowerCase();
+    return routePresetNames.find(
+      ({ key, name }) =>
+        key.toLowerCase() === text || name.toLowerCase() === text,
+    )?.key;
   };
   /** Every call off a catalogue he is already running, by its key. */
   const playerPresets = (player: Player): ReadonlySet<string> =>
     new Set(
-      editor.document.paths.flatMap(({ playerId, preset }) =>
-        playerId === player.id && preset !== undefined ? [preset] : [],
-      ),
+      editor.document.paths
+        .filter(({ playerId }) => playerId === player.id)
+        .flatMap((path) => callOf(path, player) ?? []),
     );
   const playerText = (
     player: Player,
@@ -4153,12 +2778,12 @@ export function ChalkApp({
    * An option picked in the inspector is the answer (product request
    * 2026-09-29): a call, a shape, a colour or a man to cover. The drawer or
    * sheet covering the field gets out of the way the moment he picks, so the
-   * field shows what he chose — a phone's sheet drops to its peek and a
+   * field shows what he chose — a phone's sheet goes away and a
    * tablet's drawer closes. The desktop's inspector stands beside the field
    * rather than over it, and stays.
    */
   const putInspectorAway = (): void => {
-    if (phoneWorkspace) setSheetSnap("peek");
+    if (phoneWorkspace) setSheetSnap("closed");
     else if (inspectorFloats) setInspectorOpen(false);
   };
   /**
@@ -4208,16 +2833,42 @@ export function ChalkApp({
       sayKeptName(command, shown, baseRouteOf(shown, playerId)?.id);
     }
   };
+  /** Forks a route, at the break picked or its last one, and lands on the fork. */
+  const addChoiceTo = (path: MovementPath, node?: number): void => {
+    runPanelEdit(
+      (document) =>
+        addRouteChoiceCommand(
+          document,
+          path.id,
+          node,
+          fieldDepthWindow(scene.viewport),
+        ),
+      {
+        pick: { kind: "choice", pathId: path.id, branch: path.branches.length },
+      },
+    );
+  };
+  /** Another route from his stance. The new stem is his to shape, so he lands on it. */
+  const addAlternateTo = (playerId: string): void => {
+    const id = createStableId("path");
+    runPanelEdit(
+      (document) => addAlternateRouteCommand(document, playerId, () => id),
+      { pick: { kind: "items", items: [{ kind: "path", id }] } },
+    );
+  };
   /**
    * A call off a catalogue put on a line the Coach has picked out. A route is
    * reshaped in place, keeping its forks and everything the Coach wrote on
    * it. A block or a drop is a whole call rather than a shape, so it replaces
    * what the man was doing — which is what the original does, and why the two
-   * go through different commands.
+   * go through different commands. The Coach stays on the line that took its
+   * place, or on the man when the call only came off him.
    */
   const runLinePreset = (pathId: string, presetKey: string): void => {
     const shown = editorStore.getSnapshot().document;
-    const route = shown.paths.find(({ id }) => id === pathId)?.kind === "route";
+    const picked = shown.paths.find(({ id }) => id === pathId);
+    if (!picked) return;
+    const route = picked.kind === "route";
     putInspectorAway();
     const command = runPanelEdit(
       (document, createId) => {
@@ -4231,13 +2882,18 @@ export function ChalkApp({
               createId,
             );
       },
-      {
-        pick: {
-          kind: "items",
-          items: route
-            ? [{ kind: "path", id: pathId }]
-            : pickedItems(interactionRef.current.pick),
-        },
+      (command) => {
+        const line = route ? pathId : insertedLineOf(command, picked.playerId);
+        return {
+          pick: {
+            kind: "items",
+            items: [
+              line === undefined
+                ? { kind: "player", id: picked.playerId }
+                : { kind: "path", id: line },
+            ],
+          },
+        };
       },
     );
     if (route) sayKeptName(command, shown, pathId);
@@ -4284,31 +2940,23 @@ export function ChalkApp({
     };
   };
   /**
-   * On a desktop, a man picked out on his own brings back the inspector the
-   * Coach folded: his assignments are what he picked him for. So does a line
-   * (ADR 0080) — its panel is where its type, its coaching and its look are
-   * set, and a click on it is how the Coach asks for that. A tablet's drawer
-   * and a phone's sheet keep their own rules for both.
+   * A man picked out on his own brings out his panel, since his assignments
+   * are what the Coach picked him for. A desktop's folded inspector comes
+   * back, an upright iPad's slides over the field (board 10), and a phone
+   * goes straight to his rows (ADR 0110). A note does the same everywhere:
+   * what it says is only written in its panel.
    *
-   * A note picked out on its own brings out its Text panel everywhere — the
-   * folded inspector, the tablet's drawer, the phone's sheet full — since
-   * what it says is only written there.
+   * So does a line (ADR 0080), except on a phone. Its breaks are dragged on
+   * the field, and there the panel would cover them.
    */
   const revealPick = (selection: readonly FieldItemRef[]): void => {
     if (selection.length !== 1) return;
-    const { kind } = selection[0]!;
-    if (kind === "label") {
-      if (phoneWorkspace) setSheetSnap("full");
-      else setInspectorOpen(true);
-    } else if (
-      (kind === "player" || kind === "path") &&
-      // The new shell's panel slides over an upright iPad's field for the
-      // man or line picked (board 10), and goes when the Coach taps past it.
-      (!inspectorFloats || nextTablet)
-    ) {
-      setInspectorOpen(true);
+    if (phoneWorkspace) {
+      if (selection[0]!.kind === "path") return;
+      setSheetSnap("full");
     } else {
-      return;
+      setDetailsOpen(false);
+      setInspectorOpen(true);
     }
     swallowRestOfPress(inspectorRef);
   };
@@ -4490,9 +3138,9 @@ export function ChalkApp({
       return;
     }
     setActiveTool("select");
-    // The field has to be there to draw on: a phone's sheet drops to its
-    // peek, a tablet's drawer goes.
-    if (phoneWorkspace) setSheetSnap("peek");
+    // The field has to be there to draw on: a phone's panel closes, a tablet's
+    // drawer goes.
+    if (phoneWorkspace) setSheetSnap("closed");
     else if (inspectorFloats) setInspectorOpen(false);
     dispatchField({ type: "start-drawing", kind, playerId, mode: drawingMode });
   };
@@ -4513,7 +3161,8 @@ export function ChalkApp({
   });
   useEffect(() => () => paintLoop.cancel(), [paintLoop]);
 
-  // An undo, redo, or restore may remove what the selection points at.
+  // An undo, redo, or restore may remove what the selection points at, and
+  // hiding the shadow takes it off the field.
   useEffect(() => {
     const pending = pendingInsertsRef.current;
     for (const id of [...pending]) {
@@ -4525,14 +3174,14 @@ export function ChalkApp({
     }
     const pruned = pruneFieldSelection(
       interactionRef.current,
-      editor.document,
+      playInView,
       pending,
     );
     if (pruned !== interactionRef.current) {
       interactionRef.current = pruned;
       setInteraction(pruned);
     }
-  }, [editor.document]);
+  }, [editor.document, playInView]);
 
   /**
    * Client pixels to field yards. Measured against the field element itself
@@ -4630,7 +3279,7 @@ export function ChalkApp({
   };
   /**
    * Picking a defender's man on the field. The field has to be in view for
-   * it, so a phone's sheet drops to its peek and a tablet's drawer closes,
+   * it, so a phone's sheet goes away and a tablet's drawer closes,
    * and a hidden shadow offense comes back. Pressing again puts it down.
    */
   const startCoverPick = (defenderId: string): void => {
@@ -4638,7 +3287,7 @@ export function ChalkApp({
       setCoverPick(undefined);
       return;
     }
-    if (phoneWorkspace) setSheetSnap("peek");
+    if (phoneWorkspace) setSheetSnap("closed");
     if (inspectorFloats && !phoneWorkspace) setInspectorOpen(false);
     if (editor.document.unit === "defense") showShadow();
     setCoverPick(defenderId);
@@ -4780,12 +3429,12 @@ export function ChalkApp({
         zoomCamera(
           cameraRef.current,
           pinch.distance / now.distance,
-          EDITOR_FRAME,
+          cameraFrameRef.current,
           anchor,
         ),
         -(now.midX - pinch.midX) * perPixel,
         -(now.midY - pinch.midY) * perPixel,
-        EDITOR_FRAME,
+        cameraFrameRef.current,
       );
       pinchRef.current = now;
       scheduleLivePaint(event.timeStamp);
@@ -4800,7 +3449,7 @@ export function ChalkApp({
         cameraRef.current,
         -(event.clientX - from.x) * perPixel,
         -(event.clientY - from.y) * perPixel,
-        EDITOR_FRAME,
+        cameraFrameRef.current,
       );
       scheduleLivePaint(event.timeStamp);
       return;
@@ -4955,8 +3604,8 @@ export function ChalkApp({
     };
   });
   // The field captures every press, but WebKit does not always keep the lift
-  // with it. On a phone held sideways a press on a man brings the Quick calls
-  // tray up under the finger, and the lift is delivered to the tray. Unheard,
+  // with it. When a press opens something over the field under the finger,
+  // the lift is delivered to that instead. Unheard,
   // the field would hold that press, and the finger it believes is still
   // down, for good — every tap after it taken for the second finger of a
   // pinch. So a lift the field missed is handed to it from the window.
@@ -4985,12 +3634,6 @@ export function ChalkApp({
   const commitPlayName = () => {
     void editorStore.commitPlayName().catch(() => undefined);
   };
-  // The acknowledgement is a status, not a durability button: the only thing
-  // to press is a retry when a local save failed (ADR 0012).
-  const retrySave = () => {
-    if (editor.localSave.phase !== "error") return;
-    void editorStore.retryLocalSave().catch(() => undefined);
-  };
   // While a write is failing, the Coach's latest edits exist only on this
   // screen: a reload or a closed tab would throw them away without a word
   // (issue #152). The browser's own leave-this-page prompt stands in the
@@ -5018,10 +3661,14 @@ export function ChalkApp({
       .then(setFreedStorage)
       .catch(() => undefined);
   };
+  // The toast names the last edit and offers its Undo. Once that edit is
+  // undone another way, its Undo would take back the edit before it.
   const undo = () => {
+    setToast(undefined);
     void editorStore.undo().catch(() => undefined);
   };
   const redo = () => {
+    setToast(undefined);
     void editorStore.redo().catch(() => undefined);
   };
   const focused = !railOpen && !inspectorOpen && !sidebarOpen;
@@ -5030,8 +3677,6 @@ export function ChalkApp({
   useEffect(() => {
     focusedRef.current = focused;
   });
-  const toggleMenu = (menu: Exclude<Menu, null>) =>
-    setOpenMenu((current) => (current === menu ? null : menu));
   const setPanels = (shown: boolean) => {
     setRailOpen(shown);
     setInspectorOpen(shown);
@@ -5074,17 +3719,17 @@ export function ChalkApp({
    */
   const fieldItems: readonly FieldItemRef[] = useMemo(
     () => [
-      ...editor.document.players.map(({ id }) => ({
+      ...playInView.players.map(({ id }) => ({
         kind: "player" as const,
         id,
       })),
-      ...editor.document.paths.map(({ id }) => ({ kind: "path" as const, id })),
-      ...editor.document.labels.map(({ id }) => ({
+      ...playInView.paths.map(({ id }) => ({ kind: "path" as const, id })),
+      ...playInView.labels.map(({ id }) => ({
         kind: "label" as const,
         id,
       })),
     ],
-    [editor.document],
+    [playInView],
   );
   const pickFieldItem = (item: FieldItemRef): void => {
     focusInteraction({ pick: { kind: "items", items: [item] } });
@@ -5137,7 +3782,12 @@ export function ChalkApp({
         event.shiftKey && event.deltaX === 0 ? event.deltaY : event.deltaX;
       const down = event.shiftKey && event.deltaX === 0 ? 0 : event.deltaY;
       setCamera((current) =>
-        panCamera(current, across * perPixel, down * perPixel, EDITOR_FRAME),
+        panCamera(
+          current,
+          across * perPixel,
+          down * perPixel,
+          cameraFrameRef.current,
+        ),
       );
       return;
     }
@@ -5146,7 +3796,7 @@ export function ChalkApp({
       zoomCamera(
         current,
         event.deltaY > 0 ? 1.12 : 1 / 1.12,
-        EDITOR_FRAME,
+        cameraFrameRef.current,
         anchor,
       ),
     );
@@ -5165,7 +3815,9 @@ export function ChalkApp({
       createSvgProjection(document.fieldProfile),
     );
     setCamera(
-      bounds ? cameraForBounds(bounds, EDITOR_FRAME) : fitCamera(EDITOR_FRAME),
+      bounds
+        ? cameraForBounds(bounds, cameraFrameRef.current)
+        : defaultCameraRef.current,
     );
   };
   const showTheBall = (): void => {
@@ -5174,7 +3826,7 @@ export function ChalkApp({
       ballPosition(document),
       createSvgProjection(document.fieldProfile),
     );
-    setCamera((current) => centreCamera(current, at, EDITOR_FRAME));
+    setCamera((current) => centreCamera(current, at, cameraFrameRef.current));
   };
 
   /**
@@ -5277,7 +3929,7 @@ export function ChalkApp({
     () => currentFormation(editor.document, allFormations),
     [allFormations, editor.document],
   );
-  const zoomPercentage = Math.round(cameraZoom(camera, EDITOR_FRAME) * 100);
+  const zoomPercentage = Math.round(cameraZoom(camera, cameraFrame) * 100);
   const formationStatus =
     selection.length > 0 || interaction.drawing
       ? ""
@@ -5307,7 +3959,7 @@ export function ChalkApp({
     setOverlay(null);
     setPreviewFormationId(undefined);
     setSidebarPopover(null);
-    if (sidebarFloats) setSidebarOpen(false);
+    putSidebarAway();
     if (inspectorFloats && !phoneWorkspace) setInspectorOpen(false);
     // On an offensive play the call is the shadow: a hidden shadow he just
     // chose a look for comes back, or the pick would land unseen.
@@ -5443,10 +4095,12 @@ export function ChalkApp({
     );
   };
 
-  /** What each of the defense's unit calls does when one is picked (ADR 0075). */
-  const unitCallRunners: Partial<
+  /** What a call of each kind does when one is picked. */
+  const callRunners: Readonly<
     Record<PresetChoice["group"], (key: string) => void>
   > = {
+    concept: runConcept,
+    line: runLineCall,
     coverage: runCoverageCall,
     front: (key) => {
       runPanelEdit(
@@ -5532,7 +4186,7 @@ export function ChalkApp({
     setPreviewFormationId(undefined);
     // The set was the errand; the drawer that reached it has done its job.
     setSidebarPopover(null);
-    if (sidebarFloats) setSidebarOpen(false);
+    putSidebarAway();
     if (inspectorFloats && !phoneWorkspace) setInspectorOpen(false);
     // On a defensive play the formation is the shadow (ADR 0053).
     if (editor.document.unit === "defense") showShadow();
@@ -5561,13 +4215,7 @@ export function ChalkApp({
     });
     if (command) {
       focusInteraction({
-        pick: {
-          kind: "items",
-          items: result.addedPlayerIds.map((id) => ({
-            kind: "player" as const,
-            id,
-          })),
-        },
+        pick: { kind: "items", items: [] },
         drawing: undefined,
       });
     }
@@ -5678,7 +4326,6 @@ export function ChalkApp({
   const openTour = useCallback(
     (tourId: DemoTour["id"]): void => {
       setDemoTourId(tourId);
-      setDemoPlayName(demoTour(tourId).playName);
       goToView("Demo");
     },
     [goToView],
@@ -5692,6 +4339,7 @@ export function ChalkApp({
       });
       void editorStore.adoptPlay(play).then(() => {
         setInteraction(idleFieldInteraction);
+        setPhoneScreen("play");
         goToView("Editor");
       });
     },
@@ -5718,53 +4366,12 @@ export function ChalkApp({
     setOpenMenu(null);
   };
 
-  useEffect(() => {
-    if (openMenu !== "export") return;
-    let cancelled = false;
-    const open = editorStore.getSnapshot().document;
-    Promise.resolve()
-      .then(() => runtime.repository.loadPlaybook(open.playbookId))
-      .then((envelope) => {
-        if (cancelled || !envelope) return;
-        const plays = envelope.plays.map((play) =>
-          play.id === open.id ? open : play,
-        );
-        setLibrary({
-          plays: plays.some(({ id }) => id === open.id)
-            ? plays
-            : [open, ...plays],
-          concepts: envelope.concepts,
-        });
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [editorStore, openMenu, runtime]);
-
-  const libraryPlays = useMemo(
-    () => library?.plays ?? [editor.document],
-    [editor.document, library],
-  );
-  const libraryConcepts = useMemo(() => library?.concepts ?? [], [library]);
-  const libraryRows = useMemo(
-    () =>
-      libraryOrder(libraryPlays, libraryConcepts).map(({ play }) => ({
-        id: play.id,
-        name: play.name,
-      })),
-    [libraryConcepts, libraryPlays],
-  );
-  // The original opens the picker with the first eight cells already filled.
-  const effectiveWristbandPicks =
-    wristbandPicks ?? libraryRows.slice(0, 8).map(({ id }) => id);
-  const toggleWristbandPick = (playId: string): void => {
-    setWristbandPicks((current) => {
-      const picks = current ?? effectiveWristbandPicks;
-      if (picks.includes(playId)) return picks.filter((id) => id !== playId);
-      return picks.length < 8 ? [...picks, playId] : picks;
-    });
-  };
+  /**
+   * The library the paper outputs read here: the open Play at its current
+   * revision. Print & export reads the whole book through `outputPorts`.
+   */
+  const libraryPlays = useMemo(() => [editor.document], [editor.document]);
+  const libraryConcepts: readonly Concept[] = [];
 
   /**
    * The coaching outputs — every Export entry past the field sheet. Each
@@ -5791,15 +4398,82 @@ export function ChalkApp({
     formations: allFormations,
   };
   const printOrSay = (html: string | undefined, name: string, text: string) => {
-    if (!html) setToast({ name, text });
+    if (!html) setToast({ name, text, undo: "none" });
     else if (!openPrintWindow(html)) {
       // A blocked pop-up is said, and the way round it named (issue #69).
       setToast({
         name: "The browser blocked the print window",
         text: "— open Print & export to print from here",
+        undo: "none",
       });
     }
     setOpenMenu(null);
+  };
+  /**
+   * "Print playbook": every Play of one book, under the book's name, in its
+   * install order once the Coach sets one (issue #166) and until then in the
+   * order its page reads (issue #156). With no book named it prints every
+   * Play on the shelf as "All Plays", which is what that page lists. The
+   * Plays are read from the device, since only the open one is in memory.
+   */
+  const printBook = (bookId: string | undefined) => {
+    const shelved = playbookSummaries.filter(
+      ({ archivedAtMs }) => archivedAtMs === undefined,
+    );
+    const books = bookId ? shelved.filter(({ id }) => id === bookId) : shelved;
+    const bookIds = new Set(books.map(({ id }) => id));
+    const members = (
+      everyPlay.length > 0 ? everyPlay : playbook.snapshot.members
+    ).filter(({ playbookId }) => bookIds.has(playbookId));
+    setOpenMenu(null);
+    // The Playbooks page says it in its own toast; the editor's is not there.
+    const say = (name: string, text: string, sentence: string) =>
+      activeView === "Playbooks"
+        ? setLibraryNotice(sentence)
+        : setToast({ name, text, undo: "none" });
+    if (members.length === 0) {
+      say(
+        "No plays to print",
+        "— add a play first",
+        "There are no plays to print here yet.",
+      );
+      return;
+    }
+    const html = Promise.all(
+      books.map(({ id }) => runtime.repository.loadPlaybook(id)),
+    ).then((read) => {
+      const open = editorStore.getSnapshot().document;
+      const envelopes = read.flatMap((envelope) => envelope ?? []);
+      const one = envelopes.length === 1 ? envelopes[0]?.playbook : undefined;
+      const concepts = envelopes.flatMap((envelope) => envelope.concepts);
+      const order = bookDefaultOrder(playbook.browserState, one ?? {});
+      return playbookHtml(
+        bookPlaysInOrder(
+          envelopes.flatMap((envelope) =>
+            envelope.plays.map((play) => (play.id === open.id ? open : play)),
+          ),
+          order,
+          members,
+          concepts,
+          one?.playOrder,
+        ),
+        {
+          ...libraryOptions,
+          concepts,
+          year: new Date().getFullYear(),
+          title: one?.name ?? "All Plays",
+          order,
+        },
+      );
+    });
+    if (!openPrintWindowFor(html)) {
+      // A blocked pop-up is said, and the way round it named (issue #69).
+      say(
+        "The browser blocked the print window",
+        "— open Print & export to print from here",
+        "The browser blocked the print window. Allow pop-ups for Chalk, then print again.",
+      );
+    }
   };
   const positionAction = (groupId: PositionGroupId) => () => {
     const play = editorStore.getSnapshot().document;
@@ -5826,7 +4500,7 @@ export function ChalkApp({
       void pngFromSvg(svg)
         .then((blob) => downloadBlob(name, blob))
         .catch(() => {
-          setToast({ name: "Could not write the PNG", text: "" });
+          setToast({ name: "Could not write the PNG", text: "", undo: "none" });
         });
       setOpenMenu(null);
     },
@@ -5861,12 +4535,10 @@ export function ChalkApp({
       printOrSay(slideHtml(play, teaching()), "", "");
     },
     printWristband: () => {
-      const ordered = libraryOrder(libraryPlays, libraryConcepts).map(
-        ({ play }) => play,
-      );
-      const picked = ordered.filter(({ id }) =>
-        effectiveWristbandPicks.includes(id),
-      );
+      // The wristband prints the first eight cells.
+      const picked = libraryOrder(libraryPlays, libraryConcepts)
+        .map(({ play }) => play)
+        .slice(0, 8);
       printOrSay(
         wristbandHtml(picked, libraryOptions),
         "Pick some plays first",
@@ -5899,34 +4571,7 @@ export function ChalkApp({
         "",
       );
     },
-    printPlaybook: () => {
-      // The book prints under its own name, in its install order once the
-      // Coach sets one (issue #166) and until then in the order its page
-      // reads (issue #156).
-      const order = bookDefaultOrder(
-        playbook.browserState,
-        playbook.snapshot.playbook,
-      );
-      printOrSay(
-        playbookHtml(
-          bookPlaysInOrder(
-            libraryPlays,
-            order,
-            playbook.snapshot.members,
-            libraryConcepts,
-            playbook.snapshot.playbook.playOrder,
-          ),
-          {
-            ...libraryOptions,
-            year: new Date().getFullYear(),
-            title: playbook.snapshot.playbook.name,
-            order,
-          },
-        ),
-        "The library is empty",
-        "— save a play first",
-      );
-    },
+    printPlaybook: () => printBook(runtime.library.playbookId),
   };
 
   /**
@@ -5942,21 +4587,41 @@ export function ChalkApp({
    * set comes first on almost every play — and closing it leaves the field
    * blank to draw on (ADR 0077).
    */
+  /** The Play being read into the editor, until it is there. */
+  const openingPlayRef = useRef<OpeningPlay | undefined>(undefined);
+  const openingPlay = <Result,>(work: Promise<Result>): Promise<Result> => {
+    const opening: OpeningPlay = {
+      from: editorStore.getSnapshot().document.id,
+      failed: false,
+    };
+    openingPlayRef.current = opening;
+    const settle = (opened: boolean) => {
+      opening.failed = !opened;
+      if (openingPlayRef.current === opening) {
+        openingPlayRef.current = undefined;
+      }
+    };
+    void work.then(
+      (result) => settle(result !== false),
+      () => settle(false),
+    );
+    return work;
+  };
+  /** The browser for a new Play's unit. Anything he opened meanwhile is left as it is. */
+  const askForAlignment = (unit: PlayUnit) =>
+    setOverlay(
+      (current) => current ?? (unit === "defense" ? "defenses" : "formations"),
+    );
   const startPlay = (unit: PlayUnit) => {
     if (interactionRef.current.drawing) {
       dispatchFieldRef.current({ type: "escape" });
     }
-    void playbook.newPlay(unit).then(() =>
-      // Anything he opened meanwhile is left as it is.
-      setOverlay(
-        (current) =>
-          current ?? (unit === "defense" ? "defenses" : "formations"),
-      ),
-    );
+    void openingPlay(playbook.newPlay(unit)).then(() => askForAlignment(unit));
     setPresentation((current) =>
       current.hideShadow ? { ...current, hideShadow: false } : current,
     );
     setOpenMenu(null);
+    setPhoneScreen("play");
     goToView("Editor");
   };
 
@@ -5970,13 +4635,32 @@ export function ChalkApp({
       ...current,
       hideShadow: shadowShown(current),
     }));
+  const toggleDetails = () => {
+    setSidebarPopover(null);
+    setDetailsOpen((shown) => !shown);
+  };
+  const toggleInspector = () => {
+    if (detailsOpen) {
+      setSidebarPopover(null);
+      setDetailsOpen(false);
+      setInspectorOpen(true);
+      return;
+    }
+    setInspectorOpen((shown) => !shown);
+  };
+  const toggleInspectorRef = useRef(toggleInspector);
+  useEffect(() => {
+    toggleInspectorRef.current = toggleInspector;
+  });
   const startVariation = () => {
     askToType("variation-name");
     playbook.startVariation();
-    if (nextFrame) {
-      // The new shell names a Variation in the sidebar's Library popover, so
-      // "Duplicate this Play" and "Save as variant" open it (W-000016).
-      setSidebarOpen(true);
+    if (!phoneWorkspace) {
+      // A Variation is named in the Library popover of Play details, docked
+      // in the right panel, so "Duplicate this Play" and "Save as variation"
+      // open it.
+      if (focused) setPanels(true);
+      setDetailsOpen(true);
       setSidebarPopover("library");
     }
   };
@@ -5991,9 +4675,12 @@ export function ChalkApp({
     freeDraw: () => setFreeDrawing(!freeDraw),
     focus: () => setPanels(false),
     showPanels: () => setPanels(true),
-    toggleInspector: () => setInspectorOpen((shown) => !shown),
+    toggleInspector,
     toggleRail: () => setRailOpen((shown) => !shown),
-    toggleSidebar: () => setSidebarOpen((shown) => !shown),
+    toggleSidebar: () =>
+      phoneWorkspace ? showPhonePlays() : setSidebarOpen((shown) => !shown),
+    togglePlayDetails: toggleDetails,
+    togglePlaybackBar: () => setPlaybackOpen((shown) => !shown),
     account: () => {
       setOpenMenu(null);
       setSettingsTab("account");
@@ -6096,6 +4783,25 @@ export function ChalkApp({
       startVariation();
       setOpenMenu(null);
     },
+    duplicatePlay: () => {
+      setOpenMenu(null);
+      void playbook.duplicatePlay().then((copy) => {
+        goToView("Editor");
+        void refreshLibrary();
+        setToast({
+          name: copy.name,
+          text: "— copy made",
+          // A fresh copy has no edit to take back, so its Undo removes it.
+          undo: () => {
+            setToast(undefined);
+            void copy
+              .undo()
+              .then(refreshLibrary)
+              .catch(() => undefined);
+          },
+        });
+      });
+    },
     newVariation: () => {
       startVariation();
       setOpenMenu(null);
@@ -6139,7 +4845,7 @@ export function ChalkApp({
     ungroup: ungroupAction,
     reverseRoute: reverseAction,
     addDepthLabel: depthLabelAction,
-    fitField: () => setCamera(fitCamera(EDITOR_FRAME)),
+    fitField: () => setCamera(defaultCameraRef.current),
     fitToSelection: showSelection,
     zoomToSelection: showSelection,
     centerBall: showTheBall,
@@ -6210,6 +4916,7 @@ export function ChalkApp({
       if (query.matches && !was) {
         setInspectorOpen(false);
         setSidebarOpen(false);
+        setDetailsOpen(false);
       }
     };
     read();
@@ -6229,8 +4936,11 @@ export function ChalkApp({
       // screen, a phone shows the Play whole to begin with. He can still go
       // in for a closer look; he should not have to come back out first.
       if (tooSmall) {
-        setCamera(fitCamera(EDITOR_FRAME));
+        setCamera(defaultCameraRef.current);
         setSidebarOpen(false);
+      } else {
+        // Made as small as a phone, this window keeps the Play it shows.
+        setPhoneScreen("play");
       }
     };
     read();
@@ -6238,13 +4948,158 @@ export function ChalkApp({
     return () => query.removeEventListener("change", read);
   }, []);
 
+  // The address names the screen and the Play, so a reload comes back to
+  // both and the browser's Back and Forward move between them. The Play last
+  // on screen is also kept on this device, for opening Chalk at its bare
+  // address.
+  const currentPlaceView: PlaceView =
+    activeView === "Playbooks"
+      ? bookTab === "plans"
+        ? "GamePlans"
+        : "Playbooks"
+      : activeView === "Print" ||
+          activeView === "Present" ||
+          activeView === "Demo"
+        ? activeView
+        : "Editor";
+  /** The address history holds for where the Coach is. */
+  const lastPlacePathRef = useRef<string | undefined>(undefined);
+  const lastPlaceViewRef = useRef(currentPlaceView);
+  /**
+   * The Play the editor was reached for, while it is still being read. It
+   * can take any time to open, and it is the same step when it does.
+   */
+  const reachedEditorForRef = useRef<OpeningPlay | undefined>(undefined);
+  /** The address Back or Forward is on its way to, until the screen gets there. */
+  const awaitedPlacePathRef = useRef<string | undefined>(undefined);
+  const loadPlayRef = useRef(playbook.loadPlay);
+  useEffect(() => {
+    loadPlayRef.current = playbook.loadPlay;
+  });
+  useEffect(() => {
+    const existing = readSavedPlace();
+    writeSavedPlace({
+      playId: editor.document.id,
+      openTabs: existing?.openTabs ?? [],
+      ...(existing?.allClosed ? { allClosed: true } : {}),
+    });
+    if (
+      typeof globalThis.history?.pushState !== "function" ||
+      typeof globalThis.location?.pathname !== "string"
+    ) {
+      return;
+    }
+    const nextPath = placePath({
+      view: currentPlaceView,
+      playId: editor.document.id,
+    });
+    if (lastPlacePathRef.current === undefined) {
+      lastPlacePathRef.current = nextPath;
+      if (globalThis.location.pathname !== nextPath) {
+        globalThis.history.replaceState(
+          null,
+          "",
+          `${nextPath}${globalThis.location.search}`,
+        );
+      }
+      return;
+    }
+    const fromAnotherScreen = lastPlaceViewRef.current !== currentPlaceView;
+    lastPlaceViewRef.current = currentPlaceView;
+    // Back and Forward already moved history; this is the screen catching up.
+    if (awaitedPlacePathRef.current !== undefined) {
+      if (awaitedPlacePathRef.current === nextPath) {
+        awaitedPlacePathRef.current = undefined;
+      }
+      return;
+    }
+    if (lastPlacePathRef.current === nextPath) return;
+    // A card on Playbooks shows the editor, then its Play a moment later.
+    // The Play takes the editor's place in history, so that is one step
+    // back and not two.
+    const reachedFor = reachedEditorForRef.current;
+    const sameStep =
+      !fromAnotherScreen &&
+      currentPlaceView === "Editor" &&
+      reachedFor !== undefined &&
+      !reachedFor.failed;
+    const opening = openingPlayRef.current;
+    reachedEditorForRef.current =
+      fromAnotherScreen &&
+      currentPlaceView === "Editor" &&
+      opening?.from === editor.document.id
+        ? opening
+        : undefined;
+    lastPlacePathRef.current = nextPath;
+    const address = `${nextPath}${globalThis.location.search}`;
+    if (sameStep) globalThis.history.replaceState(null, "", address);
+    else globalThis.history.pushState(null, "", address);
+  }, [currentPlaceView, editor.document.id]);
+
+  useEffect(() => {
+    if (typeof globalThis.addEventListener !== "function") return;
+    const onPopState = () => {
+      const target = parseLocationPlace(globalThis.location.pathname) ?? {
+        view: "Editor" as const,
+      };
+      const openId = editorStore.getSnapshot().document.id;
+      const wanted = target.view === "Editor" ? target.playId : undefined;
+      const settleOn = (playId: string) => {
+        const path = placePath({ view: target.view, playId });
+        lastPlacePathRef.current = path;
+        if (globalThis.location.pathname !== path) {
+          globalThis.history.replaceState(
+            null,
+            "",
+            `${path}${globalThis.location.search}`,
+          );
+        }
+        return path;
+      };
+      awaitedPlacePathRef.current = settleOn(wanted ?? openId);
+      if (target.view === "GamePlans") {
+        setBookOpen(true);
+        setBookTab("plans");
+        setActiveView("Playbooks");
+      } else if (target.view === "Playbooks") {
+        setBookOpen(true);
+        setBookTab("plays");
+        setActiveView("Playbooks");
+      } else {
+        setActiveView(target.view);
+      }
+      if (!wanted || wanted === openId) {
+        // Nothing to load. The screen follows in this render, if it moves.
+        globalThis.setTimeout(() => {
+          awaitedPlacePathRef.current = undefined;
+        }, PLACE_SETTLE_MS);
+        return;
+      }
+      void loadPlayRef.current(wanted).then((opened) => {
+        if (opened) return;
+        // The Play is gone, or the open one could not be left: the address
+        // goes back to the Play on screen.
+        settleOn(editorStore.getSnapshot().document.id);
+        awaitedPlacePathRef.current = undefined;
+      });
+    };
+    globalThis.addEventListener("popstate", onPopState);
+    return () => globalThis.removeEventListener("popstate", onPopState);
+  }, [editorStore]);
+
+  // A tab the browser dropped and loads again comes back as it was.
+  useEffect(() => {
+    if (phoneWorkspace) keepPhoneScreen(phoneScreen, editor.document.id);
+    else forgetPhonePlay();
+  }, [editor.document.id, phoneScreen, phoneWorkspace]);
+
   // On a phone the Playbooks pages scroll the document, so the browser can
   // fold its toolbar away. Each page opens at its top rather
   // than at the last page's depth; laid out before the Plays list restores
   // its own place.
   useLayoutEffect(() => {
     if (globalThis.scrollY > 0) globalThis.scrollTo(0, 0);
-  }, [activeView, bookOpen, bookTab, playbooksPage]);
+  }, [activeView, bookOpen, bookTab]);
 
   useEffect(() => {
     if (!toast) return;
@@ -6258,6 +5113,7 @@ export function ChalkApp({
 
   useEffect(() => {
     togglePlayRef.current = togglePlay;
+    paintPlaybackFrameRef.current = paintPlaybackFrame;
   });
 
   useEffect(() => {
@@ -6269,7 +5125,7 @@ export function ChalkApp({
         endMs: animationPlan.endMs,
       });
       playbackRef.current = next;
-      paintPlaybackFrame(next);
+      paintPlaybackFrameRef.current(next);
       if (!next.playing) {
         setSceneAnchorMs(null);
         setPlayback(next);
@@ -6279,8 +5135,6 @@ export function ChalkApp({
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-    // paintPlaybackFrame reads live refs; the loop is owned by playing.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playback.playing, animationPlan.startMs, animationPlan.endMs]);
 
   // Held by the keyboard listener, and stable, since everything it needs it
@@ -6293,14 +5147,16 @@ export function ChalkApp({
       createSvgProjection(document.fieldProfile),
     );
     setCamera(
-      bounds ? cameraForBounds(bounds, EDITOR_FRAME) : fitCamera(EDITOR_FRAME),
+      bounds
+        ? cameraForBounds(bounds, cameraFrameRef.current)
+        : defaultCameraRef.current,
     );
   }, [editorStore]);
 
   useEffect(() => {
     /*
      * Mid-route, Enter ends the route even when the Draw button that started
-     * it still holds focus. The new shell's buttons press on keyup, after the
+     * it still holds focus. The shell's buttons press on keyup, after the
      * window's keydown has finished the line, so that press would start the
      * line over. Taking the key before it reaches the button stops both.
      * Only on the editor with nothing open over it: Enter in Present, a
@@ -6357,7 +5213,11 @@ export function ChalkApp({
         // Arrows and space belong to the tour; editor shortcuts stay off.
         return;
       }
-      if (activeView === "Playbooks" || activeView === "Tips") {
+      if (
+        activeView === "Playbooks" ||
+        activeView === "Tips" ||
+        phoneListsPlays
+      ) {
         // The destinations carry their own keys; the field's shortcuts would
         // draw on a Play nobody is looking at. Escape comes back to it, and
         // the palette still opens.
@@ -6425,14 +5285,18 @@ export function ChalkApp({
       }
       if (meta && (key === "0" || key === "2")) {
         event.preventDefault();
-        if (key === "0") setCamera(fitCamera(EDITOR_FRAME));
+        if (key === "0") setCamera(defaultCameraRef.current);
         else showSelectionOnKey();
         return;
       }
       if (meta && (key === "=" || key === "+" || key === "-")) {
         event.preventDefault();
         setCamera((current) =>
-          zoomCamera(current, key === "-" ? 1.25 : 1 / 1.25, EDITOR_FRAME),
+          zoomCamera(
+            current,
+            key === "-" ? 1.25 : 1 / 1.25,
+            cameraFrameRef.current,
+          ),
         );
         return;
       }
@@ -6449,8 +5313,8 @@ export function ChalkApp({
         setOverlay("palette");
         return;
       }
-      if (hasChrome && meta && !event.shiftKey && event.code === "Period") {
-        // ⌘. turns Focus mode on and off in the new shell (board 26).
+      if (meta && !event.shiftKey && event.code === "Period") {
+        // ⌘. turns Focus mode on and off (board 26).
         event.preventDefault();
         const show = focusedRef.current;
         setRailOpen(show);
@@ -6458,7 +5322,7 @@ export function ChalkApp({
         setSidebarOpen(show);
         return;
       }
-      if (hasChrome && meta && key === ",") {
+      if (meta && key === ",") {
         // ⌘, opens Settings, as the app menu says (board 25).
         event.preventDefault();
         setOpenMenu(null);
@@ -6476,6 +5340,7 @@ export function ChalkApp({
         // header buttons ran them. Left to the browser inside a text field,
         // where undo means the words rather than the Play.
         event.preventDefault();
+        setToast(undefined);
         void (event.shiftKey ? editorStore.redo() : editorStore.undo()).catch(
           () => undefined,
         );
@@ -6525,31 +5390,27 @@ export function ChalkApp({
         setOverlay("shortcuts");
         return;
       }
-      if (
-        event.altKey &&
-        !meta &&
-        !typing &&
-        (event.code === "Digit1" ||
-          event.code === "Digit2" ||
-          event.code === "Digit3")
-      ) {
-        // ⌥1, ⌥2 and ⌥3 fold the inspector, the tools and the sidebar, as
-        // their titles say.
+      if (event.altKey && !meta && !typing && /^Digit[1-5]$/.test(event.code)) {
+        // ⌥1 to ⌥5 fold the inspector, the tools, the sidebar, the Play's
+        // details and the playback bar, as their titles say.
         event.preventDefault();
-        if (event.code === "Digit1") setInspectorOpen((shown) => !shown);
+        if (event.code === "Digit1") toggleInspectorRef.current();
         else if (event.code === "Digit2") setRailOpen((shown) => !shown);
-        else setSidebarOpen((shown) => !shown);
+        else if (event.code === "Digit3") setSidebarOpen((shown) => !shown);
+        else if (event.code === "Digit4") {
+          setSidebarPopover(null);
+          setDetailsOpen((shown) => !shown);
+        } else setPlaybackOpen((shown) => !shown);
         return;
       }
       if (
-        hasChrome &&
         event.shiftKey &&
         event.code === "Period" &&
         !meta &&
         !event.altKey &&
         !typing
       ) {
-        // ⇧. folds the new shell's sidebar to the rail and back (#280).
+        // ⇧. folds the sidebar to the rail and back (#280).
         event.preventDefault();
         setSidebarOpen((shown) => !shown);
         return;
@@ -6622,7 +5483,8 @@ export function ChalkApp({
       if (key === "s") setSnapEnabled((enabled) => !enabled);
       if (key === "h") {
         // H takes the other unit's shadow off the field and puts it back;
-        // the sidebar's Shadow row does the same (ADR 0053).
+        // the Shadow row in Play details and the rail's button do the same
+        // (ADR 0053).
         setPresentation((current) => ({
           ...current,
           hideShadow: shadowShown(current),
@@ -6632,17 +5494,22 @@ export function ChalkApp({
 
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.key !== " ") return;
+      const held = spaceHeldRef.current;
       spaceHeldRef.current = false;
-      // Present plays on keydown — there is no space-to-pan there. Doing it
-      // again here would start and stop in the same tap.
+      const panned = spacePannedRef.current;
+      spacePannedRef.current = false;
+      // Only a space that keydown accepted for the field starts playback.
+      // Spaces typed into a name or a note, or pressed on a button, never set
+      // `held`. Present plays on keydown, so it skips this too.
       if (
+        held &&
         activeView === "Editor" &&
-        !spacePannedRef.current &&
+        !panned &&
+        !phoneListsPlays &&
         animationPlan.items.length > 0
       ) {
         togglePlayRef.current();
       }
-      spacePannedRef.current = false;
     };
     globalThis.addEventListener("keydown", onKeyDown);
     globalThis.addEventListener("keyup", onKeyUp);
@@ -6656,26 +5523,21 @@ export function ChalkApp({
     contextMenu,
     editorStore,
     goToView,
-    hasChrome,
     openMenu,
     overlay,
+    phoneListsPlays,
     playbook,
     showSelectionOnKey,
   ]);
 
-  // A drawer or sheet over the field goes away on a press past it: the field,
+  // A tablet's drawer over the field goes away on a press past it: the field,
   // the tools, the top bar. While the sidebar's drawer is out, every press
-  // lands on that drawer or its scrim, and neither is past this one.
+  // lands on that or its scrim, and neither is past this one. A phone's sheet
+  // dims the screen round it and takes that press itself.
   useDismissOnPressOutside(
-    inspectorFloats &&
-      !sidebarOpen &&
-      (phoneWorkspace ? sheetSnap !== "peek" : inspectorOpen),
-    [inspectorRef, quickTrayRef],
-    () => {
-      // A phone's sheet never leaves: it goes back to its peek.
-      if (phoneWorkspace) setSheetSnap("peek");
-      else setInspectorOpen(false);
-    },
+    tablet && !sidebarOpen && inspectorOpen,
+    [inspectorRef, quickTrayRef, inspectorToggleRef],
+    () => setInspectorOpen(false),
   );
 
   useEffect(() => {
@@ -6684,11 +5546,13 @@ export function ChalkApp({
       if (cancelled) return;
       chromeRef.current = state;
       setChrome(state);
-      // A drawer starts closed so the field has the width; the stub, ⌥1
-      // and Layers bring it out.
+      // A drawer starts closed so the field has the width; its button
+      // in the tab bar and ⌥1 bring it out.
       setInspectorOpen(state.inspectorOpen && !compactRef.current);
       setRailOpen(state.railOpen);
       setSidebarOpen((state.sidebarOpen ?? true) && !compactRef.current);
+      setDetailsOpen((state.detailsOpen ?? false) && !compactRef.current);
+      setPlaybackOpen(state.playbackOpen ?? false);
       setFreeDraw(state.freeDraw === true);
       chromeLoadedRef.current = true;
     });
@@ -6714,12 +5578,27 @@ export function ChalkApp({
     if (
       current.inspectorOpen === inspectorOpen &&
       current.railOpen === railOpen &&
-      (current.sidebarOpen ?? true) === sidebarOpen
+      (current.sidebarOpen ?? true) === sidebarOpen &&
+      (current.detailsOpen ?? false) === detailsOpen &&
+      (current.playbackOpen ?? false) === playbackOpen
     ) {
       return;
     }
-    rememberChrome({ inspectorOpen, railOpen, sidebarOpen });
-  }, [inspectorOpen, railOpen, sidebarOpen, rememberChrome]);
+    rememberChrome({
+      inspectorOpen,
+      railOpen,
+      sidebarOpen,
+      detailsOpen,
+      playbackOpen,
+    });
+  }, [
+    detailsOpen,
+    inspectorOpen,
+    playbackOpen,
+    railOpen,
+    sidebarOpen,
+    rememberChrome,
+  ]);
   const toggleDisclosure = (id: string) =>
     rememberChrome({
       open: { ...chromeRef.current.open, [id]: !chromeRef.current.open[id] },
@@ -6739,9 +5618,9 @@ export function ChalkApp({
   };
 
   /**
-   * Concepts and line calls as one searchable catalogue (issue #64). The
+   * Concepts and line calls, each kind opened by its own button. The
    * buttons the original spread across the idle panel are the same calls;
-   * they now sit one intentional action away, starred and recent ones first.
+   * they now sit one intentional action away (issue #64).
    */
   const offensePresetChoices: readonly PresetChoice[] = [
     ...conceptCommands.map(({ concept, on, command }) => ({
@@ -6785,6 +5664,10 @@ export function ChalkApp({
         key === "base" || key === "fire"
           ? backers
           : linebackerJobsOf(document, key).size > 0,
+      // The Spy is the Mike's job; the others are named for their man.
+      ...(key === "base" || key === "fire"
+        ? {}
+        : { whyOff: `No ${key === "spy" ? "Mike" : name} on the field` }),
     }));
   }, [editor.document]);
   const coverageOn = editor.document.unitCalls?.coverage;
@@ -6847,22 +5730,8 @@ export function ChalkApp({
   const pickPreset = (choice: PresetChoice) => {
     const key = choice.key.slice(choice.group.length + 1);
     putInspectorAway();
-    if (choice.group === "concept") runConcept(key);
-    else if (choice.group === "line") runLineCall(key);
-    else unitCallRunners[choice.group]?.(key);
-    rememberChrome({
-      recentPresets: [
-        choice.key,
-        ...chromeRef.current.recentPresets.filter((id) => id !== choice.key),
-      ].slice(0, 6),
-    });
+    callRunners[choice.group](key);
   };
-  const togglePresetFavorite = (key: string) =>
-    rememberChrome({
-      favoritePresets: chromeRef.current.favoritePresets.includes(key)
-        ? chromeRef.current.favoritePresets.filter((id) => id !== key)
-        : [...chromeRef.current.favoritePresets, key],
-    });
   const shadowOnField = shadowShown(presentation);
   // The offense's line at rest, for the status bar (ADR 0073). A defensive
   // play whose shadow is hidden has no offense on the field to count.
@@ -6871,6 +5740,15 @@ export function ChalkApp({
       ? scrimmageLine(editor.document.players)
       : undefined;
   const lineStatus = lineStatusWords(lineCount);
+  /** The defense's own chip, under the offense's, on the same terms. */
+  const defenseStatus = useMemo(
+    () => defenseStatusWords(editor.document, defensiveCalls),
+    [defensiveCalls, editor.document],
+  );
+  const showDefenseStatus =
+    selection.length === 0 &&
+    !interaction.drawing &&
+    (editor.document.unit === "defense" || shadowOnField);
   // The fewest moves that make an illegal set legal, offered in the call
   // itself (ADR 0084); undefined when the set is legal or has no clean fix.
   const lineFix = ((): { summary: string; apply: () => void } | undefined => {
@@ -6899,8 +5777,8 @@ export function ChalkApp({
       },
     };
   })();
-  // The shadow is not a layer here: its one home is the sidebar's Shadow row
-  // (ADR 0088).
+  // The shadow is not a layer here: the Shadow row in Play details shows and
+  // hides it, and so does the rail's button while that row is away (ADR 0053).
   const fieldLayers: readonly FieldLayerToggle[] = fieldLayerCatalog.map(
     (layer) => ({
       id: layer.id,
@@ -6918,7 +5796,7 @@ export function ChalkApp({
     }));
   };
   const librarySummary = playbook.conceptName
-    ? `${playbook.conceptName} · ${playbook.familySize} ${playbook.familySize === 1 ? "version" : "versions"}`
+    ? `${playbook.conceptName} · ${playbook.familySize} ${playbook.familySize === 1 ? "variation" : "variations"}`
     : `${playbook.snapshot.members.length} ${playbook.snapshot.members.length === 1 ? "play" : "plays"}`;
   /** A new Field Profile is Playbook-wide, so it is made under Playbook settings. */
   const createFieldProfile = (profile: FieldProfile, asDefault: boolean) => {
@@ -7006,7 +5884,7 @@ export function ChalkApp({
         onChange={saveCoverageDepths}
       />
       <SettingsCard
-        hint="Add and rename play types from the Unit · Type pill in the header, above the field."
+        hint="Add and rename play types from Play details, under the Play type row."
         title="Play types"
       />
     </>
@@ -7034,7 +5912,7 @@ export function ChalkApp({
       .then(() => playbook.refresh())
       .catch(() => undefined);
   };
-  /** The new shell's Play type row in the sidebar, which opens today's panel. */
+  /** The Play type row in Play details, which opens the classification panel. */
   const playTypeRow: SidebarRowSpec = {
     id: "play-type",
     icon: <UnitLetter size={16} unit={editor.document.unit} />,
@@ -7054,20 +5932,6 @@ export function ChalkApp({
       />
     ),
   };
-  const classification = (
-    <PlayClassificationControl
-      concepts={playbook.snapshot.concepts}
-      formations={allFormations}
-      onAddPlayType={addPlayType}
-      onApply={applyClassification}
-      onDismiss={() => setOpenMenu(null)}
-      onToggle={() => toggleMenu("classify")}
-      open={openMenu === "classify"}
-      phone={phoneWorkspace}
-      play={editor.document}
-      playbook={playbook.snapshot.playbook}
-    />
-  );
 
   const commands = paletteCommands({
     defenses: stockDefensiveCalls.map((call) => ({
@@ -7081,7 +5945,7 @@ export function ChalkApp({
     })),
     zonesHidden,
   });
-  const paletteOverlay = nextChrome?.palette ? (
+  const paletteOverlay = (
     <ChromeSlot
       draw={nextChrome.palette}
       parts={{
@@ -7090,12 +5954,6 @@ export function ChalkApp({
         focused,
         onClose: () => setOverlay(null),
       }}
-    />
-  ) : (
-    <CommandPalette
-      actions={actions}
-      commands={commands}
-      onClose={() => setOverlay(null)}
     />
   );
   /**
@@ -7137,7 +5995,6 @@ export function ChalkApp({
     }),
     [editorStore, runtime.library, runtime.repository],
   );
-  const outputSpecKey = `${outputSpec.format}:${outputSpec.source.kind}:${activeView}`;
   const rememberOutput = useCallback(
     (ran: Omit<OutputPreset, "id" | "atMs">) => {
       setOutputPresets((current) => {
@@ -7204,43 +6061,146 @@ export function ChalkApp({
       {overlay === "shortcuts" ? (
         <ShortcutReference onClose={() => setOverlay(null)} />
       ) : null}
-      {overlay === "conflicts" && sync ? (
-        conflictInbox ? (
-          conflictInbox(() => setOverlay(null))
-        ) : (
-          <ConflictInboxHost onClose={() => setOverlay(null)} sync={sync} />
-        )
-      ) : null}
-      {overlay === "settings" && settingsDialog
+      {overlay === "conflicts" && conflictInbox
+        ? conflictInbox(() => setOverlay(null))
+        : null}
+      {overlay === "settings"
         ? settingsDialog({
             ...settingsProps,
             backup: <BackupPanel runtime={runtime} />,
             cloud: settingsCloud,
           })
         : null}
-      {overlay === "settings" && !settingsDialog ? (
-        <SettingsOverlay
-          {...settingsProps}
-          account={
-            <>
-              <SettingsCard
-                hint="Sign in to keep your playbooks in sync across devices."
-                title="Cloud sync"
-              >
-                <AccountPanel expanded {...settingsCloud} />
-              </SettingsCard>
-              <SettingsCard
-                hint="An encrypted file of every playbook on this device. A passphrase you lose cannot be recovered."
-                title="Backup"
-              >
-                <BackupPanel runtime={runtime} />
-              </SettingsCard>
-            </>
-          }
-        />
-      ) : null}
     </>
   );
+  /**
+   * The default Field Profile of the open book, which a Play started from
+   * the shelf or a set is drawn on rather than whatever the last Play used.
+   */
+  const openBookFieldProfile = async (): Promise<FieldProfile> => {
+    const book = await runtime.library.getPlaybook();
+    return (
+      book?.fieldProfiles.find(({ id }) => id === book.defaultFieldProfileId) ??
+      book?.fieldProfiles[0] ??
+      editorStore.getSnapshot().document.fieldProfile
+    );
+  };
+
+  /**
+   * The editor takes up the Play the Coach last changed in the open book,
+   * or — in an empty book — a blank one that is written only once he puts
+   * something on it, so opening a book never leaves an untitled Play in it
+   * (issue #166).
+   */
+  const takeUpBookPlay = async (): Promise<void> => {
+    const snapshot = await runtime.library.loadSnapshot();
+    const recent = [...(snapshot?.members ?? [])].sort(
+      (left, right) => right.updatedAtMs - left.updatedAtMs,
+    )[0];
+    if (recent) {
+      await playbook.loadPlay(recent.playId);
+      return;
+    }
+    await editorStore.showUnsavedPlay(
+      emptyPlayDocument({
+        playbookId: runtime.library.playbookId,
+        fieldProfile: await openBookFieldProfile(),
+      }),
+    );
+    await playbook.refresh();
+  };
+
+  /**
+   * Opens another book (ADR 0060): the runtime reads from it from here on,
+   * its saved sets replace the last book's, and the editor takes up the Play
+   * `enter` opens in it, or else the one the Coach last changed there. The
+   * book that is already open just opens.
+   */
+  const openBook = async (
+    playbookId: string,
+    enter?: () => Promise<boolean>,
+  ): Promise<boolean> => {
+    if (playbookId !== runtime.library.playbookId) {
+      if (!canSwitchPlay(editorStore.getSnapshot().localSave.phase)) {
+        return false;
+      }
+      setCoachFormations(await runtime.openPlaybook(playbookId));
+      if (!enter || !(await enter())) await takeUpBookPlay();
+    }
+    setBookOpen(true);
+    return true;
+  };
+
+  /** The books and every Play read again, after the shelf changed. */
+  const refreshShelf = async (): Promise<void> => {
+    const [books, plays] = await Promise.all([
+      runtime.library.listPlaybooks(),
+      runtime.library.listEveryPlaySummary(),
+    ]);
+    setPlaybookSummaries(books);
+    setEveryPlay(plays);
+  };
+
+  /** Opens a Play in the editor. One of another book opens its book first (ADR 0060). */
+  const openPlay = (playId: string) => {
+    if (interactionRef.current.drawing) {
+      dispatchFieldRef.current({ type: "escape" });
+    }
+    const book = everyPlay.find(
+      (member) => member.playId === playId,
+    )?.playbookId;
+    if (book && book !== runtime.library.playbookId) {
+      void openingPlay(openBook(book, () => playbook.loadPlay(playId)));
+    } else if (playId !== editorStore.getSnapshot().document.id) {
+      void openingPlay(playbook.loadPlay(playId));
+    }
+    // A new device's first step waited under the phone's list for this Play.
+    const firstStep =
+      playId === editorStore.getSnapshot().document.id &&
+      (overlay === "formations" || overlay === "defenses")
+        ? overlay
+        : undefined;
+    setPhoneScreen("play");
+    goToView("Editor");
+    if (firstStep) setOverlay(firstStep);
+  };
+
+  /** Back to the list of Plays on a phone, which stops a Play that is running. */
+  const showPhonePlays = () => {
+    if (interactionRef.current.drawing) {
+      dispatchFieldRef.current({ type: "escape" });
+    }
+    if (playbackRef.current.playing) togglePlay();
+    setSidebarPopover(null);
+    setPhoneScreen("plays");
+    goToView("Editor");
+  };
+
+  /** Starts a blank Play in a book, on that book's own field when it was not the open one. */
+  const startPlayInBook = async (
+    unit: PlayUnit,
+    playbookId: string,
+  ): Promise<void> => {
+    if (playbookId === runtime.library.playbookId) {
+      startPlay(unit);
+      return;
+    }
+    if (interactionRef.current.drawing) {
+      dispatchFieldRef.current({ type: "escape" });
+    }
+    setPhoneScreen("play");
+    const opened = await openBook(playbookId, async () => {
+      await createUntitledPlay(
+        runtime.library,
+        editorStore,
+        unit,
+        await openBookFieldProfile(),
+      );
+      await playbook.refresh();
+      return true;
+    });
+    if (opened) askForAlignment(unit);
+  };
   const canResetPositions =
     animationPlan.items.length > 0 &&
     (visibleClock.playing || visibleClock.timeMs !== animationPlan.startMs);
@@ -7250,7 +6210,7 @@ export function ChalkApp({
       activeView === "Editor" || activeView === "Print"
         ? "editor"
         : activeView === "Playbooks"
-          ? playbooksPage === "playbooks" && bookOpen && bookTab === "plans"
+          ? bookOpen && bookTab === "plans"
             ? "game-plans"
             : "playbooks"
           : "elsewhere",
@@ -7259,18 +6219,13 @@ export function ChalkApp({
       name: editor.document.name,
       unit: editor.document.unit,
     },
-    plays: playbook.snapshot.members.map(({ playId, name, unit }) => ({
-      id: playId,
-      name,
-      unit,
-    })),
-    openPlay: (playId) => {
-      if (interactionRef.current.drawing) {
-        dispatchFieldRef.current({ type: "escape" });
-      }
-      if (playId !== editor.document.id) void playbook.loadPlay(playId);
-      goToView("Editor");
-    },
+    // Every Playbook's Plays, so a tab stays when a Play of another book
+    // opens beside it from the sidebar (ADR 0094).
+    plays: (everyPlay.length > 0 ? everyPlay : playbook.snapshot.members).map(
+      ({ playId, name, unit }) => ({ id: playId, name, unit }),
+    ),
+    openPlay,
+    ...(phoneWorkspace ? { showPlays: showPhonePlays } : {}),
     actions,
     undo: { ...editor.undo, run: undo, runRedo: redo },
     rename: {
@@ -7282,19 +6237,50 @@ export function ChalkApp({
     zoom: {
       percent: zoomPercentage,
       zoomIn: () =>
-        setCamera((current) => zoomCamera(current, 1 / 1.25, EDITOR_FRAME)),
+        setCamera((current) =>
+          zoomCamera(current, 1 / 1.25, cameraFrameRef.current),
+        ),
       zoomOut: () =>
-        setCamera((current) => zoomCamera(current, 1.25, EDITOR_FRAME)),
-      fit: () => setCamera(fitCamera(EDITOR_FRAME)),
+        setCamera((current) =>
+          zoomCamera(current, 1.25, cameraFrameRef.current),
+        ),
+      fit: () => setCamera(defaultCameraRef.current),
       fitSelection: showSelection,
       centerBall: showTheBall,
       snapping: snapEnabled,
       toggleSnapping: () => setSnapEnabled((enabled) => !enabled),
     },
+    // Print & export stands where the editor's panels do, so it has none to
+    // show or hide.
+    ...(phoneWorkspace || activeView !== "Editor"
+      ? {}
+      : {
+          panels: {
+            details: {
+              shown: detailsOpen,
+              toggle: toggleDetails,
+              control: detailsToggleRef,
+            },
+            playback: {
+              shown: playbackOpen,
+              toggle: () => setPlaybackOpen((shown) => !shown),
+              // A Play with nothing drawn on it has nothing to run.
+              disabled: animationPlan.items.length === 0,
+            },
+            inspector: {
+              shown: inspectorOpen && !detailsOpen,
+              toggle: toggleInspector,
+              control: inspectorToggleRef,
+            },
+          },
+        }),
     session: identitySession,
     // Board 26 draws Focus mode on a desktop; a narrower screen keeps its bar.
     focused: focused && !sidebarFloats,
     ...(canResetPositions ? { resetPositions: resetPlay } : {}),
+    ...(installLater && lifecycle
+      ? { install: () => void lifecycle.install() }
+      : {}),
     versions: {
       open: openMenu === "versions",
       onOpenChange: (open) => setOpenMenu(open ? "versions" : null),
@@ -7304,179 +6290,26 @@ export function ChalkApp({
     },
     recentOutputs,
   };
-  const header = nextChrome ? (
-    <ChromeSlot draw={nextChrome.tabBar} parts={tabBarParts} />
-  ) : (
-    <Header
-      actions={actions}
-      activeView={activeView}
-      canResetPositions={canResetPositions}
-      classification={classification}
-      commitPlayName={commitPlayName}
-      demoPlayName={demoPlayName}
-      focused={focused}
-      onCloseMenu={() => setOpenMenu(null)}
-      onClassify={() => toggleMenu("classify")}
-      onCreateVersion={createVersion}
-      onMenu={toggleMenu}
-      onRedo={redo}
-      onResetPositions={resetPlay}
-      onRestoreVersion={restoreVersion}
-      onUndo={undo}
-      onView={goToView}
-      openMenu={openMenu}
-      playName={editor.draftPlayName}
-      resetPlayName={editorStore.resetPlayNameDraft}
-      runtime={runtime}
-      onOpenSidebar={() => setSidebarOpen(true)}
-      phone={phoneWorkspace}
-      recentOutputs={recentOutputs}
-      wristband={{
-        rows: libraryRows,
-        picks: effectiveWristbandPicks,
-        onToggle: toggleWristbandPick,
-      }}
-      setPlayName={editorStore.setPlayNameDraft}
-      undo={editor.undo}
-      unit={editor.document.unit}
-      versions={editor.versions}
-      zonesHidden={zonesHidden}
-    />
-  );
-
-  // The handle that brings the inspector back. Beside the field on a tablet;
-  // on a phone it floats in the field's bottom corner, where the canvas is
-  // empty around a fitted field (issue #92). The new shell on an upright
-  // iPad has none, so the field keeps the full width while nothing is
-  // picked (board 15).
-  const inspectorStub = (
-    <button
-      className="inspector-stub"
-      onClick={() => setInspectorOpen(true)}
-      title="Show the inspector — ⌥1"
-      type="button"
-    >
-      Inspector
-    </button>
-  );
-  /**
-   * What the phone's quick tray offers right now, or nothing. A line being
-   * drawn has the Done button in the tools and nothing to be given yet; a
-   * motion or a ball flight has no catalogue of its own, so they get no row
-   * rather than somebody else's. The new shell's sheet carries a man's
-   * quick calls in his rows, so it draws no tray.
-   */
-  const quickTray = (() => {
-    if (!phoneWorkspace || nextPhone || interaction.drawing) return null;
-    if (selectedPath) {
-      const who = editor.document.players.find(
-        ({ id }) => id === selectedPath.playerId,
-      );
-      const calls =
-        selectedPath.kind === "route"
-          ? who
-            ? routeCallsFor(editor.document, who)
-            : routePresetNames
-          : selectedPath.kind === "block"
-            ? quickBlockCalls
-            : defensiveLineKinds.has(selectedPath.kind) && who
-              ? assignmentCallsFor(editor.document, who)
-              : [];
-      if (calls.length === 0) return null;
-      return (
-        <QuickTray
-          calls={calls}
-          ref={quickTrayRef}
-          heading={
-            who?.label.trim() ? `${who.label.trim()} · Redraw` : "Redraw"
-          }
-          onApply={(presetKey) => runLinePreset(selectedPath.id, presetKey)}
-          running={
-            new Set(
-              selectedPath.preset === undefined ? [] : [selectedPath.preset],
-            )
-          }
-          title="Redraw this line as one of the calls it can be"
-        />
-      );
-    }
-    if (selectedPlayer) {
-      const defense = selectedPlayer.unit === "defense";
-      const lineman = isLineman(selectedPlayer);
-      const quarterback = isQuarterback(editor.document, selectedPlayer);
-      const what =
-        defense || quarterback ? "Assignments" : lineman ? "Blocks" : "Routes";
-      const name = selectedPlayer.label.trim();
-      return (
-        <QuickTray
-          ref={quickTrayRef}
-          calls={
-            defense
-              ? assignmentOfferFor(editor.document, selectedPlayer).own
-              : lineman
-                ? quickBlockCalls
-                : routeCallsFor(editor.document, selectedPlayer)
-          }
-          heading={name ? `${name} · ${what}` : what}
-          onApply={(presetKey) =>
-            runQuickCall(presetKey, defense || lineman ? "line" : "route")
-          }
-          running={playerPresets(selectedPlayer)}
-          title={
-            defense
-              ? "Give him this call — it replaces what he was doing"
-              : lineman
-                ? "Give him this block — the one he has takes it off"
-                : quarterback
-                  ? "Give him this call — drawn from where he takes the snap"
-                  : "Run this route — drawn from his own stance"
-          }
-        />
-      );
-    }
-    return null;
-  })();
-  // The only report of a failed write, so the draft a Coach could not save
-  // stays recoverable on every screen, a phone's included (issue #97).
-  const saveStateButton = (
-    <button
-      aria-label={localSaveMessage(editor.localSave)}
-      className={`save-state ${editor.localSave.phase}`}
-      data-save-duration-ms={
-        "durationMs" in editor.localSave
-          ? editor.localSave.durationMs
-          : undefined
-      }
-      data-save-within-budget={
-        "withinBudget" in editor.localSave
-          ? editor.localSave.withinBudget
-          : undefined
-      }
-      disabled={editor.localSave.phase !== "error"}
-      onClick={retrySave}
-      title={localSaveDetail(editor.localSave)}
-    >
-      {localSaveStatus(editor.localSave)}
-    </button>
-  );
+  const header = <ChromeSlot draw={nextChrome.tabBar} parts={tabBarParts} />;
 
   /** The play's own men and what each is asked to do (ADR 0058). */
   const roster = useMemo(() => rosterFor(editor.document), [editor.document]);
-  /** The new shell's panels for each selection (W-000015), in a phone's sheet too (W-000018). */
-  const nextPanels = nextField ? nextChrome?.inspector : undefined;
+  /** The panels for each selection (W-000015), in a phone's sheet too (W-000018). */
+  const nextPanels = nextChrome.inspector;
   /**
-   * The man whose panel shows: the one picked, or in the new shell the one
-   * a line in hand is drawn from, as board 24 keeps his panel open.
+   * The man whose panel shows: the one picked, or the one a line in hand is
+   * drawn from, as board 24 keeps his panel open.
    */
   const drawingFromId = interaction.drawing?.playerId;
   const inspectedPlayer =
     selectedPlayer ??
-    (nextPanels && drawingFromId !== undefined
+    (drawingFromId !== undefined
       ? editor.document.players.find(({ id }) => id === drawingFromId)
       : undefined);
-  const RoutePanel = nextPanels?.route ?? RouteInspector;
+  const RoutePanel = nextPanels.route;
+  const NotePanel = nextPanels.note;
   /**
-   * How the new shell's panels edit: one undo entry each, or a drag's run of
+   * How the panels edit: one undo entry each, or a drag's run of
    * edits joined into one until it ends.
    */
   const panelEdits = {
@@ -7485,7 +6318,7 @@ export function ChalkApp({
       options?: { readonly coalesce?: boolean },
     ): void => {
       // A drag across a well or a slider keeps the panel that it started
-      // in; a pick puts a panel over the field away, as today's drawer does.
+      // in; a pick puts a panel over the field away.
       if (options?.coalesce) queueEdit(build, { coalesce: true });
       else {
         putInspectorAway();
@@ -7494,12 +6327,59 @@ export function ChalkApp({
     },
     endGesture: (): void => editorStore.endCoalescing(),
   };
-  const PlayerPanel = nextPanels?.player ?? PlayerInspector;
-  /** Two men or more picked out, which the new shell gives a panel (board 06). */
+  const PlayerPanel = nextPanels.player;
+  /** Two men or more picked out, which get a panel of their own (board 06). */
   const groupPicked =
-    nextPanels !== undefined &&
     !interaction.drawing &&
     selection.filter(({ kind }) => kind === "player").length >= 2;
+  /**
+   * One defensive adjustment (ADR 0092), to these defenders or to all of
+   * them. A Coach makes several in a row and watches the field as he does, so
+   * unlike a pick it leaves a tablet's drawer out. A phone's sheet covers the
+   * field. It stays for a technique, which the panel shows as pressed, and
+   * goes for a button that moves men, which only the field shows (ADR 0110).
+   */
+  const adjustDefense = (
+    action: DefensiveAdjustment,
+    playerIds?: readonly string[],
+  ): void => {
+    if (
+      phoneWorkspace &&
+      (action.kind === "front-shift" ||
+        action.kind === "front-spacing" ||
+        action.kind === "cushion")
+    ) {
+      setSheetSnap("closed");
+    }
+    runPanelEdit(
+      (document, createId) =>
+        defensiveAdjustmentCommand(document, playerIds, action, createId),
+      {},
+    );
+  };
+  /** The defenders among two men or more picked: whom an adjustment changes. */
+  const pickedDefenders = groupPicked
+    ? editor.document.players
+        .filter(
+          ({ id, unit }) =>
+            unit === "defense" &&
+            selection.some((item) => item.kind === "player" && item.id === id),
+        )
+        .map(({ id }) => id)
+    : [];
+  /** Brings out the inspector, or raises a phone's sheet, on the adjustments. */
+  const showAdjustments = (): void => {
+    if (editor.document.unit !== "defense") {
+      setShadowAdjustOpen(true);
+    } else if (!chromeRef.current.open[ADJUSTMENTS_FOLD]) {
+      toggleDisclosure(ADJUSTMENTS_FOLD);
+    }
+    if (phoneWorkspace) setSheetSnap("all");
+    else {
+      setDetailsOpen(false);
+      setInspectorOpen(true);
+    }
+  };
   const selectedRosterRow = inspectedPlayer
     ? roster.rows.find(({ player }) => player.id === inspectedPlayer.id)
     : undefined;
@@ -7511,15 +6391,19 @@ export function ChalkApp({
   const selectedLineOwner = selectedPath
     ? editor.document.players.find(({ id }) => id === selectedPath.playerId)
     : undefined;
-  /** The new shell's Redraw calls for a picked block or defender's line. */
-  const redrawGroup =
-    nextPanels && selectedPath && selectedLineOwner
-      ? redrawCalls(selectedPath, selectedLineOwner)
-      : undefined;
-  /** The spot he plays, for a man with no letter of his own (LT, C). */
-  const selectedLineMark = selectedLineOwner
-    ? roster.rows.find(({ player }) => player.id === selectedLineOwner.id)?.mark
+  /** The roster's row for him: his role, and his spot when he has no letter. */
+  const selectedLineRow = selectedLineOwner
+    ? roster.rows.find(({ player }) => player.id === selectedLineOwner.id)
     : undefined;
+  /** What the line can be redrawn as. The ball's flight has no calls. */
+  const selectedLineCalls =
+    selectedPath?.kind === "motion"
+      ? motionCalls
+      : selectedPath && selectedLineOwner
+        ? (playerLines(selectedLineOwner).find(
+            ({ id }) => id === selectedPath.id,
+          )?.presets ?? [])
+        : [];
   const selectedLineTitle = selectedPath
     ? lineTitle(
         selectedPath,
@@ -7534,20 +6418,9 @@ export function ChalkApp({
           ).length,
       )
     : undefined;
-  const selectedThing:
-    | { readonly kind: "player"; readonly row?: RosterRow }
-    | { readonly kind: "path"; readonly name: string }
-    | { readonly kind: "label" }
-    | undefined = selectedPlayer
-    ? {
-        kind: "player",
-        ...(selectedRosterRow ? { row: selectedRosterRow } : {}),
-      }
-    : selectedPath
-      ? { kind: "path", name: lineKindWord(selectedPath) }
-      : selectedLabel
-        ? { kind: "label" }
-        : undefined;
+  /** The one thing picked, and the roster's row for the man it is about. */
+  const pickedThing = selectedPlayer ?? selectedPath ?? selectedLabel;
+  const pickedRow = selectedPlayer ? selectedRosterRow : selectedLineRow;
   /**
    * The panels the Coach came through to reach this one. Going from a man
    * to one of his lines, the line's back arrow goes back to the man, not all
@@ -7605,6 +6478,40 @@ export function ChalkApp({
     });
     focusInteraction({ pick: { kind: "items", items: [backPick] } });
   };
+  /**
+   * The men either side of him in the roster, for the foot of his panel. A
+   * phone's sheet has its own steps.
+   */
+  const stepFrom = (playerId: string): PanelStep | undefined => {
+    const index = roster.rows.findIndex(({ player }) => player.id === playerId);
+    if (phoneWorkspace || index < 0) return undefined;
+    const before = roster.rows[index - 1];
+    const after = roster.rows[index + 1];
+    return {
+      place: index + 1,
+      total: roster.total,
+      ...(before
+        ? { before: { id: before.player.id, mark: before.mark } }
+        : {}),
+      ...(after ? { after: { id: after.player.id, mark: after.mark } } : {}),
+    };
+  };
+  /**
+   * On to the man beside him. It is a move along the roster and not a way in,
+   * so the back arrow on the man it goes to leads to the play.
+   */
+  const stepTo = (playerId: string): void => {
+    const man: FieldItemRef = { kind: "player", id: playerId };
+    setPanelTrail({ current: man, back: [] });
+    focusInteraction({ pick: { kind: "items", items: [man] } });
+  };
+  /** What the three dots do to what is picked, as its right-click menu does. */
+  const pickedActions: PickedActions = {
+    duplicate: () => actions.duplicate?.(),
+    bringForward: () => actions.bringForward?.(),
+    sendBack: () => actions.sendBackward?.(),
+    remove: () => actions.deleteSelection?.(),
+  };
   /** A row of the roster is the man on the field: the same pick. */
   const selectRosterPlayer = (playerId: string) => {
     if (activeTool === "text") selectTool("select");
@@ -7653,12 +6560,12 @@ export function ChalkApp({
   const formationName = onFieldFormation?.name ?? "Custom alignment";
   const openFormations = () => {
     setSidebarPopover(null);
-    if (sidebarFloats) setSidebarOpen(false);
+    putSidebarAway();
     setOverlay("formations");
   };
   const openDefenses = () => {
     setSidebarPopover(null);
-    if (sidebarFloats) setSidebarOpen(false);
+    putSidebarAway();
     setOverlay("defenses");
   };
   const formationPicker = (
@@ -7693,7 +6600,6 @@ export function ChalkApp({
     </button>
   );
   const shadowLook = defensePlay ? formationName : callName;
-  const layersShown = fieldLayers.filter(({ on }) => on).length;
   const libraryPanel = (
     <LibraryPanel
       currentPlayId={editor.document.id}
@@ -7831,143 +6737,37 @@ export function ChalkApp({
       ),
     },
   ];
-  // Show on field and the Library are reached for less often than the set,
-  // the ball and the shadow, so they fold away under one heading the device
-  // remembers (ADR 0074).
-  const sidebarFoldKey = "sidebar:view-library";
-  const sidebarFoldRows: readonly SidebarRowSpec[] = [
-    {
-      id: "layers",
-      icon: "layers",
-      label: "Show on field",
-      value:
-        layersShown < fieldLayers.length
-          ? `${layersShown} of ${fieldLayers.length}`
-          : "All shown",
-      detail: <LayerToggles layers={fieldLayers} onToggle={toggleFieldLayer} />,
-    },
-    {
-      id: "library",
-      icon: "library",
-      label: "Library",
-      value: librarySummary,
-      aside: (
-        <LibraryAside
-          count={playbook.snapshot.members.length}
-          onStartVariation={startVariation}
-        />
-      ),
-      detail: libraryPanel,
-    },
-  ];
-  const closeSidebarPopover = () => {
-    setSidebarPopover(null);
-    if (sidebarFloats) setSidebarOpen(false);
+  /** The Library row: this Play's versions and the Playbook's Plays. */
+  const libraryRow: SidebarRowSpec = {
+    id: "library",
+    icon: "library",
+    label: "Library",
+    value: librarySummary,
+    aside: (
+      <LibraryAside
+        count={playbook.snapshot.members.length}
+        onStartVariation={startVariation}
+      />
+    ),
+    detail: libraryPanel,
   };
-  // The sidebar's foot: Settings and Help, one home each (ADR 0074). A
-  // phone's header has no Print & export, so its drawer carries it first.
-  const sidebarFooter: readonly SidebarRowSpec[] = [
-    ...(phoneWorkspace
-      ? [
-          {
-            id: "print",
-            icon: "print",
-            label: "Print & export",
-            title: "Print preview and every output",
-            onOpen: () => {
-              closeSidebarPopover();
-              actions.output?.();
-            },
-          } satisfies SidebarRowSpec,
-        ]
-      : []),
-    {
-      id: "settings",
-      icon: "settings",
-      label: "Settings",
-      title: "Settings — field, playbook, appearance, account",
-      onOpen: () => {
-        closeSidebarPopover();
-        setOverlay("settings");
-      },
-    },
-    {
-      id: "help",
-      icon: "help",
-      label: "Help",
-      title: "Help — tutorials and shortcuts",
-      detail: (
-        <div className="menu-panel sidebar-help">
-          <HelpEntries actions={actions} onDismiss={closeSidebarPopover} />
-        </div>
-      ),
-    },
-  ];
-  const sidebar = (tools: ReactNode, folded: boolean) => (
-    <PlaySidebar
-      drawer={sidebarFloats}
-      folded={folded}
-      onExpand={() => setSidebarOpen(true)}
-      fold={{
-        label: "View & library",
-        open: chrome.open[sidebarFoldKey] === true,
-        onToggle: () => {
-          if (sidebarFoldRows.some(({ id }) => id === sidebarPopover)) {
-            setSidebarPopover(null);
-          }
-          toggleDisclosure(sidebarFoldKey);
-        },
-        rows: sidebarFoldRows,
-      }}
-      footer={sidebarFooter}
-      onClose={() => setSidebarOpen(false)}
-      onCollapse={sidebarFloats ? undefined : () => setSidebarOpen(false)}
-      onOpen={setSidebarPopover}
-      open={sidebarPopover}
-      status={
-        phoneWorkspace ? (
-          <span
-            className={`sidebar-save ${editor.localSave.phase}`}
-            role="status"
-          >
-            {localSaveMessage(editor.localSave)}
-          </span>
-        ) : undefined
-      }
-      name={
-        phoneWorkspace ? (
-          <PlayNameInput
-            commitPlayName={commitPlayName}
-            playName={editor.draftPlayName}
-            resetPlayName={editorStore.resetPlayNameDraft}
-            setPlayName={editorStore.setPlayNameDraft}
-          />
-        ) : undefined
-      }
-      thisPlay={sidebarThisPlay}
-      tools={tools}
-    />
-  );
-
   const labelDensity = resolveTypeDensity(presentation).label;
   /**
-   * The play's timeline: under the field where there is room for it, and on
-   * a phone in the status bar's one row beside the zoom, where the readouts
-   * a wider bar carries have gone.
+   * The play's timeline on a desktop or an iPad, folded into a play button
+   * in the field's corner. A phone draws its own (`nextChrome.phonePlayback`).
    */
-  const playbackBar =
+  const playbackDock =
     animationPlan.items.length > 0 ? (
-      <div className="timeline-dock" ref={timelineRef}>
-        <PlaybackBar
-          clock={visibleClock}
-          compact={phoneWorkspace}
-          onPlay={togglePlay}
-          onRate={changeRate}
-          onReset={resetPlay}
-          onSeek={seekPlay}
-          plan={animationPlan}
-        />
-      </div>
+      <PlaybackDock
+        clock={visibleClock}
+        dockRef={timelineRef}
+        onPlay={togglePlay}
+        onRate={changeRate}
+        onReset={resetPlay}
+        onSeek={seekPlay}
+        pinned={playbackOpen}
+        plan={animationPlan}
+      />
     ) : null;
   const picking =
     coverPick !== undefined && selectedPlayer?.id === coverPick
@@ -7992,18 +6792,19 @@ export function ChalkApp({
           title={tool.title}
           type="button"
         >
-          <RailIcon glyph={tool.glyph} />
+          <ChalkToolbarIcon glyph={tool.glyph} />
         </button>
       ))}
     </div>
   );
   const labelsTooSmall =
     labelDensity * (fieldWidthPx / camera.width) < SMALL_LABEL_PX;
+  const atRestZoom = camera.width >= defaultCamera.width - 0.5;
   const cameraNote = fieldCameraNote({
     tool: activeTool,
-    zoom: !isAtFit(camera, EDITOR_FRAME)
+    zoom: !atRestZoom
       ? "in"
-      : camera.width > EDITOR_FRAME.width * 1.005
+      : camera.width > defaultCamera.width * 1.005
         ? "out"
         : "fit",
     labelsTooSmall,
@@ -8022,7 +6823,7 @@ export function ChalkApp({
               ? "demo"
               : "editor",
         tool: activeTool,
-        atFit: isAtFit(camera, EDITOR_FRAME),
+        atFit: atRestZoom,
         selectionCount: selection.length,
         playerSelected:
           selection.length === 1 && selection[0]!.kind === "player",
@@ -8040,7 +6841,7 @@ export function ChalkApp({
           editor.document.labels.length === 0,
       });
 
-  if (activeView === "Present" && present) {
+  if (activeView === "Present") {
     const Present = present;
     return (
       <Present
@@ -8060,39 +6861,10 @@ export function ChalkApp({
     );
   }
 
-  if (activeView === "Present") {
-    return (
-      <div className="chalk-shell view-present">
-        <PresentMode
-          onLeave={() => goToView("Editor")}
-          onStep={(direction) => playbook.stepFamily(direction)}
-          playName={editor.document.name}
-          positionLine={playbook.presentLine}
-          scene={scene}
-          svgRef={fieldSvgRef}
-          timeline={
-            animationPlan.items.length > 0 ? (
-              <div ref={timelineRef}>
-                <PlaybackBar
-                  clock={visibleClock}
-                  onPlay={togglePlay}
-                  onRate={changeRate}
-                  onReset={resetPlay}
-                  onSeek={seekPlay}
-                  plan={animationPlan}
-                />
-              </div>
-            ) : null
-          }
-        />
-      </div>
-    );
-  }
-
-  if (activeView === "Print" && printExport) {
+  if (activeView === "Print") {
     return printExport({
-      // The new shell's tab bar stays over Print & export (board 35).
-      tabBar: nextChrome ? header : tabBar,
+      // The tab bar stays over Print & export (board 35).
+      tabBar: header,
       currentPlay: editor.document,
       formations: allFormations,
       initial: outputSpec,
@@ -8104,28 +6876,6 @@ export function ChalkApp({
     });
   }
 
-  if (activeView === "Print") {
-    return (
-      <div className="chalk-shell view-print">
-        {header}
-        <OutputWorkspace
-          currentPlay={editor.document}
-          formations={allFormations}
-          initial={outputSpec}
-          key={outputSpecKey}
-          onClose={() => goToView("Editor")}
-          onRan={rememberOutput}
-          ports={outputPorts}
-          presentation={presentation}
-          snapshot={playbook.snapshot}
-        />
-        <div className="statusbar">
-          <span>{statusHint}</span>
-        </div>
-      </div>
-    );
-  }
-
   if (activeView === "Demo") {
     return (
       <div className="chalk-shell view-demo">
@@ -8133,8 +6883,6 @@ export function ChalkApp({
         <DemoMode
           initialTourId={demoTourId}
           onOpenInEditor={openDemoInEditor}
-          onTourChange={(next) => setDemoPlayName(next.playName)}
-          titled={Boolean(nextChrome)}
         />
         <div className="statusbar">
           <span>{statusHint}</span>
@@ -8146,73 +6894,6 @@ export function ChalkApp({
   if (activeView === "Playbooks") {
     // The Playbook and the Game plans are one destination with two pages;
     // opening a Play from either steps back into the editor with it.
-    /**
-     * The default Field Profile of the open book, which a Play started from
-     * the shelf or a set is drawn on rather than whatever the last Play used.
-     */
-    const openBookFieldProfile = async (): Promise<FieldProfile> => {
-      const book = await runtime.library.getPlaybook();
-      return (
-        book?.fieldProfiles.find(
-          ({ id }) => id === book.defaultFieldProfileId,
-        ) ??
-        book?.fieldProfiles[0] ??
-        editorStore.getSnapshot().document.fieldProfile
-      );
-    };
-
-    /**
-     * Opens another book from the shelf (ADR 0060): the runtime reads from it
-     * from here on, its saved sets replace the last book's, and the editor
-     * takes up the Play the Coach last changed in it — or a blank one when
-     * the book is empty. The book that is already open just opens.
-     */
-    const openBook = async (playbookId: string): Promise<boolean> => {
-      if (playbookId !== runtime.library.playbookId) {
-        if (!canSwitchPlay(editorStore.getSnapshot().localSave.phase)) {
-          return false;
-        }
-        setCoachFormations(await runtime.openPlaybook(playbookId));
-        await takeUpBookPlay();
-      }
-      setBookOpen(true);
-      return true;
-    };
-
-    /**
-     * The editor takes up the Play the Coach last changed in the open book,
-     * or — in an empty book — a blank one that is written only once he puts
-     * something on it, so opening a book never leaves an untitled Play in it
-     * (issue #166).
-     */
-    const takeUpBookPlay = async (): Promise<void> => {
-      const snapshot = await runtime.library.loadSnapshot();
-      const recent = [...(snapshot?.members ?? [])].sort(
-        (left, right) => right.updatedAtMs - left.updatedAtMs,
-      )[0];
-      if (recent) {
-        await playbook.loadPlay(recent.playId);
-        return;
-      }
-      await editorStore.showUnsavedPlay(
-        emptyPlayDocument({
-          playbookId: runtime.library.playbookId,
-          fieldProfile: await openBookFieldProfile(),
-        }),
-      );
-      await playbook.refresh();
-    };
-
-    /** The books and every Play read again, after the shelf changed. */
-    const refreshShelf = async (): Promise<void> => {
-      const [books, plays] = await Promise.all([
-        runtime.library.listPlaybooks(),
-        runtime.library.listEveryPlaySummary(),
-      ]);
-      setPlaybookSummaries(books);
-      setEveryPlay(plays);
-    };
-
     /**
      * Putting away or deleting the open book first opens the one edited
      * most recently after it, and the Coach stays on the shelf.
@@ -8325,22 +7006,6 @@ export function ChalkApp({
     };
 
     /**
-     * Saves a new, empty book under the name the Coach typed on the shelf and
-     * opens it, so the next Play he starts goes into it.
-     */
-    const createBook = async (name: string): Promise<void> => {
-      if (!canSwitchPlay(editorStore.getSnapshot().localSave.phase)) return;
-      await openBook(await runtime.createPlaybook(name));
-    };
-
-    /** Renames the open book; the shelf and every Playbook filter follow. */
-    const renameBook = async (name: string): Promise<void> => {
-      await runtime.renamePlaybook(runtime.library.playbookId, name);
-      await playbook.refresh();
-      setRenamingBook(false);
-    };
-
-    /**
      * A new Play in a set, from the Formations page: a blank offensive Play of
      * the open book with the set put on the field, open in the editor. The
      * defensive twin puts a call on a blank defensive Play.
@@ -8392,46 +7057,78 @@ export function ChalkApp({
         });
       }
       void playbook.refresh();
+      setPhoneScreen("play");
       goToView("Editor");
     };
-    const openPlay = (playId: string) => {
-      if (interactionRef.current.drawing) {
-        dispatchFieldRef.current({ type: "escape" });
-      }
-      // A Play of another book opens its book first (ADR 0060).
-      const book = everyPlay.find(
-        (member) => member.playId === playId,
-      )?.playbookId;
-      void (async () => {
-        if (book && book !== runtime.library.playbookId) {
-          if (!(await openBook(book))) return;
-        }
-        await playbook.loadPlay(playId);
-      })();
-      goToView("Editor");
-    };
-    const inOpenBook = (member: PlaySearchProjection) =>
-      member.playbookId === runtime.library.playbookId;
     // Deleting the Play a Concept is named for lets the Concept go too; its
     // versions stay, each its own Play (the library panel asks the same).
-    const deletePlayPrompt = (playId: string) => {
-      const member = playbook.snapshot.members.find(
-        (entry) => entry.playId === playId,
-      );
-      const concept = playbook.snapshot.concepts.find(
+    // That is the one delete Undo cannot put back, so only it says so.
+    const namesItsConcept = (
+      playId: string,
+      snapshot: LibrarySnapshot = playbook.snapshot,
+    ) => {
+      const member = snapshot.members.find((entry) => entry.playId === playId);
+      const concept = snapshot.concepts.find(
         ({ id }) => id === member?.conceptId,
       );
-      return concept && concept.name === member?.name
-        ? "Its concept goes with it; the other versions stay as plays of their own. This can’t be undone."
-        : "It will be removed from this Playbook. This can’t be undone.";
+      return concept !== undefined && concept.name === member?.name;
     };
-    // The new shell's "Playbooks" draws the card grid; its "Game Plans"
-    // still opens today's book page.
-    const gamePlansPage =
-      playbooksPage === "playbooks" && bookOpen && bookTab === "plans";
-    // The new shell's "Game Plans" draws the plan, its packet and the Game
-    // Day reader (W-000020).
-    if (NextGamePlans && gamePlansPage) {
+    const deletePlayPrompt = (playIds: readonly string[]) => {
+      const naming = playIds.filter((playId) => namesItsConcept(playId));
+      if (playIds.length === 1) {
+        return naming.length === 1
+          ? "Its concept goes with it; the other variations stay as plays of their own. This can't be undone."
+          : "It goes to the Trash. Undo brings it back.";
+      }
+      if (naming.length === 0) {
+        return "They go to the Trash. Undo brings them back.";
+      }
+      return naming.length === 1
+        ? "One of them names a concept. That concept goes with it, and Undo brings back only the other plays."
+        : `${naming.length} of them name a concept. Those concepts go with them, and Undo brings back only the other plays.`;
+    };
+    // A Play of any book can be deleted from its card (it used to be only
+    // the open book's). Each goes to the Trash; the ids that come back are
+    // the ones Undo can restore.
+    const deletePlays = async (playIds: readonly string[]) => {
+      if (!canSwitchPlay(editorStore.getSnapshot().localSave.phase)) {
+        return undefined;
+      }
+      const restorable: string[] = [];
+      const elsewhere: string[] = [];
+      for (const playId of new Set(playIds)) {
+        const member = everyPlay.find((entry) => entry.playId === playId);
+        if (member && member.playbookId !== runtime.library.playbookId) {
+          elsewhere.push(playId);
+          continue;
+        }
+        // The open book is read again for each Play: the one before may have
+        // taken a Concept with it or changed the Play in the editor.
+        const snapshot = await runtime.library.loadSnapshot();
+        if (!snapshot) continue;
+        const undoable = !namesItsConcept(playId, snapshot);
+        await deleteLibraryPlay({
+          library: runtime.library,
+          editorStore,
+          snapshot,
+          playId,
+        });
+        if (undoable) restorable.push(playId);
+      }
+      restorable.push(...(await runtime.trashPlays(elsewhere)));
+      await playbook.refresh();
+      await refreshShelf();
+      return restorable;
+    };
+    const undoDelete = async (playIds: readonly string[]) => {
+      await runtime.restorePlays(playIds);
+      await playbook.refresh();
+      await refreshShelf();
+    };
+    // "Game Plans" draws the plan, its packet and the Game Day reader
+    // (W-000020); "Playbooks" draws the card grid.
+    const gamePlansPage = bookOpen && bookTab === "plans";
+    if (gamePlansPage) {
       return (
         <>
           <NextGamePlans
@@ -8450,7 +7147,7 @@ export function ChalkApp({
         </>
       );
     }
-    if (NextPlaybooks && !gamePlansPage) {
+    {
       // Several Plays move in one step, and one undo puts them all back
       // (W-000021). The Play in the editor leaves it as `transferPlay`'s does.
       const movePlays = async (playIds: readonly string[], target: string) => {
@@ -8485,7 +7182,6 @@ export function ChalkApp({
           <NextPlaybooks
             calls={defensiveCalls}
             currentPlayId={editor.document.id}
-            deletable={inOpenBook}
             deletePrompt={deletePlayPrompt}
             formations={allFormations}
             library={runtime.library}
@@ -8498,13 +7194,13 @@ export function ChalkApp({
               const id = await runtime.createPlaybook(name);
               return (await openBook(id)) ? id : undefined;
             }}
-            onDelete={(playId) => playbook.removePlay(playId, true)}
+            onDelete={deletePlays}
             onMove={movePlays}
             onNewPlay={startPlay}
             onNoticeDone={() => setLibraryNotice(undefined)}
             onOpen={openPlay}
             onOpenBook={openBook}
-            onPrint={() => actions.printPlaybook?.()}
+            onPrint={printBook}
             onRenamePlay={renamePlay}
             onReorder={reorderBook}
             onSort={(sort) =>
@@ -8522,6 +7218,7 @@ export function ChalkApp({
             }}
             onStartIn={(pick) => void startPlayIn(pick)}
             onTransfer={transferPlay}
+            onUndoDelete={undoDelete}
             onUndoMove={undoMove}
             openPlaybookId={runtime.library.playbookId}
             playbooks={playbookSummaries}
@@ -8541,251 +7238,6 @@ export function ChalkApp({
         </>
       );
     }
-    return (
-      <div
-        className={`chalk-shell view-playbooks${phoneWorkspace ? " phone-page" : ""}`}
-      >
-        {header}
-        <main className="destination" aria-label="Playbooks">
-          {/* One bar for the destination: which of its three pages, and
-              New play where a Play is what the page lists. */}
-          <div className="destination-bar">
-            <nav className="destination-tabs" aria-label="Playbooks pages">
-              {playbooksPages.map(({ id, label }) => (
-                <button
-                  aria-pressed={playbooksPage === id}
-                  className={playbooksPage === id ? "active" : undefined}
-                  key={id}
-                  onClick={() => setPlaybooksPage(id)}
-                  type="button"
-                >
-                  {label}
-                </button>
-              ))}
-            </nav>
-            {playbooksPage === "plays" ||
-            (playbooksPage === "playbooks" &&
-              bookOpen &&
-              bookTab === "plays") ? (
-              <NewPlayMenu
-                actions={actions}
-                buttonClassName="destination-new"
-                onDismiss={() => setOpenMenu(null)}
-                onToggle={() =>
-                  setOpenMenu((current) =>
-                    current === "newPage" ? null : "newPage",
-                  )
-                }
-                open={openMenu === "newPage"}
-              />
-            ) : null}
-          </div>
-          {playbooksPage === "playbooks" ? (
-            bookOpen ? (
-              <>
-                {/* The open book's own bar: its name, a way back to the
-                    shelf, and its two pages. */}
-                <div className="book-head">
-                  <button
-                    className="book-back"
-                    onClick={() => {
-                      setRenamingBook(false);
-                      setBookOpen(false);
-                    }}
-                    title="All playbooks on this device"
-                    type="button"
-                  >
-                    <span aria-hidden="true">‹</span> Playbooks
-                  </button>
-                  {renamingBook ? (
-                    <PlaybookNameForm
-                      field="playbook-name"
-                      className="book-rename"
-                      initial={playbook.snapshot.playbook.name}
-                      label="Playbook name"
-                      onCancel={() => setRenamingBook(false)}
-                      onSave={renameBook}
-                      placeholder="Name this playbook…"
-                      taken={playbookSummaries
-                        .filter(({ id }) => id !== runtime.library.playbookId)
-                        .map(({ name }) => name)}
-                    />
-                  ) : (
-                    <div className="book-title">
-                      <strong>{playbook.snapshot.playbook.name}</strong>
-                      <span>
-                        {playbook.snapshot.members.length}{" "}
-                        {playbook.snapshot.members.length === 1
-                          ? "play"
-                          : "plays"}
-                      </span>
-                      <button
-                        aria-label={`Rename ${playbook.snapshot.playbook.name}`}
-                        className="book-rename-open"
-                        onClick={() => {
-                          askToType("playbook-name");
-                          setRenamingBook(true);
-                        }}
-                        type="button"
-                      >
-                        Rename
-                      </button>
-                    </div>
-                  )}
-                  <nav
-                    aria-label="Book pages"
-                    className="destination-tabs book-tabs"
-                  >
-                    <button
-                      aria-pressed={bookTab === "plays"}
-                      className={bookTab === "plays" ? "active" : undefined}
-                      onClick={() => setBookTab("plays")}
-                      type="button"
-                    >
-                      Plays
-                    </button>
-                    <button
-                      aria-pressed={bookTab === "plans"}
-                      className={bookTab === "plans" ? "active" : undefined}
-                      onClick={() => setBookTab("plans")}
-                      type="button"
-                    >
-                      Game plans
-                    </button>
-                  </nav>
-                </div>
-                {bookTab === "plays" ? (
-                  <PlaybookBrowser
-                    concepts={playbook.snapshot.concepts}
-                    currentPlayId={editor.document.id}
-                    deletePrompt={deletePlayPrompt}
-                    embedded
-                    filters="book"
-                    formations={allFormations}
-                    initial={playbook.browserState}
-                    layoutChoice
-                    library={runtime.library}
-                    members={playbook.snapshot.members}
-                    onClose={() => goToView("Editor")}
-                    onDelete={(playId) => playbook.removePlay(playId, true)}
-                    onOpen={openPlay}
-                    onRemember={playbook.rememberBrowser}
-                    onRename={renamePlay}
-                    onReorder={(order) => void reorderBook(order)}
-                    onStartPlay={startPlay}
-                    onTransfer={(playId, target, mode) =>
-                      void transferPlay(playId, target, mode)
-                    }
-                    pageScroll={phoneWorkspace}
-                    playbooks={playbookSummaries}
-                    playOrder={playbook.snapshot.playbook.playOrder}
-                    playTypes={playbook.snapshot.playbook.playTypes}
-                    presentation={presentation}
-                  />
-                ) : (
-                  <GamePlansWorkspace
-                    embedded
-                    everyPlay={everyPlay}
-                    formations={allFormations}
-                    library={runtime.library}
-                    onClose={() => goToView("Editor")}
-                    onOpenPlay={openPlay}
-                    playbooks={playbookSummaries}
-                    render={renderDiagram}
-                    snapshot={playbook.snapshot}
-                  />
-                )}
-              </>
-            ) : (
-              <PlaybooksShelf
-                actions={shelfActions}
-                currentPlaybookId={runtime.library.playbookId}
-                onCreate={createBook}
-                onOpen={(id) => void openBook(id)}
-                onSort={(next) => {
-                  setShelfSort(next);
-                  void runtime.repository
-                    .setPreference({
-                      key: SHELF_SORT_KEY,
-                      value: next,
-                      updatedAtMs: Date.now(),
-                    })
-                    .catch(() => undefined);
-                }}
-                playbooks={playbookSummaries}
-                savedFronts={coachFormations.length - coachSets.length}
-                savedSets={coachSets.length}
-                sort={shelfSort}
-              />
-            )
-          ) : playbooksPage === "formations" ? (
-            <FormationsPage
-              calls={defensiveCalls}
-              favoriteCallIds={favoriteCallIds}
-              favoriteFormationIds={favoriteFormationIds}
-              formations={allFormations}
-              members={playbook.snapshot.members}
-              onRemove={removeCoachFormation}
-              onShowPlays={(formationId) => {
-                setPlaysPreset({ formationId, key: Date.now() });
-                setPlaybooksPage("plays");
-              }}
-              onStartPlay={(formationId) => void startPlayIn({ formationId })}
-              onStartCallPlay={(callId) => void startPlayIn({ callId })}
-              onToggleFavoriteCall={toggleFavoriteCall}
-              onToggleFavoriteFormation={toggleFavoriteFormation}
-              playbooks={playbookSummaries}
-            />
-          ) : (
-            <PlaybookBrowser
-              concepts={playbook.snapshot.concepts}
-              currentPlayId={editor.document.id}
-              deletePrompt={deletePlayPrompt}
-              embedded
-              filters="library"
-              formations={allFormations}
-              initial={playbook.browserState}
-              initialFilters={
-                playsPreset ? { formationId: playsPreset.formationId } : {}
-              }
-              deletable={inOpenBook}
-              key={playsPreset?.key ?? 0}
-              layoutChoice
-              library={runtime.library}
-              members={
-                everyPlay.length > 0 ? everyPlay : playbook.snapshot.members
-              }
-              onClose={() => goToView("Editor")}
-              onDelete={(playId) => playbook.removePlay(playId, true)}
-              onOpen={openPlay}
-              onRemember={playbook.rememberBrowser}
-              onRename={renamePlay}
-              onTransfer={(playId, target, mode) =>
-                void transferPlay(playId, target, mode)
-              }
-              pageScroll={phoneWorkspace}
-              playbooks={playbookSummaries}
-              playTypes={playbook.snapshot.playbook.playTypes}
-              presentation={presentation}
-            />
-          )}
-          {libraryNotice ? (
-            <div className="destination-notice">
-              <span role="status">{libraryNotice}</span>
-              <button
-                aria-label="Dismiss"
-                onClick={() => setLibraryNotice(undefined)}
-                type="button"
-              >
-                ×
-              </button>
-            </div>
-          ) : null}
-        </main>
-        {overlay === "palette" ? paletteOverlay : null}
-        {sharedOverlays}
-      </div>
-    );
   }
 
   if (activeView === "Tips") {
@@ -8807,6 +7259,7 @@ export function ChalkApp({
         },
         { pick: { kind: "items", items: [] }, drawing: undefined },
       );
+      setPhoneScreen("play");
       goToView("Editor");
       setToast({
         name: tip.title,
@@ -8824,8 +7277,11 @@ export function ChalkApp({
           )}
           onApply={applyTip}
           onOpenAdjustments={() => {
+            // The adjustments are the whole defense's with nobody picked.
+            dispatchField({ type: "escape" });
+            setPhoneScreen("play");
             goToView("Editor");
-            setDefenseAdjustmentScope([]);
+            showAdjustments();
           }}
         />
         {overlay === "palette" ? paletteOverlay : null}
@@ -8853,64 +7309,139 @@ export function ChalkApp({
       <UnitLetter unit={playUnit} />
     </button>
   );
-  const toolsInSidebar = !sidebarFloats;
-  // Beside the sidebar the Shadow row is the shadow's one home (ADR 0088);
-  // a tablet's drawer rail and the phone's tool row keep a button for it.
-  const railShadowButton = toolsInSidebar ? null : shadowCount === 0 ? (
-    // Nobody to show yet: the button puts the other unit on, in the
-    // browser for its side, and is a toggle once it is there.
-    <button
-      aria-label={railShadowAddName}
-      className="rail-shadow rail-shadow-add"
-      onClick={defensePlay ? openFormations : openDefenses}
-      title={railShadowAddName}
-      type="button"
-    >
-      <UnitLetter off shadow unit={shadowUnit} />
-    </button>
-  ) : (
-    <button
-      // The other unit under the play, shown or hidden (ADR 0053).
-      // Pressed means it is on the field; it stays in the play either way.
-      aria-label={`${shadowName} — H`}
-      aria-pressed={shadowOnField}
-      className="rail-shadow"
-      onClick={toggleShadow}
-      title={`${shadowName} on / off — H`}
-      type="button"
-    >
-      <UnitLetter off={!shadowOnField} shadow unit={shadowUnit} />
-    </button>
-  );
-  /** Folded (⌥3) with the tools out: the rail of tools and sidebar icons. */
-  const sidebarFolded = toolsInSidebar && !sidebarOpen && railOpen;
+  // Keep the shadow tool in the rail even while Play details is open so the
+  // rail tools never jump when the Coach toggles Play details.
+  const railShadowButton =
+    shadowCount === 0 ? (
+      // Nobody to show yet: the button puts the other unit on, in the
+      // browser for its side, and is a toggle once it is there.
+      <button
+        aria-label={railShadowAddName}
+        className="rail-shadow rail-shadow-add"
+        onClick={defensePlay ? openFormations : openDefenses}
+        title={railShadowAddName}
+        type="button"
+      >
+        <UnitLetter off shadow unit={shadowUnit} />
+      </button>
+    ) : (
+      <button
+        // The other unit under the play, shown or hidden (ADR 0053).
+        // Pressed means it is on the field; it stays in the play either way.
+        aria-label={`${shadowName} — H`}
+        aria-pressed={shadowOnField}
+        className="rail-shadow"
+        onClick={toggleShadow}
+        title={`${shadowName} on / off — H`}
+        type="button"
+      >
+        <UnitLetter off={!shadowOnField} shadow unit={shadowUnit} />
+      </button>
+    );
   const [formationRow, ballRow, shadowRow] = sidebarThisPlay;
-  const nextSidebar =
-    nextField && sidebarOpen && formationRow && ballRow && shadowRow ? (
-      <ChromeSlot
-        draw={nextChrome.sidebar}
-        parts={{
-          playbookName: playbook.snapshot.playbook.name,
-          playType: playTypeRow,
-          onField: [formationRow, shadowRow, ballRow],
-          library: sidebarFoldRows.find(({ id }) => id === "library")!,
-          layers: fieldLayers,
-          toggleLayer: toggleFieldLayer,
-          fieldProfile: editor.document.fieldProfile.name,
-          open: sidebarPopover,
-          onOpen: setSidebarPopover,
-          fold: () => setSidebarOpen(false),
-          drawer: sidebarFloats,
-          ...(nextPhone ? { openPlays: tabBarParts } : {}),
-          settings: (tab) => {
-            setSidebarPopover(null);
-            if (tab) setSettingsTab(tab);
-            setOverlay("settings");
+  const openSettings = (tab?: SettingsTab) => {
+    setSidebarPopover(null);
+    if (tab) setSettingsTab(tab);
+    setOverlay("settings");
+  };
+  /** The open Play's settings, for the card over the field and a phone's drawer. */
+  const playSettings: PlaySettingsParts = {
+    playType: playTypeRow,
+    onField: [formationRow, shadowRow, ballRow].filter(
+      (row) => row !== undefined,
+    ),
+    library: libraryRow,
+    layers: fieldLayers,
+    toggleLayer: toggleFieldLayer,
+    fieldProfile: editor.document.fieldProfile.name,
+    open: sidebarPopover,
+    onOpen: setSidebarPopover,
+    settings: openSettings,
+  };
+  const sidebarParts: SidebarParts = {
+    plays: everyPlay,
+    playbooks: playbookSummaries.some(
+      ({ id }) => id === runtime.library.playbookId,
+    )
+      ? playbookSummaries
+      : // The first book is stored with its first Play.
+        [
+          {
+            id: runtime.library.playbookId,
+            name: playbook.snapshot.playbook.name,
+            playCount: 0,
+            offenseCount: 0,
+            defenseCount: 0,
+            updatedAtMs: 0,
+            defaultFieldProfileId:
+              playbook.snapshot.playbook.defaultFieldProfileId,
           },
-          actions,
-        }}
-      />
+          ...playbookSummaries,
+        ],
+    openPlaybookId: runtime.library.playbookId,
+    current: tabBarParts.play,
+    formationName: (id) =>
+      allFormations.find((formation) => formation.id === id)?.name ??
+      defensiveCalls.find(({ formation }) => formation.id === id)?.formation
+        .name,
+    filter: chrome.playList ?? {},
+    onFilter: (playList) => rememberChrome({ playList }),
+    width: chrome.sidebarWidth,
+    onWidth: (sidebarWidth) => rememberChrome({ sidebarWidth }),
+    openPlay: (playId) => {
+      if (sidebarFloats) setSidebarOpen(false);
+      openPlay(playId);
+    },
+    newPlay: (unit, playbookId) => {
+      if (sidebarFloats) setSidebarOpen(false);
+      void startPlayInBook(unit, playbookId);
+    },
+    createPlaybook: async (name) => {
+      const id = await runtime.createPlaybook(name);
+      await refreshShelf();
+      return id;
+    },
+    fold: () => setSidebarOpen(false),
+    drawer: sidebarFloats,
+    groups: {
+      closed: chrome.closedGroups ?? NO_GROUPS,
+      onClosed: (closedGroups) => rememberChrome({ closedGroups }),
+      put: async ({ playId, playbookId }, group) => {
+        await runtime.groupPlay(playbookId, playId, group);
+        await refreshShelf();
+      },
+      rename: async (playbookId, groupId, name) => {
+        await runtime.renamePlayGroup(playbookId, groupId, name);
+        await refreshShelf();
+      },
+      remove: async (playbookId, groupId) => {
+        await runtime.removePlayGroup(playbookId, groupId);
+        await refreshShelf();
+      },
+    },
+    settings: openSettings,
+    actions,
+  };
+  const sidebarSlot =
+    sidebarOpen && !phoneWorkspace ? (
+      <ChromeSlot draw={nextChrome.sidebar} parts={sidebarParts} />
     ) : null;
+  const notices = (
+    <>
+      {lifecycle ? (
+        <LifecycleNotices
+          lifecycle={lifecycle}
+          saving={editor.localSave.phase === "saving"}
+        />
+      ) : null}
+      <DeviceNotices
+        onDismissRecovery={() => setRecoveryDismissed(true)}
+        onReleaseStorage={releaseStorage}
+        recovery={recoveryDismissed ? undefined : runtime.recovery}
+        storage={storage}
+      />
+    </>
+  );
   const railTools = (
     <>
       {/* How the pointer meets the field (ADR 0079), then what goes on
@@ -8973,20 +7504,6 @@ export function ChalkApp({
           )}
         </button>
       ))}
-      {phoneWorkspace && !nextPhone && interaction.drawing ? (
-        // A route on a phone ends here; there is no Enter key and a
-        // double tap is not a thing a Coach should have to know. It
-        // says "route" for every kind of line, as the phone specs do.
-        <button
-          aria-label="Finish the route — ⏎"
-          className="rail-finish"
-          onClick={() => dispatchField({ type: "finish-drawing" })}
-          title="Finish the route — ⏎"
-          type="button"
-        >
-          <ChalkToolbarIcon glyph="finish-route" />
-        </button>
-      ) : null}
       <span aria-hidden="true" className="rail-divider" />
       <button
         // Every line off the field at once — routes, motions, blocks,
@@ -9029,410 +7546,368 @@ export function ChalkApp({
     </>
   );
 
-  /** What is picked out, in the inspector's own panel or a phone's sheet. */
-  const inspectorLabelEditor =
-    selectedPath?.kind === "motion" ? (
-      <MotionInspector
-        assignment={routeCoaching(selectedPath).assignment}
-        atSnap={motionAtSnap(selectedPath)}
-        bare={phoneWorkspace}
-        note={routeCoaching(selectedPath).coachingNote}
-        onAssignment={(value) =>
-          editRouteCoaching(selectedPath.id, "assignment", value)
+  /**
+   * Defensive adjustments (ADR 0092), while there is a defense to see: for the
+   * defenders picked, or for all of them with nobody picked.
+   */
+  const isShadowDefense = editor.document.unit !== "defense";
+  const defenseAdjustments =
+    (editor.document.unit === "defense" || shadowOnField) &&
+    editor.document.players.some((man) => man.unit === "defense") ? (
+      <nextPanels.adjustments
+        adjust={(action) =>
+          adjustDefense(
+            action,
+            pickedDefenders.length > 0 ? pickedDefenders : undefined,
+          )
         }
-        onAssignmentCommitted={() => {
-          editorStore.endCoalescing();
-          setCoachingDraft((draft) =>
-            draft?.field === "assignment" ? undefined : draft,
-          );
+        document={editor.document}
+        isExpanded={
+          isShadowDefense
+            ? shadowAdjustOpen
+            : (chrome.open[ADJUSTMENTS_FOLD] ?? false)
+        }
+        onExpandedChange={() => {
+          if (isShadowDefense) setShadowAdjustOpen((open) => !open);
+          else toggleDisclosure(ADJUSTMENTS_FOLD);
         }}
-        onAtSnap={(atSnap) => {
+        {...(pickedDefenders.length > 0
+          ? { playerIds: pickedDefenders }
+          : { onTips: () => goToView("Tips") })}
+      />
+    ) : undefined;
+  /** What is picked out, in the inspector's own panel or a phone's sheet. */
+  const inspectorLabelEditor = selectedPath ? (
+    <RoutePanel
+      bare={phoneWorkspace}
+      forks={
+        !selectedLineOwner || !isQuarterback(editor.document, selectedLineOwner)
+      }
+      lineTitle={selectedLineTitle}
+      ownerLetter={selectedLineOwner?.label.trim() || selectedLineRow?.mark}
+      onToggle={toggleDisclosure}
+      open={chrome.open}
+      branchIndex={pickedPart.branch}
+      coaching={routeCoaching(selectedPath)}
+      scopeBadge={playbook.scopeBadge}
+      nodeIndex={pickedPart.node}
+      onAddChoice={() => addChoiceTo(selectedPath, pickedPart.node)}
+      onCoaching={(field, value) =>
+        editRouteCoaching(selectedPath.id, field, value)
+      }
+      onCoachingCommitted={(field) => {
+        editorStore.endCoalescing();
+        // Only the field being left lets go of the draft. A blur
+        // can arrive after the Coach has already moved on and
+        // typed into the next field — and clearing it then would
+        // wipe what he has just written out from under him.
+        setCoachingDraft((draft) =>
+          draft?.field === field ? undefined : draft,
+        );
+      }}
+      onDelete={() => dispatchField({ type: "delete", whole: true })}
+      backLabel={backLabel}
+      onDeselect={stepBack}
+      onFlip={() =>
+        queueEdit((document) => flipRouteCommand(document, selectedPath.id))
+      }
+      onRemoveChoice={() => {
+        const branch = pickedPart.branch;
+        if (branch === undefined) return;
+        runPanelEdit(
+          (document) =>
+            removeRouteChoiceCommand(document, selectedPath.id, branch),
+          {
+            pick: {
+              kind: "items",
+              items: [{ kind: "path", id: selectedPath.id }],
+            },
+          },
+        );
+      }}
+      onKind={(kind) => {
+        putInspectorAway();
+        queueEdit((document) =>
+          setRouteKindCommand(document, selectedPath.id, kind),
+        );
+      }}
+      onStraighten={() =>
+        queueEdit((document) =>
+          straightenRouteCommand(document, selectedPath.id, {
+            branchIndex: pickedPart.branch,
+          }),
+        )
+      }
+      onStyle={(style) => {
+        putInspectorAway();
+        queueEdit((document) =>
+          setRouteStyleCommand(
+            document,
+            selectedPath.id,
+            {
+              branchIndex: pickedPart.branch,
+              segmentIndex: pickedPart.segment,
+            },
+            style,
+          ),
+        );
+      }}
+      onTiming={(field, value) =>
+        editRouteTiming(selectedPath.id, field, value)
+      }
+      onTimingCommitted={(field) => {
+        editorStore.endCoalescing();
+        setTimingDraft((draft) => (draft?.field === field ? undefined : draft));
+      }}
+      path={selectedPath}
+      segmentIndex={pickedPart.segment}
+      timing={routeTiming(selectedPath)}
+      kinds={lineKindChoices(editor.document, selectedPath)}
+      quickCalls={
+        selectedLineCalls.length > 0
+          ? {
+              calls: selectedLineCalls,
+              running:
+                selectedLineOwner && callOf(selectedPath, selectedLineOwner),
+              onApply: (key) => {
+                if (selectedPath.kind !== "motion") {
+                  runLinePreset(selectedPath.id, key);
+                  return;
+                }
+                putInspectorAway();
+                queueEdit((document, createId) =>
+                  applyMotionCallCommand(
+                    document,
+                    selectedPath.playerId,
+                    key,
+                    () => createId("path"),
+                  ),
+                );
+              },
+            }
+          : undefined
+      }
+      next={{
+        ...panelEdits,
+        document: editor.document,
+        ...(selectedLineOwner ? { owner: selectedLineOwner } : {}),
+        role: selectedLineRow?.role ?? "",
+        step: stepFrom(selectedPath.playerId),
+        onStep: stepTo,
+        onAddAlternate: () => addAlternateTo(selectedPath.playerId),
+        onAtSnap: (atSnap) => {
           putInspectorAway();
           queueEdit((document) =>
             setMotionAtSnapCommand(document, selectedPath.id, atSnap),
           );
-        }}
-        onDelete={() => dispatchField({ type: "delete", whole: true })}
-        backLabel={backLabel}
-        onDeselect={stepBack}
-        onNote={(value) =>
-          editRouteCoaching(selectedPath.id, "coachingNote", value)
-        }
-        onNoteCommitted={() => {
-          editorStore.endCoalescing();
-          setCoachingDraft((draft) =>
-            draft?.field === "coachingNote" ? undefined : draft,
-          );
-        }}
-        onType={(key) => {
-          putInspectorAway();
-          queueEdit((document, createId) =>
-            applyMotionCallCommand(document, selectedPath.playerId, key, () =>
+        },
+      }}
+    />
+  ) : inspectedPlayer ? (
+    <PlayerPanel
+      bare={phoneWorkspace}
+      coverage={playerCoverage(inspectedPlayer)}
+      onCover={(receiverId) => {
+        setCoverPick(undefined);
+        putInspectorAway();
+        queueEdit((document) =>
+          coverReceiverCommand(document, inspectedPlayer.id, receiverId),
+        );
+      }}
+      onPickCover={() => startCoverPick(inspectedPlayer.id)}
+      pickingCover={coverPick === inspectedPlayer.id}
+      quarterback={isQuarterback(editor.document, inspectedPlayer)}
+      role={selectedRosterRow?.role ?? ""}
+      mark={selectedRosterRow?.mark}
+      activePresets={playerPresets(inspectedPlayer)}
+      assignmentCalls={selectedAssignmentOffer?.own ?? []}
+      otherAssignmentCalls={selectedAssignmentOffer?.other ?? []}
+      scopeBadge={playbook.scopeBadge}
+      lines={playerLines(inspectedPlayer)}
+      onApplyPreset={runLinePreset}
+      onHoverLine={hoverLine}
+      onAddMotion={(key) => {
+        putInspectorAway();
+        runPanelEdit(
+          (document, createId) =>
+            applyMotionCallCommand(document, inspectedPlayer.id, key, () =>
               createId("path"),
             ),
-          );
-        }}
-        ownerLetter={selectedLineOwner?.label.trim() || selectedLineMark}
-        scopeBadge={playbook.scopeBadge}
-        type={selectedPath.preset}
-      />
-    ) : selectedPath ? (
-      <RoutePanel
-        bare={phoneWorkspace}
-        forks={
-          !selectedLineOwner ||
-          !isQuarterback(editor.document, selectedLineOwner)
-        }
-        lineTitle={selectedLineTitle}
-        ownerLetter={selectedLineOwner?.label.trim() || selectedLineMark}
-        onToggle={toggleDisclosure}
-        open={chrome.open}
-        branchIndex={pickedPart.branch}
-        coaching={routeCoaching(selectedPath)}
-        scopeBadge={playbook.scopeBadge}
-        nodeIndex={pickedPart.node}
-        onAddChoice={() =>
-          runPanelEdit(
-            (document) =>
-              addRouteChoiceCommand(
-                document,
-                selectedPath.id,
-                pickedPart.node,
-                fieldDepthWindow(scene.viewport),
-              ),
-            {
-              // The Coach lands on the fork he just made, the way
-              // the original narrows to it.
-              pick: {
-                kind: "choice",
-                pathId: selectedPath.id,
-                branch: selectedPath.branches.length,
-              },
-            },
-          )
-        }
-        onCoaching={(field, value) =>
-          editRouteCoaching(selectedPath.id, field, value)
-        }
-        onCoachingCommitted={(field) => {
-          editorStore.endCoalescing();
-          // Only the field being left lets go of the draft. A blur
-          // can arrive after the Coach has already moved on and
-          // typed into the next field — and clearing it then would
-          // wipe what he has just written out from under him.
-          setCoachingDraft((draft) =>
-            draft?.field === field ? undefined : draft,
-          );
-        }}
-        onDelete={() => dispatchField({ type: "delete", whole: true })}
-        backLabel={backLabel}
-        onDeselect={stepBack}
-        onFlip={() =>
-          queueEdit((document) => flipRouteCommand(document, selectedPath.id))
-        }
-        onRemoveChoice={() => {
-          const branch = pickedPart.branch;
-          if (branch === undefined) return;
-          runPanelEdit(
-            (document) =>
-              removeRouteChoiceCommand(document, selectedPath.id, branch),
-            {
-              pick: {
-                kind: "items",
-                items: [{ kind: "path", id: selectedPath.id }],
-              },
-            },
-          );
-        }}
-        onKind={(kind) => {
-          putInspectorAway();
-          queueEdit((document) =>
-            setRouteKindCommand(document, selectedPath.id, kind),
-          );
-        }}
-        onStraighten={() =>
-          queueEdit((document) =>
-            straightenRouteCommand(document, selectedPath.id, {
-              branchIndex: pickedPart.branch,
-            }),
-          )
-        }
-        onStyle={(style) => {
-          putInspectorAway();
-          queueEdit((document) =>
-            setRouteStyleCommand(
-              document,
-              selectedPath.id,
-              {
-                branchIndex: pickedPart.branch,
-                segmentIndex: pickedPart.segment,
-              },
-              style,
-            ),
-          );
-        }}
-        onTiming={(field, value) =>
-          editRouteTiming(selectedPath.id, field, value)
-        }
-        onTimingCommitted={(field) => {
-          editorStore.endCoalescing();
-          setTimingDraft((draft) =>
-            draft?.field === field ? undefined : draft,
-          );
-        }}
-        path={selectedPath}
-        segmentIndex={pickedPart.segment}
-        timing={routeTiming(selectedPath)}
-        kinds={lineKindChoices(editor.document, selectedPath)}
-        quickCalls={
-          selectedPath.kind === "route" && selectedLineOwner
-            ? {
-                // The quarterback is given his throws and runs, as
-                // in his own panel; anyone else the route tree.
-                groups: isQuarterback(editor.document, selectedLineOwner)
-                  ? [
-                      {
-                        heading: "Quick pass calls",
-                        calls: quarterbackPassCalls,
-                      },
-                      {
-                        heading: "Quick run calls",
-                        calls: quarterbackRunCalls,
-                      },
-                    ]
-                  : [
-                      {
-                        heading: "Quick routes",
-                        calls: routePresetNames,
-                        columns: 3,
-                      },
-                    ],
-                onApply: (key) => runLinePreset(selectedPath.id, key),
-              }
-            : redrawGroup
-              ? {
-                  groups: [redrawGroup],
-                  onApply: (key) => runLinePreset(selectedPath.id, key),
-                }
-              : undefined
-        }
-        next={{
-          ...panelEdits,
-          document: editor.document,
-          ...(selectedLineOwner ? { owner: selectedLineOwner } : {}),
-          lines: selectedLineOwner ? playerLines(selectedLineOwner) : [],
-          onSelectLine: (pathId) =>
-            focusInteraction({
-              pick: {
-                kind: "items",
-                items: [{ kind: "path", id: pathId }],
-              },
-            }),
-          onDraw: (kind) => {
-            if (selectedLineOwner) startDrawingFrom(selectedLineOwner.id, kind);
+          // He stays picked, the way a quick route leaves him:
+          // his route is still his to give.
+          {},
+        );
+      }}
+      onAddAlternate={() => addAlternateTo(inspectedPlayer.id)}
+      onAppearance={(appearance) => {
+        putInspectorAway();
+        queueEdit((document) =>
+          setPlayerCommand(document, inspectedPlayer.id, appearance),
+        );
+      }}
+      freeDraw={freeDraw}
+      backLabel={backLabel}
+      onDeselect={stepBack}
+      onDraw={(kind) => startDrawingFrom(inspectedPlayer.id, kind)}
+      onFreeDraw={setFreeDrawing}
+      onFlip={() =>
+        queueEdit((document) =>
+          flipPlayerLinesCommand(document, inspectedPlayer.id),
+        )
+      }
+      onQuickCall={runQuickCall}
+      onRemoveLine={(pathId) =>
+        queueEdit((document) =>
+          // A motion taken off him puts his routes back on his
+          // stance, the way deleting it on the field does.
+          document.paths.find(({ id }) => id === pathId)?.kind === "motion"
+            ? buildDeleteCommand(document, [{ kind: "path", id: pathId }])
+            : deletePathsCommand(document, [pathId]),
+        )
+      }
+      onSelectLine={(pathId) =>
+        focusInteraction({
+          pick: {
+            kind: "items",
+            items: [{ kind: "path", id: pathId }],
           },
-        }}
-      />
-    ) : inspectedPlayer ? (
-      <PlayerPanel
-        bare={phoneWorkspace}
-        coverage={playerCoverage(inspectedPlayer)}
-        onCover={(receiverId) => {
-          setCoverPick(undefined);
-          putInspectorAway();
-          queueEdit((document) =>
-            coverReceiverCommand(document, inspectedPlayer.id, receiverId),
-          );
-        }}
-        onPickCover={() => startCoverPick(inspectedPlayer.id)}
-        pickingCover={coverPick === inspectedPlayer.id}
-        quarterback={isQuarterback(editor.document, inspectedPlayer)}
-        role={selectedRosterRow?.role ?? ""}
-        mark={selectedRosterRow?.mark}
-        onToggle={toggleDisclosure}
-        open={chrome.open}
-        activePresets={playerPresets(inspectedPlayer)}
-        assignmentCalls={selectedAssignmentOffer?.own ?? []}
-        otherAssignmentCalls={selectedAssignmentOffer?.other ?? []}
-        scopeBadge={playbook.scopeBadge}
-        lines={playerLines(inspectedPlayer)}
-        onApplyPreset={runLinePreset}
-        onHoverLine={hoverLine}
-        onAddMotion={(key) => {
-          putInspectorAway();
-          runPanelEdit(
-            (document, createId) =>
-              applyMotionCallCommand(document, inspectedPlayer.id, key, () =>
-                createId("path"),
-              ),
-            // He stays picked, the way a quick route leaves him:
-            // the row that names his motion takes the buttons'
-            // place, and his route is still his to give.
-            {},
-          );
-        }}
-        onAddAlternate={() => {
-          const id = createStableId("path");
-          runPanelEdit(
-            (document) =>
-              addAlternateRouteCommand(document, inspectedPlayer.id, () => id),
-            // The new stem is his to shape, so he lands on it.
-            {
-              pick: {
-                kind: "items",
-                items: [{ kind: "path", id }],
-              },
-            },
-          );
-        }}
-        onAppearance={(appearance) => {
-          putInspectorAway();
-          queueEdit((document) =>
-            setPlayerCommand(document, inspectedPlayer.id, appearance),
-          );
-        }}
-        freeDraw={freeDraw}
-        backLabel={backLabel}
-        onDeselect={stepBack}
-        onDraw={(kind) => startDrawingFrom(inspectedPlayer.id, kind)}
-        onFreeDraw={setFreeDrawing}
-        onFlip={() =>
-          queueEdit((document) =>
-            flipPlayerLinesCommand(document, inspectedPlayer.id),
+        })
+      }
+      onText={(field, value) => {
+        setPlayerDraft({
+          playerId: inspectedPlayer.id,
+          field,
+          value,
+        });
+        void editorStore
+          .applyEdit(
+            (current) =>
+              setPlayerCommand(current, inspectedPlayer.id, {
+                [field]: value,
+              }),
+            // Keystrokes merge into one undo entry until he leaves
+            // the field, the way a note's text does (ADR 0012).
+            { coalesce: true },
           )
-        }
-        onQuickCall={runQuickCall}
-        onRemoveLine={(pathId) =>
-          queueEdit((document) =>
-            // A motion taken off him puts his routes back on his
-            // stance, the way deleting it on the field does.
-            document.paths.find(({ id }) => id === pathId)?.kind === "motion"
-              ? buildDeleteCommand(document, [{ kind: "path", id: pathId }])
-              : deletePathsCommand(document, [pathId]),
+          .catch(() => undefined);
+      }}
+      onTextCommitted={(field) => {
+        editorStore.endCoalescing();
+        // As with the coaching fields: a blur that arrives after
+        // he has moved on must not clear the draft of the field
+        // he moved on to.
+        setPlayerDraft((draft) => (draft?.field === field ? undefined : draft));
+      }}
+      player={inspectedPlayer}
+      text={playerText(inspectedPlayer)}
+      next={{
+        ...panelEdits,
+        document: editor.document,
+        ...(interaction.drawing ? { drawing: interaction.drawing.kind } : {}),
+        live: liveStore,
+        step: stepFrom(inspectedPlayer.id),
+        onStep: stepTo,
+        picked: pickedActions,
+        line: {
+          men: linemen.length,
+          calls: lineCallCommands,
+          onCall: (key) => {
+            putInspectorAway();
+            runLineCall(key);
+          },
+        },
+        onAddChoice: (pathId) => {
+          const route = editor.document.paths.find(({ id }) => id === pathId);
+          if (route) addChoiceTo(route);
+        },
+        adjust: (action) => adjustDefense(action, [inspectedPlayer.id]),
+        receivers: receiverChoices(),
+      }}
+    />
+  ) : selectedLabel ? (
+    <NotePanel
+      label={selectedLabel}
+      onAppearance={(appearance) => {
+        putInspectorAway();
+        queueEdit((document) =>
+          setLabelAppearanceCommand(document, selectedLabel.id, appearance),
+        );
+      }}
+      onDelete={() => dispatchField({ type: "delete" })}
+      backLabel={backLabel}
+      onDeselect={stepBack}
+      onRole={(role) => {
+        putInspectorAway();
+        queueEdit((document) =>
+          applyLabelRoleCommand(document, selectedLabel.id, role),
+        );
+      }}
+      onText={(text) => {
+        setLabelTextDraft({ id: selectedLabel.id, text });
+        void editorStore
+          .applyEdit(
+            (current) => setLabelTextCommand(current, selectedLabel.id, text),
+            // Consecutive keystrokes merge into one undo entry
+            // until the Coach leaves the field (ADR 0012).
+            { coalesce: true },
           )
-        }
-        onSelectLine={(pathId) =>
-          focusInteraction({
-            pick: {
-              kind: "items",
-              items: [{ kind: "path", id: pathId }],
-            },
-          })
-        }
-        onText={(field, value) => {
-          setPlayerDraft({
-            playerId: inspectedPlayer.id,
-            field,
-            value,
-          });
-          void editorStore
-            .applyEdit(
-              (current) =>
-                setPlayerCommand(current, inspectedPlayer.id, {
-                  [field]: value,
-                }),
-              // Keystrokes merge into one undo entry until he leaves
-              // the field, the way a note's text does (ADR 0012).
-              { coalesce: true },
-            )
-            .catch(() => undefined);
-        }}
-        onTextCommitted={(field) => {
-          editorStore.endCoalescing();
-          // As with the coaching fields: a blur that arrives after
-          // he has moved on must not clear the draft of the field
-          // he moved on to.
-          setPlayerDraft((draft) =>
-            draft?.field === field ? undefined : draft,
-          );
-        }}
-        player={inspectedPlayer}
-        text={playerText(inspectedPlayer)}
-        next={{
-          ...panelEdits,
-          document: editor.document,
-          ...(interaction.drawing ? { drawing: interaction.drawing.kind } : {}),
-          ...(editor.document.players.some((man) => man.unit === "defense")
-            ? {
-                adjustDefense: () =>
-                  setDefenseAdjustmentScope(
-                    inspectedPlayer.unit === "defense"
-                      ? [inspectedPlayer.id]
-                      : [],
-                  ),
-              }
-            : {}),
-        }}
-      />
-    ) : selectedLabel ? (
-      <LabelInspector
-        bare={phoneWorkspace}
-        label={selectedLabel}
-        onAppearance={(appearance) => {
-          putInspectorAway();
-          queueEdit((document) =>
-            setLabelAppearanceCommand(document, selectedLabel.id, appearance),
-          );
-        }}
-        onDelete={() => dispatchField({ type: "delete" })}
-        backLabel={backLabel}
-        onDeselect={stepBack}
-        onRole={(role) => {
-          putInspectorAway();
-          queueEdit((document) =>
-            applyLabelRoleCommand(document, selectedLabel.id, role),
-          );
-        }}
-        onText={(text) => {
-          setLabelTextDraft({ id: selectedLabel.id, text });
-          void editorStore
-            .applyEdit(
-              (current) => setLabelTextCommand(current, selectedLabel.id, text),
-              // Consecutive keystrokes merge into one undo entry
-              // until the Coach leaves the field (ADR 0012).
-              { coalesce: true },
-            )
-            .catch(() => undefined);
-        }}
-        onTextCommitted={() => {
-          editorStore.endCoalescing();
-          setLabelTextDraft(undefined);
-        }}
-        text={
-          labelTextDraft?.id === selectedLabel.id
-            ? labelTextDraft.text
-            : selectedLabel.text
-        }
-      />
-    ) : groupPicked && nextPanels ? (
-      <nextPanels.group
-        adjustDefense={(ids) => setDefenseAdjustmentScope(ids)}
-        document={editor.document}
-        {...panelEdits}
-        selection={selection}
-      />
-    ) : undefined;
-  const inspectorDefense =
-    // The new shell's panels carry their own way in (W-000015).
-    !(nextPanels && (inspectedPlayer || groupPicked)) &&
-    editor.document.players.some((man) => man.unit === "defense") ? (
-      <section className="inspector-section">
-        <button
-          className="wide-picker"
-          type="button"
-          // A lone defender's panel opens them on him, the way two
-          // or more picked open them from the selection's bar;
-          // the dialog widens to the whole defense from there.
-          onClick={() =>
-            setDefenseAdjustmentScope(
-              selectedPlayer?.unit === "defense" ? [selectedPlayer.id] : [],
-            )
-          }
-        >
-          Defensive adjustments <span aria-hidden="true">›</span>
-        </button>
-      </section>
-    ) : undefined;
+          .catch(() => undefined);
+      }}
+      onTextCommitted={() => {
+        editorStore.endCoalescing();
+        setLabelTextDraft(undefined);
+      }}
+      text={
+        labelTextDraft?.id === selectedLabel.id
+          ? labelTextDraft.text
+          : selectedLabel.text
+      }
+    />
+  ) : groupPicked ? (
+    <nextPanels.group
+      adjustments={pickedDefenders.length > 0 ? defenseAdjustments : undefined}
+      document={editor.document}
+      {...panelEdits}
+      marks={new Map(roster.rows.map(({ player, mark }) => [player.id, mark]))}
+      picked={pickedActions}
+      selection={selection}
+    />
+  ) : undefined;
+  /** The calls the whole unit is given, for the panel with nobody picked. */
+  const idleCalls: readonly IdleCall[] = defensePlay
+    ? unitCallRows.map(
+        ({ current, disabled = false, group, label, title }) => ({
+          id: group,
+          label,
+          title,
+          isDisabled: disabled,
+          onOpen: () => openPresets(group),
+          ...(current === undefined ? {} : { current }),
+        }),
+      )
+    : [
+        {
+          id: "concept",
+          label: "Concept",
+          title: "Concepts — draw the whole distribution by role",
+          isDisabled: false,
+          onOpen: () => openPresets("concept"),
+          ...(currentConcept === undefined ? {} : { current: currentConcept }),
+        },
+        {
+          id: "line",
+          label: "Line call",
+          title:
+            linemen.length === 0
+              ? "Add a formation first to give a line call"
+              : `Line calls — give all ${linemen.length} linemen the same call`,
+          isDisabled: linemen.length === 0,
+          onOpen: () => openPresets("line"),
+          ...(currentLineCall === undefined
+            ? {}
+            : { current: currentLineCall }),
+        },
+      ];
   /** The calls the Play makes, as the sheet's head names them. */
   const sheetCalls = (
     editor.document.unit === "defense"
@@ -9441,34 +7916,16 @@ export function ChalkApp({
   )
     .filter(Boolean)
     .join(" · ");
-  const drawingRow = interaction.drawing
-    ? roster.rows.find(
-        ({ player }) => player.id === interaction.drawing?.playerId,
-      )
-    : undefined;
-  /** A phone's sheet in the new shell (W-000018, boards 11, 12, 17 and 44). */
-  const phoneSheetBody =
-    inspectorLabelEditor && selectedThing ? (
-      <>
-        {inspectorDefense}
-        {inspectorLabelEditor}
-      </>
-    ) : undefined;
-  const phoneSheetParts: Parameters<
-    NonNullable<NonNullable<typeof nextChrome>["phoneSheet"]>
-  >[0] = {
+  /** A phone's floating panel (W-000018, ADR 0110). */
+  const phoneSheetBody = pickedThing ? inspectorLabelEditor : undefined;
+  /** It is open over the dimmed field. A line in hand keeps it closed. */
+  const phoneSheetUp =
+    phoneWorkspace && sheetSnap !== "closed" && !interaction.drawing;
+  const phoneSheetParts: Parameters<NextChrome["phoneSheet"]>[0] = {
     ref: inspectorRef,
     height: sheetSnap === "full" ? (phoneSheetBody ? "man" : "all") : sheetSnap,
     onHeight: (height) => setSheetSnap(height === "man" ? "full" : height),
-    ...(interaction.drawing
-      ? {
-          drawing: {
-            mark: drawingRow?.mark ?? "",
-            role: drawingRow?.role ?? "Player",
-            noun: drawingNoun(interaction.drawing.kind),
-          },
-        }
-      : {}),
+    ...(interaction.drawing ? { drawing: true } : {}),
     rows: roster.rows.map(({ player, mark, role, summary }) => ({
       id: player.id,
       mark,
@@ -9478,38 +7935,48 @@ export function ChalkApp({
     assigned: roster.assigned,
     total: roster.total,
     calls: sheetCalls,
-    ...(selectedThing?.kind === "player" && selectedThing.row
-      ? { selectedId: selectedThing.row.player.id }
-      : {}),
+    ...(selectedPlayer && pickedRow ? { selectedId: selectedPlayer.id } : {}),
     onSelectPlayer: selectRosterPlayer,
     ...(editor.document.unit === "defense" && unitCallRows.length > 0
       ? {
           unitCalls: unitCallRows.map((row) => ({
             id: row.group,
             label: row.label,
-            value: row.current ?? row.empty,
+            value: row.current ?? "None yet",
             title: row.title,
             disabled: row.disabled ?? false,
             onOpen: () => openPresets(row.group),
           })),
+          openZones: openZones.map(({ name }) => name),
         }
-      : {}),
-    ...(selectedThing
+      : editor.document.unit !== "defense" && linemen.length > 0
+        ? {
+            // The rail's button calls the concept; the line's call is here.
+            unitCalls: [
+              {
+                id: "line",
+                label: "Line call",
+                value: currentLineCall ?? "None yet",
+                title: `Line calls — give all ${linemen.length} linemen the same call`,
+                disabled: false,
+                onOpen: () => openPresets("line"),
+              },
+            ],
+          }
+        : {}),
+    ...(pickedThing
       ? {
-          picked:
-            selectedThing.kind === "player"
-              ? {
-                  ...(selectedThing.row
-                    ? { mark: selectedThing.row.mark }
-                    : {}),
-                  title: selectedThing.row?.role ?? "Player",
-                }
-              : selectedThing.kind === "path"
-                ? { title: selectedThing.name }
-                : { title: "Text" },
+          picked: {
+            id: pickedThing.id,
+            title: selectedLabel ? "Text" : (pickedRow?.role ?? "Player"),
+            ...(pickedRow
+              ? { mark: pickedRow.mark, unit: pickedRow.player.unit }
+              : {}),
+          },
         }
       : {}),
     ...(phoneSheetBody ? { body: phoneSheetBody } : {}),
+    ...(defenseAdjustments ? { adjustments: defenseAdjustments } : {}),
     onBack: () => {
       dispatchField({ type: "escape" });
       setSheetSnap("all");
@@ -9518,24 +7985,44 @@ export function ChalkApp({
 
   return (
     <div
-      className={`chalk-shell${phoneWorkspace ? " phone-workspace" : ""}${tabBar || nextChrome ? " next-shell" : ""}${nextFrame ? " next-desktop" : ""}${nextPhone ? " next-phone" : ""}`}
+      className={`chalk-shell next-shell${phoneWorkspace ? " phone-workspace next-phone" : " next-desktop"}`}
     >
-      {nextPhone && nextChrome.phoneBar ? (
+      {phoneListsPlays ? (
+        <ChromeSlot
+          draw={nextChrome.phonePlays}
+          parts={{ ...sidebarParts, notices }}
+        />
+      ) : null}
+      {phoneWorkspace && phoneScreen === "details" ? (
+        <ChromeSlot
+          draw={nextChrome.phoneDetails}
+          parts={{ ...playSettings, close: putSidebarAway }}
+        />
+      ) : null}
+      {phoneWorkspace ? (
         <ChromeSlot
           draw={nextChrome.phoneBar}
-          parts={{ ...tabBarParts, openDrawer: () => setSidebarOpen(true) }}
+          parts={{
+            ...tabBarParts,
+            showPlays: showPhonePlays,
+            showDetails: () => setPhoneScreen("details"),
+            covered: phoneLeavesPlay || phoneSheetUp,
+          }}
         />
       ) : (
-        (tabBar ?? header)
+        header
       )}
-      {nextFrame && nextChrome.empty ? (
-        <ChromeSlot draw={nextChrome.empty} parts={tabBarParts} />
-      ) : (
+      {!phoneWorkspace && nextChrome.empty ? (
+        // With no Play open the list stays, to open one from (ADR 0094).
         <div className="workspace">
-          {quickTray}
-          {nextFrame ? (
+          {tablet ? null : sidebarSlot}
+          <ChromeSlot draw={nextChrome.empty} parts={tabBarParts} />
+        </div>
+      ) : (
+        <div className="workspace" inert={phoneLeavesPlay}>
+          {!phoneWorkspace ? (
             <>
-              {nextSidebar && sidebarFloats ? (
+              {sidebarSlot && tablet ? (
                 // Upright on an iPad the sidebar is a drawer over the field
                 // (W-000017); a tap past it puts it away.
                 <button
@@ -9545,14 +8032,14 @@ export function ChalkApp({
                   type="button"
                 />
               ) : null}
-              {nextSidebar}
+              {sidebarSlot}
               {/* Focus mode leaves the field alone (board 26). */}
               {focused ? null : (
                 <ChromeSlot
                   draw={nextChrome.rail}
                   parts={{
                     tools: railTools,
-                    ...(nextTablet
+                    ...(tablet || !sidebarOpen
                       ? { openSidebar: () => setSidebarOpen(true) }
                       : {}),
                   }}
@@ -9561,44 +8048,12 @@ export function ChalkApp({
             </>
           ) : (
             <>
-              {sidebarOpen && sidebarFloats ? (
-                <button
-                  aria-label="Close the sidebar"
-                  className="sidebar-scrim"
-                  onClick={() => setSidebarOpen(false)}
-                  type="button"
-                />
-              ) : null}
-              {nextPhone ? (
-                nextSidebar
-              ) : sidebarOpen || sidebarFolded ? (
-                // Folded on a desktop, it stays one narrow rail of the tools and
-                // the sidebar's own icons, each still one press from its control.
-                <>
-                  {sidebar(
-                    toolsInSidebar && railOpen ? (
-                      <nav
-                        aria-label="Drawing tools"
-                        className={`tool-rail${sidebarFolded ? "" : " sidebar-tools"}`}
-                      >
-                        {railTools}
-                      </nav>
-                    ) : undefined,
-                    sidebarFolded,
-                  )}
-                </>
-              ) : phoneWorkspace ? null : (
-                <button
-                  className="sidebar-stub"
-                  onClick={() => setSidebarOpen(true)}
-                  title="Show the sidebar — ⌥3"
-                  type="button"
+              {railOpen ? (
+                <nav
+                  aria-label="Drawing tools"
+                  className="tool-rail"
+                  inert={phoneSheetUp}
                 >
-                  Sidebar
-                </button>
-              )}
-              {toolsInSidebar ? null : railOpen ? (
-                <nav className="tool-rail" aria-label="Drawing tools">
                   {railTools}
                   <button
                     aria-label="Hide the tools"
@@ -9613,6 +8068,7 @@ export function ChalkApp({
               ) : (
                 <button
                   className="rail-stub"
+                  inert={phoneSheetUp}
                   onClick={() => setRailOpen(true)}
                   title="Show the tools — ⌥2"
                   type="button"
@@ -9622,26 +8078,22 @@ export function ChalkApp({
               )}
             </>
           )}
-          <main className="editor-stage">
-            {lifecycle ? (
-              <LifecycleNotices
-                lifecycle={lifecycle}
-                saving={editor.localSave.phase === "saving"}
-              />
-            ) : null}
-            <DeviceNotices
-              onDismissRecovery={() => setRecoveryDismissed(true)}
-              onReleaseStorage={releaseStorage}
-              recovery={recoveryDismissed ? undefined : runtime.recovery}
-              storage={storage}
-            />
+          <main className="editor-stage" inert={phoneSheetUp}>
+            {/* The list of Plays covers the stage, so it shows them then. */}
+            {phoneListsPlays ? null : notices}
             <div
               className="field-wrap"
               data-busy={playbook.busy ? "true" : undefined}
+              // The field fills the card only when the camera has taken the
+              // card's proportion, so the two can never disagree (ADR 0089).
+              data-fills={
+                cameraFrame.viewAspect === undefined ? undefined : "true"
+              }
+              ref={observeFieldCard}
               data-drawing={interaction.drawing ? "true" : undefined}
               data-tool={activeTool}
               onPointerDown={
-                nextPhone
+                phoneWorkspace
                   ? (event) => {
                       // Zoomed in on a phone, the field draws past its own
                       // box onto the card, and WebKit gives a press there to
@@ -9654,7 +8106,7 @@ export function ChalkApp({
                   : undefined
               }
             >
-              {nextField && interaction.drawing && nextPanels ? (
+              {interaction.drawing ? (
                 // While a line is in hand the chip says whose (board 24).
                 <div
                   className="next-line-chip"
@@ -9668,40 +8120,56 @@ export function ChalkApp({
                       "him"}
                   </span>
                 </div>
-              ) : nextField && formationStatus ? (
-                // The new shell's line chip (board 02): the set on the
-                // field and the count on the line, in the field's corner,
-                // while nothing is picked (board 11 draws none over a pick).
-                <div
-                  className="next-line-chip"
-                  data-illegal={lineCount?.legal === false ? "true" : undefined}
-                  data-unit={editor.document.unit}
-                >
-                  <span aria-hidden="true" className="next-line-chip-dot" />
-                  <span data-formation-status>{formationStatus}</span>
-                  {lineStatus ? (
-                    <span>
-                      ·{" "}
-                      <span
-                        data-line-status={
-                          lineCount?.legal ? "legal" : "illegal"
-                        }
-                        title={[
-                          "Men on the line of scrimmage and in the backfield — no more than four backs, and only the end man on the line can catch a pass",
-                          ...(lineCount
-                            ? lineFaultWords(lineCount, editor.document.players)
-                            : []),
-                        ].join("\n")}
-                      >
-                        {lineStatus}
-                      </span>
-                    </span>
+              ) : (
+                <>
+                  {formationStatus &&
+                  (editor.document.unit !== "defense" || shadowOnField) ? (
+                    // The line chip (board 02): the set on the field and
+                    // the count on the line, in the field's corner, while
+                    // nothing is picked (board 11 draws none over a pick).
+                    <div
+                      className="next-line-chip"
+                      data-illegal={
+                        lineCount?.legal === false ? "true" : undefined
+                      }
+                      data-unit="offense"
+                    >
+                      <span aria-hidden="true" className="next-line-chip-dot" />
+                      <span data-formation-status>{formationStatus}</span>
+                      {lineStatus ? (
+                        <span>
+                          ·{" "}
+                          <span
+                            data-line-status={
+                              lineCount?.legal ? "legal" : "illegal"
+                            }
+                            title={[
+                              "Men on the line of scrimmage and in the backfield — no more than four backs, and only the end man on the line can catch a pass",
+                              ...(lineCount
+                                ? lineFaultWords(
+                                    lineCount,
+                                    editor.document.players,
+                                  )
+                                : []),
+                            ].join("\n")}
+                          >
+                            {lineStatus}
+                          </span>
+                        </span>
+                      ) : null}
+                    </div>
                   ) : null}
-                </div>
-              ) : null}
-              {nextField && !phoneWorkspace && cameraNote ? (
-                // The new shell has no status bar; the camera's notes sit
-                // under the line chip.
+                  {showDefenseStatus && defenseStatus ? (
+                    <div className="next-line-chip" data-unit="defense">
+                      <span aria-hidden="true" className="next-line-chip-dot" />
+                      <span data-defense-status>{defenseStatus}</span>
+                    </div>
+                  ) : null}
+                </>
+              )}
+              {!phoneWorkspace && cameraNote ? (
+                // There is no status bar; the camera's notes sit under the
+                // line chip.
                 <p className="next-field-note">{cameraNote}</p>
               ) : null}
               <ScopeBar
@@ -9715,7 +8183,10 @@ export function ChalkApp({
               />
               {!picking && !interaction.drawing ? (
                 <SelectionToolbar
-                  onAdjustDefense={(ids) => setDefenseAdjustmentScope(ids)}
+                  // Beside the open inspector the row is already there.
+                  {...(phoneWorkspace || !inspectorOpen
+                    ? { onAdjustDefense: showAdjustments }
+                    : {})}
                   document={editor.document}
                   selection={selection}
                   onEdit={(build) => runPanelEdit(build, {})}
@@ -9743,7 +8214,7 @@ export function ChalkApp({
                   </button>
                 </div>
               ) : null}
-              {interaction.drawing && nextField && nextChrome.drawingCapsule ? (
+              {interaction.drawing ? (
                 <ChromeSlot
                   draw={nextChrome.drawingCapsule}
                   parts={{
@@ -9756,62 +8227,10 @@ export function ChalkApp({
                     cancel: () => dispatchField({ type: "escape" }),
                   }}
                 />
-              ) : interaction.drawing && !phoneWorkspace ? (
-                // A line in hand has its controls over the field, where the
-                // pointer already is: Done ends it without a double click or a
-                // reach for the keyboard, and the way it is drawn can change
-                // mid-line. A phone keeps Done in its tool row instead.
-                <div
-                  aria-label={`${drawingNoun(interaction.drawing.kind, true)} in hand`}
-                  className="drawing-bar"
-                  role="group"
-                >
-                  <span>
-                    Drawing his {drawingNoun(interaction.drawing.kind)}
-                  </span>
-                  <div
-                    aria-label="How the line is drawn"
-                    className="drawing-bar-mode"
-                    role="group"
-                  >
-                    <button
-                      aria-pressed={interaction.drawing.mode === "breaks"}
-                      onClick={() => setFreeDrawing(false)}
-                      title="Click each break; hold a press to bend the line behind it"
-                      type="button"
-                    >
-                      Breaks
-                    </button>
-                    <button
-                      aria-pressed={interaction.drawing.mode === "free"}
-                      onClick={() => setFreeDrawing(true)}
-                      title="Trace the line with the pointer held down; lifting finishes it"
-                      type="button"
-                    >
-                      Free draw
-                    </button>
-                  </div>
-                  <button
-                    aria-label="Finish the route — ⏎"
-                    className="primary"
-                    onClick={() => dispatchField({ type: "finish-drawing" })}
-                    title="Finish the route — ⏎"
-                    type="button"
-                  >
-                    Done
-                  </button>
-                  <button
-                    aria-label="Cancel the route — esc"
-                    onClick={() => dispatchField({ type: "escape" })}
-                    title="Cancel the route — esc"
-                    type="button"
-                  >
-                    Cancel
-                  </button>
-                </div>
               ) : null}
               <FieldDiagram
                 camera={camera}
+                {...(fieldPaper ? { paper: fieldPaper } : {})}
                 livePreviewRef={livePreviewRef}
                 onWheel={onFieldWheel}
                 onContextMenu={onFieldContextMenu}
@@ -9887,9 +8306,10 @@ export function ChalkApp({
               </p>
               <FieldMinimap
                 camera={camera}
-                frame={EDITOR_FRAME}
+                frame={cameraFrame}
                 onCamera={setCamera}
                 players={editor.document.players}
+                restWidth={defaultCamera.width}
               />
               <LineCountChip
                 document={editor.document}
@@ -9904,25 +8324,41 @@ export function ChalkApp({
                   <span>
                     <strong>{toast.name}</strong> {toast.text}
                   </span>
-                  <button
-                    onClick={() => {
-                      setToast(undefined);
-                      undo();
-                    }}
-                    title="Undo — ⌘Z"
-                    type="button"
-                  >
-                    Undo
-                  </button>
+                  {toast.undo === "none" ? null : (
+                    <button
+                      onClick={toast.undo ?? undo}
+                      title={toast.undo ? undefined : "Undo — ⌘Z"}
+                      type="button"
+                    >
+                      Undo
+                    </button>
+                  )}
                 </div>
               ) : null}
             </div>
-            {phoneWorkspace ? null : playbackBar}
-            {nextPhone &&
-            nextChrome.phonePlayback &&
+            {phoneWorkspace ? null : playbackDock}
+            {phoneWorkspace && !interaction.drawing ? (
+              <ChromeSlot
+                draw={nextChrome.phoneFieldControls}
+                parts={{
+                  assigned: roster.assigned,
+                  total: roster.total,
+                  calls: sheetCalls,
+                  onOpenAll: () => setSheetSnap("all"),
+                  ...(selectedPath && !visibleClock.playing
+                    ? {
+                        selectedLine: {
+                          kind: lineKindWord(selectedPath).toLowerCase(),
+                          onEdit: () => setSheetSnap("full"),
+                        },
+                      }
+                    : {}),
+                }}
+              />
+            ) : null}
+            {phoneWorkspace &&
             animationPlan.items.length > 0 &&
-            !interaction.drawing &&
-            sheetSnap === "peek" ? (
+            !interaction.drawing ? (
               <ChromeSlot
                 draw={nextChrome.phonePlayback}
                 parts={{
@@ -9934,142 +8370,47 @@ export function ChalkApp({
               />
             ) : null}
           </main>
-          {nextPhone && nextChrome.phoneSheet ? (
+          {phoneWorkspace ? (
             <ChromeSlot draw={nextChrome.phoneSheet} parts={phoneSheetParts} />
-          ) : inspectorOpen || phoneWorkspace ? (
-            <Inspector
-              ref={inspectorRef}
-              labelEditor={inspectorLabelEditor}
-              defensiveAdjustments={inspectorDefense}
-              currentConcept={currentConcept}
-              currentLineCall={currentLineCall}
-              linemanCount={linemen.length}
-              onCollapse={() => setInspectorOpen(false)}
-              onDeselect={() => dispatchField({ type: "escape" })}
-              onOpenPresets={openPresets}
-              onSelectPlayer={selectRosterPlayer}
-              onSheetSnap={setSheetSnap}
-              openZones={openZones}
-              roster={roster}
-              scopeBadge={playbook.scopeBadge}
-              selected={selectedThing}
-              sheet={phoneWorkspace}
-              sheetSnap={sheetSnap === "all" ? "full" : sheetSnap}
-              unit={editor.document.unit}
-              unitCalls={unitCallRows}
-            />
-          ) : nextTablet ? null : (
-            inspectorStub
-          )}
-        </div>
-      )}
-      {nextField ? null : (
-        <div className="statusbar">
-          <span>{statusHint}</span>
-          <div className="status-controls">
-            <div className="status-zoom">
-              <button
-                aria-label="Zoom out"
-                onClick={() =>
-                  setCamera((current) =>
-                    zoomCamera(current, 1.25, EDITOR_FRAME),
-                  )
-                }
-                title="Zoom out — ⌘-"
-                type="button"
-              >
-                −
-              </button>
-              <button
-                aria-label={`Fit the field — ${zoomPercentage}% zoom`}
-                className="zoom-percentage"
-                onClick={() => setCamera(fitCamera(EDITOR_FRAME))}
-                title="Fit the field — ⌘0"
-                type="button"
-              >
-                {zoomPercentage}%
-              </button>
-              <button
-                aria-label="Zoom in"
-                onClick={() =>
-                  setCamera((current) =>
-                    zoomCamera(current, 1 / 1.25, EDITOR_FRAME),
-                  )
-                }
-                title="Zoom in — ⌘="
-                type="button"
-              >
-                +
-              </button>
-            </div>
-            {phoneWorkspace ? playbackBar : null}
-            <button
-              aria-label="Fit to selection"
-              className="status-selection"
-              onClick={showSelection}
-              title="Fit to selection — ⌘2"
-              type="button"
-            >
-              SELECTION
-            </button>
-            <button
-              aria-label="Center on the ball"
-              className="status-ball"
-              onClick={showTheBall}
-              title="Center on the ball"
-              type="button"
-            >
-              BALL
-            </button>
-            <span data-formation-status>{formationStatus}</span>
-            <button
-              aria-label="Snapping"
-              aria-pressed={snapEnabled}
-              className="status-snap"
-              onClick={() => setSnapEnabled((enabled) => !enabled)}
-              title="Turn snapping on or off — S"
-              type="button"
-            >
-              SNAP {snapEnabled ? "ON" : "OFF"}
-            </button>
-            {lineStatus ? (
-              <span
-                className={`status-line${lineCount?.legal === false ? " illegal" : ""}`}
-                data-line-status={lineCount?.legal ? "legal" : "illegal"}
-                title={[
-                  "Men on the line of scrimmage and in the backfield — no more than four backs, and only the end man on the line can catch a pass",
-                  ...(lineCount
-                    ? lineFaultWords(lineCount, editor.document.players)
-                    : []),
-                ].join("\n")}
-              >
-                {lineStatus}
-              </span>
-            ) : null}
-            <span className="status-count">
-              {editor.document.players.length}P · {editor.document.paths.length}
-              R
-            </span>
-            {saveStateButton}
-            {lifecycle ? <LifecycleIndicator lifecycle={lifecycle} /> : null}
-            <button
-              aria-label={syncStatusLabel(syncSnapshot)}
-              className={`sync-state ${syncSnapshot.status}`}
-              data-auth-status={identitySession.status}
-              data-sync-status={syncSnapshot.status}
-              onClick={() => {
-                if (syncSnapshot.conflictCount > 0) setOverlay("conflicts");
-                else void sync?.syncNow();
+          ) : detailsOpen && !focused ? (
+            <ChromeSlot
+              draw={nextChrome.playDetails}
+              parts={{
+                ...playSettings,
+                close: () => {
+                  toggleDetails();
+                  detailsToggleRef.current?.focus();
+                },
               }}
-              type="button"
+            />
+          ) : inspectorOpen ? (
+            // What each man on the play's own unit is asked to do, and only
+            // that (ADR 0058). The rest of the Play is in Play details, and
+            // print is in Share.
+            <aside
+              aria-label="Play inspector"
+              className="inspector"
+              ref={inspectorRef}
             >
-              {syncStatusLabel(syncSnapshot)}
-            </button>
-          </div>
+              {inspectorLabelEditor ?? (
+                <nextPanels.idle
+                  adjustments={defenseAdjustments}
+                  calls={idleCalls}
+                  document={editor.document}
+                  onPickSet={defensePlay ? openDefenses : openFormations}
+                  onSelectPlayer={selectRosterPlayer}
+                  onToggle={toggleDisclosure}
+                  open={chrome.open}
+                  roster={roster}
+                  scopeBadge={playbook.scopeBadge}
+                />
+              )}
+            </aside>
+          ) : null}
         </div>
       )}
       {overlay === "palette" ? paletteOverlay : null}
-      {overlay === "defenses" ? (
+      {overlay === "defenses" && !phoneListsPlays ? (
         <DefenseBrowser
           calls={defensiveCalls}
           defensivePlayerCount={
@@ -10091,36 +8432,37 @@ export function ChalkApp({
           withAssignments={callAssignments}
         />
       ) : null}
-      {overlay === "formations" ? (
-        <FormationBrowser
-          currentFormationId={onFieldFormation?.id}
-          favoriteIds={favoriteFormationIds}
-          formations={allFormations}
-          offensivePlayerCount={
-            editor.document.players.filter(({ unit }) => unit !== "defense")
-              .length
-          }
-          onClose={() => {
-            setOverlay(null);
-            setPreviewFormationId(undefined);
-          }}
-          onPick={applyFormationPick}
-          onPreview={setPreviewFormationId}
-          onRemove={removeCoachFormation}
-          onSave={saveCoachFormation}
-          onToggleFavorite={toggleFavoriteFormation}
-        />
-      ) : null}
-      {overlay === "presets" ? (
-        <PresetPicker
+      {
+        // A new device's first step waits under a phone's list of Plays, and
+        // comes up when the Coach opens the Play.
+        overlay === "formations" && !phoneListsPlays ? (
+          <FormationBrowser
+            currentFormationId={onFieldFormation?.id}
+            favoriteIds={favoriteFormationIds}
+            formations={allFormations}
+            offensivePlayerCount={
+              editor.document.players.filter(({ unit }) => unit !== "defense")
+                .length
+            }
+            onClose={() => {
+              setOverlay(null);
+              setPreviewFormationId(undefined);
+            }}
+            onPick={applyFormationPick}
+            onPreview={setPreviewFormationId}
+            onRemove={removeCoachFormation}
+            onSave={saveCoachFormation}
+            onToggleFavorite={toggleFavoriteFormation}
+          />
+        ) : null
+      }
+      {overlay === "presets" && presetGroup ? (
+        <CallCards
           choices={presetChoices}
-          favorites={chrome.favoritePresets}
-          initialGroup={presetGroup}
+          document={editor.document}
+          group={presetGroup}
           onClose={() => setOverlay(null)}
           onPick={pickPreset}
-          onToggleFavorite={togglePresetFavorite}
-          recents={chrome.recentPresets}
-          unit={editor.document.unit}
         />
       ) : null}
       {overlay === "playbook" ? (
@@ -10137,38 +8479,13 @@ export function ChalkApp({
             }
             void playbook.loadPlay(playId);
           }}
-          onOpenGamePlans={() => setOverlay("game-plans")}
+          onOpenGamePlans={() => {
+            setOverlay(null);
+            openBookPage("plans");
+            goToView("Playbooks");
+          }}
           onRemember={playbook.rememberBrowser}
           playTypes={playbook.snapshot.playbook.playTypes}
-        />
-      ) : null}
-      {overlay === "game-plans" ? (
-        <GamePlansWorkspace
-          everyPlay={everyPlay}
-          formations={allFormations}
-          library={runtime.library}
-          onClose={() => setOverlay(null)}
-          onOpenPlay={(playId) => {
-            if (interactionRef.current.drawing) {
-              dispatchFieldRef.current({ type: "escape" });
-            }
-            void playbook.loadPlay(playId);
-          }}
-          playbooks={playbookSummaries}
-          render={renderDiagram}
-          snapshot={playbook.snapshot}
-        />
-      ) : null}
-      {defenseAdjustmentScope !== null ? (
-        <DefensiveAdjustmentsDialog
-          document={editor.document}
-          selectedIds={defenseAdjustmentScope}
-          onEdit={(build) => runPanelEdit(build, {})}
-          onClose={() => setDefenseAdjustmentScope(null)}
-          onTips={() => {
-            setDefenseAdjustmentScope(null);
-            goToView("Tips");
-          }}
         />
       ) : null}
       {sharedOverlays}
@@ -10266,12 +8583,18 @@ function BackupPanel({ runtime }: { runtime: ChalkRuntime }) {
           />
         </label>
         <button
+          className="ns-button"
           disabled={!passphrase || state.phase === "working"}
           onClick={backUp}
           type="button"
         >
           Back up my Playbooks
         </button>
+        {state.phase === "done" || state.phase === "error" ? (
+          <p className={`backup-status ${state.phase}`} role="status">
+            {state.message}
+          </p>
+        ) : null}
         <label className="backup-field backup-restore">
           <span>Restore a backup</span>
           <input
@@ -10285,11 +8608,6 @@ function BackupPanel({ runtime }: { runtime: ChalkRuntime }) {
             type="file"
           />
         </label>
-        {state.phase === "done" || state.phase === "error" ? (
-          <p className={`backup-status ${state.phase}`} role="status">
-            {state.message}
-          </p>
-        ) : null}
       </div>
     </div>
   );
@@ -10403,18 +8721,10 @@ function DemoCursorOverlay({
 function DemoMode({
   initialTourId = "tools",
   onOpenInEditor,
-  onTourChange,
-  titled = false,
 }: {
   /** The tour Help asked for; the panel's own tabs take over from there. */
   initialTourId?: DemoTour["id"];
-  /**
-   * The new shell's tab bar names no tour, so the tour names itself over
-   * its field, as today's header does beside the views.
-   */
-  titled?: boolean;
   onOpenInEditor: (tour: DemoTour) => void;
-  onTourChange: (tour: DemoTour) => void;
 }) {
   const [playback, setPlayback] = useState<DemoPlayback>(() =>
     startDemo(initialTourId, performance.now()),
@@ -10426,10 +8736,6 @@ function DemoMode({
     [playback.tourId],
   );
   const lastStep = tour.steps.length - 1;
-
-  useEffect(() => {
-    onTourChange(tour);
-  }, [onTourChange, tour]);
 
   useEffect(() => {
     if (!playback.playing) return;
@@ -10496,12 +8802,11 @@ function DemoMode({
         })}
       </nav>
       <div className="demo-stage">
-        {titled ? (
-          <h2 className="demo-heading">
-            <span>{DEMO_HEADER_TITLE}</span>
-            <span className="demo-heading-play">{tour.playName}</span>
-          </h2>
-        ) : null}
+        {/* The tab bar names no tour, so the tour names itself over its field. */}
+        <h2 className="demo-heading">
+          <span>{DEMO_HEADER_TITLE}</span>
+          <span className="demo-heading-play">{tour.playName}</span>
+        </h2>
         <div className="demo-canvas">
           <FieldDiagram
             overlay={
@@ -10637,409 +8942,5 @@ function DemoMode({
         </button>
       </aside>
     </div>
-  );
-}
-
-function PresentMode({
-  onLeave,
-  onStep,
-  playName,
-  positionLine,
-  scene,
-  svgRef,
-  timeline,
-}: {
-  onLeave: () => void;
-  /** Previous and Next variation, for a thumb as well as the arrow keys (issue #67). */
-  onStep: (direction: 1 | -1) => void;
-  playName: string;
-  positionLine: string;
-  scene: SvgRenderScene;
-  svgRef?: Ref<SVGSVGElement>;
-  timeline?: ReactNode;
-}) {
-  return (
-    <div aria-label="Present" className="present-mode" role="region">
-      <div className="present-stage">
-        <FieldDiagram scene={scene} svgRef={svgRef} />
-      </div>
-      {timeline}
-      <div className="present-bar">
-        <button
-          aria-label="Previous variation"
-          className="present-step"
-          onClick={() => onStep(-1)}
-          title="Previous variation — ←"
-          type="button"
-        >
-          ‹
-        </button>
-        <button
-          aria-label="Next variation"
-          className="present-step"
-          onClick={() => onStep(1)}
-          title="Next variation — →"
-          type="button"
-        >
-          ›
-        </button>
-        <div className="present-name">{playName}</div>
-        <div className="present-pos">{positionLine}</div>
-        <div className="present-hint">← → variations</div>
-        <button
-          aria-label="Back to the editor"
-          onClick={onLeave}
-          title="Back to the editor — esc"
-          type="button"
-        >
-          Back <kbd>esc</kbd>
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** The open Play's name, edited in place: Enter keeps it, Escape puts it back. */
-function PlayNameInput({
-  commitPlayName,
-  playName,
-  resetPlayName,
-  setPlayName,
-}: {
-  commitPlayName: () => void;
-  playName: string;
-  resetPlayName: () => void;
-  setPlayName: (name: string) => void;
-}) {
-  return (
-    <input
-      aria-label="Play name"
-      className="play-name"
-      onBlur={commitPlayName}
-      onChange={(event) => setPlayName(event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-        if (event.key === "Escape") {
-          resetPlayName();
-          event.currentTarget.blur();
-        }
-      }}
-      spellCheck={false}
-      value={playName}
-    />
-  );
-}
-
-function Header({
-  actions,
-  activeView,
-  canResetPositions,
-  classification,
-  commitPlayName,
-  demoPlayName,
-  focused,
-  onCloseMenu,
-  onClassify,
-  onCreateVersion,
-  onMenu,
-  onRedo,
-  onResetPositions,
-  onRestoreVersion,
-  onUndo,
-  onView,
-  openMenu,
-  playName,
-  resetPlayName,
-  runtime,
-  onOpenSidebar,
-  phone,
-  recentOutputs,
-  setPlayName,
-  undo,
-  unit,
-  versions,
-  wristband,
-  zonesHidden,
-}: {
-  actions: ActionMap;
-  wristband: WristbandPicker;
-  /** Outputs run lately, under Recent in Print & export (issue #69). */
-  recentOutputs?: readonly MenuEntry[];
-  activeView: View;
-  /** Men are off the snap — put them back where the play starts. */
-  canResetPositions: boolean;
-  /** The Unit · Type pill, bound to the open Play (issue #63). */
-  classification: React.ReactNode;
-  commitPlayName: () => void;
-  demoPlayName: string;
-  focused: boolean;
-  onCloseMenu: () => void;
-  onClassify: () => void;
-  onCreateVersion: (label: string) => void;
-  onMenu: (menu: "more" | "export" | "versions" | "help" | "new") => void;
-  onRedo: () => void;
-  onResetPositions: () => void;
-  onRestoreVersion: (revisionId: string) => void;
-  onUndo: () => void;
-  onView: (view: View) => void;
-  openMenu: Menu;
-  playName: string;
-  resetPlayName: () => void;
-  runtime: ChalkRuntime;
-  /** Opens the sidebar as a drawer — the icon at a phone header's left (ADR 0058). */
-  onOpenSidebar: () => void;
-  /** A screen below the editor floor. */
-  phone: boolean;
-  setPlayName: (name: string) => void;
-  undo: EditorUndoState;
-  /** The open Play's side of the ball, named on a phone's row in place of
-   *  the play name. */
-  unit: PlayUnit;
-  versions: readonly EditorVersionSummary[];
-  zonesHidden: boolean;
-}) {
-  const moreMenu = (
-    <MoreMenu
-      actions={actions}
-      focused={focused}
-      onDismiss={onCloseMenu}
-      onToggle={() => onMenu("more")}
-      open={openMenu === "more"}
-      phone={phone}
-      overflowActions={
-        <>
-          <button
-            className="menu-item"
-            disabled={!canResetPositions}
-            onClick={() => {
-              onCloseMenu();
-              onResetPositions();
-            }}
-            type="button"
-          >
-            Reset positions
-          </button>
-          <div className="phone-overflow-actions">
-            <button
-              className="menu-item overflow-undo"
-              disabled={!undo.canUndo}
-              onClick={() => {
-                onCloseMenu();
-                onUndo();
-              }}
-              type="button"
-            >
-              Undo
-            </button>
-            <button
-              className="menu-item overflow-redo"
-              disabled={!undo.canRedo}
-              onClick={() => {
-                onCloseMenu();
-                onRedo();
-              }}
-              type="button"
-            >
-              Redo
-            </button>
-            <button className="menu-item" onClick={onClassify} type="button">
-              Play type
-            </button>
-          </div>
-        </>
-      }
-      zonesHidden={zonesHidden}
-    >
-      <PlaySharePanel runtime={runtime} />
-    </MoreMenu>
-  );
-  return (
-    <header className={phone ? "topbar phone-topbar" : "topbar"}>
-      {phone && activeView !== "Playbooks" && activeView !== "Tips" ? (
-        <button
-          aria-label="Open the sidebar"
-          className="sidebar-open"
-          onClick={onOpenSidebar}
-          title="Playbook, this play, settings"
-          type="button"
-        >
-          <SidebarIcon glyph="sidebar" />
-        </button>
-      ) : null}
-      <div className="chalk-mark" aria-hidden="true">
-        <i />
-      </div>
-      <strong className="brand">{PRODUCT_NAME}</strong>
-      <nav className="view-tabs" aria-label="Workspace views">
-        <select
-          aria-label="Workspace view"
-          value={activeView}
-          onChange={(event) => onView(event.target.value as View)}
-        >
-          {!destinations.some(({ view }) => view === activeView) ? (
-            <option value={activeView}>{activeView}</option>
-          ) : null}
-          {destinations.map(({ view, label }) => (
-            <option key={view} value={view}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <span className="view-picker-chevron">
-          <HeaderIcon glyph="chevron" />
-        </span>
-        {destinations.map(({ view, label }) => (
-          <button
-            aria-current={activeView === view ? "page" : undefined}
-            className={activeView === view ? "active" : ""}
-            key={view}
-            onClick={() => onView(view)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-      {activeView === "Demo" ? (
-        <>
-          <span className="slash">/</span>
-          <span className="demo-title">{DEMO_HEADER_TITLE}</span>
-          <span className="demo-play-name">{demoPlayName}</span>
-        </>
-      ) : activeView === "Playbooks" || activeView === "Tips" ? (
-        // The Playbook is managed here — not the open Play: its name, type,
-        // undo and save belong to the editor and wait there.
-        // Neither page has the sidebar, so the two icons at its foot stand
-        // at the header's end instead (ADR 0074). More's actions are all
-        // about a field these pages do not show.
-        <>
-          <span className="topbar-fill" />
-          <div className="header-icons">
-            <HelpMenu
-              actions={actions}
-              icon={<SidebarIcon glyph="help" />}
-              onDismiss={onCloseMenu}
-              onToggle={() => onMenu("help")}
-              open={openMenu === "help"}
-            />
-            <button
-              aria-label="Settings"
-              className="icon-button settings"
-              disabled={!actions.settings}
-              onClick={actions.settings}
-              title="Settings — field, playbook, appearance, account"
-              type="button"
-            >
-              <SidebarIcon glyph="settings" />
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <span className="slash">/</span>
-          {/* A phone's row names only the side of the ball; the play's name
-              is the first thing in its drawer. */}
-          {phone ? (
-            <span className="play-unit" data-unit={unit}>
-              <i />
-              <span>{unitName(unit)}</span>
-            </span>
-          ) : (
-            <PlayNameInput
-              commitPlayName={commitPlayName}
-              playName={playName}
-              resetPlayName={resetPlayName}
-              setPlayName={setPlayName}
-            />
-          )}
-          {classification}
-          <span className="top-spacer" />
-          {/* Undo, Redo, Reset positions and Present are icons named for a
-              screen reader, their titles saying what each would do (ADR 0057
-              on a phone, ADR 0074 everywhere). */}
-          <button
-            aria-label="Undo"
-            className="quiet icon-button undo"
-            disabled={!undo.canUndo}
-            onClick={onUndo}
-            title={
-              undo.undoLabel ? `Undo ${undo.undoLabel}` : "Nothing to undo"
-            }
-          >
-            <HeaderIcon glyph="undo" />
-          </button>
-          <button
-            aria-label="Redo"
-            className="quiet icon-button redo"
-            disabled={!undo.canRedo}
-            onClick={onRedo}
-            title={
-              undo.redoLabel ? `Redo ${undo.redoLabel}` : "Nothing to redo"
-            }
-          >
-            <HeaderIcon glyph="redo" />
-          </button>
-          <span className="divider" />
-          <NewPlayMenu
-            actions={actions}
-            icon={phone ? <HeaderIcon glyph="plus" /> : undefined}
-            onDismiss={onCloseMenu}
-            onToggle={() => onMenu("new")}
-            open={openMenu === "new"}
-          />
-          <button
-            aria-label="Reset positions"
-            className="quiet icon-button reset-positions"
-            disabled={!canResetPositions}
-            onClick={onResetPositions}
-            title="Put every man back at the snap"
-            type="button"
-          >
-            <HeaderIcon glyph="reset" />
-          </button>
-          <button
-            aria-label="Present"
-            className="quiet icon-button present"
-            disabled={!actions.present || activeView === "Present"}
-            onClick={actions.present}
-            title="Present the play full-window — esc returns"
-            type="button"
-          >
-            <HeaderIcon glyph="present" />
-          </button>
-          {moreMenu}
-          <ExportMenu
-            actions={actions}
-            onDismiss={onCloseMenu}
-            onToggle={() => onMenu("export")}
-            open={openMenu === "export"}
-            recent={recentOutputs}
-            wristband={wristband}
-          />
-          <VersionsMenu
-            actions={actions}
-            onDismiss={onCloseMenu}
-            onSnapshot={onCreateVersion}
-            onToggle={() => onMenu("versions")}
-            open={openMenu === "versions"}
-          >
-            {versions.length > 0 ? (
-              <ul className="snapshot-list">
-                {versions.map((version) => (
-                  <li key={version.id}>
-                    <span>{version.label ?? "Unnamed version"}</span>
-                    <button
-                      onClick={() => onRestoreVersion(version.id)}
-                      type="button"
-                    >
-                      Restore
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </VersionsMenu>
-        </>
-      )}
-    </header>
   );
 }

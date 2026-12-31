@@ -11,6 +11,7 @@ import {
   doubleTeamSelectionCommand,
   tripsSelectionCommand,
   selectionAssignmentOptions,
+  selectionDesignation,
   groupSelectionCommand,
   ungroupSelectionCommand,
   arrangePlayers,
@@ -27,7 +28,8 @@ export function SelectionToolbar({
   onEdit,
   onAdjustDefense,
 }: {
-  onAdjustDefense?: (ids: readonly string[]) => void;
+  /** Opens Defensive adjustments, which change the defenders picked. */
+  onAdjustDefense?: () => void;
   document: PlayDocument;
   selection: readonly FieldItemRef[];
   /** Built again from the Play its turn in the save queue finds. */
@@ -37,12 +39,12 @@ export function SelectionToolbar({
   const ids = selection
     .filter(({ kind }) => kind === "player")
     .map(({ id }) => id);
-  const selectedDefenders = document.players.filter(
+  const hasDefenders = document.players.some(
     (man) => ids.includes(man.id) && man.unit === "defense",
   );
   const group = sharedGroup(document, selection);
   // The bar is a group's: two men or more. One man, a lone defender too, is
-  // worked from his own panel, whose Defensive adjustments open on him. A
+  // worked from his own panel. A
   // Group tied with its lines still gets the bar, so the Coach can see why
   // one click picked all of it and untie it from there.
   if (
@@ -52,16 +54,7 @@ export function SelectionToolbar({
     return null;
   const men = document.players.filter(({ id }) => ids.includes(id));
   const options = selectionAssignmentOptions(document, ids);
-  const first = men[0];
-  const designation =
-    first?.groupDesignation &&
-    men.every(
-      (man) =>
-        man.group === first.group &&
-        man.groupDesignation?.name === first.groupDesignation?.name,
-    )
-      ? first.groupDesignation
-      : undefined;
+  const designation = selectionDesignation(document, ids);
   const order = [...men]
     .sort(
       (a, b) =>
@@ -93,13 +86,8 @@ export function SelectionToolbar({
           Ungroup
         </button>
       ) : null}
-      {selectedDefenders.length > 0 && onAdjustDefense ? (
-        <button
-          type="button"
-          onClick={() =>
-            onAdjustDefense(selectedDefenders.map((man) => man.id))
-          }
-        >
+      {hasDefenders && onAdjustDefense ? (
+        <button type="button" onClick={onAdjustDefense}>
           Adjust defense
         </button>
       ) : null}
@@ -286,13 +274,13 @@ export function SelectionToolbar({
             head: "LINE UP",
             items: [
               {
-                label: "Align depth",
+                label: "Same depth",
                 ...arrangePlayers(document, ids, "depth"),
                 build: (document) =>
                   arrangePlayers(document, ids, "depth").command,
               },
               {
-                label: "Space evenly",
+                label: "Even splits",
                 ...arrangePlayers(document, ids, "splits"),
                 build: (document) =>
                   arrangePlayers(document, ids, "splits").command,

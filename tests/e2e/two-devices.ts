@@ -61,6 +61,11 @@ async function connect(context: BrowserContext, cloud: CloudReplica) {
     try {
       // Thanksgiving week tints the shell (ADR 0082); pin it off.
       sessionStorage.setItem("chalk.season", "none");
+      // Both devices work on the starter Play, so a phone starts in it
+      // rather than on its list of Plays (ADR 0096).
+      if (sessionStorage.getItem("chalk.phoneScreen") === null) {
+        sessionStorage.setItem("chalk.phoneScreen", "play");
+      }
     } catch {
       // Without session storage the season may tint the chrome.
     }
@@ -82,25 +87,38 @@ async function connect(context: BrowserContext, cloud: CloudReplica) {
 }
 
 async function openSynced(page: Page) {
-  await page.goto("/?shell=next&seed=starter&cloud=test");
+  await page.goto("/?seed=starter&cloud=test");
   await expect(
     page.getByRole("img", { name: `${PLAY} football play` }),
   ).toBeVisible({ timeout: 30_000 });
   await expect(saveState(page)).toHaveText("Synced", { timeout: 15_000 });
 }
 
+/** The colour of the paper under each copy the open inbox draws. */
+export const inboxPaper = (page: Page) =>
+  inbox(page)
+    .locator(".field-paper")
+    .evaluateAll((papers) => papers.map((node) => getComputedStyle(node).fill));
+
+export interface TwoDevices {
+  readonly first: Page;
+  readonly second: Page;
+  readonly contexts: readonly [BrowserContext, BrowserContext];
+  readonly close: () => Promise<void>;
+}
+
 /**
- * Both devices open the starter Play. The second goes offline; the first
- * adds a defense and syncs it; the second drops Z's route and comes back
- * online, so its push meets the first device's and the cloud records a
- * conflict. Hands back the second device, where the conflict shows.
+ * Two devices, signed in as one Coach, open the starter Play and sync. A
+ * spec may hand in its own cloud in place of the one in memory, and a step
+ * to run on each page before it opens Chalk, such as pinning the clock.
  */
-export async function conflictOnSecondDevice(
+export async function twoSyncedDevices(
   browser: Browser,
   viewport: { readonly width: number; readonly height: number },
   device: { readonly isMobile?: boolean; readonly hasTouch?: boolean } = {},
-): Promise<{ first: Page; second: Page; close: () => Promise<void> }> {
-  const cloud = sharedCloud();
+  cloud: CloudReplica = sharedCloud(),
+  prepare: (page: Page) => Promise<void> = () => Promise.resolve(),
+): Promise<TwoDevices> {
   const contexts = await Promise.all(
     [0, 1].map(() =>
       browser.newContext({ viewport, deviceScaleFactor: 1, ...device }),
@@ -113,8 +131,52 @@ export async function conflictOnSecondDevice(
   ];
   const first = await firstContext.newPage();
   const second = await secondContext.newPage();
+  await prepare(first);
+  await prepare(second);
   await openSynced(first);
   await openSynced(second);
+  return {
+    first,
+    second,
+    contexts: [firstContext, secondContext],
+    close: async () => {
+      await Promise.all(contexts.map((context) => context.close()));
+    },
+  };
+}
+
+/**
+ * A device asks the cloud for what it missed when it comes back online.
+ * The test cloud does not tell a device that the head moved, so a spec
+ * takes the device offline and back to make it ask.
+ */
+export async function syncAgain(page: Page): Promise<void> {
+  await page.context().setOffline(true);
+  await expect(saveState(page)).toHaveText("Offline");
+  await page.context().setOffline(false);
+  await expect(saveState(page)).toHaveText("Synced", { timeout: 15_000 });
+}
+
+/**
+ * Both devices open the starter Play. The second goes offline; the first
+ * adds a defense and syncs it; the second drops Z's route and comes back
+ * online, so its push meets the first device's and the cloud records a
+ * conflict. Hands back the second device, where the conflict shows. A spec
+ * may hand in its own cloud in place of the one in memory.
+ */
+export async function conflictOnSecondDevice(
+  browser: Browser,
+  viewport: { readonly width: number; readonly height: number },
+  device: { readonly isMobile?: boolean; readonly hasTouch?: boolean } = {},
+  cloud: CloudReplica = sharedCloud(),
+): Promise<{ first: Page; second: Page; close: () => Promise<void> }> {
+  const { first, second, contexts, close } = await twoSyncedDevices(
+    browser,
+    viewport,
+    device,
+    cloud,
+  );
+  const secondContext = contexts[1];
 
   await secondContext.setOffline(true);
   await expect(saveState(second)).toHaveText("Offline");
@@ -133,7 +195,7 @@ export async function conflictOnSecondDevice(
   await selectPlayers(second, ["z"]);
   await second.keyboard.press("Delete");
   // Z's route and its branch are gone, Z stays, and every other line is as
-  // it was. The new shell has no status bar to count them, so the field says it.
+  // it was. There is no status bar to count them, so the field says it.
   await expect(second.locator("[data-scene-player]")).toHaveCount(11);
   await expect
     .poll(lines)
@@ -141,13 +203,7 @@ export async function conflictOnSecondDevice(
   await expect(saveState(second)).toHaveText("Offline");
 
   await secondContext.setOffline(false);
-  return {
-    first,
-    second,
-    close: async () => {
-      await Promise.all(contexts.map((context) => context.close()));
-    },
-  };
+  return { first, second, close };
 }
 
 export async function settleFonts(page: Page) {

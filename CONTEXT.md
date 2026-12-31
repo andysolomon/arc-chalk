@@ -30,6 +30,10 @@ _Avoid_: Parent play, folder
 A callable implementation of an optional Concept with specific personnel, formation, motion, assignments, adjustments, and diagram. A Play keeps its own copy of everything on it and is not silently rewritten when a reusable source changes.
 _Avoid_: Drawing, concept variation, canvas document
 
+**Chalk's name**:
+The name Chalk gives a Play the Coach has not named. It is made of the Concept and the Formation on the field, or the front and the coverage. It changes with the Play until the Coach types a name of his own.
+_Avoid_: Auto-name, generated name, AI name
+
 **Variation**:
 Another Play of the same Concept, made from a Play and kept as its own Play in the Playbook. "Save as variant" makes one.
 _Avoid_: Variant, version, copy
@@ -84,6 +88,10 @@ _Avoid_: Motion route, kind of route, pre-snap route
 Players, lines and notes a Coach ties together so that one click picks them all and they move as one. A Group stays tied until he ungroups it.
 _Avoid_: Selection (a selection is not kept), position group, Unit
 
+**Play group**:
+Plays of one Playbook that the list of Plays shows together under a name the Coach gave them. A Play is in one Play group at most, and a Play group with no Play left is gone. The list's menus call it a "group".
+_Avoid_: Package (a Personnel Label names the package a Play uses), folder, Section, Group
+
 ### Routes and blocks
 
 **Alternate route**:
@@ -125,11 +133,11 @@ One call given to a whole group of the defense that sets the job of every man in
 _Avoid_: Group assignment, defensive concept, Line call (that is the offense's)
 
 **Coverage**:
-The Unit call that is in charge of the defense, such as Cover 3 or Cover 4. It names the zones it plays and who is in man, gives those jobs to every man who drops, linebackers included, and refills an Open zone.
+The Unit call that is in charge of the defense, such as Cover 3 or Cover 4. It names the zones it plays and who is in man, gives those jobs to every man who drops, linebackers included, and refills the zones left by the men the Linebackers' Unit call sends.
 _Avoid_: Coverage template, shell preset
 
 **Own call**:
-A job the Coach gives one man after his group has a Unit call. Unit calls and refills work around it and never change it.
+A job the Coach gives one man himself. Unit calls and refills work around it and never change it, except that the first Coverage on a defense gives every man who drops his job. It changes no other man's job. The zone he leaves is an Open zone.
 _Avoid_: Override, hot route
 
 **Zone shell**:
@@ -137,16 +145,16 @@ A defense's zone drops taken together rather than one defender at a time. Each z
 _Avoid_: Coverage template, zone preset
 
 **Open zone**:
-A zone the Coverage plays that nobody is left to drop into.
+A zone the Coverage plays that nobody is in. The roster names it, and the Coach closes it by giving a man that zone.
 _Avoid_: Hole (the Cover 1 hole is a zone someone plays), gap (a gap is in the offensive line)
 
 **Man match**:
-The receiver a defender in man covers. By default the defense matches its men in man to the receivers it makes most sense for each to take, and lines each up on his man. Corners take the wide receivers, the nickel the slot, the safety the tight end, and a linebacker the back. The Coach can pick a different man, which is kept while that man is on the field. The defense matches again whenever the offense changes.
+The receiver a defender in man covers. By default the defense matches its men in man to the receivers it makes most sense for each to take, and lines each up on his man. Corners take the wide receivers, the nickel the slot, the safety the tight end, and a linebacker the back. The Coach can pick a different man, which is kept while that man is on the field. The defense matches again whenever the offense or a Unit call changes. An adjustment to one man under a Coverage leaves the others the receivers they have.
 _Avoid_: Man assignment target, coverage pairing
 
 **Defensive adjustment**:
-A change to defenders' alignment, rush, coverage technique, or responsibilities within a Play. It can address the entire defense, a position group, or selected men.
-_Avoid_: New defensive call, replacement formation
+A change to where defenders stand or the technique they play, such as a front shifted left, Show blitz, Press or zones shaded under. It addresses the entire defense or the defenders picked. A Unit call or an Own call says who rushes and who drops.
+_Avoid_: New defensive call, replacement formation, blitz, stunt
 
 **Plaster**:
 A defender's instruction to stay attached to a receiver when the quarterback scrambles. It supplements the original coverage with a scramble response.

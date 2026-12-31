@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, openSeededEditor, test } from "./fixtures";
-import { drawLine, inShell, manPanel } from "./next-inspector";
+import { manPanel, startLine } from "./next-inspector";
+import { openScrubber } from "./playback-dock";
 
 /**
  * Pre-snap motion goes round the men in its way. Against the seeded Stick —
@@ -99,19 +100,12 @@ test("motion goes round the men in its way, on both sides of the ball", async ({
   await page.keyboard.press("Escape");
   await clickField(page, { x: 886, y: 460 });
   await expect(manPanel(page)).toBeVisible();
-  await inShell(
-    page
-      .getByRole("complementary", { name: "Play inspector" })
-      .getByRole("button", { name: /^Motion/ }),
-    drawLine(page, "motion"),
-  ).click();
+  await startLine(page, "motion");
   await clickField(page, { x: 380, y: 452 });
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
 
-  const slider = page
-    .getByLabel("Playback controls")
-    .getByRole("slider", { name: "Scrub the play" });
+  const slider = await openScrubber(page);
   await slider.focus();
   await page.keyboard.press("Home");
   const start = Number(await slider.getAttribute("aria-valuemin"));

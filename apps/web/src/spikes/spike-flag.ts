@@ -1,8 +1,4 @@
-/**
- * Redesign spikes (#280) open behind the new shell's query string, as
- * `?shell=next&spike=<name>`.
- */
+/** Redesign spikes (#280) open with `?spike=<name>` in the query string. */
 export function spikeFromLocation(location: Location): string | null {
-  const query = new URLSearchParams(location.search);
-  return query.get("shell") === "next" ? query.get("spike") : null;
+  return new URLSearchParams(location.search).get("spike");
 }

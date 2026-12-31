@@ -73,10 +73,16 @@ export function AppMenu({ parts }: { parts: TabBarParts }) {
               <MenuRow
                 icon="clock"
                 keys="⌘S"
-                label="Versions…"
+                label="Snapshots…"
                 onAction={() => versions.onOpenChange(true)}
               />
               <MenuRule />
+              <MenuRow
+                icon="book"
+                isDisabled={!actions.playbooks}
+                label="Playbooks"
+                onAction={run(actions.playbooks)}
+              />
               <MenuRow
                 icon="search"
                 isDisabled={!actions.palette}
@@ -117,6 +123,16 @@ export function AppMenu({ parts }: { parts: TabBarParts }) {
                 label="Demo"
                 onAction={run(actions.demo)}
               />
+              {parts.install ? (
+                <>
+                  <MenuRule />
+                  <MenuRow
+                    icon="download"
+                    label="Install Chalk"
+                    onAction={parts.install}
+                  />
+                </>
+              ) : null}
             </Menu>
           </KeepKeys>
         </Popover>
@@ -169,9 +185,9 @@ export function NewPlayMenu({ parts }: { parts: TabBarParts }) {
             <MenuRule />
             <MenuSection>
               <MenuRow
-                isDisabled={!playOpen || !actions.newVariation}
+                isDisabled={!playOpen || !actions.duplicatePlay}
                 label="Duplicate this Play"
-                onAction={afterFocusReturns(actions.newVariation)}
+                onAction={run(actions.duplicatePlay)}
               />
             </MenuSection>
           </Menu>

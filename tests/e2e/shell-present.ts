@@ -7,8 +7,8 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Shared by shell-present.spec.ts (desktop and iPad) and
- * phone-shell-present.spec.ts: how to open Present in the new shell
- * (#280, W-000013) and the parts of its bar the specs reach for.
+ * phone-shell-present.spec.ts: how to open Present (W-000013) and the
+ * parts of its bar the specs reach for.
  */
 
 const DATABASE = "chalk-production-beta";
@@ -27,16 +27,16 @@ export const field = (page: Page): Locator =>
 export const clock = (page: Page): Locator =>
   present(page).locator(".next-present-clock");
 
-/** Opens the starter Playbook in the new shell on a clean device. */
+/** Opens the starter Playbook on a clean device. */
 export async function openNextShell(page: Page): Promise<void> {
   // Each test starts on a new device, and the seed fills it once.
-  await page.goto("/?seed=starter&shell=next");
+  await page.goto("/?seed=starter");
   await expect(
     page.getByRole("img", { name: `${PLAY} football play` }),
   ).toBeVisible({ timeout: 30_000 });
 }
 
-/** Opens Present from the command palette, the way the new shell reaches it. */
+/** Opens Present from the command palette. */
 export async function openPresent(page: Page): Promise<void> {
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });

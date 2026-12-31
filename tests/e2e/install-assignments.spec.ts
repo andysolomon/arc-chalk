@@ -7,6 +7,7 @@ import {
   renamePlay,
 } from "./next-inspector";
 import { installPreview } from "./output-screen";
+import { openFormations } from "./next-chrome";
 
 /**
  * Issue #161: the install page is what a position group studies, so every
@@ -77,7 +78,7 @@ test("a quick route is named on the field and in the install table", async ({
   browserName,
 }, testInfo) => {
   await openBlankEditor(page);
-  await page.getByTitle("Browse formations — ⇧⌘F").click();
+  await openFormations(page);
   await page
     .getByRole("dialog", { name: "Formations" })
     .getByText("Gun Doubles Right", { exact: true })
@@ -131,8 +132,8 @@ test("a defensive install page lists every defender's job under the call it is",
   await expect(browser).toBeHidden();
   await expect(page.locator("[data-scene-player]")).toHaveCount(11);
 
-  // The Mike is sent from the Quick assignments, through the A gap, and the
-  // coverage drops the left tackle into the hook he left (ADR 0075, #190).
+  // The Mike is sent from Quick assignments through the A gap; every other
+  // defender keeps his job (ADR 0093).
   await quickCall(page, "M defense player", "Quick assignments", "A gap");
 
   const preview = await installPreview(page);
@@ -141,7 +142,7 @@ test("a defensive install page lists every defender's job under the call it is",
     .poll(() => tableRows(preview))
     .toEqual([
       "LE: Contain",
-      "LT: Hook",
+      "LT: Rush",
       "RT: Rush",
       "RE: Contain",
       "W: Curl / flat",

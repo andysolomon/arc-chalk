@@ -162,14 +162,14 @@ test.describe("book outputs as printed (issue #72)", () => {
 });
 
 /**
- * W-000024 (#298): Print & export in the new shell (`?shell=next`), drawn
- * from the Paper kit's boards 35 to 37, and in light from boards 73 to 75. The paper sits where the field sits
- * and its Options sit where the inspector sits. The Field sheet saves as a
+ * W-000024 (#298): Print & export, drawn from the Paper kit's boards 35 to
+ * 37, and in light from boards 73 to 75. The paper sits where the field
+ * sits and its Options sit where the inspector sits. The Field sheet saves as a
  * PDF, and with no Plays chosen the screen says so and saves nothing. The
  * command palette's "Print preview" opens it. Each size ends on a baseline,
  * and the export ends on field-sheet.pdf.
  */
-test.describe("Print & export in the new shell (W-000024)", () => {
+test.describe("Print & export (W-000024)", () => {
   test.skip(
     ({ browserName }) => browserName !== "chromium",
     "The boards' three sizes are drawn in Chromium",
@@ -195,7 +195,7 @@ test.describe("Print & export in the new shell (W-000024)", () => {
       sessionStorage.setItem("chalk.season", "none");
       if (dark) window.localStorage.setItem("chalk.theme", "dark");
     }, theme === "dark");
-    await page.goto("/?shell=next&seed=starter");
+    await page.goto("/?seed=starter");
     await expect(
       page.getByRole("img", { name: "Stick — Thunder football play" }),
     ).toBeVisible({ timeout: 30_000 });

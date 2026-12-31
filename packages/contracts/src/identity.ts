@@ -1,12 +1,11 @@
 /**
- * Chalk's own Coach identifier. Clerk subjects map to this at the API
- * boundary and never leak into domain documents.
+ * Chalk's own Coach identifier. The cloud maps a sign-in to it, and nothing
+ * about the sign-in reaches a domain document.
  */
 export type CoachId = string;
 
 export interface CoachIdentity {
   readonly coachId: CoachId;
-  readonly clerkSubject?: string;
   readonly email?: string;
 }
 

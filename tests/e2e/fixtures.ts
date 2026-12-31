@@ -1,35 +1,26 @@
 import { test as base, expect, type Page } from "@playwright/test";
+import { choosePlaybooks } from "./next-chrome";
 
 /**
  * Interaction and parity shells still exercise the Stick family. Product boot
  * is blank; these fixtures opt into the starter seed before the runtime opens,
  * and pin the season off.
  */
-/**
- * `CHALK_E2E_SHELL=next` runs a spec in the new shell (#280): every page the
- * spec opens gets `?shell=next`. Without it, specs run in today's shell.
- */
-export const shellUnderTest: "old" | "next" =
-  process.env.CHALK_E2E_SHELL === "next" ? "next" : "old";
-
-/** `url` with `?shell=next` when the specs run in the new shell. */
-export function inShellUnderTest(url: string): string {
-  if (shellUnderTest === "old") return url;
-  const [path = "", hash] = url.split("#");
-  // A spec that names its shell keeps it.
-  if (/[?&]shell=/.test(path)) return url;
-  const joined = `${path}${path.includes("?") ? "&" : "?"}shell=next`;
-  return hash === undefined ? joined : `${joined}#${hash}`;
-}
-
-export const test = base.extend({
-  page: async ({ page }, use) => {
-    if (shellUnderTest === "next") {
-      const goto = page.goto.bind(page);
-      page.goto = (url, options) => goto(inShellUnderTest(url), options);
-    }
-    await page.addInitScript(() => {
+export const test = base.extend<{
+  /**
+   * A phone opens on its list of Plays (ADR 0096), and a tab that was on a
+   * Play loads again on it. Most phone specs are about a Play, so their tab
+   * starts as one that was. A spec about the list turns this off.
+   */
+  phoneStartsInPlay: boolean;
+}>({
+  phoneStartsInPlay: [true, { option: true }],
+  page: async ({ page, phoneStartsInPlay }, use) => {
+    await page.addInitScript((inPlay) => {
       try {
+        if (inPlay && sessionStorage.getItem("chalk.phoneScreen") === null) {
+          sessionStorage.setItem("chalk.phoneScreen", "play");
+        }
         sessionStorage.setItem("chalk.seedStarter", "1");
         // Thanksgiving week tints the shell (ADR 0082); pin it off so a run
         // in late November checks the same colours as any other day.
@@ -37,7 +28,7 @@ export const test = base.extend({
       } catch {
         // Without session storage the seeded URL below still works.
       }
-    });
+    }, phoneStartsInPlay);
     await use(page);
   },
 });
@@ -66,8 +57,14 @@ export async function openSeededEditor(page: Page): Promise<void> {
   ).toBeVisible({ timeout: 30_000 });
 }
 
-/** Opens the editor with a blank canvas and an empty library. */
-export async function openBlankEditor(page: Page): Promise<void> {
+/**
+ * Opens the editor with a blank canvas and an empty library. A new device
+ * opens Formations over its first Play; `firstStep: "keep"` leaves it up.
+ */
+export async function openBlankEditor(
+  page: Page,
+  { firstStep = "close" }: { readonly firstStep?: "close" | "keep" } = {},
+): Promise<void> {
   await page.addInitScript(() => {
     // Top frame only, for the reason openSeededEditor gives.
     if (window !== window.top) return;
@@ -85,6 +82,18 @@ export async function openBlankEditor(page: Page): Promise<void> {
   await expect(
     page.getByRole("img", { name: "Untitled play football play" }),
   ).toBeVisible({ timeout: 30_000 });
+  if (firstStep === "close") await closeFirstStep(page);
+}
+
+/**
+ * Puts away the Formations browser a new device opens over its first Play,
+ * for a test that starts from a bare canvas.
+ */
+export async function closeFirstStep(page: Page): Promise<void> {
+  const formations = page.getByRole("dialog", { name: "Formations" });
+  await expect(formations).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(formations).toBeHidden();
 }
 
 /**
@@ -116,57 +125,26 @@ export async function closePlayName(page: Page): Promise<void> {
   await expect(page.getByRole("navigation", { name: "Sidebar" })).toBeHidden();
 }
 
-/** The new shell's tab bar (#280). */
+/**
+ * Holds the clock two weeks past the starter Plays' edit time. The sidebar
+ * says how long ago each Play was edited (ADR 0094), so a picture that
+ * shows it needs the same "now" on every run. Timers still run.
+ */
+export async function pinClock(page: Page): Promise<void> {
+  await page.clock.setFixedTime(new Date("2026-08-20T12:00:00Z"));
+}
+
+/** The tab bar across the top of the app. */
 const tabBar = (page: Page) => page.getByRole("banner", { name: "Tab bar" });
 
-/**
- * Whether the page draws the new shell. A spec may open today's shell on
- * purpose in a new-shell run, so this asks the page, not `shellUnderTest`.
- */
-async function inNewShell(page: Page): Promise<boolean> {
-  await expect(page.getByRole("banner").first()).toBeVisible();
-  return tabBar(page).isVisible();
-}
-
-/**
- * Game plans have one way in (ADR 0074): the header's Playbooks tab, then the
- * open book's Game plans page. The new shell (#280) puts Game Plans on its
- * tab bar.
- */
+/** Opens Game Plans from the tab bar. */
 export async function openGamePlans(page: Page) {
-  if (await inNewShell(page)) {
-    await tabBar(page)
-      .getByRole("button", { name: "Game Plans", exact: true })
-      .click();
-    const main = page.getByRole("main", { name: "Game Plans" });
-    await expect(main).toBeVisible({ timeout: 30_000 });
-    return main;
-  }
-  await page
-    .getByRole("navigation", { name: "Workspace views" })
-    .getByRole("button", { name: "Playbooks", exact: true })
+  await tabBar(page)
+    .getByRole("button", { name: "Game Plans", exact: true })
     .click();
-  await page
-    .getByRole("navigation", { name: "Book pages" })
-    .getByRole("button", { name: "Game plans", exact: true })
-    .click();
-  const workspace = page.getByRole("region", { name: "Game plans" });
-  await expect(workspace).toBeVisible();
-  return workspace;
-}
-
-/**
- * Show on field and the Library fold away under the sidebar's View & library
- * heading (ADR 0074); this opens it if it is closed.
- */
-export async function openViewAndLibrary(page: Page) {
-  const sidebar = page.getByRole("navigation", { name: "Sidebar" });
-  const fold = sidebar.getByRole("button", { name: "View & library" });
-  if ((await fold.getAttribute("aria-expanded")) !== "true") {
-    await fold.click();
-  }
-  await expect(fold).toHaveAttribute("aria-expanded", "true");
-  return sidebar;
+  const main = page.getByRole("main", { name: "Game Plans" });
+  await expect(main).toBeVisible({ timeout: 30_000 });
+  return main;
 }
 
 /** Settings is the gear at the sidebar's foot (ADR 0074). */
@@ -181,10 +159,9 @@ export async function openSettings(page: Page) {
 }
 
 /**
- * A blank play from the header's New play menu — its one home (ADR 0074): a
- * button on a wide header, a plus on a phone's, and in More only on the
- * compact tablet header, which has no room for either. A new play opens on the browser for its unit (ADR 0077); this closes it
- * unpicked, leaving the blank field these specs start from.
+ * A blank play from the tab bar's New play menu. A new play opens on the
+ * browser for its unit (ADR 0077); this closes it unpicked, leaving the
+ * blank field these specs start from.
  */
 export async function startNewPlay(
   page: Page,
@@ -194,20 +171,12 @@ export async function startNewPlay(
     .getByRole("banner")
     .getByRole("button", { name: "New play", exact: true })
     .click();
-  if (shellUnderTest === "next") {
-    // The new shell's "+" opens board 25's New Play menu.
-    await page
-      .getByRole("menu", { name: "New play" })
-      .getByRole("menuitem", {
-        name: unit === "offensive" ? "Offensive Play" : "Defensive Play",
-      })
-      .click();
-  } else {
-    await page
-      .getByRole("group", { name: "New play" })
-      .getByRole("button", { name: new RegExp(`^New ${unit} play`) })
-      .click();
-  }
+  await page
+    .getByRole("menu", { name: "New play" })
+    .getByRole("menuitem", {
+      name: unit === "offensive" ? "Offensive Play" : "Defensive Play",
+    })
+    .click();
   await closeNewPlayBrowser(page, unit);
 }
 
@@ -225,80 +194,40 @@ export async function closeNewPlayBrowser(
 }
 
 /**
- * Switch destinations through tabs or the narrow header's view picker. The
- * new shell (#280) opens Playbooks from its tab bar and goes back to the
- * editor through the open Play's tab.
+ * Opens Playbooks from the app menu, or goes back to the editor through the
+ * open Play's tab, or with Escape from another screen.
  */
 export async function chooseWorkspaceView(
   page: Page,
   label: "Editor" | "Playbooks",
 ) {
-  if (await inNewShell(page)) {
-    if (label === "Playbooks") {
-      await tabBar(page)
-        .getByRole("button", { name: "Playbooks", exact: true })
-        .click();
-      await expect(page.getByRole("main", { name: "Playbooks" })).toBeVisible({
-        timeout: 30_000,
-      });
-    } else {
-      // Off the editor no tab is marked current, so take the first one.
-      const tabs = tabBar(page).getByRole("navigation", { name: "Open Plays" });
-      const current = tabs.locator("[aria-current=page] .next-tab-open");
-      await (
-        (await current.count()) > 0
-          ? current
-          : tabs.locator(".next-tab-open").first()
-      ).click();
-      await expect(
-        page.getByRole("img", { name: /football play$/ }),
-      ).toBeVisible();
-    }
+  if (label === "Playbooks") {
+    await choosePlaybooks(page);
+    await expect(page.getByRole("main", { name: "Playbooks" })).toBeVisible({
+      timeout: 30_000,
+    });
     return;
   }
-  const nav = page.getByRole("navigation", { name: "Workspace views" });
-  const picker = nav.getByRole("combobox", { name: "Workspace view" });
-  await expect(nav).toBeVisible();
-  if (await picker.isVisible()) {
-    await picker.selectOption({ label });
-  } else {
-    await nav.getByRole("button", { name: label, exact: true }).click();
-  }
+  // Off the editor no tab is marked current, and the tabs kept from before a
+  // reload may be other Plays. Escape goes back to the open one.
+  const tabs = tabBar(page).getByRole("navigation", { name: "Open Plays" });
+  const current = tabs.locator("[aria-current=page] .next-tab-open");
+  if ((await current.count()) > 0) await current.click();
+  else await page.keyboard.press("Escape");
+  await expect(page.getByRole("img", { name: /football play$/ })).toBeVisible();
 }
 
-/** The command's single visible home is either the row or More. */
-export async function headerCommand(
-  page: Page,
-  name: "Undo" | "Redo" | "Play type",
-) {
-  const header = page.getByRole("banner");
-  const command = header.getByRole("button", { name, exact: true });
-  if (!(await command.isVisible())) {
-    await header
-      .getByRole("button", { name: "More actions", exact: true })
-      .click();
-  }
-  return command;
+/** Undo or Redo in the phone's bar. */
+export function headerCommand(page: Page, name: "Undo" | "Redo") {
+  return page.getByRole("banner").getByRole("button", { name, exact: true });
 }
 
 /**
- * Undo where the shell under test keeps it: the header's button in today's
- * shell, the app menu's first item in the new one (#280). Each says what it
- * would undo: "Undo Move Player", or "Nothing to undo".
+ * Undo, the app menu's first item. It says what it would undo: "Undo Move
+ * Player", or "Nothing to undo".
  */
 export function undoCommand(page: Page) {
-  if (shellUnderTest === "old") {
-    const button = page.getByRole("button", { name: "Undo" });
-    return {
-      click: () => button.click(),
-      expectTitle: (title: string) =>
-        expect(button).toHaveAttribute("title", title),
-      expectNothing: () => expect(button).toBeDisabled(),
-    };
-  }
-  const menu = page
-    .getByRole("banner", { name: "Tab bar" })
-    .getByRole("button", { name: "Menu", exact: true });
+  const menu = tabBar(page).getByRole("button", { name: "Menu", exact: true });
   const item = page.locator('[role="menuitem"][data-command="undo"]');
   /**
    * Opens the app menu, reads Undo, and closes the menu with Escape. The
@@ -326,11 +255,7 @@ export function undoCommand(page: Page) {
   };
 }
 
-/** The word that the open Play is stored on this device. */
+/** The tab bar's word that the open Play is stored on this device. */
 export function savedOnDevice(page: Page) {
-  return shellUnderTest === "old"
-    ? page.getByRole("button", { name: "Saved on this device" })
-    : page
-        .getByRole("banner", { name: "Tab bar" })
-        .getByRole("status", { name: "Saved" });
+  return tabBar(page).getByRole("status", { name: "Saved" });
 }

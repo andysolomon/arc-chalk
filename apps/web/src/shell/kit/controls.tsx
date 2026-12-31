@@ -193,7 +193,8 @@ const SCRUB_PX_PER_STEP = 4;
 /**
  * A number in a well, such as Depth "D 6 yd". Arrow keys step it, a drag
  * across its letter scrubs it, and a typed value outside its range is
- * refused: the field keeps the value it had.
+ * refused: the field keeps the value it had. With no letter, as in "11.0 yd
+ * deep", the drag is across the unit.
  */
 export function ScrubNumber({
   label,
@@ -207,7 +208,7 @@ export function ScrubNumber({
   fractionDigits = 0,
 }: {
   readonly label: string;
-  readonly prefix: string;
+  readonly prefix?: string;
   readonly unit?: string;
   readonly value: number;
   readonly onChange: (value: number) => void;
@@ -239,6 +240,13 @@ export function ScrubNumber({
   const endScrub = () => {
     scrub.current = null;
   };
+  const handle = {
+    onLostPointerCapture: endScrub,
+    onPointerCancel: endScrub,
+    onPointerDown: startScrub,
+    onPointerMove: moveScrub,
+    onPointerUp: endScrub,
+  };
 
   return (
     <NumberField
@@ -259,17 +267,11 @@ export function ScrubNumber({
       value={value}
     >
       <Group className="kit-scrub">
-        <span
-          aria-hidden="true"
-          className="kit-scrub-prefix"
-          onLostPointerCapture={endScrub}
-          onPointerCancel={endScrub}
-          onPointerDown={startScrub}
-          onPointerMove={moveScrub}
-          onPointerUp={endScrub}
-        >
-          {prefix}
-        </span>
+        {prefix === undefined ? null : (
+          <span aria-hidden="true" className="kit-scrub-prefix" {...handle}>
+            {prefix}
+          </span>
+        )}
         <Input
           aria-valuemax={maxValue}
           aria-valuemin={minValue}
@@ -279,7 +281,13 @@ export function ScrubNumber({
           role="spinbutton"
         />
         {unit ? (
-          <span aria-hidden="true" className="kit-scrub-unit">
+          <span
+            aria-hidden="true"
+            className="kit-scrub-unit"
+            {...(prefix === undefined
+              ? { ...handle, "data-handle": true }
+              : {})}
+          >
             {unit}
           </span>
         ) : null}
@@ -327,7 +335,11 @@ export function PanelSection({
   );
 }
 
-/** A panel row that opens with "+", such as "Read progression". Open, it shows "−" and its controls. */
+/**
+ * A panel row that folds, such as "Read progression". Its chevron points down
+ * while it is folded and up while it is open. A row that goes to another
+ * panel points right instead.
+ */
 export function AddRow({
   title,
   summary,
@@ -337,7 +349,10 @@ export function AddRow({
   children,
 }: {
   readonly title: string;
-  /** What is under the row, said beside its title while it is folded. */
+  /**
+   * What is under the row, said beside its title while it is folded. Parts
+   * joined by " · " show whole, and the ones with no room are left out.
+   */
   readonly summary?: string | undefined;
   readonly defaultExpanded?: boolean;
   /** Open or folded when the caller remembers it, such as per device. */
@@ -367,10 +382,12 @@ export function AddRow({
                 <span className="kit-add-row-title">{title}</span>
                 {said ? (
                   <span className="kit-add-row-summary" id={summaryId}>
-                    {said}
+                    {said.split(" · ").map((part, index) => (
+                      <span key={index}>{index > 0 ? ` · ${part}` : part}</span>
+                    ))}
                   </span>
                 ) : null}
-                <Icon name={isExpanded ? "minus" : "plus"} />
+                <Icon name="chevronDown" />
               </Button>
             </Heading>
             <DisclosurePanel className="kit-add-row-panel">
@@ -401,7 +418,7 @@ export function Tile({
 }
 
 /** A tile that stays on, such as the active tool. On, it carries an edge. */
-export function TileToggle({
+function TileToggle({
   icon,
   label,
   isSelected,
@@ -443,7 +460,7 @@ export function TabBarSeparator() {
   return <span aria-hidden="true" className="kit-tab-bar-sep" />;
 }
 
-export type Unit = "offense" | "defense";
+type Unit = "offense" | "defense";
 
 /** What a Play's tab shows: its unit's dot and its name. */
 export function TabLabel({ name }: { readonly name: string }) {

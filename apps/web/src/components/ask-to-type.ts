@@ -14,6 +14,7 @@ export type TypingField =
   | "game-plan-name"
   | "game-plan-rename"
   | "game-plan-section"
+  | "group-name"
   | "note-text"
   | "play-name"
   | "playbook-name"

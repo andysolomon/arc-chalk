@@ -33,6 +33,8 @@ import {
   createUntitledPlay,
   deleteLibraryPlay,
   detachLibraryPlay,
+  duplicateLibraryPlay,
+  undoDuplicatePlay,
   openLibraryPlay,
   pushFamilyAlignment,
   saveConceptMeta,
@@ -41,7 +43,7 @@ import {
 } from "./library-actions";
 
 /** How long a "send this to the other versions" offer stays on the field. */
-export const BROADCAST_OFFER_MS = 8_000;
+const BROADCAST_OFFER_MS = 8_000;
 
 /**
  * Route work done in "This play" that could have gone to the siblings. The
@@ -169,6 +171,32 @@ export function usePlaybookLibrary(
     },
     [editorStore, library, refresh],
   );
+
+  /** Makes a standalone copy of the open Play and opens it right away. */
+  const duplicatePlay = useCallback(async (): Promise<{
+    readonly name: string;
+    /** Settles once the copy is gone, and the library read again. */
+    readonly undo: () => Promise<void>;
+  }> => {
+    const originalId = editorStore.getSnapshot().document.id;
+    const copy = await duplicateLibraryPlay({
+      editorStore,
+      snapshot: snapshotRef.current,
+    });
+    void refresh();
+    return {
+      name: copy.name,
+      undo: async () => {
+        await undoDuplicatePlay({
+          library,
+          editorStore,
+          copyId: copy.id,
+          originalId,
+        });
+        await refresh();
+      },
+    };
+  }, [editorStore, library, refresh]);
 
   const detach = useCallback(
     (playId: string) => {
@@ -438,6 +466,7 @@ export function usePlaybookLibrary(
     commitVariation,
     setVariationDraft,
     newPlay,
+    duplicatePlay,
     detach,
     removePlay,
     push,

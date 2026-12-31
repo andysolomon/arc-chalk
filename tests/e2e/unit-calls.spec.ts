@@ -1,13 +1,20 @@
 import { type Page, type TestInfo } from "@playwright/test";
 import { expect, openSeededEditor, startNewPlay, test } from "./fixtures";
-import { manPanel, quickCallButton, putDownSet } from "./next-inspector";
+import {
+  manPanel,
+  playPanel,
+  putDownSet,
+  quickCallButton,
+  unitCallRow,
+} from "./next-inspector";
+import { assignmentButton, defenderJobs, openZones } from "./defense-helpers";
 
 /**
  * The coverage (ADR 0075, issue #188), called the way a defensive coordinator
  * calls it: a defense lined up over a set, then one call for everyone who
- * drops, from the defensive play's own Play call. Each man's job is read off
- * the roster as the Coach reads it, and the field is saved at every stage as
- * the run's artifact. 4-3 Cover 3's men are lined up over Gun Doubles Right
+ * drops, from the panel with nobody picked. Each man's job is read off that
+ * panel as the Coach reads it, and the field is saved at every stage as the
+ * run's artifact. 4-3 Cover 3's men are lined up over Gun Doubles Right
  * throughout, so the jobs and the field are the same on every run.
  */
 
@@ -43,7 +50,7 @@ async function putOnOffense(page: Page, name: string): Promise<void> {
   await browser.getByText(name, { exact: true }).click();
   await expect(browser).toBeHidden();
   await expect(page.locator("[data-scene-player]")).toHaveCount(22);
-  // The new shell picks every man in the set it puts on.
+  // Putting a set on picks every man in it.
   await putDownSet(page);
 }
 
@@ -55,77 +62,31 @@ async function openDefense(page: Page): Promise<void> {
   await putOnOffense(page, "Gun Doubles Right");
 }
 
-const coverageRow = (page: Page) =>
-  page
-    .getByRole("complementary", { name: "Play inspector" })
-    .locator('.play-call [data-unit-call="coverage"]');
+const coverageRow = (page: Page) => unitCallRow(page, "coverage");
 
 /** Opens the Coverage row's catalogue and presses one coverage in it. */
 async function callCoverage(page: Page, name: string): Promise<void> {
   await coverageRow(page).click();
-  const picker = page.getByRole("dialog", { name: "Unit calls" });
+  const picker = page.getByRole("dialog", { name: "Coverages" });
   await expect(picker).toBeVisible();
   await picker
-    .locator(".preset-choice")
+    .locator(".call-card")
     .filter({
-      has: page.locator(".preset-name", { hasText: new RegExp(`^${name}$`) }),
+      has: page.locator(".call-card-name", {
+        hasText: new RegExp(`^${name}$`),
+      }),
     })
-    .first()
     .click();
   await expect(picker).toBeHidden();
 }
 
-/**
- * Each defender's job as the roster says it, keyed by his letter — and, for
- * a letter two men share, by the letter and his place counting from the left
- * of the field (C1 the left corner, C2 the right).
- */
-async function jobs(page: Page): Promise<Record<string, string>> {
-  const rows = await page
-    .locator(".roster-row[data-roster-player]")
-    .evaluateAll((elements) =>
-      elements.map((row) => {
-        const id = row.getAttribute("data-roster-player") ?? "";
-        const man = document.querySelector(`[data-scene-player="${id}"]`);
-        const x = Number(
-          /translate\(([-\d.]+)/.exec(
-            man?.getAttribute("transform") ?? "",
-          )?.[1],
-        );
-        return {
-          mark: row.querySelector(".roster-symbol")?.textContent?.trim() ?? "",
-          job: row.querySelector(".roster-summary")?.textContent?.trim() ?? "",
-          x,
-        };
-      }),
-    );
-  const counts = new Map<string, number>();
-  for (const { mark } of rows) counts.set(mark, (counts.get(mark) ?? 0) + 1);
-  const seen = new Map<string, number>();
-  const entries = [...rows]
-    .sort((left, right) => left.x - right.x)
-    .map(({ mark, job }) => {
-      const nth = (seen.get(mark) ?? 0) + 1;
-      seen.set(mark, nth);
-      return [counts.get(mark)! > 1 ? `${mark}${nth}` : mark, job] as const;
-    });
-  return Object.fromEntries(entries);
-}
-
 /** The jobs of the men who drop: the corners, the safeties and the backers. */
 async function droppers(page: Page): Promise<Record<string, string>> {
-  const all = await jobs(page);
+  const all = await defenderJobs(page);
   return Object.fromEntries(
     ["C1", "C2", "F", "$", "W", "M", "S"].map((mark) => [mark, all[mark]!]),
   );
 }
-
-const openZones = (page: Page) =>
-  page
-    .locator(".roster-open")
-    .evaluateAll((rows) =>
-      rows.map((row) => row.getAttribute("aria-label") ?? ""),
-    );
 
 async function saveField(page: Page, info: TestInfo, name: string) {
   await page
@@ -147,12 +108,12 @@ test("gives every man who drops the job each coverage asks of him", async ({
   page,
 }, testInfo) => {
   await openDefense(page);
-  await expect(coverageRow(page)).toContainText("No coverage yet");
+  await expect(coverageRow(page)).toContainText("None yet");
 
   // The catalogue offers the eight coverages and nothing else.
   await coverageRow(page).click();
-  const picker = page.getByRole("dialog", { name: "Unit calls" });
-  await expect(picker.locator(".preset-name")).toHaveText([
+  const picker = page.getByRole("dialog", { name: "Coverages" });
+  await expect(picker.locator(".call-card-name")).toHaveText([
     "Cover 0",
     "Cover 1",
     "Cover 2",
@@ -176,7 +137,7 @@ test("gives every man who drops the job each coverage asks of him", async ({
     S: "Hook",
   });
   // The front is not the coverage's to call.
-  const front = await jobs(page);
+  const front = await defenderJobs(page);
   for (const mark of ["E1", "E2", "T1", "T2"]) {
     expect(front[mark]).toBe("No assignment yet");
   }
@@ -268,7 +229,7 @@ test("keeps a man's own call through a change of coverage, names the zone it lea
 
   // One undo takes the whole coverage back.
   await page.keyboard.press("Control+z");
-  await expect(coverageRow(page)).toContainText("No coverage yet");
+  await expect(coverageRow(page)).toContainText("None yet");
   expect(Object.values(await droppers(page))).toEqual(
     Array(7).fill("No assignment yet"),
   );
@@ -276,16 +237,16 @@ test("keeps a man's own call through a change of coverage, names the zone it lea
   expect(await droppers(page)).toEqual(cover3);
 
   // The strong safety's own call: the middle third with the free safety.
-  // The curl/flat the coverage gave him is refilled by the end on his side
-  // (#190), so nothing is left open.
+  // The curl/flat the coverage gave him is open, and nobody is moved to it
+  // (ADR 0093).
   const strongSafety = page.locator('[aria-label="$ defense player"]');
   await strongSafety.click({ force: true });
   await expect(manPanel(page)).toBeVisible();
   await quickCallButton(page, "Quick assignments", "Middle 1/3").click();
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await droppers(page)).$).toBe("Middle 1/3");
-  expect((await jobs(page)).E2).toBe("Curl / flat");
-  expect(await openZones(page)).toEqual([]);
+  expect((await defenderJobs(page)).E2).toBe("No assignment yet");
+  expect(await openZones(page)).toEqual(["Open: Curl / flat right"]);
   await saveField(page, testInfo, "own-call-middle-third");
 
   // A new coverage works around him: everyone else is redrawn, he is not,
@@ -310,11 +271,132 @@ test("keeps a man's own call through a change of coverage, names the zone it lea
 
   // Pressing the coverage that is on takes it off: everything it drew goes.
   await callCoverage(page, "Cover 4");
-  await expect(coverageRow(page)).toContainText("No coverage yet");
+  await expect(coverageRow(page)).toContainText("None yet");
   expect(Object.values(await droppers(page))).toEqual(
     Array(7).fill("No assignment yet"),
   );
   await saveField(page, testInfo, "coverage-off");
+});
+
+/** Gives the man lettered `mark` his own call, then picks nobody. */
+async function ownCall(page: Page, mark: string, call: string): Promise<void> {
+  await page
+    .locator(`[aria-label="${mark} defense player"]`)
+    .first()
+    .click({ force: true });
+  await expect(manPanel(page)).toBeVisible();
+  const button = await assignmentButton(page, call);
+  await button.click();
+  await page.keyboard.press("Escape");
+  await expect(playPanel(page)).toBeVisible();
+}
+
+/** An adjustment to one man: the coverage it is made to, and what it leaves open. */
+interface Adjustment {
+  readonly coverage: string;
+  readonly mark: string;
+  readonly call: string;
+  readonly open: readonly string[];
+}
+
+/**
+ * Makes each adjustment to its coverage as it was called, checks that his is
+ * the only job that changed, and takes it back before the next one.
+ */
+async function expectOnlyHeChanges(
+  page: Page,
+  info: TestInfo,
+  adjustments: readonly Adjustment[],
+): Promise<void> {
+  await openDefense(page);
+  let on = "";
+  for (const { coverage, mark, call, open } of adjustments) {
+    if (on !== coverage) {
+      await callCoverage(page, coverage);
+      await expect(coverageRow(page)).toContainText(coverage);
+      on = coverage;
+    }
+    const called = await defenderJobs(page);
+    await ownCall(page, mark, call);
+    await expect
+      .poll(
+        async () => (await defenderJobs(page))[mark],
+        `${coverage}: ${mark}`,
+      )
+      .toBe(call);
+    expect(await defenderJobs(page), `${coverage}: ${mark} on ${call}`).toEqual(
+      {
+        ...called,
+        [mark]: call,
+      },
+    );
+    expect(await openZones(page), `${coverage}: ${mark} on ${call}`).toEqual(
+      open,
+    );
+    await saveField(
+      page,
+      info,
+      `${coverage}-${mark}-${call}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    );
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => defenderJobs(page)).toEqual(called);
+  }
+}
+
+test("changes only the man the Coach adjusts in Cover 2", async ({
+  page,
+}, testInfo) => {
+  // A backer sent, a backer widened and a safety rolled down.
+  await expectOnlyHeChanges(page, testInfo, [
+    {
+      coverage: "Cover 2",
+      mark: "M",
+      call: "A gap",
+      open: ["Open: Hook middle"],
+    },
+    {
+      coverage: "Cover 2",
+      mark: "W",
+      call: "Curl / flat",
+      open: ["Open: Hook left"],
+    },
+    {
+      coverage: "Cover 2",
+      mark: "F",
+      call: "Curl / flat",
+      open: ["Open: Deep 1/2 left"],
+    },
+  ]);
+});
+
+test("leaves the men in man the receivers they have when the Coach adjusts another man", async ({
+  page,
+}, testInfo) => {
+  await expectOnlyHeChanges(page, testInfo, [
+    { coverage: "Cover 1", mark: "M", call: "A gap", open: [] },
+    { coverage: "Cover 1", mark: "$", call: "Curl / flat", open: [] },
+    // Put in man with every receiver taken, the free safety has nobody.
+    {
+      coverage: "Cover 2 Man",
+      mark: "F",
+      call: "Man",
+      open: ["Open: Deep 1/2 left"],
+    },
+  ]);
+});
+
+test("closes an open hook when the Coach drops another man into it", async ({
+  page,
+}, testInfo) => {
+  await openDefense(page);
+  await callCoverage(page, "Cover 2");
+  await ownCall(page, "W", "Curl / flat");
+  expect(await openZones(page)).toEqual(["Open: Hook left"]);
+  // The left end, dropped where the Will was.
+  await ownCall(page, "E", "Hook");
+  await expect.poll(() => openZones(page)).toEqual([]);
+  expect((await defenderJobs(page)).E1).toBe("Hook");
+  await saveField(page, testInfo, "hook-closed-by-hand");
 });
 
 test("puts a defensive call's coverage on with it, and none without its lines", async ({
@@ -331,5 +413,5 @@ test("puts a defensive call's coverage on with it, and none without its lines", 
   await expect(coverageRow(page)).toContainText("Cover 2");
 
   await putOnDefense(page, "4-3 Cover 3", false);
-  await expect(coverageRow(page)).toContainText("No coverage yet");
+  await expect(coverageRow(page)).toContainText("None yet");
 });

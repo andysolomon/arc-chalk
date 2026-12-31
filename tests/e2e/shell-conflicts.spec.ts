@@ -2,10 +2,14 @@ import { expect, test } from "./fixtures";
 import {
   conflictOnSecondDevice,
   inbox,
+  inboxPaper,
   saveState,
   settleFonts,
   tabBar,
 } from "./two-devices";
+
+const DARK_FIELD = "rgb(20, 20, 21)";
+const PAPER = "rgb(255, 255, 255)";
 
 /**
  * W-000026 (#300): a Play changed on two devices shows in the new shell's
@@ -46,6 +50,15 @@ test("a Play changed on two devices shows in the Conflict Inbox, and keeping one
   await second.screenshot({
     path: testInfo.outputPath("conflict-inbox-desktop.png"),
   });
+
+  // Under a dark shell both copies are drawn on the dark field (ADR 0083).
+  expect(await inboxPaper(second)).toEqual([PAPER, PAPER]);
+  await second.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(() => inboxPaper(second)).toEqual([DARK_FIELD, DARK_FIELD]);
+  await second.screenshot({
+    path: testInfo.outputPath("conflict-inbox-desktop-dark.png"),
+  });
+  await second.emulateMedia({ colorScheme: "light" });
 
   // Keep the other device's version: its defense comes back to this field.
   await theirs.getByRole("button", { name: "Use the other version" }).click();

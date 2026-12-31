@@ -4,10 +4,10 @@ import {
   expect,
   openSeededEditor,
   savedOnDevice,
-  shellUnderTest,
   test,
   undoCommand,
 } from "./fixtures";
+import { runPanelMore } from "./next-inspector";
 
 /**
  * A gesture the Coach makes while his last edit is still saving is built
@@ -37,28 +37,12 @@ async function pickXRoute(page: Page) {
     .getByRole("list", { name: "Everything on the field" })
     .getByRole("button", { name: "X route" })
     .press("Enter");
-  return page.getByRole("complementary", {
-    name: shellUnderTest === "next" ? "Play inspector" : "Inspector",
-  });
+  return page.getByRole("complementary", { name: "Play inspector" });
 }
 
-/**
- * The route's coaching note. The new shell keeps it in a fold of the
- * route panel, which this opens when it is closed.
- */
-async function coachingNote(inspector: Locator) {
-  if (shellUnderTest === "next") {
-    const fold = inspector.getByRole("button", {
-      name: "Coaching note",
-      exact: true,
-    });
-    await expect(fold).toBeVisible();
-    if ((await fold.getAttribute("aria-expanded")) !== "true") {
-      await fold.click();
-    }
-  }
-  return inspector.getByRole("textbox", { name: "Coaching note" });
-}
+/** The route's coaching note, in its panel. */
+const coachingNote = (inspector: Locator) =>
+  inspector.getByRole("textbox", { name: "Coaching note" });
 
 const saved = (page: Page) =>
   expect(savedOnDevice(page)).toBeVisible({ timeout: 20_000 });
@@ -71,16 +55,14 @@ test("keeps a coaching note typed just before Flip", async ({
   let inspector = await pickXRoute(page);
   await slowEveryHash(page);
 
-  await (await coachingNote(inspector)).fill("eyes up at the break");
-  await inspector.getByRole("button", { name: "Flip", exact: true }).click();
+  await coachingNote(inspector).fill("eyes up at the break");
+  await runPanelMore(page, "Flip");
   await saved(page);
   await undoCommand(page).expectTitle("Undo Flip route");
 
   // Picked again, the field shows the note the Play holds, not a draft.
   inspector = await pickXRoute(page);
-  await expect(await coachingNote(inspector)).toHaveValue(
-    "eyes up at the break",
-  );
+  await expect(coachingNote(inspector)).toHaveValue("eyes up at the break");
   await page.screenshot({ path: testInfo.outputPath("note-kept-by-flip.png") });
 });
 
@@ -92,7 +74,7 @@ test("keeps a coaching note typed just before a nudge", async ({
   let inspector = await pickXRoute(page);
   await slowEveryHash(page);
 
-  await (await coachingNote(inspector)).fill("stem him inside");
+  await coachingNote(inspector).fill("stem him inside");
   // Back on the field list, out of the text box, the arrow nudges the route.
   await page
     .getByRole("list", { name: "Everything on the field" })
@@ -103,7 +85,7 @@ test("keeps a coaching note typed just before a nudge", async ({
 
   // Picked again, the field shows the note the Play holds, not a draft.
   inspector = await pickXRoute(page);
-  await expect(await coachingNote(inspector)).toHaveValue("stem him inside");
+  await expect(coachingNote(inspector)).toHaveValue("stem him inside");
   await page.screenshot({
     path: testInfo.outputPath("note-kept-by-nudge.png"),
   });

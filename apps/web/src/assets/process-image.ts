@@ -7,9 +7,7 @@ import {
 import { createBrowserImageCodec } from "./browser-codec";
 import type { ImageWorkerResponse } from "./process-image.worker";
 
-export async function processImageBytes(
-  bytes: Uint8Array,
-): Promise<NormalizedImage> {
+async function processImageBytes(bytes: Uint8Array): Promise<NormalizedImage> {
   return normalizeImage(bytes, createBrowserImageCodec());
 }
 

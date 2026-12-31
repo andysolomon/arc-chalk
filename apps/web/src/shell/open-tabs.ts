@@ -1,16 +1,23 @@
 import { Atom } from "effect/reactivity";
 
+import { readSavedPlace } from "../app/session-place";
 import type { ChromePlay } from "./chrome";
+
+const initialPlace = readSavedPlace();
 
 /**
  * The Plays open as tabs in the new shell's tab bar (#280, W-000014), in
- * the order they opened. They belong to this window: a reload opens the
- * Play the editor holds.
+ * the order they opened. They are remembered on this device so a reload
+ * restores the Coach's open tabs.
  */
-export const openTabsAtom = Atom.keepAlive(Atom.make<readonly string[]>([]));
+export const openTabsAtom = Atom.keepAlive(
+  Atom.make<readonly string[]>(initialPlace?.openTabs ?? []),
+);
 
 /** The Coach closed the last tab: the editor shows its empty state. */
-export const allTabsClosedAtom = Atom.keepAlive(Atom.make(false));
+export const allTabsClosedAtom = Atom.keepAlive(
+  Atom.make(initialPlace?.allClosed ?? false),
+);
 
 /** `id` opened beside `after`, or at the end when `after` is not open. */
 export function openBeside(

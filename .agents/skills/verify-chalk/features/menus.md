@@ -1,6 +1,6 @@
 # Menus, Share, Zoom and the command palette
 
-With the new shell on (`?shell=next`), the tab bar holds four menus and one Share panel, drawn from board 25. The menu button opens the app menu, "+" opens New Play, the percentage opens Zoom, and the avatar opens the Account menu. Share opens one panel with the Share Link first, then Present, Print and the exports. ⌘. turns on Focus mode, and ⌘K opens the command palette over it, as board 26 draws it.
+The tab bar holds four menus and one Share panel, drawn from board 25. The menu button opens the app menu, "+" opens New Play, the percentage opens Zoom, and the avatar opens the Account menu. Share opens one panel with the Share Link first, then Present, Print and the exports. ⌘. turns on Focus mode, and ⌘K opens the command palette over it, as board 26 draws it.
 
 ## Sub-features
 
@@ -16,7 +16,7 @@ With the new shell on (`?shell=next`), the tab bar holds four menus and one Shar
 
 ## How to get to it (user POV)
 
-- Open Chalk with `?shell=next` and a Play open. The device remembers the choice until `?shell=old`.
+- Open Chalk with a Play open.
 - The menu button is at the left of the tab bar. "+" follows the last tab. The percentage, Share and the avatar are at the right end.
 - ⌘K or Ctrl+K opens the palette. ⌘. or Ctrl+. turns on Focus mode. ⌘S or Ctrl+S opens "Versions…". ⌘, or Ctrl+, opens Settings.
 - The app menu's "Command palette" and "Focus mode" rows reach the same two.
@@ -26,7 +26,7 @@ With the new shell on (`?shell=next`), the tab bar holds four menus and one Shar
 Preconditions:
 
 - `$V doctor` reads `ok` on every line.
-- The starter Playbook is open on `Stick — Thunder` with `/?shell=next&seed=starter`, in the dark theme.
+- The starter Playbook is open on `Stick — Thunder` with `/?seed=starter`, in the dark theme.
 
 The spec `tests/e2e/shell-menus.spec.ts` drives every sub-feature but `menus-zoom`'s actions and `menus-account`'s rows past their names. Run it with `$V drive tests/e2e/shell-menus.spec.ts`. It has 5 tests, and 2 of them skip on `webkit-ipad`.
 
