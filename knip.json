@@ -20,7 +20,8 @@
         "@tanstack/react-router",
         "@tanstack/react-virtual",
         "zod",
-        "zustand"
+        "zustand",
+        "knip"
       ]
     },
     "apps/cloud": {
