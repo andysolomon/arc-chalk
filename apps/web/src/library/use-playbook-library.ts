@@ -43,7 +43,7 @@ import {
 } from "./library-actions";
 
 /** How long a "send this to the other versions" offer stays on the field. */
-export const BROADCAST_OFFER_MS = 8_000;
+const BROADCAST_OFFER_MS = 8_000;
 
 /**
  * Route work done in "This play" that could have gone to the siblings. The

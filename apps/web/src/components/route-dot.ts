@@ -4,7 +4,7 @@ import { fieldHitOptions } from "@chalk/editor";
  * Presses inside this radius of the symbol move the man. The draw handle
  * lives outside it, so a grab on his body is still a move.
  */
-export const ROUTE_DOT_BODY_RADIUS = 18;
+const ROUTE_DOT_BODY_RADIUS = 18;
 
 /** How far a finger reaches for a man, in screen pixels: what selects him. */
 const FINGER_REACH_PX = fieldHitOptions("touch").playerRadiusPx;

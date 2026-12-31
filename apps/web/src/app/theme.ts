@@ -9,7 +9,7 @@ import { useCallback, useSyncExternalStore } from "react";
 export type ThemePreference = "system" | "light" | "dark";
 export type Theme = "light" | "dark";
 
-export const THEME_STORAGE_KEY = "chalk.theme";
+const THEME_STORAGE_KEY = "chalk.theme";
 
 /**
  * The field under a dark shell (ADR 0083): dark with the shell, or kept on
@@ -18,7 +18,7 @@ export const THEME_STORAGE_KEY = "chalk.theme";
  */
 export type FieldPreference = "theme" | "paper";
 
-export const FIELD_STORAGE_KEY = "chalk.field";
+const FIELD_STORAGE_KEY = "chalk.field";
 
 const CHANGE_EVENT = "chalk-theme-change";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -31,7 +31,7 @@ function parse(value: string | null): ThemePreference {
   return value === "light" || value === "dark" ? value : "system";
 }
 
-export function readThemePreference(): ThemePreference {
+function readThemePreference(): ThemePreference {
   try {
     return parse(globalThis.localStorage.getItem(THEME_STORAGE_KEY));
   } catch {
@@ -39,7 +39,7 @@ export function readThemePreference(): ThemePreference {
   }
 }
 
-export function readFieldPreference(): FieldPreference {
+function readFieldPreference(): FieldPreference {
   try {
     return globalThis.localStorage.getItem(FIELD_STORAGE_KEY) === "paper"
       ? "paper"
@@ -70,7 +70,7 @@ export type Season = "none" | "thanksgiving";
  * Tests pin the season here so a run in late November paints like any other
  * day; a Coach's device never sets it.
  */
-export const SEASON_SESSION_KEY = "chalk.season";
+const SEASON_SESSION_KEY = "chalk.season";
 
 /** The fourth Thursday of November in `year`, as a day of the month. */
 function thanksgivingDay(year: number): number {
@@ -79,7 +79,7 @@ function thanksgivingDay(year: number): number {
   return firstThursday + 21;
 }
 
-export function seasonOn(date: Date): Season {
+function seasonOn(date: Date): Season {
   if (date.getMonth() !== 10) return "none";
   const thursday = thanksgivingDay(date.getFullYear());
   const day = date.getDate();
@@ -119,7 +119,7 @@ function applyTheme(): void {
 const SEASON_CHECK_MS = 15 * 60 * 1000;
 
 /** Saves the choice on this device and repaints every open view of it. */
-export function saveThemePreference(preference: ThemePreference): void {
+function saveThemePreference(preference: ThemePreference): void {
   unsaved = preference;
   try {
     if (preference === "system") {
@@ -134,7 +134,7 @@ export function saveThemePreference(preference: ThemePreference): void {
 }
 
 /** Saves the field's choice on this device and repaints every open view of it. */
-export function saveFieldPreference(preference: FieldPreference): void {
+function saveFieldPreference(preference: FieldPreference): void {
   unsavedField = preference;
   try {
     if (preference === "theme") {

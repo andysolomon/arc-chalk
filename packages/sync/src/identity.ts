@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/require-await */
 import type { AuthSession, CoachIdentity } from "@chalk/contracts";
 
 import type { IdentityPort } from "./ports";
@@ -18,12 +17,14 @@ export class UnavailableIdentity implements IdentityPort {
     return () => undefined;
   }
 
-  async signInWithGoogle(): Promise<void> {
-    throw new Error("Cloud sign-in is not configured on this device.");
+  signInWithGoogle(): Promise<void> {
+    return Promise.reject(
+      new Error("Cloud sign-in is not configured on this device."),
+    );
   }
 
-  async signOut(): Promise<void> {
-    return;
+  signOut(): Promise<void> {
+    return Promise.resolve();
   }
 }
 
@@ -49,13 +50,15 @@ export class MemoryIdentity implements IdentityPort {
     this.#emit();
   }
 
-  async signInWithGoogle(credential: string): Promise<void> {
+  signInWithGoogle(credential: string): Promise<void> {
     void credential;
+    return Promise.resolve();
   }
 
-  async signOut(): Promise<void> {
+  signOut(): Promise<void> {
     this.#session = { status: "signed_out" };
     this.#emit();
+    return Promise.resolve();
   }
 
   #emit(): void {

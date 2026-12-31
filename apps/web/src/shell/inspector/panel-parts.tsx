@@ -97,7 +97,7 @@ export function Section({
 }
 
 /** The back arrow at the head of a panel. */
-export function BackArrow({
+function BackArrow({
   label,
   onBack,
 }: {

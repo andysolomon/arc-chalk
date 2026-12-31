@@ -82,7 +82,7 @@ export function createPlaySearchClient(): PlaySearchClient {
   };
 }
 
-export function createMainThreadSearchClient(): PlaySearchClient {
+function createMainThreadSearchClient(): PlaySearchClient {
   return {
     search(plays, query) {
       return Promise.resolve(searchPlays(plays, query));

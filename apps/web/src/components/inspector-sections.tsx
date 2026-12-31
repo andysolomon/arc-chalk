@@ -1,67 +1,6 @@
 import { useId, useState } from "react";
 
 /**
- * The inspector's progressive disclosure (issue #64). The idle panel used to
- * show everything at once — six line calls, ten concepts, the whole library,
- * field profiles, five page layouts, three type presets, four layer toggles
- * — and the coach's next action sat below the fold. A Disclosure keeps a
- * section's heading and a one-line summary in view and unfolds the controls
- * on request; whether it stands open is remembered per device.
- */
-export function Disclosure({
-  badge,
-  children,
-  id,
-  onToggle,
-  open,
-  summary,
-  title,
-}: {
-  badge?: string;
-  children: React.ReactNode;
-  id: string;
-  onToggle: (id: string) => void;
-  open: boolean;
-  /** What the section currently says, shown beside the heading when folded. */
-  summary?: string;
-  title: string;
-}) {
-  const bodyId = useId();
-  return (
-    <section
-      className={`inspector-section disclosure${open ? " open" : ""}`}
-      data-disclosure={id}
-    >
-      <div className="section-heading disclosure-heading">
-        <button
-          aria-controls={bodyId}
-          aria-expanded={open}
-          className="disclosure-toggle"
-          onClick={() => onToggle(id)}
-          type="button"
-        >
-          <span aria-hidden="true" className="disclosure-caret">
-            {open ? "▾" : "▸"}
-          </span>
-          <span>{title}</span>
-          {badge ? <span className="scope-tag">{badge}</span> : null}
-        </button>
-        {!open && summary ? (
-          <span className="disclosure-summary" title={summary}>
-            {summary}
-          </span>
-        ) : null}
-      </div>
-      {open ? (
-        <div className="disclosure-body" id={bodyId}>
-          {children}
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
-/**
  * Short contextual help. The original explains each panel in a paragraph
  * that is always there; here the sentence is a tap or a hover away, so the
  * controls come first and the words are still the Coach's to read.

@@ -32,7 +32,7 @@ export interface EditorStatusHintInput {
  */
 export const SMALL_LABEL_PX = 9;
 
-export const FIRST_USE_HINT =
+const FIRST_USE_HINT =
   "new here? Help → Demo walks the drawing tools on a real play";
 
 /**

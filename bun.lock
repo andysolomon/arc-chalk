@@ -36,8 +36,10 @@
         "eslint": "latest",
         "eslint-plugin-react-hooks": "latest",
         "eslint-plugin-react-refresh": "latest",
+        "fake-indexeddb": "6.2.5",
         "fast-check": "latest",
         "globals": "latest",
+        "jose": "6.3.1",
         "jsdom": "latest",
         "miniflare": "5.20261217.1",
         "prettier": "latest",
@@ -82,7 +84,6 @@
         "react": "*",
         "react-aria-components": "1.22.1",
         "react-dom": "*",
-        "zustand": "*",
       },
       "devDependencies": {
         "fake-indexeddb": "6.2.5",
@@ -125,9 +126,6 @@
       "dependencies": {
         "@chalk/domain": "workspace:*",
         "dexie": "4.4.4",
-      },
-      "devDependencies": {
-        "fake-indexeddb": "6.2.5",
       },
     },
     "packages/render": {

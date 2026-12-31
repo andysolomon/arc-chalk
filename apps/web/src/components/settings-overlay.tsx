@@ -107,7 +107,7 @@ export interface SettingsOverlayProps {
 }
 
 /** The Account page's identity, sync and sign-out. */
-export interface SettingsCloud {
+interface SettingsCloud {
   readonly identity: IdentityPort;
   readonly sync: SyncOrchestrator | undefined;
   readonly snapshot: SyncSnapshot;

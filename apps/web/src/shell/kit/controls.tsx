@@ -418,7 +418,7 @@ export function Tile({
 }
 
 /** A tile that stays on, such as the active tool. On, it carries an edge. */
-export function TileToggle({
+function TileToggle({
   icon,
   label,
   isSelected,
@@ -460,7 +460,7 @@ export function TabBarSeparator() {
   return <span aria-hidden="true" className="kit-tab-bar-sep" />;
 }
 
-export type Unit = "offense" | "defense";
+type Unit = "offense" | "defense";
 
 /** What a Play's tab shows: its unit's dot and its name. */
 export function TabLabel({ name }: { readonly name: string }) {

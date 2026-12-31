@@ -14,7 +14,7 @@ const MAX_COLUMNS = 6;
  * a play thumbnail tall enough to fill the card. Keep the stylesheet's
  * `max-width` in step with this number.
  */
-export const NARROW_BROWSER_MAX_WIDTH = 667;
+const NARROW_BROWSER_MAX_WIDTH = 667;
 export const NARROW_BROWSER_QUERY = `(max-width: ${NARROW_BROWSER_MAX_WIDTH}px)`;
 
 /**
@@ -24,9 +24,9 @@ export const NARROW_BROWSER_QUERY = `(max-width: ${NARROW_BROWSER_MAX_WIDTH}px)`
  */
 export const PLAY_CARD_ROW_GAP = 10;
 /** Desktop virtual row: 78 px thumb, name, unit and type, and the gap. */
-export const PLAY_CARD_ROW_HEIGHT = 150;
+const PLAY_CARD_ROW_HEIGHT = 150;
 /** Phone virtual row: 148 px thumb plus a name of up to two lines. */
-export const NARROW_PLAY_CARD_ROW_HEIGHT = 240;
+const NARROW_PLAY_CARD_ROW_HEIGHT = 240;
 
 /** How many cards fit across a scroller this wide. */
 export function gridColumnsFor(

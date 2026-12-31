@@ -218,7 +218,7 @@ export function SearchBox({
   );
 }
 
-export function MoreIcon() {
+function MoreIcon() {
   return (
     <svg aria-hidden="true" className="kit-icon" viewBox="0 0 16 16">
       <circle cx="3.5" cy="8" r="1.1" />

@@ -147,7 +147,7 @@ export interface PaletteParts {
 }
 
 /** The glyphs a sidebar row can name for its icon. */
-export type SidebarGlyph =
+type SidebarGlyph =
   "ball" | "layers" | "library" | "print" | "settings" | "help" | "sidebar";
 
 /** One row of the sidebar: its icon, label and value, and what it opens. */
@@ -317,7 +317,7 @@ export interface LineCall {
 }
 
 /** One of a man's lines, as his panel lists it. */
-export interface PlayerLine {
+interface PlayerLine {
   readonly id: string;
   readonly kind: MovementPath["kind"];
   readonly name: string;
@@ -331,7 +331,7 @@ export interface PlayerLine {
 }
 
 /** What a man's panel shows and does (ADR 0058, ADR 0080). */
-export interface PlayerInspectorProps {
+interface PlayerInspectorProps {
   /** Every call he is already running, so a button can say so. */
   activePresets: ReadonlySet<string>;
   /** What a defender's own position plays, in the order he is offered it. */
@@ -388,7 +388,7 @@ export type RouteCoachingField =
   "readOrder" | "assignment" | "conversion" | "coachingNote";
 
 /** What a line's panel shows and does (ADR 0080). */
-export interface RouteInspectorProps {
+interface RouteInspectorProps {
   /** Where the back arrow goes: the panel before this one, or the play. */
   backLabel?: string | undefined;
   /** Without its own heading: the phone sheet's head names it instead. */
@@ -559,7 +559,7 @@ export interface IdlePanelProps {
 }
 
 /** The inspector's panels for each selection. */
-export interface InspectorPanels {
+interface InspectorPanels {
   readonly idle: ComponentType<IdlePanelProps>;
   readonly player: ComponentType<PlayerPanelProps>;
   readonly route: ComponentType<RoutePanelProps>;
@@ -595,7 +595,7 @@ export interface RailParts {
 export type PhoneSheetHeight = "closed" | "all" | "man";
 
 /** One man in the sheet's "All 11" list and rail. */
-export interface PhoneSheetRow {
+interface PhoneSheetRow {
   readonly id: string;
   /** His letter, or the spot he plays. */
   readonly mark: string;
@@ -649,7 +649,7 @@ export interface PhoneSheetParts {
 }
 
 /** One of the Play's calls in the phone's sheet. */
-export interface PhoneUnitCall {
+interface PhoneUnitCall {
   /** The kind of call, such as "coverage". */
   readonly id: string;
   readonly label: string;

@@ -76,10 +76,10 @@ import {
   readSavedPlace,
 } from "./session-place";
 
-export const LIBRARY_OPEN_KEY = "libraryOpen.v1";
-export const LIBRARY_BROWSER_KEY = "library.browser.v1";
+const LIBRARY_OPEN_KEY = "libraryOpen.v1";
+const LIBRARY_BROWSER_KEY = "library.browser.v1";
 /** The book the Coach opened from the shelf, so a reload opens it again (ADR 0060). */
-export const OPEN_PLAYBOOK_KEY = "library.openPlaybook.v1";
+const OPEN_PLAYBOOK_KEY = "library.openPlaybook.v1";
 /** How the shelf lists its books, remembered on this device (issue #166). */
 export const SHELF_SORT_KEY = "library.shelfSort.v1";
 
@@ -93,7 +93,7 @@ const FAVORITE_FORMATIONS_KEY = "formations.favorites.v1";
 const FAVORITE_CALLS_KEY = "defenses.favorites.v1";
 
 /** The sets a Coach saved himself, and what he starred in either book. */
-export interface CoachSets {
+interface CoachSets {
   readonly formations: readonly Formation[];
   readonly favoriteFormationIds: readonly string[];
   readonly favoriteCallIds: readonly string[];
@@ -131,7 +131,7 @@ export function everyLibraryMember(
  */
 export type PlaybookSort = "name" | "recent" | "order";
 /** Plays as a page of cards or as a list; unset lets the screen decide. */
-export type PlaybookLayout = "grid" | "list";
+type PlaybookLayout = "grid" | "list";
 
 export interface LibraryBrowserState {
   readonly scrollTop: number;
@@ -184,13 +184,13 @@ export interface ChromeState {
   readonly open: Readonly<Record<string, boolean>>;
 }
 
-export const CHROME_KEY = "chrome.v1";
+const CHROME_KEY = "chrome.v1";
 /** Where a Game Plan's picker looks — this book or all of them (ADR 0067). */
-export const PLAN_PICK_SCOPE_KEY = "gamePlans.pickScope.v1";
-export const OUTPUT_PRESETS_KEY = "output.presets.v1";
-export const CALL_SHEET_KEY = "callSheet.v1";
-export const WRISTBAND_KEY = "wristband.v1";
-export const BOOK_KEY = "book.v1";
+const PLAN_PICK_SCOPE_KEY = "gamePlans.pickScope.v1";
+const OUTPUT_PRESETS_KEY = "output.presets.v1";
+const CALL_SHEET_KEY = "callSheet.v1";
+const WRISTBAND_KEY = "wristband.v1";
+const BOOK_KEY = "book.v1";
 
 export const defaultChromeState: ChromeState = Object.freeze({
   inspectorOpen: true,
@@ -209,7 +209,7 @@ function readPlayListFilter(value: unknown): PlayListFilter | undefined {
   };
 }
 
-export function readChromeState(value: unknown): ChromeState {
+function readChromeState(value: unknown): ChromeState {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return defaultChromeState;
   }
@@ -259,7 +259,7 @@ const readIds = (value: unknown): readonly string[] =>
   Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
 
 /** Anything but the whole shelf reads as the plan's own book. */
-export function readPlanPickScope(value: unknown): PlayPickScope {
+function readPlanPickScope(value: unknown): PlayPickScope {
   return value === "all" ? "all" : "book";
 }
 
@@ -509,7 +509,7 @@ export function emptyLibrarySnapshot(
  * Parity and interaction tests still need the Stick family on a fresh device.
  * Product boot stays blank unless this opt-in is set before the runtime opens.
  */
-export function preferStarterSeed(
+function preferStarterSeed(
   storage: Pick<Storage, "getItem"> | undefined = unlessBrowserRefuses(
     () => globalThis.sessionStorage,
     undefined,

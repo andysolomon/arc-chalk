@@ -61,7 +61,7 @@ export async function createUntitledPlay(
 }
 
 /** Picks "<name> copy", then "<name> copy 2", "<name> copy 3", ... so every copy gets its own name. */
-export function duplicatePlayName(
+function duplicatePlayName(
   name: string,
   takenNames: readonly string[],
 ): string {
