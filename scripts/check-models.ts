@@ -37,7 +37,7 @@ import { fileURLToPath } from "node:url";
  */
 const TLA_TOOLS = {
   version: "1.8.0",
-  url: "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar",
+  url: "https://github.com/andysolomon/arc-chalk/releases/download/tools%2Ftla2tools-1.8.0-20261231/tla2tools.jar",
   sha256: "649f217632db06cd5ae2f6e4fc82a0ea0872e6471f7b6b59fe19a3e02db5abdf",
 } as const;
 

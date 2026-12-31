@@ -33,6 +33,12 @@ jobs:
       - name: Package boundaries
         run: bun run check:boundaries
 
+      - name: Suppression ceiling
+        run: bun run check:suppressions
+
+      - name: Dead code and unused dependencies
+        run: bun run check:knip
+
       - name: Unit and component tests
         run: bun run test
 
