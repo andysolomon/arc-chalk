@@ -70,14 +70,22 @@ const SPEED = { min: 0.5, max: 2 } as const;
 
 type Ending = MovementPath["style"]["ending"];
 
+/** Each ending as its button draws it, the way the field does. */
+const ENDING_ICONS: Readonly<Record<Ending, IconName>> = {
+  arrow: "endArrow",
+  dot: "endDot",
+  bar: "endStop",
+  bubble: "endZone",
+  hook: "endCurl",
+  diamond: "endRead",
+  square: "endLand",
+  chevron: "endContinue",
+  none: "endNone",
+};
 /** What a drawn route ends in on a coach's card, which the panel shows first. */
-const ROUTE_ENDINGS: readonly { ending: Ending; icon: IconName }[] = [
-  { ending: "arrow", icon: "endArrow" },
-  { ending: "dot", icon: "endDot" },
-  { ending: "bar", icon: "endStop" },
-];
-const otherEndings = endingChoices.filter(({ ending }) =>
-  ROUTE_ENDINGS.every((each) => each.ending !== ending),
+const ROUTE_ENDINGS: readonly Ending[] = ["arrow", "dot", "bar"];
+const otherEndings = endingChoices.filter(
+  ({ ending }) => !ROUTE_ENDINGS.includes(ending),
 );
 
 /**
@@ -382,13 +390,15 @@ function LineDetails(props: RoutePanelProps) {
       : path.branches[branchIndex]?.style) ?? path.style;
   const legStyle =
     segmentIndex === undefined ? undefined : line?.[segmentIndex]?.segmentStyle;
+  // The last leg ends the way the line does. An earlier one runs into the next
+  // leg, with no mark unless it was given one.
+  const isEarlierLeg =
+    segmentIndex !== undefined &&
+    line !== undefined &&
+    segmentIndex < line.length - 1;
   const shown = {
     line: legStyle?.line ?? style.line,
-    // The last leg ends where the line does, in the line's own ending.
-    ending:
-      (segmentIndex === (line?.length ?? 0) - 1
-        ? undefined
-        : legStyle?.ending) ?? style.ending,
+    ending: isEarlierLeg ? (legStyle?.ending ?? "none") : style.ending,
   };
   const fold = (id: string) => ({
     isExpanded: open[id] ?? false,
@@ -410,14 +420,14 @@ function LineDetails(props: RoutePanelProps) {
       <Hezzy {...props} />
       {isRoute ? (
         <div aria-label="Ending" className="next-calls" role="group">
-          {ROUTE_ENDINGS.map(({ ending, icon }) => (
+          {ROUTE_ENDINGS.map((ending) => (
             <Button
               aria-pressed={shown.ending === ending}
               className="next-call next-ending"
               key={ending}
               onPress={() => onStyle({ ending })}
             >
-              <Icon name={icon} />
+              <Icon name={ENDING_ICONS[ending]} />
               {nameOfEnding(ending)}
             </Button>
           ))}
@@ -581,10 +591,11 @@ function LineStyle({
         {(isRoute ? otherEndings : endingChoices).map((choice) => (
           <Button
             aria-pressed={shown.ending === choice.ending}
-            className="next-call"
+            className="next-call next-ending"
             key={choice.ending}
             onPress={() => onStyle({ ending: choice.ending })}
           >
+            <Icon name={ENDING_ICONS[choice.ending]} />
             {choice.name}
           </Button>
         ))}
