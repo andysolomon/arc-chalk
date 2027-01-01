@@ -19,6 +19,7 @@ On a desktop window the right panel draws what the Coach has picked (ADR 0108): 
 - `next-inspector-undo` makes every panel edit one step back with Ctrl+Z, and a drag across a well or the slider one step for the whole drag.
 - `run-concepts` draws the ten runs under "Run" in "Concepts" from every stock set. A run the set has no men for is off.
 - `concept-cards` opens "Concepts" from the "Concept" row and "Line calls" from the "Line call" row. Each call is a picture drawn on the men on the field, with its name under it. The call that is on is ringed and reads "Take off".
+- `protection-calls` opens "Protections" from the "Protection" row, and adjusts one in the "Protection adjustments" row under the calls: "Mike", "Double team", "Leave free" and "Reset protection". It also sends a protection to the other variations.
 - `unit-call-cards` opens "Coverages", "Front calls" and "Linebacker calls" from a defensive Play's "Coverage", "Front" and "Linebackers" rows, as the same cards.
 
 ## How to get to it (user POV)

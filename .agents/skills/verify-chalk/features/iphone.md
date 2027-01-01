@@ -20,6 +20,7 @@ On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17,
 - `next-iphone-whole-glass` starts the bar at the top of the page and ends the tools at its foot when the phone reports no insets, as in Safari.
 - `next-iphone-safe-areas` keeps every control clear of the insets the phone does report.
 - `phone-concept-cards` opens "Concepts" from the tool row, two pictures to a row, the passes and then the runs. "All 11" starts with a "Line call" row on offense, which opens "Line calls".
+- `phone-protection-calls` opens "Protections" from the "Protection" row under it, and "Protection adjustments" under the calls.
 
 ## How to get to it (user POV)
 

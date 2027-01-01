@@ -202,10 +202,10 @@ test("opens and closes the sheet as boards 17, 11, 12 and 44", async ({
   await expect(page.locator('[data-scene-player="y"]')).toHaveClass(/selected/);
   await boardShot(page, "phone-shell-board-11.png");
 
-  // The button on the field brings "All 11" (board 44), with the Line call over the eleven.
+  // The button on the field brings "All 11" (board 44), with the Line call and the Protection over the eleven.
   await showAll(page).click();
   await expect(sheet(page)).toHaveAttribute("data-height", "all");
-  await expect(allList(page).getByRole("listitem")).toHaveCount(12);
+  await expect(allList(page).getByRole("listitem")).toHaveCount(13);
   await settled(page);
   await boardShot(page, "phone-shell-board-44.png");
   await sheet(page).getByRole("button", { name: "Show the field" }).click();
@@ -333,7 +333,7 @@ test.describe("in the light theme", () => {
     await settled(page);
     await showAll(page).click();
     await expect(sheet(page)).toHaveAttribute("data-height", "all");
-    await expect(allList(page).getByRole("listitem")).toHaveCount(12);
+    await expect(allList(page).getByRole("listitem")).toHaveCount(13);
     await settled(page);
     await boardShot(page, "phone-shell-board-82.png");
   });

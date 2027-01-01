@@ -233,7 +233,8 @@ function jobsOf(play: PlayDocument): readonly string[] {
       .flatMap(linesOf)
       .map((path) => lineCallName(play, path) ?? "Block"),
   );
-  const run = calls.size > 0 && !calls.has("Pass set");
+  const run =
+    calls.size > 0 && !calls.has("Pass set") && play.protection === undefined;
   const shape = (man: Player, path: MovementPath): string | undefined => {
     if (path.kind !== "route") return path.kind;
     if (!run || !isBackfieldStance(man.position, ball)) {

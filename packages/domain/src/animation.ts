@@ -662,7 +662,8 @@ export function planPlay(play: PlayDocument): PlayAnimationPlan {
   const post: PlannedMovement[] = [];
 
   for (const path of play.paths) {
-    if (path.points.length < 2) continue;
+    // A man kept in to block does not run the route he was kept in from.
+    if (path.points.length < 2 || path.heldLine !== undefined) continue;
     const player = play.players.find(({ id }) => id === path.playerId);
     const timing = resolvePathTiming(path, player);
     const geometry = buildPathGeometry(path);

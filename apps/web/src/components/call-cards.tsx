@@ -10,6 +10,8 @@ const NOBODY_TO_CALL: Readonly<Record<PresetChoice["group"], string>> = {
   concept:
     "Put a formation on first. A concept is drawn for the men in the set.",
   line: "Put a formation on first. A line call is given to the men on the line.",
+  protection:
+    "Put a formation on first. A protection is given to the men on the line.",
   coverage: "Put a defense on first. A coverage is given to the men who drop.",
   front: "Put a defense on first. A front call is given to the men up front.",
   linebackers:
@@ -20,6 +22,7 @@ const NOBODY_TO_CALL: Readonly<Record<PresetChoice["group"], string>> = {
 const WHY_OFF: Readonly<Record<PresetChoice["group"], string>> = {
   concept: "This set has no men for it",
   line: "This line has no men for it",
+  protection: "This line has no men for it",
   coverage: "Nobody is there to drop",
   front: "Nobody is up front",
   linebackers: "No linebackers on the field",
@@ -27,10 +30,10 @@ const WHY_OFF: Readonly<Record<PresetChoice["group"], string>> = {
 
 /**
  * The calls of one kind, each drawn on the Coach's own men: the offense's
- * Concepts or Line calls, or one of the defense's unit calls (ADR 0075). The
- * button that opens it has already said which kind, and the Concepts are the
- * passes and then the runs (ADR 0114), so there is nothing to search or
- * narrow. A press puts the call on.
+ * Concepts, Line calls or Protections, or one of the defense's unit calls
+ * (ADR 0075). The button that opens it has already said which kind, and the
+ * Concepts are the passes and then the runs (ADR 0114), so there is nothing
+ * to search or narrow. A press puts the call on.
  * A press on the one that is on takes it off.
  */
 export function CallCards({

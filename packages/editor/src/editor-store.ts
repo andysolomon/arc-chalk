@@ -10,6 +10,7 @@ import {
   playCommandCoalesceKey,
   playDocumentSchema,
   settleManCoverage,
+  settleProtection,
   settleDefensiveCoaching,
   settleRefills,
   settleZoneShell,
@@ -299,8 +300,9 @@ export interface CreateEditorStoreOptions {
  * matched against the offense it leaves, and in Cover 0 lined up on their men
  * (ADR 0061). One undo takes the edit and what it moved back together. An
  * edit that changes no unit call and touches neither the offense nor a man
- * call comes back as it was. A Play nobody has named takes the name Chalk
- * reads off it here too (ADR 0105).
+ * call comes back as it was. The offense's protection is settled last, against
+ * the front where all of that left it (ADR 0115). A Play nobody has named takes
+ * the name Chalk reads off it here too (ADR 0105).
  */
 function withManCoverageSettled(
   before: PlayDocument,
@@ -309,7 +311,10 @@ function withManCoverageSettled(
 ): { readonly command: PlayCommand; readonly settled: boolean } {
   const edited = applyPlayCommand(before, asked);
   const refilled = settleZoneShell(edited, settleRefills(before, edited));
-  const covered = settleDefensiveCoaching(settleManCoverage(before, refilled));
+  const covered = settleProtection(
+    before,
+    settleDefensiveCoaching(settleManCoverage(before, refilled)),
+  );
   const name = nameAfterEdit?.(before, covered);
   const settling = diffPlayDocuments(
     edited,

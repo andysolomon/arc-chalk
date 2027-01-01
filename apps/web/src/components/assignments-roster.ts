@@ -12,6 +12,7 @@ import {
   openZonesOf,
   quickCallName,
   zoneLevelOf,
+  protectionBlockName,
   type MovementPath,
   type PlayDocument,
   type Player,
@@ -109,7 +110,11 @@ export function assignmentSummary(
   play: PlayDocument,
   player: Player,
 ): string | undefined {
-  const lines = play.paths.filter(({ playerId }) => playerId === player.id);
+  // A route he was kept in from is not what he is doing (ADR 0115).
+  const lines = play.paths.filter(
+    ({ heldLine, playerId }) =>
+      playerId === player.id && heldLine === undefined,
+  );
   const line =
     lines.find(({ kind }) => kind !== "motion" && kind !== "ball") ?? lines[0];
   if (!line) {
@@ -124,6 +129,7 @@ export function assignmentSummary(
   return (
     words ||
     manCallName(play, line) ||
+    protectionBlockName(line, play.players) ||
     quickCallName(line) ||
     tagWords(player.sublabel) ||
     lineKindNames[line.kind]

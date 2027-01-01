@@ -122,6 +122,10 @@ _Avoid_: Quarterback route, alternate call
 One call given to the whole offensive line at once, such as "Screen". Each lineman's block is drawn from where he stands.
 _Avoid_: Unit call (that is the defense's), blocking scheme
 
+**Protection**:
+The call that says who each lineman blocks on a pass, such as "Half slide left" or "Max protect". It is read against the defense on the field and follows it. The Mike, a double team and a man left free adjust it, and a block the Coach gives one lineman himself is his own and stays. A Line call and a Protection replace each other.
+_Avoid_: Pass pro, blocking scheme, Line call (that gives every man the same block)
+
 **Play side**:
 The side the ball is going. Chalk reads it off the Play in this order: the down blocks, the ball carrier's path or a screen, the pulls, and the strength of the Formation.
 _Avoid_: Strong side, call side

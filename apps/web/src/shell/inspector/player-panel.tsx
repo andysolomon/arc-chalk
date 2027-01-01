@@ -39,6 +39,7 @@ import type { PlayerPanelProps } from "../chrome";
 import { AddRow, SegmentedControl } from "../kit/controls";
 import { Icon } from "../kit/icons";
 import { BlockTiles, LineCallTiles } from "./block-tiles";
+import { UnitCalls } from "./idle-panel";
 import { Reads, ShowBlitz, Technique } from "./defense-adjustments";
 import { readWords, techniqueWords } from "./defense-words";
 import { DefenderMap } from "./defender-map";
@@ -501,7 +502,10 @@ function LinemanBlocks(props: PlayerPanelProps) {
         />
       ) : null}
       {isForAll ? (
-        <LineCallTiles calls={line.calls} onCall={line.onCall} />
+        <>
+          <LineCallTiles calls={line.calls} onCall={line.onCall} />
+          <UnitCalls calls={[line.protection]} />
+        </>
       ) : (
         <Blocks {...props} />
       )}

@@ -63,7 +63,8 @@ function sharesTheBlock(play: PlayDocument, playerId: string): boolean {
     (path) =>
       path.playerId === playerId &&
       path.kind === "block" &&
-      path.preset === undefined,
+      path.preset === undefined &&
+      path.protection === undefined,
   );
 }
 

@@ -10,6 +10,7 @@ import {
 import { classifyZoneCoverage } from "./geometry";
 import { isManLine } from "./man-coverage";
 import { motionCallOf } from "./motion-calls";
+import { protectionBlockName } from "./protection";
 import { routeCallName } from "./quarterback";
 import { blockPresets, linePresetByKey } from "./route-catalogue";
 import type { MovementPath, PathPoint, PlayDocument, Player } from "./schema";
@@ -59,6 +60,7 @@ function blockShapeCall(path: MovementPath): string | undefined {
  * for a route: Jet motion (ADR 0080).
  */
 export function quickCallName(path: MovementPath): string | undefined {
+  if (path.protection) return protectionBlockName(path);
   if (path.preset === undefined) {
     return path.kind === "block" ? blockShapeCall(path) : undefined;
   }
@@ -217,7 +219,8 @@ export function lineCallName(
   } = {},
 ): string | undefined {
   const calls = options.calls ?? stockDefensiveCalls;
-  const man = manCallName(play, path);
+  const man =
+    manCallName(play, path) ?? protectionBlockName(path, play.players);
   if (man) return man;
   if (
     path.kind === "blitz" &&

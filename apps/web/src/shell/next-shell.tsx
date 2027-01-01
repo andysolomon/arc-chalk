@@ -24,6 +24,7 @@ import { PhonePlays } from "./phone/phone-plays";
 import { PhoneSheet } from "./phone/phone-sheet";
 import { allTabsClosedAtom } from "./open-tabs";
 import { DefenseAdjustments } from "./inspector/defense-adjustments";
+import { ProtectionAdjustments } from "./inspector/protection-adjustments";
 import { DrawingCapsule } from "./inspector/drawing-capsule";
 import { GroupPanel } from "./inspector/group-panel";
 import { IdlePanel } from "./inspector/idle-panel";
@@ -80,6 +81,7 @@ const INSPECTOR_PANELS = {
   note: NotePanel,
   group: GroupPanel,
   adjustments: DefenseAdjustments,
+  protection: ProtectionAdjustments,
 } as const;
 
 /**
