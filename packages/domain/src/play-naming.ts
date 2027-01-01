@@ -35,14 +35,17 @@ export function isNamedByChalk(play: PlayDocument): boolean {
   );
 }
 
-/** The stock concept most of the routes carry, when two or more carry one. */
+/**
+ * The stock concept most of the routes carry. A pass concept is a combination,
+ * so two or more have to carry it. A run has one route, the ball carrier's.
+ */
 function conceptDrawn(play: PlayDocument): string | undefined {
   const routes = play.paths.filter(
     ({ kind, variant }) => kind === "route" && variant !== "alternate",
   );
-  return stockConcepts.find(({ key }) => {
+  return stockConcepts.find(({ key, type }) => {
     const carrying = routes.filter(({ concept }) => concept === key).length;
-    return carrying >= 2 && carrying * 2 > routes.length;
+    return carrying >= (type === "run" ? 1 : 2) && carrying * 2 > routes.length;
   })?.name;
 }
 

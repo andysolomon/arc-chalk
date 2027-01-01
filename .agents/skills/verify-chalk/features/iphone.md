@@ -19,7 +19,7 @@ On a screen under 668 px the editor draws the Paper kit's boards 11, 12, 16, 17,
 - `next-iphone-playback` plays the Play from the round button in the field's bottom right corner. The button opens leftward into a pill with the phase, the speed and the clock. The pill folds 2.5 seconds after the Play ends. Paused part way, it stays open until a tap elsewhere.
 - `next-iphone-whole-glass` starts the bar at the top of the page and ends the tools at its foot when the phone reports no insets, as in Safari.
 - `next-iphone-safe-areas` keeps every control clear of the insets the phone does report.
-- `phone-concept-cards` opens "Concepts" from the tool row, two pictures to a row. "All 11" starts with a "Line call" row on offense, which opens "Line calls".
+- `phone-concept-cards` opens "Concepts" from the tool row, two pictures to a row, the passes and then the runs. "All 11" starts with a "Line call" row on offense, which opens "Line calls".
 
 ## How to get to it (user POV)
 

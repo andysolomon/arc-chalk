@@ -1525,6 +1525,17 @@ button.play-type.open {
   gap: 14px 12px;
   grid-template-columns: repeat(var(--call-columns), minmax(0, 1fr));
 }
+/* The Concepts are two lists, the passes and the runs. */
+.call-section + .call-section {
+  margin-top: 20px;
+}
+.call-section-name {
+  margin: 0 0 8px;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
 .call-card {
   display: flex;
   min-width: 0;

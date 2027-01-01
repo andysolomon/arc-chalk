@@ -1,11 +1,12 @@
 import { ballPosition } from "./ball-spot";
 import { canRunLine } from "./classifications";
-import { isQuarterback } from "./quarterback";
+import { assignRoles } from "./formations";
 import type {
   Coordinate,
   MovementPath,
   PathPoint,
   PlayDocument,
+  Player,
 } from "./schema";
 
 /**
@@ -139,20 +140,28 @@ interface MotionField {
   readonly others: readonly Coordinate[];
 }
 
+/** What a motion reads of a man: where he stands and who he is. */
+type MotionMan = Pick<
+  Player,
+  "id" | "label" | "position" | "role" | "symbol" | "unit"
+>;
+
 function readField(
-  play: PlayDocument,
+  men: readonly MotionMan[],
+  spot: Coordinate,
   playerId: string,
 ): MotionField | undefined {
-  const player = play.players.find(({ id }) => id === playerId);
+  const player = men.find(({ id }) => id === playerId);
   if (!player || !canRunLine(player, "motion")) return undefined;
   const stance = player.position;
-  const spot = ballPosition(play);
   const ball = spot.lateralYards;
   const line = spot.depthYards < 0 ? spot.depthYards : LINE_DEPTH_YARDS;
-  const offense = play.players.filter(
-    ({ id, unit }) => id !== playerId && unit !== "defense",
+  const everyone = men.filter(({ unit }) => unit !== "defense");
+  const roles = assignRoles(everyone);
+  const offense = everyone.filter(({ id }) => id !== playerId);
+  const quarterback = everyone.find(
+    ({ id }, index) => id !== playerId && roles[index] === "QB",
   );
-  const quarterback = offense.find((other) => isQuarterback(play, other));
   const behindLine = line - CLEAR_DEPTH_YARDS;
   // In the gun there is room between the line and the quarterback, and a
   // man runs through it in front of him. Under center there is not, so he
@@ -296,8 +305,18 @@ export function motionCallPoints(
   playerId: string,
   key: string,
 ): PathPoint[] | undefined {
+  return motionPointsAmong(play.players, ballPosition(play), playerId, key);
+}
+
+/** The same, for men who are not on a Play yet, with the ball at `spot`. */
+export function motionPointsAmong(
+  men: readonly MotionMan[],
+  spot: Coordinate,
+  playerId: string,
+  key: string,
+): PathPoint[] | undefined {
   const call = motionCallByKey(key);
-  const field = readField(play, playerId);
+  const field = readField(men, spot, playerId);
   if (!call || !field) return undefined;
   const shape = shapes[call.key];
   return [

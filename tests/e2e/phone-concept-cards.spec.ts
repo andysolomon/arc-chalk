@@ -8,7 +8,8 @@ import {
 
 /**
  * The offense's calls on a phone. The tool row's button opens the Concepts
- * alone, two to a row, with no search or filter over them. The line's call
+ * alone, two to a row, with no search or filter over them: the passes, and
+ * the runs under them (ADR 0114). The line's call
  * has its own row at the head of "All 11". The Concepts and the sheet are
  * the artifacts, at 390×844.
  */
@@ -21,11 +22,15 @@ test("draws a concept from its picture", async ({ page }, testInfo) => {
     .getByRole("button", { name: "Add or change the concept" })
     .tap();
   const concepts = page.getByRole("dialog", { name: "Concepts" });
-  const cards = concepts.locator(".call-card");
+  const cards = concepts
+    .getByRole("region", { name: "Pass" })
+    .locator(".call-card");
+  const runs = concepts.getByRole("region", { name: "Run" });
   await expect(cards).toHaveCount(10);
   await expect(concepts.getByRole("textbox")).toHaveCount(0);
 
-  // All ten are on the glass at once, two to a row, none cut off.
+  // All ten passes are on the glass at once, two to a row, none cut off, and
+  // the heading over the runs shows there is more.
   const boxes = await cards.evaluateAll((nodes) =>
     nodes.map((node) => {
       const { bottom, left, right } = node.getBoundingClientRect();
@@ -38,11 +43,31 @@ test("draws a concept from its picture", async ({ page }, testInfo) => {
     expect(box.right).toBeLessThanOrEqual(edge.x + edge.width);
     expect(box.bottom).toBeLessThanOrEqual(edge.y + edge.height);
   }
+  await expect(runs.getByRole("heading")).toBeInViewport();
   await page.screenshot({ path: testInfo.outputPath("phone-concepts.png") });
 
   await concepts.getByRole("button", { name: "Mesh", exact: true }).tap();
   await expect(concepts).toBeHidden();
   await expect(showAll(page)).toContainText("Mesh");
+});
+
+test("draws a run from its picture", async ({ page }, testInfo) => {
+  await openSeededEditor(page);
+  await page
+    .getByRole("navigation", { name: "Drawing tools" })
+    .getByRole("button", { name: "Add or change the concept" })
+    .tap();
+  const concepts = page.getByRole("dialog", { name: "Concepts" });
+  const runs = concepts.getByRole("region", { name: "Run" });
+  await expect(runs.locator(".call-card")).toHaveCount(10);
+  await runs
+    .getByRole("button", { name: "Draw", exact: true })
+    .scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("phone-runs.png") });
+  await runs.getByRole("button", { name: "Power", exact: true }).tap();
+  await expect(concepts).toBeHidden();
+  await expect(showAll(page)).toContainText("Power");
+  await page.screenshot({ path: testInfo.outputPath("phone-power.png") });
 });
 
 test("gives the line its call from the sheet", async ({ page }, testInfo) => {

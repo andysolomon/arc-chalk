@@ -28,8 +28,9 @@ const WHY_OFF: Readonly<Record<PresetChoice["group"], string>> = {
 /**
  * The calls of one kind, each drawn on the Coach's own men: the offense's
  * Concepts or Line calls, or one of the defense's unit calls (ADR 0075). The
- * button that opens it has already said which kind, and each kind fits on a
- * screen, so there is nothing to search or narrow. A press puts the call on.
+ * button that opens it has already said which kind, and the Concepts are the
+ * passes and then the runs (ADR 0114), so there is nothing to search or
+ * narrow. A press puts the call on.
  * A press on the one that is on takes it off.
  */
 export function CallCards({
@@ -52,6 +53,7 @@ export function CallCards({
     [document, group, theme],
   );
   const cards = choices.filter((choice) => choice.group === group);
+  const sections = [...new Set(cards.map(({ section }) => section))];
 
   return (
     <div
@@ -79,35 +81,48 @@ export function CallCards({
         </div>
         <div className="browser-body">
           {cards.some(({ available }) => available) ? (
-            <div className="browser-grid">
-              {cards.map((choice) => (
-                <button
-                  aria-pressed={choice.on}
-                  className="call-card"
-                  disabled={!choice.available}
-                  key={choice.key}
-                  onClick={() => {
-                    onPick(choice);
-                    onClose();
-                  }}
-                  title={choice.hint}
-                  type="button"
-                >
-                  <img alt="" src={pictures.get(choice.key)} />
-                  <span className="call-card-foot">
-                    <span className="call-card-name">{choice.name}</span>
-                    {choice.on ? (
-                      <span className="call-card-off">Take off</span>
-                    ) : null}
-                    {choice.available ? null : (
-                      <span className="call-card-why">
-                        {choice.whyOff ?? WHY_OFF[choice.group]}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              ))}
-            </div>
+            sections.map((section) => (
+              <section
+                aria-label={section}
+                className="call-section"
+                key={section ?? group}
+              >
+                {section === undefined ? null : (
+                  <h3 className="call-section-name">{section}</h3>
+                )}
+                <div className="browser-grid">
+                  {cards
+                    .filter((choice) => choice.section === section)
+                    .map((choice) => (
+                      <button
+                        aria-pressed={choice.on}
+                        className="call-card"
+                        disabled={!choice.available}
+                        key={choice.key}
+                        onClick={() => {
+                          onPick(choice);
+                          onClose();
+                        }}
+                        title={choice.hint}
+                        type="button"
+                      >
+                        <img alt="" src={pictures.get(choice.key)} />
+                        <span className="call-card-foot">
+                          <span className="call-card-name">{choice.name}</span>
+                          {choice.on ? (
+                            <span className="call-card-off">Take off</span>
+                          ) : null}
+                          {choice.available ? null : (
+                            <span className="call-card-why">
+                              {choice.whyOff ?? WHY_OFF[choice.group]}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    ))}
+                </div>
+              </section>
+            ))
           ) : (
             <p className="playbook-empty">{NOBODY_TO_CALL[group]}</p>
           )}
