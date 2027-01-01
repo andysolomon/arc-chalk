@@ -1,15 +1,15 @@
 /**
  * The icons the Share Link page draws, copied from `primitives.ts` in the
- * Paper kit. They live here, not in `kit/icons.tsx`, so this page stays
+ * Paper kit, except `stepBack`, which mirrors `play`. They live here, not in `kit/icons.tsx`, so this page stays
  * self-contained.
  */
 const PATHS = {
   play: <path d="M5 3.5l7 4.5-7 4.5v-9z" />,
   pause: <path d="M5.5 3.5v9M10.5 3.5v9" />,
-  reset: (
+  stepBack: (
     <>
-      <path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2L3.5 6" />
-      <path d="M3.5 3v3h3" />
+      <path d="M12 3.5L5.5 8l6.5 4.5v-9z" />
+      <path d="M3.5 3.5v9" />
     </>
   ),
   link: (

@@ -157,9 +157,7 @@ test("snaps the football to the quarterback when no Ball line is drawn", async (
   await expect.poll(() => whoHasIt(field)).toBe("q");
   await field.screenshot({ path: testInfo.outputPath("kept-by-q.png") });
 
-  await page
-    .getByRole("button", { name: "Reset positions", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Step back", exact: true }).click();
   await expect(football(field)).toHaveCount(0);
 });
 
@@ -321,7 +319,7 @@ test("holds the frame a Share Link is paused on", async ({
   await expect(x).not.toHaveAttribute("transform", start!);
   await expect(football(main)).toBeVisible();
 
-  await main.getByRole("button", { name: "Reset positions" }).click();
+  await main.getByRole("button", { name: "Step back" }).click();
   await expect(x).toHaveAttribute("transform", start!);
   await expect(football(main)).toHaveCount(0);
   await main.screenshot({

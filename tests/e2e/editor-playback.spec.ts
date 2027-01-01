@@ -75,9 +75,7 @@ test("plays the seeded Play and leaves it editable at a frozen frame", async ({
   // The bar folds once the mouse is off it, so the mouse goes back to it.
   await openScrubber(page);
   await pillSettled(page, true);
-  await bar
-    .getByRole("button", { name: "Reset positions", exact: true })
-    .click();
+  await bar.getByRole("button", { name: "Step back", exact: true }).click();
   await expect(x).toHaveAttribute("transform", stance!);
 });
 
@@ -119,7 +117,7 @@ for (const view of ["the editor", "Present"] as const) {
     await field.screenshot({ path: testInfo.outputPath("trails.png") });
   });
 
-  test(`puts the men back on a reset while the Play runs in ${view}`, async ({
+  test(`puts the men back at the start while the Play runs in ${view}`, async ({
     page,
   }, testInfo) => {
     const field = await openSeed(page);
@@ -131,9 +129,7 @@ for (const view of ["the editor", "Present"] as const) {
       page.getByRole("button", { name: "Pause", exact: true }),
     ).toBeVisible();
 
-    await page
-      .getByRole("button", { name: "Reset positions", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Step back", exact: true }).click();
     await expect(x).toHaveAttribute("transform", stance!);
     await expect(page.locator("[data-scene-trail]")).toHaveCount(0);
     await field.screenshot({ path: testInfo.outputPath("after-reset.png") });
@@ -273,7 +269,7 @@ test("a press on the field folds a paused bar, and the mouse on the button bring
 
   // Back at the first frame, it folds once the mouse has left it.
   await playbackBar(page)
-    .getByRole("button", { name: "Reset positions", exact: true })
+    .getByRole("button", { name: "Step back", exact: true })
     .click();
   await page.waitForTimeout(3_000);
   await pillSettled(page, true);

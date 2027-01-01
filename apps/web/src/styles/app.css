@@ -1277,6 +1277,19 @@ button.play-type.open {
   font-size: 11px;
   cursor: pointer;
 }
+.timeline-step-back {
+  display: grid;
+  place-items: center;
+}
+.step-back-icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .timeline button:hover {
   background: var(--wash);
   color: var(--ink);

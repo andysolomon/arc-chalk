@@ -333,7 +333,7 @@ test("leaves a half-drawn route alone when Enter is pressed in Present", async (
   // Enter on a control in Present belongs to that control. It never ends
   // the route left in hand on the editor.
   const present = await openPresent(page);
-  await present.getByRole("button", { name: "Reset positions" }).focus();
+  await present.getByRole("button", { name: "Step back" }).focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   await expect(present).toBeHidden();

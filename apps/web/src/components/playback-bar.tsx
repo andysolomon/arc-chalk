@@ -11,6 +11,7 @@ import {
 import type { PointerEvent } from "react";
 
 import { PlayPauseIcon } from "./play-pause-icon";
+import { StepBackIcon } from "./step-back-icon";
 
 const rateLabel = (rate: PlaybackRate) =>
   rate === 0.5 ? "0.5×" : rate === 1 ? "1×" : "2×";
@@ -138,12 +139,13 @@ export function PlaybackBar({
         ))}
       </span>
       <button
-        aria-label="Reset positions"
+        aria-label="Step back"
+        className="timeline-step-back"
         onClick={onReset}
-        title="Back to the snap"
+        title="Step back to the start of the play"
         type="button"
       >
-        ⟲
+        <StepBackIcon />
       </button>
     </div>
   );

@@ -12,16 +12,16 @@ import { useLiveClock } from "./live-clock";
 import { PLAYBACK_STEP_MS, playBreaks } from "./play-breaks";
 import "./present.css";
 
-/** The kit's 16 px marks for the bar, from `primitives.ts`. */
+/** The kit's 16 px marks for the bar, from `primitives.ts`. `stepBack` mirrors `play`. */
 const MARKS = {
   play: <path d="M5 3.5l7 4.5-7 4.5v-9z" />,
   pause: <path d="M5.5 3.5v9M10.5 3.5v9" />,
   back: <path d="M9.5 4L5.5 8l4 4" />,
   chevronRight: <path d="M6.5 4.5L10 8l-3.5 3.5" />,
-  reset: (
+  stepBack: (
     <>
-      <path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2L3.5 6" />
-      <path d="M3.5 3v3h3" />
+      <path d="M12 3.5L5.5 8l6.5 4.5v-9z" />
+      <path d="M3.5 3.5v9" />
     </>
   ),
 } as const;
@@ -91,7 +91,7 @@ function PresentStage({
 
 /**
  * Play and pause, the scrubber with a mark at each break, the clock, the
- * speed and Reset. Arrow keys on the handle step playback by a tenth of a
+ * speed and "Step back". Arrow keys on the handle step playback by a tenth of a
  * second. A Share Link's page shows the same controls (W-000012).
  */
 function PresentPlayback({
@@ -162,9 +162,9 @@ function PresentPlayback({
         {rateLabel(clock.rate)}
       </Button>
       <PresentTile
-        className="next-present-reset"
-        label="Reset positions"
-        mark="reset"
+        className="next-present-step-back"
+        label="Step back"
+        mark="stepBack"
         onPress={onReset}
       />
     </div>

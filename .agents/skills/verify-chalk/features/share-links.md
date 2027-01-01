@@ -4,7 +4,7 @@ Someone who opens a Share Link sees the shared Play on its field, can play it, a
 
 ## Sub-features
 
-- `share-link-play` draws the Play, its name and "1 / 1 · <title>", and plays it with Space, the play tile, the scrubber, the speeds and "Reset positions".
+- `share-link-play` draws the Play, its name and "1 / 1 · <title>", and plays it with Space, the play tile, the scrubber, the speeds and "Step back".
 - `share-link-assets` opens an attached image over the page and links each Film Reference in a new tab. The Coach attaches both to the open Play from "Attach image" and "Film Reference" in the Share panel. `share-link.spec.ts` "attaches an image and a Film Reference to the open Play, and keeps both" drives it.
 - `share-link-states` says "This Share Link has been revoked.", "This Share Link has expired.", "This Share Link is not valid." or that the address needs the part after #, and "Opening the publication…" while it loads.
 - `share-link-read-only` offers no editor controls, no history and no notes.

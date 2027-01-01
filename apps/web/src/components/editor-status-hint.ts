@@ -63,7 +63,7 @@ export function editorStatusHint(input: EditorStatusHintInput): string {
   }
   if (input.view === "demo") return DEMO_STATUS_HINT;
   if (input.animating) {
-    return "space: play / pause · drag the scrubber to any frame — the play stays selectable and editable · ⟲ back to the snap";
+    return "space: play / pause · drag the scrubber to any frame — the play stays selectable and editable · step back: start of the play";
   }
   if (input.drawing) {
     if (input.drawing.mode === "free") {

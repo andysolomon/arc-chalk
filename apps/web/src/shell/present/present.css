@@ -194,7 +194,7 @@
 /*
  * Under 668 px the bar splits in two (board 34): playback over the
  * variations and Back. The speed is one button that steps through the
- * rates, and Reset waits for a wider screen.
+ * rates, and "Step back" waits for a wider screen.
  */
 @media (max-width: 667px) {
   .next-present-stage {
@@ -212,7 +212,7 @@
   }
   .next-present-sep,
   .next-present-speed,
-  .next-present .next-present-reset {
+  .next-present .next-present-step-back {
     display: none;
   }
   .next-present-rate {
