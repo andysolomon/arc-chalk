@@ -1493,6 +1493,7 @@ button.play-type.open {
   --call-columns: 5;
 }
 .call-cards[data-group="line"],
+.call-cards[data-group="protection"],
 .call-cards[data-group="coverage"] {
   --call-columns: 4;
 }

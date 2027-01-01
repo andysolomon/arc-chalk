@@ -15,6 +15,7 @@ import {
   defensiveCallSourceSchema,
   unitCallsSchema,
   entityIdSchema,
+  protectionSchema,
   formationSourceSchema,
   fieldProfileSchema,
   movementPathSchema,
@@ -92,6 +93,10 @@ const setDefensiveCallSourceSchema = z.object({
 const setUnitCallsSchema = z.object({
   kind: z.literal("set-unit-calls"),
   unitCalls: z.optional(unitCallsSchema),
+});
+const setProtectionSchema = z.object({
+  kind: z.literal("set-protection"),
+  protection: z.optional(protectionSchema),
 });
 const insertPlayersSchema = z.object({
   kind: z.literal("insert-players"),
@@ -185,6 +190,7 @@ const primitivePlayCommandSchemas = [
   setFormationSourceSchema,
   setDefensiveCallSourceSchema,
   setUnitCallsSchema,
+  setProtectionSchema,
   insertPlayersSchema,
   removePlayersSchema,
   movePlayersSchema,
@@ -442,6 +448,16 @@ function applyPrimitive(
           ...(play.unitCalls === undefined
             ? {}
             : { unitCalls: play.unitCalls }),
+        },
+      };
+    case "set-protection":
+      return {
+        document: withOptional(play, "protection", command.protection),
+        inverse: {
+          kind: "set-protection",
+          ...(play.protection === undefined
+            ? {}
+            : { protection: play.protection }),
         },
       };
     case "insert-players":
@@ -796,6 +812,8 @@ export function describePlayCommand(command: PlayCommand): string {
       return "Change defensive call source";
     case "set-unit-calls":
       return "Change the coverage";
+    case "set-protection":
+      return "Change the protection";
     case "insert-players":
       return plural(command.players.length, "Add Player", "Add Players");
     case "remove-players":
@@ -1322,6 +1340,12 @@ export function diffPlayDocuments(
     commands.push({
       kind: "set-unit-calls",
       ...(to.unitCalls === undefined ? {} : { unitCalls: to.unitCalls }),
+    });
+  }
+  if (!sameValue(from.protection, to.protection)) {
+    commands.push({
+      kind: "set-protection",
+      ...(to.protection === undefined ? {} : { protection: to.protection }),
     });
   }
 

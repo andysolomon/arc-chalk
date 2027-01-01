@@ -12,6 +12,10 @@ const OTHER_SIDE: Readonly<Record<string, string>> = Object.freeze({
   sprintright: "sprintleft",
   setleft: "setright",
   setright: "setleft",
+  slideleft: "slideright",
+  slideright: "slideleft",
+  halfleft: "halfright",
+  halfright: "halfleft",
 });
 
 /** The call a line drawn as `key` is once it is turned over. */

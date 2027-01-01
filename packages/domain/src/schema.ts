@@ -217,6 +217,22 @@ const movementPathFields = {
    * ground is read off that man's stance, not this one's.
    */
   fills: z.optional(entityIdSchema),
+  /**
+   * The block a protection drew (ADR 0115): what it asks of him, and the
+   * defender it gives him. A lineman's block without one is his own call,
+   * which the protection works around.
+   */
+  protection: z.optional(
+    z.object({
+      job: z.enum(["set", "slide", "double"]),
+      on: z.optional(entityIdSchema),
+    }),
+  ),
+  /**
+   * The line style of a route its man is kept in from (ADR 0115). Max protect
+   * draws the route dotted while he blocks, and this is what it goes back to.
+   */
+  heldLine: z.optional(pathLineSchema),
   /** The applied coverage bias, so later edits can replace it without accumulating it. */
   coverageAdjustment: z.optional(coordinateSchema),
   trigger: z.optional(z.literal("scramble")),
@@ -416,6 +432,21 @@ export const unitCallsSchema = z.object({
   linebackers: z.optional(z.string()),
 });
 
+/**
+ * The offense's pass protection (ADR 0115): the call, and the defenders it is
+ * adjusted for. The call is kept by its key as written, as a unit call is. A
+ * defender who has left the field is no target.
+ */
+export const protectionSchema = z.object({
+  call: z.string(),
+  /** The linebacker the line counts from, when the Coach picked him. */
+  mike: z.optional(entityIdSchema),
+  /** The defender two linemen block. */
+  double: z.optional(entityIdSchema),
+  /** The defender nobody blocks. */
+  free: z.optional(entityIdSchema),
+});
+
 const releasedPlayDocumentFields = {
   id: entityIdSchema,
   name: nameSchema,
@@ -459,6 +490,7 @@ const currentPlayDocumentSchema = z.object({
   formationSource: z.optional(formationSourceSchema),
   defensiveCallSource: z.optional(defensiveCallSourceSchema),
   unitCalls: z.optional(unitCallsSchema),
+  protection: z.optional(protectionSchema),
   fieldProfile: fieldProfileSchema,
   players: z.array(playerSchema),
   assignments: z.array(assignmentSchema),
@@ -1078,6 +1110,7 @@ export type FormationSlotBinding = z.infer<typeof formationSlotBindingSchema>;
 export type FormationSource = z.infer<typeof formationSourceSchema>;
 export type DefensiveCallSource = z.infer<typeof defensiveCallSourceSchema>;
 export type UnitCalls = z.infer<typeof unitCallsSchema>;
+export type Protection = z.infer<typeof protectionSchema>;
 export type PlayDocumentV1 = z.infer<typeof playDocumentV1Schema>;
 export type PlayDocumentV2 = z.infer<typeof playDocumentV2Schema>;
 export type PlayDocument = z.infer<typeof playDocumentSchema>;

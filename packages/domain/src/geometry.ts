@@ -135,6 +135,14 @@ function mirrorPathPoint(point: PathPoint): PathPoint {
 export function mirrorPlayGeometry(play: PlayDocument): PlayDocument {
   return {
     ...play,
+    ...(play.protection
+      ? {
+          protection: {
+            ...play.protection,
+            call: mirroredCallKey(play.protection.call),
+          },
+        }
+      : {}),
     players: play.players.map((player) => ({
       ...player,
       position: mirrorCoordinate(player.position),

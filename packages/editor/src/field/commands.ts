@@ -98,6 +98,13 @@ import {
   type TextLabel,
   type UnitCalls,
   type UnitJob,
+  applyProtection,
+  protectionCallOf,
+  protectionCalls,
+  protectionWith,
+  removeProtection,
+  type Protection,
+  type ProtectionTarget,
 } from "@chalk/domain";
 
 import {
@@ -1101,6 +1108,7 @@ function turnedInto(
   delete own.concept;
   delete own.unitCall;
   delete own.fills;
+  delete own.protection;
   delete own.coverageAdjustment;
   delete own.covers;
   const turn: PrimitivePlayCommand = { kind: "update-path", path: own };
@@ -2474,15 +2482,22 @@ export function applyConceptCommand(
       .filter(({ job }) => job.kind === "motion")
       .map(({ player }) => player.id),
   );
+  const isOn = conceptIsOn(document, concept);
+  // A run gives the line its blocks, so it takes a protection off, as a Line
+  // call does (ADR 0115). Taken off itself, it leaves a later protection on.
+  const from =
+    concept.type === "run" && !isOn ? removeProtection(document) : document;
   // A run also says who each man blocks, so it replaces his blocks. Either
   // kind takes the last concept's lines with it, or a pass called over Power
   // would leave its line pulling.
-  const replaced = document.paths.filter(
+  const replaced = from.paths.filter(
     (path) =>
       path.concept !== undefined ||
       (owners.has(path.playerId) &&
         (path.kind === "route" ||
-          (concept.type === "run" && path.kind === "block"))) ||
+          (concept.type === "run" &&
+            path.kind === "block" &&
+            path.protection === undefined))) ||
       (inMotion.has(path.playerId) && path.kind === "motion"),
   );
   // Removing them through the domain's own delete carries any note pinned to
@@ -2490,13 +2505,13 @@ export function applyConceptCommand(
   const deleted =
     replaced.length > 0
       ? applyPlayCommand(
-          document,
+          from,
           deletePathsCommand(
-            document,
+            from,
             replaced.map(({ id }) => id),
           ),
         )
-      : document;
+      : from;
   // Deleting a line takes the words that named it (issue #160), but a Coach
   // can also have written words for the man himself, about no line at all
   // (ADR 0011). A concept says what each of these men does, so those words
@@ -2510,7 +2525,7 @@ export function applyConceptCommand(
     ),
   };
 
-  if (conceptIsOn(document, concept)) {
+  if (isOn) {
     return {
       count: targets.length,
       cleared: true,
@@ -2751,9 +2766,20 @@ export function applyLinePresetCommand(
           ),
         ],
       };
+  // A lineman whose own block comes off goes back to the protection's.
+  const protection =
+    already && preset.kind === "block" ? protectionCallOf(document) : undefined;
+  const given =
+    protection && document.protection
+      ? applyProtection(called, document.protection, createId, {
+          replacesOwn: false,
+          only: playerIds,
+        })
+      : called;
+  const isBackInProtection = given !== called;
   // The defenders already dropping make room for a zone called on one of
   // them, or close over one taken off, at that level of the shell.
-  const next = settleZoneShell(document, called);
+  const next = settleZoneShell(document, given);
 
   const command = diffPlayDocuments(
     document,
@@ -2762,7 +2788,9 @@ export function applyLinePresetCommand(
       ? `Applied ${preset.name}`
       : handedBack.length > 0
         ? `${preset.name} — back to ${handedBack[0]!.unitJob.callName}`
-        : `${preset.name} — off`,
+        : isBackInProtection
+          ? `${preset.name} — back to ${protection!.name}`
+          : `${preset.name} — off`,
   );
   return command.commands.length > 0 ? command : undefined;
 }
@@ -3230,6 +3258,113 @@ export function applyScreenLineCommand(
     called,
     already ? "Screen — off" : "Applied Screen",
   );
+  return command.commands.length > 0 ? command : undefined;
+}
+
+/**
+ * A pass protection put on the whole line, changed, or taken off (ADR 0115).
+ * The first one replaces the line's blocks, as a line call does. Changing it
+ * redraws only the blocks a protection drew, so a lineman's own block stays.
+ * Pressing the one that is on takes it off with everything it drew, and the
+ * men it kept in get their routes back.
+ */
+export function applyProtectionCommand(
+  document: PlayDocument,
+  key: string,
+  createId: (prefix: string) => string,
+): PlayCommand | undefined {
+  const call = protectionCalls.find((each) => each.key === key);
+  if (!call) return undefined;
+  const current = protectionCallOf(document);
+  const isOn = current?.key === call.key;
+  return changed(
+    document,
+    isOn
+      ? removeProtection(document)
+      : applyProtection(
+          document,
+          { ...document.protection, call: call.key },
+          createId,
+          { replacesOwn: current === undefined },
+        ),
+    isOn ? `${call.name} — off` : `Applied ${call.name}`,
+  );
+}
+
+const TARGET_SAID: Readonly<Record<ProtectionTarget, string>> = {
+  mike: "Picked the Mike",
+  double: "Double team",
+  free: "Left a man free",
+};
+
+/**
+ * The protection adjusted for one defender: who the Mike is, who is doubled,
+ * or who nobody blocks. With none given the adjustment comes off. A man is
+ * never left free and also blocked, so the later pick takes him from the
+ * earlier one. With no protection on, it puts Base on first.
+ */
+export function adjustProtectionCommand(
+  document: PlayDocument,
+  target: ProtectionTarget,
+  defenderId: string | undefined,
+  createId: (prefix: string) => string,
+): PlayCommand | undefined {
+  const current = protectionCallOf(document);
+  if (!current && defenderId === undefined) return undefined;
+  const { call, ...targets }: Protection =
+    current && document.protection ? document.protection : { call: "base" };
+  const without = (other: ProtectionTarget) =>
+    defenderId !== undefined &&
+    targets[other] === defenderId &&
+    (target === "free" || other === "free")
+      ? { [other]: undefined }
+      : {};
+  return changed(
+    document,
+    applyProtection(
+      document,
+      protectionWith(call, {
+        ...targets,
+        ...without("mike"),
+        ...without("double"),
+        ...without("free"),
+        [target]: defenderId,
+      }),
+      createId,
+      { replacesOwn: current === undefined },
+    ),
+    defenderId === undefined
+      ? `${TARGET_SAID[target]} — off`
+      : TARGET_SAID[target],
+  );
+}
+
+/**
+ * The changes made on top of a protection taken off: the Mike, the double
+ * team, the man left free, and the linemen's own blocks. The call stays on.
+ */
+export function resetProtectionCommand(
+  document: PlayDocument,
+  createId: (prefix: string) => string,
+): PlayCommand | undefined {
+  const call = protectionCallOf(document);
+  if (!call) return undefined;
+  return changed(
+    document,
+    applyProtection(document, { call: call.key }, createId, {
+      replacesOwn: true,
+    }),
+    "Reset protection",
+  );
+}
+
+/** The difference as one command, or none when nothing changed. */
+function changed(
+  document: PlayDocument,
+  next: PlayDocument,
+  label: string,
+): PlayCommand | undefined {
+  const command = diffPlayDocuments(document, next, label);
   return command.commands.length > 0 ? command : undefined;
 }
 

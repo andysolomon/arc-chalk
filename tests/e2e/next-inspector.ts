@@ -28,7 +28,8 @@ export const jobsLeft = (page: Page): Locator =>
  */
 export const unitCallRow = (
   page: Page,
-  call: "concept" | "line" | "coverage" | "front" | "linebackers",
+  call:
+    "concept" | "line" | "protection" | "coverage" | "front" | "linebackers",
 ): Locator => inspector(page).locator(`[data-unit-call="${call}"]`);
 
 /** What the panel with nobody picked says of one man. */

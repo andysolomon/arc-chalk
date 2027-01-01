@@ -6,6 +6,7 @@ import type {
   PlayAnimationPlan,
   PlayDocument,
   Player,
+  ProtectionTarget,
   TextLabel,
 } from "@chalk/domain";
 import type {
@@ -485,6 +486,8 @@ export type PlayerPanelProps = PlayerInspectorProps & {
       readonly men: number;
       readonly calls: readonly LineCall[];
       readonly onCall: (key: string) => void;
+      /** The protection that is on, and the way to the rest (ADR 0115). */
+      readonly protection: IdleCall;
     };
     /** Forks one of his routes at its last break. */
     readonly onAddChoice: (pathId: string) => void;
@@ -553,6 +556,19 @@ export interface DefenseAdjustmentsProps {
   readonly onTips?: () => void;
 }
 
+/** Protection adjustments, in the panel beside the field (ADR 0115). */
+export interface ProtectionAdjustmentsProps {
+  readonly document: PlayDocument;
+  /** Adjusts for this defender, or takes the adjustment off with none. */
+  readonly onAdjust: (
+    target: ProtectionTarget,
+    defenderId: string | undefined,
+  ) => void;
+  readonly onReset: () => void;
+  readonly isExpanded: boolean;
+  readonly onExpandedChange: () => void;
+}
+
 /** One of the Play's calls in the panel with nobody picked. */
 export interface IdleCall {
   /** The kind of call, such as "coverage". */
@@ -571,7 +587,7 @@ export interface IdlePanelProps {
   readonly roster: Roster;
   /** The calls the whole unit is given, in the order they are called. */
   readonly calls: readonly IdleCall[];
-  /** Defensive adjustments, while there is a defense to see. */
+  /** Protection adjustments, and the defense's while there is one to see. */
   readonly adjustments?: ReactNode;
   readonly scopeBadge?: string | undefined;
   /** The rows left open, remembered on this device. */
@@ -590,6 +606,7 @@ interface InspectorPanels {
   readonly note: ComponentType<NotePanelProps>;
   readonly group: ComponentType<GroupPanelProps>;
   readonly adjustments: ComponentType<DefenseAdjustmentsProps>;
+  readonly protection: ComponentType<ProtectionAdjustmentsProps>;
 }
 
 /** A line in hand (board 24): what the capsule over the field shows and does. */
@@ -666,7 +683,7 @@ export interface PhoneSheetParts {
    * or the offense's Line call. A row opens the calls of its kind.
    */
   readonly unitCalls?: readonly PhoneUnitCall[];
-  /** Defensive adjustments, under the calls. */
+  /** Protection and defensive adjustments, under the calls. */
   readonly adjustments?: ReactNode;
   /** The zones the coverage plays that nobody is in, named over the calls. */
   readonly openZones?: readonly string[];

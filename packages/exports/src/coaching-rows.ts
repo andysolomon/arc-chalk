@@ -126,7 +126,11 @@ export function rowsFor(
     const role = roles?.[index] ?? "";
     const quarterback = role === "QB";
     const lines = play.paths.filter(
-      (path) => path.playerId === player.id && path.kind !== "motion",
+      (path) =>
+        path.playerId === player.id &&
+        path.kind !== "motion" &&
+        // Kept in to block, he does not run it (ADR 0115).
+        path.heldLine === undefined,
     );
     if (lines.length === 0) {
       const job =

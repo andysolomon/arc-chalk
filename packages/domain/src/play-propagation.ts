@@ -1,10 +1,16 @@
+import { createStableId } from "./canonical";
 import {
   applyPlayCommand,
   type PlayCommand,
   type PrimitivePlayCommand,
 } from "./commands";
 import { assignRoles, offensivePlayers } from "./formations";
-import type { MovementPath, PlayDocument, Player } from "./schema";
+import {
+  applyProtection,
+  protectionWith,
+  removeProtection,
+} from "./protection";
+import type { MovementPath, PlayDocument, Player, Protection } from "./schema";
 
 const ROLE_WORD: Readonly<Record<string, string>> = Object.freeze({
   QB: "Q",
@@ -115,6 +121,7 @@ export function commandBroadcasts(command: PlayCommand): boolean {
     command.kind === "update-assignment" ||
     command.kind === "insert-assignments" ||
     command.kind === "remove-assignments" ||
+    command.kind === "set-protection" ||
     command.kind === "set-play-name"
   );
 }
@@ -136,7 +143,24 @@ export function propagateCommand(
   if (command.kind === "set-play-name") {
     return { ok: true, play: target };
   }
+  if (command.kind === "set-protection") {
+    return {
+      ok: true,
+      play: propagateProtection(source, target, command.protection),
+    };
+  }
   if (command.kind === "update-path") {
+    // The protection itself goes over, and each Play's own front says who
+    // blocks whom and its own set who is kept in (ADR 0115).
+    const was = source.paths.find(({ id }) => id === command.path.id);
+    if (
+      [command.path, was].some(
+        (path) =>
+          path?.protection !== undefined || path?.heldLine !== undefined,
+      )
+    ) {
+      return { ok: true, play: target };
+    }
     return propagatePath(source, target, command.path.id, command.path);
   }
   if (command.kind === "update-assignment") {
@@ -203,6 +227,34 @@ export function propagateCommand(
     return { ok: true, play: target };
   }
   return { ok: true, play: target };
+}
+
+/**
+ * The same protection on another Play, read against the front drawn there. A
+ * defender it is adjusted for is the man in his place, or nobody when that
+ * Play has no such man.
+ */
+function propagateProtection(
+  source: PlayDocument,
+  target: PlayDocument,
+  protection: Protection | undefined,
+): PlayDocument {
+  if (!protection) return target.protection ? removeProtection(target) : target;
+  const roles = playRoleMap(source);
+  const theirs = (id: string | undefined): string | undefined => {
+    const role = id === undefined ? undefined : roles[id];
+    return role === undefined ? undefined : playerByRole(target, role)?.id;
+  };
+  return applyProtection(
+    target,
+    protectionWith(protection.call, {
+      mike: theirs(protection.mike),
+      double: theirs(protection.double),
+      free: theirs(protection.free),
+    }),
+    createStableId,
+    { replacesOwn: target.protection === undefined },
+  );
 }
 
 function propagatePath(

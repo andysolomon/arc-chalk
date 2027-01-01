@@ -53,6 +53,8 @@ import {
   defensiveCallsOfferedTo,
   defensivePresetsFor,
   lineCallKeys,
+  protectionCallOf,
+  protectionCalls,
   linePresetByKey,
   isQuarterback,
   quickCallName,
@@ -137,7 +139,10 @@ import {
   applyFrontCallCommand,
   applyLinebackerCallCommand,
   applyLinePresetCommand,
+  adjustProtectionCommand,
+  applyProtectionCommand,
   applyScreenLineCommand,
+  resetProtectionCommand,
   SCREEN_LINE_CALL,
   screenLineIsOn,
   coverReceiverCommand,
@@ -1302,6 +1307,8 @@ function receiverName({ player, kind, side }: CoverableReceiver): string {
 
 /** The inspector row Defensive adjustments folds under, on this device. */
 const ADJUSTMENTS_FOLD = "defensive-adjustments";
+/** The row Protection adjustments folds under, on this device. */
+const PROTECTION_FOLD = "protection-adjustments";
 
 /** How many panels back the back arrow remembers. */
 const PANEL_TRAIL_LIMIT = 20;
@@ -4098,12 +4105,21 @@ export function ChalkApp({
     );
   };
 
+  /** A protection put on the line, changed, or taken off (ADR 0115). */
+  const runProtectionCall = (key: string): void => {
+    runPanelEdit(
+      (document, createId) => applyProtectionCommand(document, key, createId),
+      {},
+    );
+  };
+
   /** What a call of each kind does when one is picked. */
   const callRunners: Readonly<
     Record<PresetChoice["group"], (key: string) => void>
   > = {
     concept: runConcept,
     line: runLineCall,
+    protection: runProtectionCall,
     coverage: runCoverageCall,
     front: (key) => {
       runPanelEdit(
@@ -5632,10 +5648,11 @@ export function ChalkApp({
   };
 
   /**
-   * Concepts and line calls, each kind opened by its own button. The
+   * Concepts, line calls and protections, each opened by its own button. The
    * buttons the original spread across the idle panel are the same calls;
    * they now sit one intentional action away (issue #64).
    */
+  const protectionOn = protectionCallOf(editor.document);
   const offensePresetChoices: readonly PresetChoice[] = [
     ...conceptCommands.map(({ concept, on, command }) => ({
       key: `concept:${concept.key}`,
@@ -5659,6 +5676,14 @@ export function ChalkApp({
       ...("hint" in rest ? { hint: rest.hint } : {}),
       on,
       available: command !== undefined,
+    })),
+    ...protectionCalls.map(({ key, name, hint }) => ({
+      key: `protection:${key}`,
+      name,
+      group: "protection" as const,
+      hint,
+      on: protectionOn?.key === key,
+      available: linemen.length > 0,
     })),
   ];
   // A defensive play is offered its unit calls instead (ADR 0075): a
@@ -7685,6 +7710,48 @@ export function ChalkApp({
           : { onTips: () => goToView("Tips") })}
       />
     ) : undefined;
+  /**
+   * Protection adjustments (ADR 0115), on an offense with a line. As with the
+   * defense's, a Coach makes several and watches the field, so a tablet's
+   * drawer and a phone's sheet stay out.
+   */
+  const protectionAdjustments =
+    !defensePlay && linemen.length > 0 ? (
+      <nextPanels.protection
+        document={editor.document}
+        isExpanded={chrome.open[PROTECTION_FOLD] ?? false}
+        onAdjust={(target, defenderId) => {
+          runPanelEdit(
+            (document, createId) =>
+              adjustProtectionCommand(document, target, defenderId, createId),
+            {},
+          );
+        }}
+        onExpandedChange={() => toggleDisclosure(PROTECTION_FOLD)}
+        onReset={() => {
+          runPanelEdit(resetProtectionCommand, {});
+        }}
+      />
+    ) : undefined;
+  const adjustments =
+    protectionAdjustments || defenseAdjustments ? (
+      <>
+        {protectionAdjustments}
+        {defenseAdjustments}
+      </>
+    ) : undefined;
+  /** The protection that is on, and the way to the rest. */
+  const protectionRow: IdleCall = {
+    id: "protection",
+    label: "Protection",
+    title:
+      linemen.length === 0
+        ? "Add a formation first to give a protection"
+        : `Protections: who each of the ${linemen.length} linemen blocks on a pass`,
+    isDisabled: linemen.length === 0,
+    onOpen: () => openPresets("protection"),
+    ...(protectionOn === undefined ? {} : { current: protectionOn.name }),
+  };
   /** What is picked out, in the inspector's own panel or a phone's sheet. */
   const inspectorLabelEditor = selectedPath ? (
     <RoutePanel
@@ -7932,6 +7999,7 @@ export function ChalkApp({
             putInspectorAway();
             runLineCall(key);
           },
+          protection: protectionRow,
         },
         onAddChoice: (pathId) => {
           const route = editor.document.paths.find(({ id }) => id === pathId);
@@ -8024,12 +8092,13 @@ export function ChalkApp({
             ? {}
             : { current: currentLineCall }),
         },
+        protectionRow,
       ];
   /** The calls the Play makes, as the sheet's head names them. */
   const sheetCalls = (
     editor.document.unit === "defense"
       ? unitCallRows.map(({ current }) => current)
-      : [currentConcept, currentLineCall]
+      : [currentConcept, currentLineCall, protectionOn?.name]
   )
     .filter(Boolean)
     .join(" · ");
@@ -8078,6 +8147,14 @@ export function ChalkApp({
                 disabled: false,
                 onOpen: () => openPresets("line"),
               },
+              {
+                id: protectionRow.id,
+                label: protectionRow.label,
+                value: protectionRow.current ?? "None yet",
+                title: protectionRow.title,
+                disabled: false,
+                onOpen: protectionRow.onOpen,
+              },
             ],
           }
         : {}),
@@ -8093,7 +8170,7 @@ export function ChalkApp({
         }
       : {}),
     ...(phoneSheetBody ? { body: phoneSheetBody } : {}),
-    ...(defenseAdjustments ? { adjustments: defenseAdjustments } : {}),
+    ...(adjustments ? { adjustments } : {}),
     onBack: () => {
       dispatchField({ type: "escape" });
       setSheetSnap("all");
@@ -8496,7 +8573,7 @@ export function ChalkApp({
             >
               {inspectorLabelEditor ?? (
                 <nextPanels.idle
-                  adjustments={defenseAdjustments}
+                  adjustments={adjustments}
                   calls={idleCalls}
                   document={editor.document}
                   onPickSet={defensePlay ? openDefenses : openFormations}

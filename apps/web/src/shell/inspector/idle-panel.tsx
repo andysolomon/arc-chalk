@@ -96,7 +96,7 @@ export function IdlePanel({
 }
 
 /** The calls the whole unit is given, each opening the calls of its kind. */
-function UnitCalls({ calls }: { readonly calls: readonly IdleCall[] }) {
+export function UnitCalls({ calls }: { readonly calls: readonly IdleCall[] }) {
   return (
     <div className="next-unit-calls">
       {calls.map(({ current, id, isDisabled, label, onOpen, title }) => (

@@ -43,6 +43,7 @@ export * from "./play-naming";
 export * from "./playbook-organize";
 export * from "./positions";
 export * from "./product";
+export * from "./protection";
 export * from "./route-catalogue";
 export * from "./run-game";
 export * from "./publication";
