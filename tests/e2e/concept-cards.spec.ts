@@ -4,15 +4,15 @@ import { expect, openBlankEditor, openSeededEditor, test } from "./fixtures";
 import { jobsLeft, playPanel, unitCallRow } from "./next-inspector";
 
 /**
- * The offense's calls as pictures. The Concept row opens the ten Concepts and
- * the Line row the seven Line calls, each drawn on the men on the field, with
+ * The offense's calls as pictures. The Concept row opens the Concepts, ten
+ * passes and then ten runs (ADR 0114), and the Line row the seven Line calls, each drawn on the men on the field, with
  * no search, filter, Recent list or stars. The call that is on is
  * marked, and pressing it takes it off. Pictures of both, from the starter
  * play at a fixed size, are the artifacts.
  */
 test.use({ viewport: { width: 1440, height: 960 } });
 
-const CONCEPTS = [
+const PASSES = [
   "Mesh",
   "Stick",
   "Smash",
@@ -24,6 +24,19 @@ const CONCEPTS = [
   "Spacing",
   "4 Verts",
 ];
+const RUNS = [
+  "Inside Zone",
+  "Outside Zone",
+  "Duo",
+  "Power",
+  "Counter",
+  "Trap",
+  "Iso",
+  "Toss",
+  "Jet Sweep",
+  "Draw",
+];
+const CONCEPTS = [...PASSES, ...RUNS];
 const LINE_CALLS = [
   "Pass set",
   "Set left",
@@ -54,14 +67,30 @@ test("shows the Concepts alone, each drawn differently, and marks the one that i
   await unitCallRow(page, "concept").click();
   const concepts = dialog(page, "Concepts");
   await expect(concepts.locator(".call-card-name")).toHaveText(CONCEPTS);
+  for (const [name, listed] of [
+    ["Pass", PASSES],
+    ["Run", RUNS],
+  ] as const) {
+    await expect(
+      concepts.getByRole("region", { name }).locator(".call-card-name"),
+    ).toHaveText(listed);
+  }
   await expect(concepts.getByRole("textbox")).toHaveCount(0);
-  // Ten cards and Close: nothing to filter, star or sort with.
+  // The cards and Close: nothing to filter, star or sort with.
   await expect(concepts.getByRole("button")).toHaveCount(CONCEPTS.length + 1);
   await expect(concepts.locator('[aria-pressed="true"]')).toHaveCount(0);
 
   const before = await pictures(page);
   expect(new Set(before).size).toBe(CONCEPTS.length);
-  for (const picture of before) expect(picture).toContain("<path");
+  // The starter Play has one back, and an Iso needs two.
+  const off = concepts.locator(".call-card:disabled .call-card-name");
+  await expect(off).toHaveText(["Iso"]);
+  await expect(concepts.locator(".call-card-why")).toHaveText(
+    "Needs two backs",
+  );
+  for (const [index, picture] of before.entries()) {
+    if (CONCEPTS[index] !== "Iso") expect(picture).toContain("<path");
+  }
 
   await concepts.getByRole("button", { name: "Smash", exact: true }).click();
   await expect(concepts).toBeHidden();

@@ -7,6 +7,7 @@ export * from "./ball-spot";
 export * from "./canonical";
 export * from "./classifications";
 export * from "./commands";
+export type { ConceptDefinition, ConceptJob } from "./concept-alignment";
 export * from "./concepts";
 export * from "./coverage-calls";
 export * from "./coverage-depths";

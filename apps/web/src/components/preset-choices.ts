@@ -7,6 +7,8 @@ export interface PresetChoice {
   readonly key: string;
   readonly name: string;
   readonly group: "concept" | "line" | "coverage" | "front" | "linebackers";
+  /** The heading it is listed under, where its kind is split in two. */
+  readonly section?: string;
   readonly hint?: string;
   readonly on: boolean;
   readonly available: boolean;

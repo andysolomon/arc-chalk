@@ -4010,9 +4010,11 @@ export function ChalkApp({
       { broadcast: true },
     );
     if (!command) return;
+    // A run is mostly blocks.
+    const drawn = concept.type === "run" ? "lines" : "routes";
     setToast({
       name: concept.name,
-      text: cleared ? "— routes cleared" : `— ${count} routes drawn`,
+      text: cleared ? `— ${drawn} cleared` : `— ${count} ${drawn} drawn`,
     });
     focusInteraction({
       pick: { kind: "items", items: [] },
@@ -4809,6 +4811,17 @@ export function ChalkApp({
     },
     newOffensivePlay: () => startPlay("offense"),
     newDefensivePlay: () => startPlay("defense"),
+    // A concept the men on the field cannot run stays listed and off.
+    ...(editor.document.unit === "defense"
+      ? {}
+      : Object.fromEntries(
+          conceptCommands
+            .filter(({ command }) => command !== undefined)
+            .map(({ concept }) => [
+              `concept:${concept.name}`,
+              () => runConcept(concept.key),
+            ]),
+        )),
     clearRoutesOffense: clearAction("offensive-lines"),
     clearRoutesDefense: clearAction("defensive-lines"),
     clearAllLines: clearAction("lines"),
@@ -5628,6 +5641,13 @@ export function ChalkApp({
       key: `concept:${concept.key}`,
       name: concept.name,
       group: "concept" as const,
+      section: concept.type === "run" ? "Run" : "Pass",
+      // A run also needs its five linemen, and says so first.
+      ...(concept.needs === undefined
+        ? {}
+        : {
+            whyOff: linemen.length < 5 ? "Needs five linemen" : concept.needs,
+          }),
       hint: concept.hint,
       on,
       available: command !== undefined,

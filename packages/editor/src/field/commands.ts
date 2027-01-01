@@ -2402,12 +2402,13 @@ export function setMotionAtSnapCommand(
 
 /**
  * Who a concept is about, and what each of them is given. A defender is on
- * the other side of it and a lineman blocks, so neither is a target — and
- * being a lineman is read off where a man stands rather than off the position
- * he was given, which is what keeps an extra tackle out of the distribution
- * even though a sixth man on the line reads as a slot. The concept reads the
- * rest by alignment — #1, #2 and #3 from the sideline, strong side and weak,
- * backs — and gives the quarterback nothing (issue #162).
+ * the other side of it. A lineman has a job in a run concept and none in a
+ * pass concept (ADR 0114), and being a lineman is read off where a man stands
+ * rather than off the position he was given, which is what keeps an extra
+ * tackle out of a distribution even though a sixth man on the line reads as a
+ * slot. The concept reads the rest by alignment — #1, #2 and #3 from the
+ * sideline, strong side and weak, backs — and gives the quarterback nothing
+ * (issue #162). A man in motion who takes the ball has a job for each.
  */
 export function conceptTargets(
   document: PlayDocument,
@@ -2416,22 +2417,27 @@ export function conceptTargets(
   const offense = document.players.filter(
     (player) => player.unit !== "defense",
   );
-  const eligible = offense.filter((player) => !isLineman(player));
-  const byId = new Map(eligible.map((player) => [player.id, player]));
-  return concept.jobsFor(eligible, ballLateralYards(offense)).flatMap((job) => {
+  const byId = new Map(offense.map((player) => [player.id, player]));
+  return concept.jobsFor(offense, ballLateralYards(offense)).flatMap((job) => {
     const player = byId.get(job.playerId);
     return player ? [{ player, job }] : [];
   });
 }
 
-/** Whether every man a concept is about is already running his job in it. */
+/**
+ * Whether a concept is on: every man it gives a route is running it. A run
+ * is on while its carrier runs it, so a Coach who changes one man's block is
+ * still in Power and not in a run of no name.
+ */
 export function conceptIsOn(
   document: PlayDocument,
   concept: ConceptDefinition,
 ): boolean {
-  const targets = conceptTargets(document, concept);
-  if (targets.length === 0) return false;
-  return targets.every(({ player }) =>
+  const routes = conceptTargets(document, concept).filter(
+    ({ job }) => job.kind === "route",
+  );
+  if (routes.length === 0) return false;
+  return routes.every(({ player }) =>
     document.paths.some(
       (path) =>
         path.playerId === player.id &&
@@ -2451,8 +2457,8 @@ export interface ConceptResult {
 /**
  * Drawing a concept. It is a distribution rather than a route: every man it
  * is about is given his job by where he lines up — which receiver he is,
- * counted from the sideline, on the strong side or the weak. Asking for the one already on takes it off again, which is how
- * the original lets the same button put it up and pull it down.
+ * counted from the sideline, on the strong side or the weak. Asking for the one already
+ * on takes it off again, which is how the original lets the same button put it up and pull it down.
  */
 export function applyConceptCommand(
   document: PlayDocument,
@@ -2463,8 +2469,21 @@ export function applyConceptCommand(
   if (targets.length === 0) return { count: 0, cleared: false };
 
   const owners = new Set(targets.map(({ player }) => player.id));
+  const inMotion = new Set(
+    targets
+      .filter(({ job }) => job.kind === "motion")
+      .map(({ player }) => player.id),
+  );
+  // A run also says who each man blocks, so it replaces his blocks. Either
+  // kind takes the last concept's lines with it, or a pass called over Power
+  // would leave its line pulling.
   const replaced = document.paths.filter(
-    (path) => owners.has(path.playerId) && path.kind === "route",
+    (path) =>
+      path.concept !== undefined ||
+      (owners.has(path.playerId) &&
+        (path.kind === "route" ||
+          (concept.type === "run" && path.kind === "block"))) ||
+      (inMotion.has(path.playerId) && path.kind === "motion"),
   );
   // Removing them through the domain's own delete carries any note pinned to
   // them and unhooks their Assignments, rather than leaving either behind.
@@ -2507,23 +2526,31 @@ export function applyConceptCommand(
   const assignments: PlayDocument["assignments"][number][] = [];
   for (const { player, job } of targets) {
     const pathId = createId("path");
+    // He sets out from exactly where he is, his stance or his motion's end.
+    const [start, ...breaks] = job.points;
     paths.push({
       id: pathId,
-      kind: "route",
+      kind: job.kind,
       playerId: player.id,
-      points: [player.position, ...insidePoints(cleared, job.points.slice(1))],
+      points: [start!, ...insidePoints(cleared, breaks)],
       branches: [],
       style: {
-        ...routeKindStyle("route", {
+        ...routeKindStyle(job.kind, {
           line: "solid",
           ending: job.ending,
           color: "ink",
         }),
         ending: job.ending,
+        ...(job.dashed ? { line: "dashed" as const } : {}),
       },
       ...(job.preset === undefined ? {} : { preset: job.preset }),
+      ...(job.kind === "motion" ? { atSnap: "moving" as const } : {}),
+      ...(job.delayMs === undefined
+        ? {}
+        : { timing: { delayMs: job.delayMs, holdMs: 0 } }),
       concept: concept.key,
     });
+    if (job.assignment === undefined) continue;
     assignments.push({
       id: createId("assignment"),
       playerId: player.id,

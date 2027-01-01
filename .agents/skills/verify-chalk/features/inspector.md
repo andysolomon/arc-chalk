@@ -17,6 +17,7 @@ On a desktop window the right panel draws what the Coach has picked (ADR 0108): 
 - `defensive-adjustments` is the "Defensive adjustments" row (ADR 0092) under the men with nobody picked. It shifts and spaces the front, shows blitz, presses or backs off, sets depths and widths, and shades the zones for the whole defense. No dialog opens.
 - `next-inspector-drawing` puts the capsule over the field while a line is in hand. ⌥F ticks "Free draw", and Escape puts the line down and leaves the Play as it was.
 - `next-inspector-undo` makes every panel edit one step back with Ctrl+Z, and a drag across a well or the slider one step for the whole drag.
+- `run-concepts` draws the ten runs under "Run" in "Concepts" from every stock set. A run the set has no men for is off.
 - `concept-cards` opens "Concepts" from the "Concept" row and "Line calls" from the "Line call" row. Each call is a picture drawn on the men on the field, with its name under it. The call that is on is ringed and reads "Take off".
 - `unit-call-cards` opens "Coverages", "Front calls" and "Linebacker calls" from a defensive Play's "Coverage", "Front" and "Linebackers" rows, as the same cards.
 
@@ -48,6 +49,7 @@ Preconditions:
 - **Undo.** Press `getByRole("button", { name: "More for Y" })`. In the dialog of that name, fill the Letter well with "K" and press Enter. The dialog closes and `[data-scene-player="y"]` is named "K offense player". One ControlOrMeta+Z puts "Y" back in the saved Play.
 - **What comes first.** `tests/e2e/sidebar-controls.spec.ts` drives `open-zones`, `next-inspector-more`, a route's ending and its "Timing" row, and checks that no call's name is cut off for any man under any tab. It saves `open-zone-first.png`, `tag-first.png`, `three-dots.png`, `ending-and-timing.png` and `ipad-three-dots.png`. `tests/e2e/text-inspector.spec.ts` drives `next-inspector-note`.
 - **Proof.** The spec keeps the baselines `shell-editor-board-03.png`, `-04`, `-06`, `-24`, `-27`, `-50` and `-51`, and saves `route-cancelled.png`, `letter-undone.png` and `speed-and-depth.png`.
+- **Runs.** `tests/e2e/run-concepts.spec.ts` drives `run-concepts` and saves `00-concepts.png` and a picture of the field for each run.
 - **Calls.** `tests/e2e/concept-cards.spec.ts` drives `concept-cards` and saves `concepts.png`, `line-calls.png` and `blank-field.png`. `tests/e2e/unit-call-cards.spec.ts` drives `unit-call-cards` and saves `coverage-calls.png`, `front-calls.png` and `linebackers-calls.png`.
 - **Adjust the defense.** On a defensive Play with nobody picked, open the "Defensive adjustments" row and press "Shift left". The four men on the front move 1.5 yards and the "Front" row keeps its call. `tests/e2e/defensive-adjustments.spec.ts` drives `defensive-adjustments` and saves `defensive-adjustments.png`, `zones-shaded-under.png` and `reads-and-plaster.png`.
 

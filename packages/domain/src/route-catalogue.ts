@@ -290,6 +290,18 @@ const legacyBlockPresets: Readonly<Record<string, LegacyLinePreset>> = {
     ending: "bar",
     pull: true,
   },
+  // One step to the play side and up to the linebacker, the line together.
+  zone: {
+    name: "Zone",
+    points: [
+      [8, 0, -12],
+      [10, 0, -34],
+    ],
+    line: "solid",
+    ending: "bar",
+  },
+  // A receiver runs up to the man over him and stays in front of him.
+  stalk: { name: "Stalk", points: [[0, 0, -48]], line: "solid", ending: "bar" },
   cut: { name: "Cut", points: [[26, 0, -14]], line: "solid", ending: "dot" },
   passset: {
     name: "Pass set",
@@ -630,6 +642,45 @@ export interface LinePreset {
   ): readonly PathPoint[];
 }
 
+/** A call's shape from a stance, drawn out to the side given. */
+function linePresetPoints(
+  preset: Pick<LegacyLinePreset, "controls" | "ticks"> & {
+    readonly points?: readonly LegacyOffset[];
+  },
+  stance: Coordinate,
+  hand: Handedness,
+): readonly PathPoint[] {
+  return [
+    stance,
+    ...(preset.points ?? []).map((offset, index) => {
+      const control = preset.controls?.[index];
+      return {
+        ...shifted(stance, offsetToYards(offset, hand)),
+        ...(preset.ticks?.includes(index) ? { tick: true } : {}),
+        ...(control
+          ? { control: shifted(stance, offsetToYards(control, hand)) }
+          : {}),
+      };
+    }),
+  ];
+}
+
+/**
+ * A block drawn to the side given, whichever side of the ball the man is on.
+ * A run concept sends the whole line one way: a backside guard who reaches
+ * goes toward the play, where a Reach put on him alone goes to his own side.
+ */
+export function blockPointsToward(
+  key: string,
+  stance: Coordinate,
+  toward: 1 | -1,
+): readonly PathPoint[] {
+  const preset = legacyBlockPresets[key];
+  return preset
+    ? linePresetPoints(preset, stance, { outward: toward })
+    : [stance];
+}
+
 function buildLinePreset(
   key: string,
   preset: Omit<LegacyLinePreset, "points"> & {
@@ -674,19 +725,7 @@ function buildLinePreset(
         : preset.pull && toward !== undefined
           ? { outward: toward }
           : handednessOf(stance);
-      return [
-        stance,
-        ...(preset.points ?? []).map((offset, index) => {
-          const control = preset.controls?.[index];
-          return {
-            ...shifted(stance, offsetToYards(offset, hand)),
-            ...(preset.ticks?.includes(index) ? { tick: true } : {}),
-            ...(control
-              ? { control: shifted(stance, offsetToYards(control, hand)) }
-              : {}),
-          };
-        }),
-      ];
+      return linePresetPoints(preset, stance, hand);
     },
   };
 }

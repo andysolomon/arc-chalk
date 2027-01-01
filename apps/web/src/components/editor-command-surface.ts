@@ -1,6 +1,7 @@
 import {
   baseDefensiveCall,
   baseFormation,
+  stockConcepts,
   stockDefensiveCalls,
   stockFormations,
   type DemoTourId,
@@ -133,19 +134,6 @@ export interface MenuEntry {
   readonly shortcut?: string;
   readonly title?: string;
 }
-
-const conceptNames = [
-  "Mesh",
-  "Stick",
-  "Smash",
-  "Flood",
-  "Dagger",
-  "Drive",
-  "Y-Cross",
-  "Levels",
-  "Spacing",
-  "4 Verts",
-] as const;
 
 interface ExportGroup {
   readonly head: string;
@@ -368,7 +356,7 @@ export function paletteCommands(
       label: `Reset defense to base — ${baseDefensiveCall.name}`,
       title: "The base call, letter by letter — drops go with each man",
     },
-    ...conceptNames.map((name): MenuEntry => ({
+    ...stockConcepts.map(({ name }): MenuEntry => ({
       id: `concept:${name}`,
       label: `Concept — ${name}`,
     })),
