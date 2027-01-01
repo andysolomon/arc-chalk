@@ -8,6 +8,7 @@ import { type RefCallback, useCallback } from "react";
  */
 
 export type TypingField =
+  | "add-to"
   | "command-palette"
   | "concept-note"
   | "game-plan-copy"

@@ -5,14 +5,16 @@ import { showNextSidebar } from "./next-chrome";
 
 /**
  * A Play group (ADR 0098): Plays of one Playbook that the list of Plays
- * shows together under a heading. A row's "⋯" puts its Play in a group, a
- * new one or one the book has, and takes it out. A press on the heading
+ * shows together under a heading. "Add to group…" in a row's "⋯" opens a
+ * dialog that puts its Play in a new group or one the book has (ADR 0117).
+ * "Remove from group" takes it out. A press on the heading
  * folds the group, and the heading's "⋯" names it again or ends it. A group
  * with no Play left is gone. The device keeps the groups and which are
  * folded.
  *
  * Ends on play-groups.png, a group of two Plays over the rest of the list,
- * and on play-groups-folded.png, the group folded. Every run starts from
+ * on play-groups-folded.png, the group folded, and on add-to-group.png, the
+ * dialog with two groups to pick from. Every run starts from
  * the Stick starter Playbook with the clock pinned.
  */
 test.use({ viewport: { width: 1440, height: 960 } });
@@ -102,15 +104,18 @@ async function more(page: Page, name: string): Promise<Locator> {
   return page.getByRole("menu", { name: `More for ${name}`, exact: true });
 }
 
-async function nameGroup(
-  page: Page,
-  label: "New group" | "Rename group",
-  name: string,
-): Promise<void> {
-  const form = page.getByRole("form", { name: label });
-  await form.getByRole("textbox", { name: label }).fill(name);
+async function nameGroup(page: Page, name: string): Promise<void> {
+  const form = page.getByRole("form", { name: "Rename group" });
+  await form.getByRole("textbox", { name: "Rename group" }).fill(name);
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form).toBeHidden();
+}
+
+/** "Add to group…" in a row's "⋯", and the dialog it opens. */
+async function askGroup(page: Page, play: string): Promise<Locator> {
+  const menu = await more(page, play);
+  await menu.getByRole("menuitem", { name: "Add to group…" }).click();
+  return page.getByRole("dialog", { name: "Add to group" });
 }
 
 async function startGroup(
@@ -118,9 +123,13 @@ async function startGroup(
   play: string,
   name: string,
 ): Promise<void> {
-  const menu = await more(page, play);
-  await menu.getByRole("menuitem", { name: "New group…" }).click();
-  await nameGroup(page, "New group", name);
+  const dialog = await askGroup(page, play);
+  await expect(
+    dialog.getByRole("button", { name: "Create group" }),
+  ).toBeDisabled();
+  await dialog.getByRole("textbox", { name: "Group name" }).fill(name);
+  await dialog.getByRole("button", { name: "Create group" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(heading(page, name)).toBeVisible();
 }
 
@@ -129,8 +138,8 @@ async function addToGroup(
   play: string,
   name: string,
 ): Promise<void> {
-  const menu = await more(page, play);
-  await menu.getByRole("menuitem", { name, exact: true }).click();
+  const dialog = await askGroup(page, play);
+  await dialog.getByRole("button", { name, exact: true }).click();
   await expect(row(page, play)).toHaveAttribute("data-member", "true");
 }
 
@@ -247,7 +256,7 @@ test("names a group again, takes a Play out, and ends a group", async ({
     .getByRole("menu", { name: "More for the group Red zone" })
     .getByRole("menuitem", { name: "Rename group…" })
     .click();
-  await nameGroup(page, "Rename group", "Goal line");
+  await nameGroup(page, "Goal line");
   await expect(heading(page, "Goal line")).toHaveAccessibleName(
     "Goal line, group of 2 plays",
   );
@@ -283,7 +292,7 @@ test("names a group again, takes a Play out, and ends a group", async ({
 
 test("moves a Play from one group to another, and a search lists Plays out of their groups", async ({
   page,
-}) => {
+}, testInfo) => {
   await openEditor(page);
   await startGroup(page, "Four Verticals", "Red zone");
   await startGroup(page, "Outside Zone — Pull", "Third down");
@@ -293,21 +302,36 @@ test("moves a Play from one group to another, and a search lists Plays out of th
   await row(page, "Four Verticals").click({ button: "right" });
   await page
     .getByRole("menu", { name: "More for Four Verticals" })
-    .getByRole("menuitem", { name: "Third down", exact: true })
+    .getByRole("menuitem", { name: "Add to group…" })
     .click();
+  const pick = page.getByRole("dialog", { name: "Add to group" });
+  await expect(
+    pick.getByRole("button", { name: "Red zone", exact: true }),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(pick.getByRole("textbox")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("add-to-group.png") });
+  await pick.getByRole("button", { name: "Third down", exact: true }).click();
   await expect(heading(page, "Red zone")).toHaveCount(0);
   await expect(heading(page, "Third down")).toHaveAccessibleName(
     "Third down, group of 2 plays",
   );
 
-  // A group's name is taken in its book.
-  const menu = await more(page, PLAY);
-  await menu.getByRole("menuitem", { name: "New group…" }).click();
-  const form = page.getByRole("form", { name: "New group" });
-  await form.getByRole("textbox", { name: "New group" }).fill("third down");
-  await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
-  await form.getByRole("button", { name: "Cancel" }).click();
-  await expect(form).toBeHidden();
+  // A group's name is taken in its book, and typing it finds the group.
+  // Escape closes the dialog with nothing done.
+  const dialog = await askGroup(page, PLAY);
+  const name = dialog.getByRole("textbox", { name: "Group name" });
+  await name.fill("zzz");
+  await expect(dialog.getByRole("group", { name: "Groups" })).toHaveCount(0);
+  await name.fill("third down");
+  await expect(
+    dialog.getByRole("button", { name: "Create group" }),
+  ).toBeDisabled();
+  await expect(
+    dialog.getByRole("button", { name: "Third down", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(row(page, PLAY)).not.toHaveAttribute("data-member", "true");
 
   await sidebar(page)
     .getByRole("searchbox", { name: "Search plays" })

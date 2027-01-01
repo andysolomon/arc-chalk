@@ -472,6 +472,15 @@
   margin: 0 8px 8px;
 }
 
+/* What was just done to a Play is said over the list's foot (ADR 0117). */
+.next-phone .next-phone-plays > .toast {
+  bottom: calc(var(--next-phone-bottom) + var(--dim-row) + 10px);
+}
+.next-phone .next-phone-plays > .toast > button {
+  height: 44px;
+  margin: -7px 0;
+}
+
 /* What a panel floats over is dimmed, and a tap there puts the panel away. */
 .next-sheet-scrim {
   position: absolute;

@@ -43,6 +43,18 @@ export function copyNameFor(name: string, taken: readonly string[]): string {
   }
 }
 
+/** The book with a Play put away under "Archived", or brought back (ADR 0117). */
+export function setPlayArchived(
+  playbook: Playbook,
+  playId: string,
+  archived: boolean,
+): Playbook {
+  const { archivedPlayIds = [], ...rest } = playbook;
+  const others = archivedPlayIds.filter((id) => id !== playId);
+  const next = archived ? [...others, playId] : others;
+  return next.length > 0 ? { ...rest, archivedPlayIds: next } : rest;
+}
+
 /**
  * The Plays of a book in its install order: the ones the Coach placed, in
  * the order he placed them, then any he has not yet placed, in the order
@@ -310,6 +322,14 @@ export function duplicatePlaybook(input: {
               }),
             }))
             .filter((group) => group.playIds.length > 0),
+        }
+      : {}),
+    ...(source.archivedPlayIds
+      ? {
+          archivedPlayIds: source.archivedPlayIds.flatMap((id) => {
+            const next = playIds.get(id);
+            return next ? [next] : [];
+          }),
         }
       : {}),
   };

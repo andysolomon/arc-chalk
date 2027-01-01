@@ -99,8 +99,24 @@ const PATHS = {
     </>
   ),
   plus: <path d="M8 3.2v9.6M3.2 8h9.6" />,
+  minus: <path d="M3.2 8h9.6" />,
   pointer: <path d="M3.5 2.5l9 5.2-4.2 1.1-1.9 4.2-2.9-10.5z" />,
   route: <path d="M3.5 13.5V8.5l6-5M9.5 3.5h3v3" />,
+  tree: (
+    <path d="M3 2.5v9a1 1 0 0 0 1 1h2M3 7.5h3M8.5 3.5h5M8.5 7.5h5M8.5 12.5h5" />
+  ),
+  copy: (
+    <>
+      <rect height="8" rx="1.5" width="8" x="5.5" y="5.5" />
+      <path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" />
+    </>
+  ),
+  archive: (
+    <>
+      <rect height="3" rx="0.8" width="11" x="2.5" y="3" />
+      <path d="M3.5 6v5.5a1.2 1.2 0 0 0 1.2 1.2h6.6a1.2 1.2 0 0 0 1.2-1.2V6M6.5 8.7h3" />
+    </>
+  ),
   trash: <path d="M3.5 4.5h9M6 4.5V3h4v1.5M4.8 4.5l.6 8.5h5.2l.6-8.5" />,
 } as const;
 

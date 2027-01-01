@@ -8,6 +8,7 @@ The left sidebar lists every Play on the device, the newest edit first, on two l
 - `plays-badge` gives each Playbook a badge of its own colour.
 - `plays-width` sets the sidebar's width from a drag on its edge, and keeps it over a reload.
 - `plays-groups` keeps Plays of one Playbook together under a heading the Coach names (ADR 0098).
+- `plays-row-actions` copies, archives, restores and deletes a Play from its row's "⋯" (ADR 0117).
 - `plays-open` opens a Play from any Playbook beside the tabs already open.
 - `plays-search` narrows the list by what a Play is called and what is on it.
 - `plays-filter` narrows the list to one Playbook, one unit, or both, and is there after a reload.
@@ -33,7 +34,8 @@ Preconditions:
 
 - **A row.** `getByRole("navigation", { name: "Sidebar" }).locator("[data-play]")` counts 8. The open one has `aria-current="page"`. A row's name reads `Four Verticals, Chalk Starter Playbook, edited 14 days ago`.
 - **Width.** `getByRole("separator", { name: "Sidebar width" })` is the edge. The sidebar starts 300 px wide. ArrowRight and ArrowLeft move it 16 px between 220 and 480 px, and a double click goes back to 300 px. An iPad has no edge.
-- **Groups.** `tests/e2e/play-groups.spec.ts` drives these. Hover a row, then `getByRole("button", { name: "More for Four Verticals" })` opens a menu headed "Add to group" with "New group…". `getByRole("form", { name: "New group" })` takes the name. The heading is `.next-group-head`, and its name reads `Red zone, group of 2 plays`. A press folds it, and `aria-expanded` says which way it is. A Play under it has `data-member="true"`. `getByRole("button", { name: "More for the group Red zone" })` has "Rename group…" and "Ungroup plays". The spec saves `play-groups.png` and `play-groups-folded.png`.
+- **Groups.** `tests/e2e/play-groups.spec.ts` drives these. Hover a row, then `getByRole("button", { name: "More for Four Verticals" })` opens a menu with "Add to group…". `getByRole("dialog", { name: "Add to group" })` takes a new name, or a press on a group it lists. The heading is `.next-group-head`, and its name reads `Red zone, group of 2 plays`. A press folds it, and `aria-expanded` says which way it is. A Play under it has `data-member="true"`. `getByRole("button", { name: "More for the group Red zone" })` has "Rename group…" and "Ungroup plays". The spec saves `play-groups.png` and `play-groups-folded.png`.
+- **Row actions.** `tests/e2e/play-row-actions.spec.ts` drives these. The same "⋯" menu has "Add to playbook…", "Duplicate", "Archive" and "Delete…". `getByRole("dialog", { name: "Add to playbook" })` takes a new name, or a press on a Playbook it lists. `getByRole("button", { name: /^Archived, / })` is the heading over the archived Plays. It starts folded, and a Play under it has `data-archived="true"` and "Restore" in its menu. "Delete…" opens `getByRole("alertdialog", { name: 'Delete "Four Verticals"?' })`. The spec saves `play-row-menu.png` and `play-archived.png`.
 - **Open.** Click a row. `getByRole("img", { name: "Four Verticals football play" })` appears, and the tab bar keeps the first Play's tab.
 - **Keys.** With a row focused, ArrowDown and ArrowUp move along the list and Enter opens a Play.
 - **Search.** Fill `getByRole("searchbox", { name: "Search plays" })`. "zzqx" leaves `No play matches "zzqx"`.

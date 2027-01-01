@@ -6162,6 +6162,72 @@ export function ChalkApp({
     setEveryPlay(plays);
   };
 
+  // Deleting the Play a Concept is named for lets the Concept go too; its
+  // versions stay, each its own Play (the library panel asks the same).
+  // That is the one delete Undo cannot put back, so only it says so.
+  const namesItsConcept = (
+    playId: string,
+    snapshot: LibrarySnapshot = playbook.snapshot,
+  ) => {
+    const member = snapshot.members.find((entry) => entry.playId === playId);
+    const concept = snapshot.concepts.find(
+      ({ id }) => id === member?.conceptId,
+    );
+    return concept !== undefined && concept.name === member?.name;
+  };
+  const deletePlayPrompt = (playIds: readonly string[]) => {
+    const naming = playIds.filter((playId) => namesItsConcept(playId));
+    if (playIds.length === 1) {
+      return naming.length === 1
+        ? "Its concept goes with it; the other variations stay as plays of their own. This can't be undone."
+        : "It goes to the Trash. Undo brings it back.";
+    }
+    if (naming.length === 0) {
+      return "They go to the Trash. Undo brings them back.";
+    }
+    return naming.length === 1
+      ? "One of them names a concept. That concept goes with it, and Undo brings back only the other plays."
+      : `${naming.length} of them name a concept. Those concepts go with them, and Undo brings back only the other plays.`;
+  };
+  // A Play of any book can be deleted from its card (it used to be only
+  // the open book's). Each goes to the Trash; the ids that come back are
+  // the ones Undo can restore.
+  const deletePlays = async (playIds: readonly string[]) => {
+    if (!canSwitchPlay(editorStore.getSnapshot().localSave.phase)) {
+      return undefined;
+    }
+    const restorable: string[] = [];
+    const elsewhere: string[] = [];
+    for (const playId of new Set(playIds)) {
+      const member = everyPlay.find((entry) => entry.playId === playId);
+      if (member && member.playbookId !== runtime.library.playbookId) {
+        elsewhere.push(playId);
+        continue;
+      }
+      // The open book is read again for each Play: the one before may have
+      // taken a Concept with it or changed the Play in the editor.
+      const snapshot = await runtime.library.loadSnapshot();
+      if (!snapshot) continue;
+      const undoable = !namesItsConcept(playId, snapshot);
+      await deleteLibraryPlay({
+        library: runtime.library,
+        editorStore,
+        snapshot,
+        playId,
+      });
+      if (undoable) restorable.push(playId);
+    }
+    restorable.push(...(await runtime.trashPlays(elsewhere)));
+    await playbook.refresh();
+    await refreshShelf();
+    return restorable;
+  };
+  const undoDelete = async (playIds: readonly string[]) => {
+    await runtime.restorePlays(playIds);
+    await playbook.refresh();
+    await refreshShelf();
+  };
+
   /** Opens a Play in the editor. One of another book opens its book first (ADR 0060). */
   const openPlay = (playId: string) => {
     if (interactionRef.current.drawing) {
@@ -7081,71 +7147,6 @@ export function ChalkApp({
       setPhoneScreen("play");
       goToView("Editor");
     };
-    // Deleting the Play a Concept is named for lets the Concept go too; its
-    // versions stay, each its own Play (the library panel asks the same).
-    // That is the one delete Undo cannot put back, so only it says so.
-    const namesItsConcept = (
-      playId: string,
-      snapshot: LibrarySnapshot = playbook.snapshot,
-    ) => {
-      const member = snapshot.members.find((entry) => entry.playId === playId);
-      const concept = snapshot.concepts.find(
-        ({ id }) => id === member?.conceptId,
-      );
-      return concept !== undefined && concept.name === member?.name;
-    };
-    const deletePlayPrompt = (playIds: readonly string[]) => {
-      const naming = playIds.filter((playId) => namesItsConcept(playId));
-      if (playIds.length === 1) {
-        return naming.length === 1
-          ? "Its concept goes with it; the other variations stay as plays of their own. This can't be undone."
-          : "It goes to the Trash. Undo brings it back.";
-      }
-      if (naming.length === 0) {
-        return "They go to the Trash. Undo brings them back.";
-      }
-      return naming.length === 1
-        ? "One of them names a concept. That concept goes with it, and Undo brings back only the other plays."
-        : `${naming.length} of them name a concept. Those concepts go with them, and Undo brings back only the other plays.`;
-    };
-    // A Play of any book can be deleted from its card (it used to be only
-    // the open book's). Each goes to the Trash; the ids that come back are
-    // the ones Undo can restore.
-    const deletePlays = async (playIds: readonly string[]) => {
-      if (!canSwitchPlay(editorStore.getSnapshot().localSave.phase)) {
-        return undefined;
-      }
-      const restorable: string[] = [];
-      const elsewhere: string[] = [];
-      for (const playId of new Set(playIds)) {
-        const member = everyPlay.find((entry) => entry.playId === playId);
-        if (member && member.playbookId !== runtime.library.playbookId) {
-          elsewhere.push(playId);
-          continue;
-        }
-        // The open book is read again for each Play: the one before may have
-        // taken a Concept with it or changed the Play in the editor.
-        const snapshot = await runtime.library.loadSnapshot();
-        if (!snapshot) continue;
-        const undoable = !namesItsConcept(playId, snapshot);
-        await deleteLibraryPlay({
-          library: runtime.library,
-          editorStore,
-          snapshot,
-          playId,
-        });
-        if (undoable) restorable.push(playId);
-      }
-      restorable.push(...(await runtime.trashPlays(elsewhere)));
-      await playbook.refresh();
-      await refreshShelf();
-      return restorable;
-    };
-    const undoDelete = async (playIds: readonly string[]) => {
-      await runtime.restorePlays(playIds);
-      await playbook.refresh();
-      await refreshShelf();
-    };
     // "Game Plans" draws the plan, its packet and the Game Day reader
     // (W-000020); "Playbooks" draws the card grid.
     const gamePlansPage = bookOpen && bookTab === "plans";
@@ -7440,6 +7441,77 @@ export function ChalkApp({
         await refreshShelf();
       },
     },
+    archive: {
+      open: chrome.archivedOpen ?? false,
+      onOpen: (archivedOpen) => rememberChrome({ archivedOpen }),
+      put: async (play, archived) => {
+        const put = async (away: boolean) => {
+          await runtime.setPlayArchived(play.playbookId, play.playId, away);
+          await refreshLibrary();
+          await refreshShelf();
+        };
+        await put(archived);
+        setToast({
+          name: play.name,
+          text: archived ? "— archived" : "— back in the list",
+          undo: () => {
+            setToast(undefined);
+            void put(!archived);
+          },
+        });
+      },
+    },
+    duplicatePlay: async (playId) => {
+      const copy = await runtime.duplicatePlay(playId);
+      await refreshLibrary();
+      await refreshShelf();
+      setToast({
+        name: copy.name,
+        text: "— copy made",
+        undo: () => {
+          setToast(undefined);
+          void deletePlays([copy.id]);
+        },
+      });
+    },
+    addToPlaybook: async ({ name, playId }, target) => {
+      const { copyId, concepts } = await runtime.addPlayTo(playId, target.id);
+      await refreshLibrary();
+      await refreshShelf();
+      setToast({
+        name,
+        text: `— added to ${target.name}`,
+        undo: () => {
+          setToast(undefined);
+          void deletePlays([copyId]).then(async (gone) => {
+            if (!gone) return;
+            for (const id of concepts) {
+              await runtime.repository.deleteConcept(id);
+            }
+            await refreshLibrary();
+          });
+        },
+      });
+    },
+    deletePlay: async ({ name, playId }) => {
+      const restorable = await deletePlays([playId]);
+      if (!restorable) {
+        setToast({ name, text: "— could not be deleted", undo: "none" });
+        return;
+      }
+      setToast({
+        name,
+        text: "— deleted",
+        undo:
+          restorable.length === 0
+            ? "none"
+            : () => {
+                setToast(undefined);
+                void undoDelete(restorable);
+              },
+      });
+    },
+    deletePrompt: (playId) => deletePlayPrompt([playId]),
     settings: openSettings,
     actions,
   };
@@ -7447,6 +7519,22 @@ export function ChalkApp({
     sidebarOpen && !phoneWorkspace ? (
       <ChromeSlot draw={nextChrome.sidebar} parts={sidebarParts} />
     ) : null;
+  const toastNotice = toast ? (
+    <div className="toast" role="status">
+      <span>
+        <strong>{toast.name}</strong> {toast.text}
+      </span>
+      {toast.undo === "none" ? null : (
+        <button
+          onClick={toast.undo ?? undo}
+          title={toast.undo ? undefined : "Undo — ⌘Z"}
+          type="button"
+        >
+          Undo
+        </button>
+      )}
+    </div>
+  ) : null;
   const notices = (
     <>
       {lifecycle ? (
@@ -8019,7 +8107,7 @@ export function ChalkApp({
       {phoneListsPlays ? (
         <ChromeSlot
           draw={nextChrome.phonePlays}
-          parts={{ ...sidebarParts, notices }}
+          parts={{ ...sidebarParts, notices, toast: toastNotice }}
         />
       ) : null}
       {phoneWorkspace && phoneScreen === "details" ? (
@@ -8348,22 +8436,7 @@ export function ChalkApp({
                 }
                 store={liveStore}
               />
-              {toast ? (
-                <div className="toast" role="status">
-                  <span>
-                    <strong>{toast.name}</strong> {toast.text}
-                  </span>
-                  {toast.undo === "none" ? null : (
-                    <button
-                      onClick={toast.undo ?? undo}
-                      title={toast.undo ? undefined : "Undo — ⌘Z"}
-                      type="button"
-                    >
-                      Undo
-                    </button>
-                  )}
-                </div>
-              ) : null}
+              {phoneListsPlays ? null : toastNotice}
             </div>
             {phoneWorkspace ? null : playbackDock}
             {phoneWorkspace && !interaction.drawing ? (

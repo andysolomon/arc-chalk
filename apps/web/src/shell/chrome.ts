@@ -251,6 +251,26 @@ export interface SidebarParts {
     /** Ends a group. Its Plays stay. */
     readonly remove: (playbookId: string, groupId: string) => Promise<void>;
   };
+  /** "Archived" (ADR 0117): whether it is unfolded, and what fills it. */
+  readonly archive: {
+    readonly open: boolean;
+    readonly onOpen: (open: boolean) => void;
+    /** Puts a Play away, or brings it back. */
+    readonly put: (
+      play: PlaySearchProjection,
+      archived: boolean,
+    ) => Promise<void>;
+  };
+  /** Copies a Play beside itself. The open one stays open. */
+  readonly duplicatePlay: (playId: string) => Promise<void>;
+  /** Copies a Play into another Playbook. The original stays in its own. */
+  readonly addToPlaybook: (
+    play: PlaySearchProjection,
+    playbook: { readonly id: string; readonly name: string },
+  ) => Promise<void>;
+  /** Sends a Play to the Trash, and what the Coach is asked first. */
+  readonly deletePlay: (play: PlaySearchProjection) => Promise<void>;
+  readonly deletePrompt: (playId: string) => string;
   readonly settings: (tab?: SettingsTab) => void;
   readonly actions: ActionMap;
 }
@@ -259,6 +279,8 @@ export interface SidebarParts {
 export interface PhonePlaysParts extends SidebarParts {
   /** What Chalk or the device has to say, which the field shows elsewhere. */
   readonly notices: ReactNode;
+  /** What was just done to a Play, and its Undo. */
+  readonly toast: ReactNode;
 }
 
 /** The iPhone's bar over an open Play. */

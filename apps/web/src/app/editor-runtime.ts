@@ -14,6 +14,7 @@ import {
   keepLivePlaysInGroups,
   parseEncryptedBackup,
   playNameAfterEdit,
+  playGroupOf,
   putPlayInGroup,
   removePlayGroup,
   renamePlayGroup,
@@ -21,6 +22,7 @@ import {
   searchPlays,
   gamePlanRevisionSummary,
   starterPlaybookEnvelope,
+  setPlayArchived,
   startPlayGroup,
   stickThunderPlay,
   takePlayFromGroup,
@@ -67,6 +69,7 @@ import {
   type OutputPreset,
   type WristbandConfig,
 } from "@chalk/exports";
+import { standaloneCopy } from "../library/library-actions";
 import { forgetOpened, openedDatabase } from "./device-accounts";
 import { readPhonePlay } from "../shell/phone/phone-screen";
 import { createShareCloud, type ShareCloudPort } from "../share/convex-share";
@@ -169,6 +172,8 @@ export interface ChromeState {
   readonly sidebarWidth?: number;
   /** The Play groups folded in the list of Plays (ADR 0098). */
   readonly closedGroups?: readonly string[];
+  /** "Archived" unfolded in the list of Plays (ADR 0117); unset reads as folded. */
+  readonly archivedOpen?: boolean;
   /**
    * Whether the tool rail shows each tool's name beside its glyph (issue
    * #65). Unset until the Coach chooses: a touch screen shows them, a desk
@@ -247,6 +252,7 @@ function readChromeState(value: unknown): ChromeState {
     ...(Array.isArray(record.closedGroups)
       ? { closedGroups: readIds(record.closedGroups) }
       : {}),
+    ...(record.archivedOpen === true ? { archivedOpen: true } : {}),
     ...(typeof record.railLabels === "boolean"
       ? { railLabels: record.railLabels }
       : {}),
@@ -417,6 +423,20 @@ export interface ChalkRuntime {
   /** Ends a Play group. Its Plays stay in the book. */
   removePlayGroup(playbookId: string, groupId: string): Promise<void>;
   /**
+   * Puts a Play away under "Archived" in the list of Plays, or brings it
+   * back (ADR 0117). The Play itself does not change.
+   */
+  setPlayArchived(
+    playbookId: string,
+    playId: string,
+    archived: boolean,
+  ): Promise<void>;
+  /**
+   * Copies a Play inside its own book, into the Play group it is in, and
+   * returns the copy. The Play in the editor stays open.
+   */
+  duplicatePlay(playId: string): Promise<PlayDocument>;
+  /**
    * Copies a whole book under a new name — its Plays, Concepts, saved sets
    * and fronts, install order and Game plans — and returns the copy's id.
    */
@@ -430,6 +450,14 @@ export interface ChalkRuntime {
    * set, and returns the copy.
    */
   copyPlayTo(playId: string, playbookId: string): Promise<StoredPlay>;
+  /**
+   * Copies a Play as `copyPlayTo` does, and says which Concepts the copy
+   * brought with it, so an Undo can take those back too.
+   */
+  addPlayTo(
+    playId: string,
+    playbookId: string,
+  ): Promise<{ readonly copyId: string; readonly concepts: readonly string[] }>;
   /** Copies a Play into another book and puts the original in the Trash. */
   movePlayTo(playId: string, playbookId: string): Promise<StoredPlay>;
   /**
@@ -1298,6 +1326,37 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       ),
     removePlayGroup: (id, groupId) =>
       writePlayGroups(id, (book) => removePlayGroup(book, groupId)),
+    async setPlayArchived(id, playId, archived) {
+      const { playbook } = await bookOrThrow(id);
+      await commitBook(setPlayArchived(playbook, playId, archived));
+    },
+    async duplicatePlay(playId) {
+      const stored = await repository.getPlay(playId);
+      if (!stored || stored.deletedAtMs !== undefined) {
+        throw new Error(`There is no Play ${playId} on this device.`);
+      }
+      const id = stored.playbookId;
+      const plays = await repository.listPlaySummaries(id);
+      // The Play in the editor can be an edit ahead of what is stored.
+      const open = editorStore.getSnapshot().document;
+      const copy = standaloneCopy(
+        open.id === playId ? open : stored.document,
+        plays.map(({ name }) => name),
+      );
+      await repository.commitPlay({
+        play: copy,
+        mutation: { id: createStableId("mutation") },
+      });
+      const group = playGroupOf((await bookOrThrow(id)).playbook, playId);
+      if (group) {
+        await writePlayGroups(id, (book) =>
+          putPlayInGroup(book, copy.id, group.id),
+        );
+      }
+      if (id === playbookId) playNames.set(copy.id, copy.name);
+      for (const listener of localEditListeners) listener();
+      return copy;
+    },
     async duplicatePlaybook(id, name) {
       const [envelope, gamePlans] = await Promise.all([
         bookOrThrow(id),
@@ -1339,6 +1398,16 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       await repository.deletePlaybook(id);
     },
     copyPlayTo: copyPlay,
+    async addPlayTo(playId, target) {
+      const before = new Set(
+        (await bookOrThrow(target)).concepts.map(({ id }) => id),
+      );
+      const copy = await copyPlay(playId, target);
+      const concepts = (await bookOrThrow(target)).concepts
+        .filter(({ id }) => !before.has(id))
+        .map(({ id }) => id);
+      return { copyId: copy.document.id, concepts };
+    },
     async movePlayTo(playId, target) {
       const copy = await copyPlay(playId, target);
       await repository.movePlayToTrash(playId);

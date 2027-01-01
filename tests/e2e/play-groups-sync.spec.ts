@@ -24,13 +24,9 @@ const heading = (page: Page, name: string) =>
     .locator(".next-group-head")
     .filter({ has: page.getByText(name, { exact: true }) });
 
-async function nameGroup(
-  page: Page,
-  label: "New group" | "Rename group",
-  name: string,
-): Promise<void> {
-  const form = page.getByRole("form", { name: label });
-  await form.getByRole("textbox", { name: label }).fill(name);
+async function nameGroup(page: Page, name: string): Promise<void> {
+  const form = page.getByRole("form", { name: "Rename group" });
+  await form.getByRole("textbox", { name: "Rename group" }).fill(name);
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form).toBeHidden();
 }
@@ -81,10 +77,13 @@ test("A group made on one device shows on the Coach's other device", async ({
 
     // The first device starts a group and puts a second Play in it.
     const menu = await more(first, "Four Verticals");
-    await menu.getByRole("menuitem", { name: "New group…" }).click();
-    await nameGroup(first, "New group", "Red zone");
+    await menu.getByRole("menuitem", { name: "Add to group…" }).click();
+    const dialog = first.getByRole("dialog", { name: "Add to group" });
+    await dialog.getByRole("textbox", { name: "Group name" }).fill("Red zone");
+    await dialog.getByRole("button", { name: "Create group" }).click();
     const add = await more(first, "Outside Zone — Pull");
-    await add.getByRole("menuitem", { name: "Red zone", exact: true }).click();
+    await add.getByRole("menuitem", { name: "Add to group…" }).click();
+    await dialog.getByRole("button", { name: "Red zone", exact: true }).click();
     await expect(heading(first, "Red zone")).toHaveAccessibleName(
       "Red zone, group of 2 plays",
     );
@@ -110,7 +109,7 @@ test("A group made on one device shows on the Coach's other device", async ({
       .getByRole("button", { name: "More for the group Red zone", exact: true })
       .click();
     await second.getByRole("menuitem", { name: "Rename group…" }).click();
-    await nameGroup(second, "Rename group", "Goal line");
+    await nameGroup(second, "Goal line");
     await arrives(
       first,
       heading(first, "Goal line"),

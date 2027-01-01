@@ -35,6 +35,7 @@ import { askToType } from "../components/ask-to-type";
 import { UnitLetter } from "../components/chalk-toolbar-icons";
 import { PlaybookNameForm } from "../library/playbooks-shelf";
 import { usePlaySearch } from "../library/use-play-search";
+import { AddToDialog } from "./add-to-dialog";
 import type { ChromePlay, RailParts, SidebarParts } from "./chrome";
 import { ChromeIcon } from "./chrome-icons";
 import { SegmentedControl } from "./kit/controls";
@@ -42,6 +43,9 @@ import { Icon } from "./kit/icons";
 import { MenuIcon, type MenuIconName } from "./menus/menu-icons";
 import { KeepKeys, MenuHead, MenuRow, MenuRule } from "./menus/menu-parts";
 import { allTabsClosedAtom, openBeside, openTabsAtom } from "./open-tabs";
+import { playCount } from "./playbooks/library-counts";
+import { ConfirmDelete } from "./playbooks/play-grid";
+import { SwipeRow } from "./swipe-row";
 
 /** Chalk's mark, at the head of the sidebar and of the iPhone's Plays. */
 function ChalkMark() {
@@ -149,7 +153,7 @@ interface ShownGroup {
   readonly closed: boolean;
 }
 
-/** One row of the list: a Play, or the heading over a group's Plays. */
+/** One row of the list: a Play, or the heading over a group's Plays or over "Archived". */
 type ListRow =
   | {
       readonly kind: "play";
@@ -160,18 +164,29 @@ type ListRow =
       /** The last of its group's rows, where the rail ends. */
       readonly last?: boolean;
     }
-  | { readonly kind: "group"; readonly group: ShownGroup };
+  | { readonly kind: "group"; readonly group: ShownGroup }
+  | { readonly kind: "archive"; readonly count: number };
+
+/** Whether the Coach has put a Play away (ADR 0117). */
+const isArchived = (
+  { playId, playbookId }: PlaySearchProjection,
+  playbooks: ReadonlyMap<string, PlaybookSummary>,
+): boolean =>
+  playbooks.get(playbookId)?.archivedPlayIds?.includes(playId) ?? false;
 
 /**
  * The list's rows (ADR 0098). Every group stays at the top of the list,
  * ordered by its newest Play first, with its heading over its Plays. Every
  * ungrouped Play follows below the groups, newest edit first. A folded group
- * keeps its heading, and the open Play's row if the open Play is in it.
+ * keeps its heading, and the open Play's row if the open Play is in it. The
+ * Plays the Coach put away come last, under "Archived", which folds the same
+ * way (ADR 0117).
  */
 function listRows(
   plays: readonly PlaySearchProjection[],
   playbooks: ReadonlyMap<string, PlaybookSummary>,
   closed: readonly string[],
+  archivedOpen: boolean,
   currentId: string | undefined,
 ): readonly ListRow[] {
   const groupOf = new Map<string, PlayGroup>();
@@ -190,7 +205,12 @@ function listRows(
   const groups: PlayGroup[] = [];
   const members = new Map<string, PlaySearchProjection[]>();
   const ungrouped: PlaySearchProjection[] = [];
+  const archived: PlaySearchProjection[] = [];
   for (const play of plays) {
+    if (isArchived(play, playbooks)) {
+      archived.push(play);
+      continue;
+    }
     const group = groupFor(play);
     if (!group) {
       ungrouped.push(play);
@@ -236,6 +256,15 @@ function listRows(
     position += 1;
     rows.push({ kind: "play", play, position });
   }
+  if (archived.length > 0) {
+    rows.push({ kind: "archive", count: archived.length });
+  }
+  for (const play of archived) {
+    position += 1;
+    if (archivedOpen || play.playId === currentId) {
+      rows.push({ kind: "play", play, position });
+    }
+  }
   return rows;
 }
 
@@ -251,6 +280,7 @@ function PlayRow({
   hue,
   group,
   last,
+  archived,
   current,
   formationName,
   now,
@@ -262,6 +292,7 @@ function PlayRow({
   hue: number;
   group: ShownGroup | undefined;
   last: boolean;
+  archived: boolean;
   current: boolean;
   formationName: string | undefined;
   now: number;
@@ -282,9 +313,11 @@ function PlayRow({
         play.name,
         playbook.name,
         ...(group ? [`in ${group.name}`] : []),
+        ...(archived ? ["archived"] : []),
         ...(stored ? [`edited ${agoStamp(play.updatedAtMs, now)}`] : []),
       ].join(", ")}
       className="next-play-row"
+      data-archived={archived ? "true" : undefined}
       data-member={group ? "true" : undefined}
       data-play={play.playId}
       onClick={(event) => {
@@ -328,15 +361,11 @@ function PlayRow({
   );
 }
 
-/**
- * A name for a Play group, in a panel under the button that asked for it:
- * a new group's, or a group's new one.
- */
+/** A Play group's new name, in a panel under the button that asked for it. */
 function GroupName({
   anchor,
   open,
   onOpenChange,
-  label,
   initial,
   taken,
   onSave,
@@ -344,8 +373,7 @@ function GroupName({
   anchor: { readonly current: HTMLElement | null };
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  label: string;
-  initial?: string;
+  initial: string;
   /** The book's other groups, so no two answer to one name. */
   taken: readonly string[];
   onSave: (name: string) => Promise<void>;
@@ -360,17 +388,16 @@ function GroupName({
       triggerRef={anchor}
     >
       <KeepKeys>
-        <Dialog aria-label={label} className="next-filter-body">
+        <Dialog aria-label="Rename group" className="next-filter-body">
           <p className="next-group-note">
-            <strong>{label}</strong>
-            {initial === undefined
-              ? "Plays in a group list together."
-              : "Its plays stay in it."}
+            <strong>Rename group</strong>
+            Its plays stay in it.
           </p>
           <PlaybookNameForm
             className="next-filter-name"
             field="group-name"
-            label={label}
+            initial={initial}
+            label="Rename group"
             onCancel={() => onOpenChange(false)}
             onSave={async (name) => {
               await onSave(name);
@@ -378,7 +405,6 @@ function GroupName({
             }}
             placeholder="Name the group"
             taken={taken}
-            {...(initial === undefined ? {} : { initial })}
           />
         </Dialog>
       </KeepKeys>
@@ -386,34 +412,52 @@ function GroupName({
   );
 }
 
-/** A row's "⋯": the group the Play goes in, and the way out of one. */
+/**
+ * A row's "⋯": the group or the other Playbook the Play goes in, a copy of it
+ * here, and the two ways to put it out of the list (ADR 0117).
+ */
 function PlayMenu({
   parts,
   play,
   playbook,
+  hues,
   group,
+  archived,
   open,
   onOpenChange,
+  onDelete,
 }: {
   parts: SidebarParts;
   play: PlaySearchProjection;
   playbook: PlaybookSummary;
+  hues: ReadonlyMap<string, number>;
   group: ShownGroup | undefined;
+  archived: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onDelete: () => void;
 }) {
-  const button = useRef<HTMLButtonElement>(null);
-  const [naming, setNaming] = useState(false);
+  const [adding, setAdding] = useState<"group" | "playbook">();
   const groups = playbook.playGroups ?? [];
+  // A search lists a Play out of its group, and it is still in it.
+  const inGroup = groups.find(({ playIds }) => playIds.includes(play.playId));
+  const books = parts.playbooks.filter(
+    ({ archivedAtMs, id }) => archivedAtMs === undefined && id !== playbook.id,
+  );
   const put = (to: Parameters<SidebarParts["groups"]["put"]>[1]) =>
-    parts.groups.put(play, to);
+    void parts.groups.put(play, to);
+  const ask = (kind: "group" | "playbook") => {
+    // The keyboard would cover the list a finger came to pick from.
+    const some = (kind === "group" ? groups : books).length > 0;
+    if (!some || !coarsePointer()?.matches) askToType("add-to");
+    setAdding(kind);
+  };
   return (
     <>
       <MenuTrigger isOpen={open} onOpenChange={onOpenChange}>
         <Button
           aria-label={`More for ${play.name}`}
           className="kit-tile next-row-more"
-          ref={button}
         >
           <Icon name="more" />
         </Button>
@@ -427,44 +471,119 @@ function PlayMenu({
               aria-label={`More for ${play.name}`}
               className="kit-list nm-menu"
               onAction={(key) => {
-                if (key === "new") {
-                  askToType("group-name");
-                  setNaming(true);
-                } else if (key === "leave") void put(undefined);
-                else if (key !== group?.id) void put({ id: String(key) });
+                if (key === "group" || key === "playbook") ask(key);
+                else if (key === "leave") put(undefined);
+                else if (key === "duplicate") {
+                  void parts.duplicatePlay(play.playId);
+                } else if (key === "archive") {
+                  void parts.archive.put(play, !archived);
+                } else if (key === "delete") onDelete();
               }}
             >
-              <MenuSection>
-                <MenuHead>Add to group</MenuHead>
-                {groups.map(({ id, name }) => (
-                  <MenuRow
-                    id={id}
-                    key={id}
-                    label={name}
-                    on={id === group?.id}
-                  />
-                ))}
-                <MenuRow icon="plus" id="new" label="New group…" />
+              <MenuSection aria-label="Add">
+                {archived ? null : (
+                  <MenuRow icon="tree" id="group" label="Add to group…" />
+                )}
+                {group ? (
+                  <MenuRow icon="minus" id="leave" label="Remove from group" />
+                ) : null}
+                <MenuRow icon="book" id="playbook" label="Add to playbook…" />
               </MenuSection>
-              {group ? <MenuRule /> : null}
-              {group ? (
-                <MenuSection>
-                  <MenuRow id="leave" label="Remove from group" />
-                </MenuSection>
-              ) : null}
+              <MenuRule />
+              <MenuSection aria-label="Play">
+                <MenuRow icon="copy" id="duplicate" label="Duplicate" />
+                <MenuRow
+                  icon={archived ? "undo" : "archive"}
+                  id="archive"
+                  label={archived ? "Restore" : "Archive"}
+                />
+                <MenuRow
+                  icon="trash"
+                  id="delete"
+                  label="Delete…"
+                  tone="danger"
+                />
+              </MenuSection>
             </Menu>
           </KeepKeys>
         </Popover>
       </MenuTrigger>
-      <GroupName
-        anchor={button}
-        label="New group"
-        onOpenChange={setNaming}
-        onSave={(name) => put({ name })}
-        open={naming}
-        taken={groups.map(({ name }) => name)}
-      />
+      {adding === "group" ? (
+        <AddToDialog
+          icon="tree"
+          kind="group"
+          onClose={() => setAdding(undefined)}
+          onCreate={(name) => put({ name })}
+          onPick={(id) => put({ id })}
+          places={groups.map(({ id, name }) => ({
+            id,
+            name,
+            mark: <MenuIcon name="tree" />,
+            on: id === inGroup?.id,
+          }))}
+          taken={groups.map(({ name }) => name)}
+        />
+      ) : null}
+      {adding === "playbook" ? (
+        <AddToDialog
+          icon="book"
+          kind="playbook"
+          onClose={() => setAdding(undefined)}
+          onCreate={(name) =>
+            void parts
+              .createPlaybook(name)
+              .then((id) => parts.addToPlaybook(play, { id, name }))
+          }
+          onPick={(id) => {
+            const book = books.find((entry) => entry.id === id);
+            if (book) void parts.addToPlaybook(play, book);
+          }}
+          places={books.map(({ id, name, playCount: count }) => ({
+            id,
+            name,
+            mark: <PlaybookBadge hue={hues.get(id) ?? 0} name={name} />,
+            count: playCount(count),
+          }))}
+          taken={parts.playbooks.map(({ name }) => name)}
+        />
+      ) : null}
     </>
+  );
+}
+
+/** A heading in the list, which a press folds over the Plays under it. */
+function FoldHead({
+  name,
+  label,
+  title = name,
+  count,
+  closed,
+  onPress,
+}: {
+  name: string;
+  label: string;
+  title?: string;
+  count: number;
+  closed: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <button
+      aria-expanded={!closed}
+      aria-label={label}
+      className="next-group-head"
+      onClick={onPress}
+      title={title}
+      type="button"
+    >
+      <svg aria-hidden="true" className="next-group-fold" viewBox="0 0 10 10">
+        <path d="M2 3.5 5 6.5 8 3.5" />
+      </svg>
+      <span className="next-group-title">{name}</span>
+      <span aria-hidden="true" className="next-group-count">
+        {count}
+      </span>
+    </button>
   );
 }
 
@@ -484,14 +603,14 @@ function GroupHead({
   const button = useRef<HTMLButtonElement>(null);
   const [naming, setNaming] = useState(false);
   const { closed, onClosed } = parts.groups;
-  const plays = `${group.count} ${group.count === 1 ? "play" : "plays"}`;
   return (
     <>
-      <button
-        aria-expanded={!group.closed}
-        aria-label={`${group.name}, group of ${plays}`}
-        className="next-group-head"
-        onClick={() =>
+      <FoldHead
+        closed={group.closed}
+        count={group.count}
+        label={`${group.name}, group of ${playCount(group.count)}`}
+        name={group.name}
+        onPress={() =>
           onClosed(
             group.closed
               ? closed.filter((id) => id !== group.id)
@@ -499,16 +618,7 @@ function GroupHead({
           )
         }
         title={`${group.name} — ${playbook.name}`}
-        type="button"
-      >
-        <svg aria-hidden="true" className="next-group-fold" viewBox="0 0 10 10">
-          <path d="M2 3.5 5 6.5 8 3.5" />
-        </svg>
-        <span className="next-group-title">{group.name}</span>
-        <span aria-hidden="true" className="next-group-count">
-          {group.count}
-        </span>
-      </button>
+      />
       <MenuTrigger>
         <Button
           aria-label={`More for the group ${group.name}`}
@@ -545,7 +655,6 @@ function GroupHead({
       <GroupName
         anchor={button}
         initial={group.name}
-        label="Rename group"
         onOpenChange={setNaming}
         onSave={(name) => parts.groups.rename(group.playbookId, group.id, name)}
         open={naming}
@@ -605,17 +714,19 @@ function PlayList({
   const heights = ROW_HEIGHT[useTouch() ? "touch" : "pointer"];
   const scroller = useRef<HTMLDivElement>(null);
   const [menuFor, setMenuFor] = useState<string>();
+  const [deleting, setDeleting] = useState<PlaySearchProjection>();
   const { closed } = parts.groups;
+  const archivedOpen = parts.archive.open;
   const rows = useMemo(
     () =>
       grouped
-        ? listRows(plays, playbooks, closed, currentId)
+        ? listRows(plays, playbooks, closed, archivedOpen, currentId)
         : plays.map((play, index): ListRow => ({
             kind: "play",
             play,
             position: index + 1,
           })),
-    [closed, currentId, grouped, playbooks, plays],
+    [archivedOpen, closed, currentId, grouped, playbooks, plays],
   );
   // TanStack Virtual returns functions the compiler cannot memoize.
   // eslint-disable-next-line react-hooks/incompatible-library -- virtualizer API
@@ -623,10 +734,11 @@ function PlayList({
     count: rows.length,
     getScrollElement: () => scroller.current,
     estimateSize: (index) =>
-      rows[index]?.kind === "group" ? heights.group : heights.play,
+      rows[index]?.kind === "play" ? heights.play : heights.group,
     getItemKey: (index) => {
       const row = rows[index];
       if (!row) return index;
+      if (row.kind === "archive") return "archive";
       return row.kind === "play" ? row.play.playId : `group:${row.group.id}`;
     },
     overscan: 4,
@@ -671,16 +783,32 @@ function PlayList({
       >
         {virtualizer.getVirtualItems().map((item) => {
           const row = rows[item.index];
-          const playbook =
-            row &&
-            playbooks.get(
-              row.kind === "play" ? row.play.playbookId : row.group.playbookId,
-            );
-          if (!row || !playbook) return null;
+          if (!row) return null;
           const place = {
             height: item.size,
             transform: `translateY(${item.start}px)`,
           };
+          if (row.kind === "archive") {
+            return (
+              <li
+                className="next-plays-item next-group-item"
+                key={item.key}
+                style={place}
+              >
+                <FoldHead
+                  closed={!archivedOpen}
+                  count={row.count}
+                  label={`Archived, ${playCount(row.count)}`}
+                  name="Archived"
+                  onPress={() => parts.archive.onOpen(!archivedOpen)}
+                />
+              </li>
+            );
+          }
+          const playbook = playbooks.get(
+            row.kind === "play" ? row.play.playbookId : row.group.playbookId,
+          );
+          if (!playbook) return null;
           if (row.kind === "group") {
             return (
               <li
@@ -699,6 +827,26 @@ function PlayList({
           const { play } = row;
           // A Play joins a group once it is stored, which its first edit does.
           const stored = play.updatedAtMs > 0;
+          const archived = isArchived(play, playbooks);
+          const line = (
+            <PlayRow
+              archived={archived}
+              current={play.playId === currentId}
+              formationName={
+                play.formationId
+                  ? parts.formationName(play.formationId)
+                  : play.defenseCallName
+              }
+              group={row.group}
+              hue={hues.get(playbook.id) ?? 0}
+              last={row.last === true}
+              now={now}
+              onMenu={stored ? () => setMenuFor(play.playId) : undefined}
+              onOpen={() => onOpen(play.playId)}
+              play={play}
+              playbook={playbook}
+            />
+          );
           return (
             <li
               aria-posinset={row.position}
@@ -707,38 +855,56 @@ function PlayList({
               key={item.key}
               style={place}
             >
-              <PlayRow
-                current={play.playId === currentId}
-                formationName={
-                  play.formationId
-                    ? parts.formationName(play.formationId)
-                    : play.defenseCallName
-                }
-                group={row.group}
-                hue={hues.get(playbook.id) ?? 0}
-                last={row.last === true}
-                now={now}
-                onMenu={stored ? () => setMenuFor(play.playId) : undefined}
-                onOpen={() => onOpen(play.playId)}
-                play={play}
-                playbook={playbook}
-              />
               {stored ? (
-                <PlayMenu
-                  group={row.group}
-                  onOpenChange={(open) =>
-                    setMenuFor(open ? play.playId : undefined)
-                  }
-                  open={menuFor === play.playId}
-                  parts={parts}
-                  play={play}
-                  playbook={playbook}
-                />
-              ) : null}
+                <SwipeRow
+                  first={{
+                    icon: archived ? "undo" : "archive",
+                    label: archived ? "Restore" : "Archive",
+                    name: `${archived ? "Restore" : "Archive"} ${play.name}`,
+                    onPress: () => parts.archive.put(play, !archived),
+                  }}
+                  second={{
+                    icon: "trash",
+                    label: "Delete",
+                    name: `Delete ${play.name}`,
+                    onPress: () => setDeleting(play),
+                  }}
+                >
+                  {line}
+                  <PlayMenu
+                    archived={archived}
+                    group={row.group}
+                    hues={hues}
+                    onDelete={() => setDeleting(play)}
+                    onOpenChange={(open) =>
+                      setMenuFor(open ? play.playId : undefined)
+                    }
+                    open={menuFor === play.playId}
+                    parts={parts}
+                    play={play}
+                    playbook={playbook}
+                  />
+                </SwipeRow>
+              ) : (
+                line
+              )}
             </li>
           );
         })}
       </ul>
+      {deleting ? (
+        <KeepKeys>
+          <ConfirmDelete
+            detail={parts.deletePrompt(deleting.playId)}
+            onCancel={() => setDeleting(undefined)}
+            onDelete={() => {
+              setDeleting(undefined);
+              void parts.deletePlay(deleting);
+            }}
+            title={`Delete "${deleting.name}"?`}
+          />
+        </KeepKeys>
+      ) : null}
     </div>
   );
 }

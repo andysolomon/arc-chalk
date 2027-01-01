@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { PhonePlaysParts } from "../chrome";
+import { PickerSheet } from "../playbooks/picker-sheet";
 import { SidebarPlays, SidebarTop } from "../next-sidebar";
 
 /**
@@ -45,7 +46,10 @@ export function PhonePlays({
         parts={parts}
       />
       {parts.notices}
-      <SidebarPlays parts={parts} />
+      <PickerSheet value>
+        <SidebarPlays parts={parts} />
+      </PickerSheet>
+      {parts.toast}
       <div className="next-sidebar-foot next-sidebar-foot-words">
         <button
           onClick={() => parts.settings()}
