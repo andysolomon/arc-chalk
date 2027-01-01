@@ -618,7 +618,7 @@ async function ensurePlaybookRecord(
   repository: ChalkLocalRepository,
   playbookId: string,
 ): Promise<void> {
-  if (await repository.loadPlaybook(playbookId)) return;
+  if (await repository.getPlaybook(playbookId)) return;
   await repository.savePlaybookRecord(blankPlaybook(playbookId, Date.now()));
 }
 
@@ -715,7 +715,7 @@ async function resolveInitialEditorDocument(
 
   const playbookId = chosenId ?? playbooks[0]?.id ?? DEFAULT_PLAYBOOK_ID;
   const fieldProfile =
-    (await repository.loadPlaybook(playbookId))?.playbook.fieldProfiles[0] ??
+    (await repository.getPlaybook(playbookId))?.fieldProfiles[0] ??
     highSchoolFieldProfile;
   const document = emptyPlayDocument({
     playbookId,
@@ -1061,10 +1061,10 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
   };
 
   const bookOrThrow = async (id: string) => {
-    const envelope = await repository.loadPlaybook(id);
-    if (!envelope)
+    const contents = await repository.loadPlaybookContents(id);
+    if (!contents)
       throw new Error(`There is no Playbook ${id} on this device.`);
-    return envelope;
+    return contents;
   };
 
   /**
@@ -1133,11 +1133,11 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       return playbookId;
     },
     async loadSnapshot() {
-      const envelope = await repository.loadPlaybook(playbookId);
-      if (!envelope) return undefined;
+      const contents = await repository.loadPlaybookContents(playbookId);
+      if (!contents) return undefined;
       return {
-        playbook: envelope.playbook,
-        concepts: envelope.concepts,
+        playbook: contents.playbook,
+        concepts: contents.concepts,
         members: await repository.listPlaySummaries(playbookId),
       };
     },
@@ -1145,9 +1145,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     // An empty query with no book filter is every live projection.
     listEveryPlaySummary: () => repository.searchPlays({}),
     getPlay: (playId) => repository.getPlay(playId),
-    async getPlaybook() {
-      return (await repository.loadPlaybook(playbookId))?.playbook;
-    },
+    getPlaybook: () => repository.getPlaybook(playbookId),
     savePlaybook: (playbook) => commitBook(playbook),
     async saveConcept(concept) {
       await repository.commitConcept(concept, createStableId("mutation"));
@@ -1283,7 +1281,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     },
     namingBook,
     async openPlaybook(next) {
-      if (!(await repository.loadPlaybook(next))) {
+      if (!(await repository.getPlaybook(next))) {
         throw new Error(`There is no Playbook ${next} on this device.`);
       }
       playbookId = next;
@@ -1359,9 +1357,12 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     },
     async duplicatePlaybook(id, name) {
       const [envelope, gamePlans] = await Promise.all([
-        bookOrThrow(id),
+        repository.loadPlaybook(id),
         repository.listGamePlans(id),
       ]);
+      if (!envelope) {
+        throw new Error(`There is no Playbook ${id} on this device.`);
+      }
       const copy = duplicatePlaybook({
         envelope,
         gamePlans,
