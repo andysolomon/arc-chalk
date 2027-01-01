@@ -5686,19 +5686,17 @@ export function ChalkApp({
       available: linemen.length > 0,
     })),
   ];
-  // A defensive play is offered its unit calls instead (ADR 0075): a
-  // coverage can be put on whenever someone is there to drop into it.
+  // The defense's unit calls (ADR 0075), for a defensive play and for the
+  // shadow an offensive one is drawn against (ADR 0116): a coverage can be
+  // put on whenever someone is there to drop into it.
   const dropping = useMemo(
-    () =>
-      editor.document.unit === "defense" &&
-      coverageMenOf(editor.document).length > 0,
+    () => coverageMenOf(editor.document).length > 0,
     [editor.document],
   );
   // The linebackers' calls (#190): each one there is a backer for. Base and
   // Fire need any backer; Mike, Will, Sam and Spy the man they name.
   const linebackerCallOptions = useMemo((): readonly PresetChoice[] => {
     const document = editor.document;
-    if (document.unit !== "defense") return [];
     const backers = linebackerMenOf(document).length > 0;
     return linebackerCalls.map(({ key, name, hint }) => ({
       key: `linebackers:${key}`,
@@ -5719,9 +5717,7 @@ export function ChalkApp({
   const coverageOn = editor.document.unitCalls?.coverage;
   // A front call can be put on whenever there is a front to give it to.
   const lined = useMemo(
-    () =>
-      editor.document.unit === "defense" &&
-      frontMenOf(editor.document).length > 0,
+    () => frontMenOf(editor.document).length > 0,
     [editor.document],
   );
   const frontOn = editor.document.unitCalls?.front;
@@ -5748,10 +5744,15 @@ export function ChalkApp({
     }),
   );
   const linebackerChoices: readonly PresetChoice[] = linebackerCallOptions;
+  const defensePresetChoices: readonly PresetChoice[] = [
+    ...coverageChoices,
+    ...frontChoices,
+    ...linebackerChoices,
+  ];
   const presetChoices: readonly PresetChoice[] =
     editor.document.unit === "defense"
-      ? [...coverageChoices, ...frontChoices, ...linebackerChoices]
-      : offensePresetChoices;
+      ? defensePresetChoices
+      : [...offensePresetChoices, ...defensePresetChoices];
   const unitCallRows: readonly UnitCallRow[] = DEFENSIVE_UNIT_ROWS.filter(
     ({ group }) => presetChoices.some((choice) => choice.group === group),
   ).map((row) => {
@@ -7733,13 +7734,6 @@ export function ChalkApp({
         }}
       />
     ) : undefined;
-  const adjustments =
-    protectionAdjustments || defenseAdjustments ? (
-      <>
-        {protectionAdjustments}
-        {defenseAdjustments}
-      </>
-    ) : undefined;
   /** The protection that is on, and the way to the rest. */
   const protectionRow: IdleCall = {
     id: "protection",
@@ -8058,18 +8052,24 @@ export function ChalkApp({
       selection={selection}
     />
   ) : undefined;
+  const defenseCalls: readonly IdleCall[] = unitCallRows.map(
+    ({ current, disabled = false, group, label, title }) => ({
+      id: group,
+      label,
+      title,
+      isDisabled: disabled,
+      onOpen: () => openPresets(group),
+      ...(current === undefined ? {} : { current }),
+    }),
+  );
+  /** The shadow defense's unit calls, while it is on the field (ADR 0116). */
+  const shadowCalls =
+    !defensePlay && shadowOnField && defenderCount > 0
+      ? defenseCalls
+      : undefined;
   /** The calls the whole unit is given, for the panel with nobody picked. */
   const idleCalls: readonly IdleCall[] = defensePlay
-    ? unitCallRows.map(
-        ({ current, disabled = false, group, label, title }) => ({
-          id: group,
-          label,
-          title,
-          isDisabled: disabled,
-          onOpen: () => openPresets(group),
-          ...(current === undefined ? {} : { current }),
-        }),
-      )
+    ? defenseCalls
     : [
         {
           id: "concept",
@@ -8102,6 +8102,11 @@ export function ChalkApp({
   )
     .filter(Boolean)
     .join(" · ");
+  const phoneCall = ({ current, isDisabled, ...call }: IdleCall) => ({
+    ...call,
+    value: current ?? "None yet",
+    disabled: isDisabled,
+  });
   /** A phone's floating panel (W-000018, ADR 0110). */
   const phoneSheetBody = pickedThing ? inspectorLabelEditor : undefined;
   /** It is open over the dimmed field. A line in hand keeps it closed. */
@@ -8125,14 +8130,7 @@ export function ChalkApp({
     onSelectPlayer: selectRosterPlayer,
     ...(editor.document.unit === "defense" && unitCallRows.length > 0
       ? {
-          unitCalls: unitCallRows.map((row) => ({
-            id: row.group,
-            label: row.label,
-            value: row.current ?? "None yet",
-            title: row.title,
-            disabled: row.disabled ?? false,
-            onOpen: () => openPresets(row.group),
-          })),
+          unitCalls: defenseCalls.map(phoneCall),
           openZones: openZones.map(({ name }) => name),
         }
       : editor.document.unit !== "defense" && linemen.length > 0
@@ -8170,7 +8168,9 @@ export function ChalkApp({
         }
       : {}),
     ...(phoneSheetBody ? { body: phoneSheetBody } : {}),
-    ...(adjustments ? { adjustments } : {}),
+    ...(protectionAdjustments ? { protection: protectionAdjustments } : {}),
+    ...(shadowCalls ? { shadowCalls: shadowCalls.map(phoneCall) } : {}),
+    ...(defenseAdjustments ? { adjustments: defenseAdjustments } : {}),
     onBack: () => {
       dispatchField({ type: "escape" });
       setSheetSnap("all");
@@ -8573,7 +8573,7 @@ export function ChalkApp({
             >
               {inspectorLabelEditor ?? (
                 <nextPanels.idle
-                  adjustments={adjustments}
+                  adjustments={defenseAdjustments}
                   calls={idleCalls}
                   document={editor.document}
                   onPickSet={defensePlay ? openDefenses : openFormations}
@@ -8582,6 +8582,8 @@ export function ChalkApp({
                   open={chrome.open}
                   roster={roster}
                   scopeBadge={playbook.scopeBadge}
+                  protection={protectionAdjustments}
+                  shadowCalls={shadowCalls}
                 />
               )}
             </aside>

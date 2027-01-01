@@ -1,5 +1,6 @@
 ---
 status: accepted
+amended_by: 0116-a-shadow-defense-takes-its-unit-calls
 ---
 
 # A play is offense or defense, with the other side as a shadow (amends ADR 0041)

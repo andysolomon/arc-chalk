@@ -1,7 +1,7 @@
 ---
 status: accepted
 amends: 0059-zones-lay-out-as-a-shell
-amended_by: 0087-no-two-men-in-one-bubble, 0093-an-adjustment-changes-one-man
+amended_by: 0087-no-two-men-in-one-bubble, 0093-an-adjustment-changes-one-man, 0116-a-shadow-defense-takes-its-unit-calls
 ---
 
 # The defense is called by unit, the coverage is in charge, and a zone is the ground its name says

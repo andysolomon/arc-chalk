@@ -587,7 +587,11 @@ export interface IdlePanelProps {
   readonly roster: Roster;
   /** The calls the whole unit is given, in the order they are called. */
   readonly calls: readonly IdleCall[];
-  /** Protection adjustments, and the defense's while there is one to see. */
+  /** Protection adjustments, on an offense with a line (ADR 0115). */
+  readonly protection?: ReactNode;
+  /** The shadow defense's unit calls, while an offensive Play shows one. */
+  readonly shadowCalls?: readonly IdleCall[] | undefined;
+  /** Defensive adjustments, while there is a defense to see. */
   readonly adjustments?: ReactNode;
   readonly scopeBadge?: string | undefined;
   /** The rows left open, remembered on this device. */
@@ -683,7 +687,11 @@ export interface PhoneSheetParts {
    * or the offense's Line call. A row opens the calls of its kind.
    */
   readonly unitCalls?: readonly PhoneUnitCall[];
-  /** Protection and defensive adjustments, under the calls. */
+  /** Protection adjustments, under the offense's calls. */
+  readonly protection?: ReactNode;
+  /** The shadow defense's unit calls, while an offensive Play shows one. */
+  readonly shadowCalls?: readonly PhoneUnitCall[];
+  /** Defensive adjustments, under the calls. */
   readonly adjustments?: ReactNode;
   /** The zones the coverage plays that nobody is in, named over the calls. */
   readonly openZones?: readonly string[];

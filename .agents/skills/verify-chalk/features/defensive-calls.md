@@ -8,6 +8,7 @@ A Coach picks a Defensive call from the Defenses browser and Chalk stands its el
 - `defense-apply` puts a call's eleven defenders on the field with their assignments.
 - `defense-depths` stands corners and deep safeties at the depths set in Settings.
 - `defense-as-drawn` returns the men to the call's own depths.
+- `defense-shadow-calls` gives a shadow defense its Coverage, Front and Linebackers calls on an offensive Play.
 
 ## How to get to it (user POV)
 
@@ -34,6 +35,7 @@ The spec `tests/e2e/coverage-defaults.spec.ts` drives all four sub-features from
 - **Read a depth.** A defender is `page.locator('[aria-label="C defense player"]')`. The spec's `yardsOff` helper turns his `transform` into yards off the ball. After the depths above and a new call, each corner is 1 yard off and the free safety is 14.
 - **As drawn.** Set both comboboxes to `As the call draws it` and put the call on again. The corners return to the call's own depth.
 - **Status.** Press `Escape` to clear the selection. `page.locator("[data-defense-status]")` reads `4-3 COVER 3 · 4-3-4`, under the offense's line. `H` hides the shadow and takes it away. `tests/e2e/defense-status.spec.ts` drives it.
+- **Shadow calls.** On an offensive Play with a defense on, the `Play inspector` has a group named `Shadow defense` under the offense's men. Its rows are `[data-unit-call="coverage"]`, `[data-unit-call="front"]` and `[data-unit-call="linebackers"]`. A phone has them in "All 11". `H` takes them away with the shadow. `tests/e2e/shadow-unit-calls.spec.ts` and `tests/e2e/phone-shadow-unit-calls.spec.ts` drive them.
 - **Rail entry.** Leave "Play details" closed. On an offensive play the rail's button is `Add a shadow defense — ⇧⌘D`, then `Shadow defense — H` once the defense is on. On a defensive play the names are `Add a shadow offense — ⇧⌘F` and `Shadow offense — H`. `aria-pressed` says whether the shadow is shown. `tests/e2e/toolbar.spec.ts` drives the defensive play.
 - **Proof.** The spec writes `1-cover-3-press-and-14.png`, `2-bear-cover-0-pressed.png` and `3-cover-3-as-drawn.png`, each a screenshot of the field alone.
 

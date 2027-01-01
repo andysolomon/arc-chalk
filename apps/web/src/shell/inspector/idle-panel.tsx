@@ -34,10 +34,20 @@ export function IdlePanel({
   onSelectPlayer,
   onToggle,
   open,
+  protection,
   roster,
   scopeBadge,
+  shadowCalls,
 }: IdlePanelProps) {
   const isDefense = document.unit === "defense";
+  const shadow = shadowCalls ? (
+    <div aria-label="Shadow defense" className="next-band" role="group">
+      <span aria-hidden="true" className="next-field-label">
+        Shadow defense
+      </span>
+      <UnitCalls calls={shadowCalls} />
+    </div>
+  ) : null;
   if (roster.total === 0) {
     return (
       <NextPanel label="Assignments">
@@ -51,6 +61,8 @@ export function IdlePanel({
         >
           {isDefense ? "Pick a defense" : "Pick a formation"}
         </ActionRow>
+        {protection}
+        {shadow}
         {adjustments}
       </NextPanel>
     );
@@ -90,6 +102,8 @@ export function IdlePanel({
         ) : null}
       </div>
       {men}
+      {protection}
+      {shadow}
       {adjustments}
     </NextPanel>
   );

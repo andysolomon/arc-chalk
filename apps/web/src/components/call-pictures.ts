@@ -169,6 +169,9 @@ export function callPictures(
       const svg = playThumbnailSvg(
         {
           ...after,
+          // The men called are what the picture is of, so a shadow defense's
+          // are not drawn faint.
+          unit: men[0]?.unit ?? document.unit,
           players: after.players.filter(({ id }) => shown.has(id)),
           paths: after.paths.filter(
             isDrawn ?? (({ playerId }) => called.has(playerId)),
