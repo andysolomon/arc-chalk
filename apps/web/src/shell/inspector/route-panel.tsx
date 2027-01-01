@@ -23,6 +23,7 @@ import {
 } from "@chalk/domain";
 import {
   canAddRouteChoice,
+  canHezzyAt,
   MAX_ROUTE_CHOICES_PER_BREAK,
   ROUTE_COACHING_LIMITS,
   setRouteTimingCommand,
@@ -326,6 +327,26 @@ function Words({
   );
 }
 
+/** A hezzy at the break picked, while it is not where his route ends. */
+function Hezzy({ branchIndex, nodeIndex, onHezzy, path }: RoutePanelProps) {
+  if (nodeIndex === undefined || !canHezzyAt(path, nodeIndex, branchIndex)) {
+    return null;
+  }
+  const line =
+    branchIndex === undefined
+      ? path.points
+      : path.branches[branchIndex]?.points;
+  return (
+    <Button
+      aria-pressed={line?.[nodeIndex]?.hezzy === true}
+      className="next-call"
+      onPress={onHezzy}
+    >
+      Hezzy at this break
+    </Button>
+  );
+}
+
 /** A route, a block or a defender's line. */
 function LineDetails(props: RoutePanelProps) {
   const {
@@ -386,6 +407,7 @@ function LineDetails(props: RoutePanelProps) {
         path={path}
         segmentIndex={segmentIndex}
       />
+      <Hezzy {...props} />
       {isRoute ? (
         <div aria-label="Ending" className="next-calls" role="group">
           {ROUTE_ENDINGS.map(({ ending, icon }) => (

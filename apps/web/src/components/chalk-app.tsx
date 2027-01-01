@@ -181,6 +181,7 @@ import {
   setRouteReadCommand,
   setRouteStyleCommand,
   setRouteTimingCommand,
+  toggleHezzyCommand,
   type PlaybackClock,
   type PlaybackRate,
   type RouteTimingField,
@@ -7629,6 +7630,14 @@ export function ChalkApp({
         putInspectorAway();
         queueEdit((document) =>
           setRouteKindCommand(document, selectedPath.id, kind),
+        );
+      }}
+      onHezzy={() => {
+        const { branch, node } = pickedPart;
+        if (node === undefined) return;
+        putInspectorAway();
+        queueEdit((document) =>
+          toggleHezzyCommand(document, selectedPath.id, node, branch),
         );
       }}
       onStraighten={() =>

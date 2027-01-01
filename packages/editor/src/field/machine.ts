@@ -337,6 +337,15 @@ function pointerMove(
   }
 
   if (gesture.kind === "handle") {
+    // Until it moves, the gesture's point is where the handle was pressed. A
+    // press that only wobbles picks the break and leaves it where it stands.
+    if (
+      !gesture.moved &&
+      screenDistancePx(gesture.point, input.point, context.screenScale) <
+        moveThresholdPx(input.pointerType)
+    ) {
+      return { model };
+    }
     const edit = editHandle(
       context,
       gesture.handle,

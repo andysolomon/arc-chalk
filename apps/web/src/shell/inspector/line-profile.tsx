@@ -16,6 +16,8 @@ import type { FieldDrawingKind } from "@chalk/editor";
 import {
   buildPathStrokes,
   createSvgProjection,
+  HEZZY_BARS_PX,
+  isHezzyAt,
   projectCoordinate,
   type SvgPoint,
   type SvgProjection,
@@ -338,6 +340,29 @@ function Line({
             to={spots[index]!}
           />
         ) : null,
+      )}
+      {points.flatMap((point, index) =>
+        isHezzyAt(points, index)
+          ? HEZZY_BARS_PX.map((back) => {
+              const [x, y] = spots[index]!;
+              const from = projectCoordinate(
+                point.control ?? points[index - 1]!,
+                projection,
+              );
+              const length = Math.hypot(x - from.x, y - from.y) || 1;
+              return (
+                <Bar
+                  from={[from.x, from.y]}
+                  key={`${index}-${back}`}
+                  reach={6}
+                  to={[
+                    x - ((x - from.x) / length) * back,
+                    y - ((y - from.y) / length) * back,
+                  ]}
+                />
+              );
+            })
+          : [],
       )}
     </g>
   );

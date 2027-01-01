@@ -1724,6 +1724,54 @@ export function removeRouteBreakCommand(
 }
 
 /**
+ * Whether a man can hesitate at this break (ADR 0113): one in the middle of a
+ * route or of a choice, so there is somewhere to go on to.
+ */
+export function canHezzyAt(
+  path: Pick<MovementPath, "kind" | "points" | "branches">,
+  pointIndex: number,
+  branchIndex?: number,
+): boolean {
+  if (path.kind !== "route") return false;
+  const line =
+    branchIndex === undefined
+      ? path.points
+      : path.branches[branchIndex]?.points;
+  // A choice's own breaks start after the one it forks from.
+  const first = branchIndex === undefined ? 1 : 0;
+  return (
+    line !== undefined && pointIndex >= first && pointIndex < line.length - 1
+  );
+}
+
+/** Puts a hezzy on a break, or takes off the one it has. */
+export function toggleHezzyCommand(
+  document: PlayDocument,
+  pathId: string,
+  pointIndex: number,
+  branchIndex?: number,
+): PlayCommand | undefined {
+  const path = document.paths.find(({ id }) => id === pathId);
+  if (!path || !canHezzyAt(path, pointIndex, branchIndex)) return undefined;
+  const line = lineOfPath(path, branchIndex);
+  const had = line[pointIndex]!.hezzy === true;
+  const points = line.map((point, index) => {
+    if (index !== pointIndex) return point;
+    // Dropped rather than cleared, so a route without one hashes as it did.
+    const plain = { ...point };
+    delete plain.hezzy;
+    return had ? plain : { ...plain, hezzy: true };
+  });
+  return {
+    kind: "batch",
+    label: had ? "Remove hezzy" : "Add hezzy",
+    commands: [
+      { kind: "update-path", path: replaceLine(path, branchIndex, points) },
+    ],
+  };
+}
+
+/**
  * Reflects a point, and whatever bend it carries, about a line running
  * downfield. Nothing is rounded on the way through, the way the domain's own
  * mirror leaves the arithmetic exact: turning a line twice has to give back

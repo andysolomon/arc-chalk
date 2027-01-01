@@ -115,6 +115,11 @@ export const pathPointSchema = z.object({
   depthYards: z.number(),
   control: z.optional(coordinateSchema),
   tick: z.optional(z.boolean()),
+  /**
+   * He hesitates here before he goes on (ADR 0113). It means nothing at the
+   * end of a line, where there is nothing to go on to.
+   */
+  hezzy: z.optional(z.boolean()),
   segmentStyle: z.optional(
     z.object({
       line: z.optional(pathLineSchema),

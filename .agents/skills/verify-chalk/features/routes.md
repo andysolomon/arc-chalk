@@ -8,6 +8,7 @@ A Coach selects a man and draws his route on the field one break at a time. The 
 - `routes-finish` ends the route on `Enter` and leaves it selected.
 - `routes-save` shows "Saved" in the tab bar.
 - `routes-undo` removes the route with one Undo.
+- `routes-hezzy` marks a break in the middle of a route with "Hezzy at this break" (ADR 0113). `tests/e2e/route-hezzy.spec.ts` and `tests/e2e/phone-route-hezzy.spec.ts` drive it.
 
 ## How to get to it (user POV)
 

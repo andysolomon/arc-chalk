@@ -1,4 +1,4 @@
-import { distance, type PlayAnimationPlan } from "@chalk/domain";
+import { distance, timeAlongMs, type PlayAnimationPlan } from "@chalk/domain";
 
 /** How far a scrubber step moves playback, as today's timeline does. */
 export const PLAYBACK_STEP_MS = 100;
@@ -32,8 +32,7 @@ export function playBreaks(
       if (index < 0) continue;
       from = index + 1;
       const along = item.geometry.cumulativeYards[index] ?? 0;
-      const atMs =
-        item.startMs + (along / item.geometry.lengthYards) * item.durationMs;
+      const atMs = timeAlongMs(item, along);
       const onStep =
         plan.startMs + Math.ceil((atMs - plan.startMs) / stepMs) * stepMs;
       if (onStep > plan.startMs && onStep < lastStepMs) marks.add(onStep);
