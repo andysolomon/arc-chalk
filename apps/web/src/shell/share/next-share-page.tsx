@@ -22,7 +22,7 @@ import { ShareIcon, ShareLogo, type ShareIconName } from "./share-icons";
 import {
   Clock,
   PlayTile,
-  ResetTile,
+  StepBackTile,
   Scrubber,
   SpeedStep,
   Speeds,
@@ -242,7 +242,7 @@ function SharedPlay({
             <Scrubber {...timeline} />
             <Clock {...timeline} />
             <Speeds {...timeline} />
-            <ResetTile {...timeline} />
+            <StepBackTile {...timeline} />
           </>
         ) : (
           <span className="share-next-spacer" />

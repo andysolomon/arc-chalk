@@ -261,7 +261,7 @@ test("plays the shared Play and offers nothing to edit", async ({
   await expect(clock).toHaveText(/^(\S+) \/ \1$/);
   const end = await field.getAttribute("data-playback-time");
   expect(Number(end)).toBeGreaterThan(0);
-  await shared.getByRole("button", { name: "Reset positions" }).click();
+  await shared.getByRole("button", { name: "Step back" }).click();
   await expect(field).not.toHaveAttribute("data-playback-time", end!);
 
   await shared.screenshot({

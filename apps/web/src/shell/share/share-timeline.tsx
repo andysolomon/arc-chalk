@@ -135,10 +135,11 @@ export function SpeedStep({
   );
 }
 
-export function ResetTile({ onReset }: Pick<TimelineProps, "onReset">) {
+/** Takes the Play back to its start, paused. */
+export function StepBackTile({ onReset }: Pick<TimelineProps, "onReset">) {
   return (
-    <Button aria-label="Reset positions" className="kit-tile" onPress={onReset}>
-      <ShareIcon name="reset" />
+    <Button aria-label="Step back" className="kit-tile" onPress={onReset}>
+      <ShareIcon name="stepBack" />
     </Button>
   );
 }

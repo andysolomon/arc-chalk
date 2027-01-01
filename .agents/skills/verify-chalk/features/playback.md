@@ -2,13 +2,13 @@
 
 A Coach presses Play and watches the Play run on the field: the men move along their lines with a trail behind each one, and a football goes from hand to hand. Present and a Share Link run the same Play.
 
-On a desktop and an iPad, playback in the editor is one round play button in the field's bottom right corner. It opens leftward into a bar with the scrubber, the clock, the three speeds and "Reset positions". The play button stays where it was. [The iPhone editor](./iphone.md) covers the phone's pill, which follows the same rules for folding and has no scrubber.
+On a desktop and an iPad, playback in the editor is one round play button in the field's bottom right corner. It opens leftward into a bar with the scrubber, the clock, the three speeds and "Step back", which goes to the start of the Play. The play button stays where it was. [The iPhone editor](./iphone.md) covers the phone's pill, which follows the same rules for folding and has no scrubber.
 
 ## Sub-features
 
 - `playback-run` plays, pauses, scrubs, changes speed and rewinds to the first frame when the Play ends.
 - `playback-trails` draws a solid trail behind each man while he runs, and a dotted one behind a throw. A defender following his man has none.
-- `playback-reset` puts every man back at his stance, also when it is pressed while the Play runs.
+- `playback-reset` puts every man back at his stance, also when it is pressed while the Play runs. The button is "Step back" in the editor, in Present and on a Share Link. The app menu's "Reset positions" does the same.
 - `playback-football` shows a football only while the Play runs. It waits on the line of scrimmage, goes to the quarterback at the snap, and leaves a man only along a Ball line.
 - `playback-rest` shows the play button alone, 36 px wide with a mouse and 44 px with a finger, 14 px in from the field's edges.
 - `playback-open` opens the bar when the Play runs, when the mouse is over the button, and when the keyboard reaches it.
@@ -35,7 +35,7 @@ Run `$V drive tests/e2e/editor-playback.spec.ts` and `$V drive tests/e2e/footbal
 
 - **Run.** `getByRole("button", { name: "Play", exact: true })` turns into "Pause". `[data-scene-player="x"]` changes its `transform`.
 - **Trails.** `[data-scene-path="rx-trail"]` has an `L` in its `d` while the button still reads "Pause".
-- **Reset.** Press `getByRole("button", { name: "Reset positions", exact: true })` before the Play ends. The `transform` of `[data-scene-player="x"]` is what it was before Play.
+- **Reset.** Press `getByRole("button", { name: "Step back", exact: true })` before the Play ends. The `transform` of `[data-scene-player="x"]` is what it was before Play.
 - **Football.** `getByRole("img", { name: "Football", exact: true })` has a count of 0 at rest and 1 while the Play runs. Draw a route from the quarterback, open "Kind of line" and pick "Ball" to throw it.
 - **Open or folded.** `.timeline-dock` carries `data-open`. Folded, `getByLabel("Playback controls")` holds one button and no slider.
 - **A fixed frame.** Hover the "Play" button to open the bar. Focus `getByRole("slider", { name: "Scrub the play" })` and press Home, End or the arrow keys. Each arrow moves the clock a tenth of a second. `openScrubber(page)` in `tests/e2e/playback-dock.ts` opens the bar and returns the slider.
