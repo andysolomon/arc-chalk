@@ -835,6 +835,10 @@
   border-radius: var(--next-sheet-card);
   background: var(--color-well);
 }
+/* Whose calls a card holds, when they are not the Play's own. */
+.next-sheet-calls-title {
+  margin: 0 16px 6px;
+}
 /* What fills a control on the panel would not show on a card. */
 .next-sheet-calls > *,
 .next-phone-settings .next-sidebar-popover {

@@ -57,6 +57,37 @@ function closeOffset(sheet: HTMLElement): number {
   return sheet.offsetHeight + gap + 2;
 }
 
+/** A card of calls, each a row that opens the calls of its kind. */
+function SheetCalls({
+  calls,
+  label,
+}: {
+  readonly calls: NonNullable<PhoneSheetParts["unitCalls"]>;
+  readonly label: string;
+}) {
+  return (
+    <div aria-label={label} className="next-sheet-calls" role="listitem">
+      {calls.map((call) => (
+        <button
+          className="next-sheet-row next-sheet-call"
+          data-unit-call={call.id}
+          disabled={call.disabled}
+          key={call.id}
+          onClick={call.onOpen}
+          title={call.title}
+          type="button"
+        >
+          <span className="next-sheet-row-role">{call.label}</span>
+          <span className="next-sheet-row-job">{call.value}</span>
+          <span aria-hidden="true" className="next-sheet-row-go">
+            <Icon name="upDown" />
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The iPhone's floating inspector panel (W-000018, ADR 0110). It stays off the
  * field until opened on "All 11" or one picked item's rows. A drag inside its
@@ -289,29 +320,26 @@ export function PhoneSheet({
                 </p>
               ))}
               {parts.unitCalls?.length ? (
-                <div
-                  aria-label="Play call"
-                  className="next-sheet-calls"
-                  role="listitem"
-                >
-                  {parts.unitCalls.map((call) => (
-                    <button
-                      className="next-sheet-row next-sheet-call"
-                      data-unit-call={call.id}
-                      disabled={call.disabled}
-                      key={call.id}
-                      onClick={call.onOpen}
-                      title={call.title}
-                      type="button"
-                    >
-                      <span className="next-sheet-row-role">{call.label}</span>
-                      <span className="next-sheet-row-job">{call.value}</span>
-                      <span aria-hidden="true" className="next-sheet-row-go">
-                        <Icon name="upDown" />
-                      </span>
-                    </button>
-                  ))}
+                <SheetCalls calls={parts.unitCalls} label="Play call" />
+              ) : null}
+              {parts.protection ? (
+                <div className="next-sheet-calls" role="listitem">
+                  {parts.protection}
                 </div>
+              ) : null}
+              {parts.shadowCalls?.length ? (
+                <>
+                  <p
+                    aria-hidden="true"
+                    className="next-sheet-row-role next-sheet-calls-title"
+                  >
+                    Shadow defense
+                  </p>
+                  <SheetCalls
+                    calls={parts.shadowCalls}
+                    label="Shadow defense"
+                  />
+                </>
               ) : null}
               {parts.adjustments ? (
                 <div className="next-sheet-calls" role="listitem">
