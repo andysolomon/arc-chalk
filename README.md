@@ -2,6 +2,8 @@
 
 Chalk is a local-first football play editor and Playbook for an individual coach.
 
+Use it at **https://arc-chalk.andrewsolomon-edu.workers.dev**, which runs on [Cloudflare](#cloudflare).
+
 The production app is a parity-first reimplementation of the design- and feature-complete `Chalk Football Play Editor-2/Chalk Play Editor.dc.html`. Internal architecture may change; the Coach-facing design, workflows, controls, shortcuts, interactions, and outputs may not change without an approved parity exception.
 
 ## Local development
