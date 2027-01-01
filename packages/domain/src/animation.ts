@@ -24,6 +24,9 @@ export const BASE_SPEED_YARDS_PER_SECOND = 8;
 /** Shortest a line is allowed to take, so a tap of the ball still reads. */
 export const MIN_DURATION_MS = 120;
 
+/** How long a hezzy stops a man in the middle of his route (ADR 0113). */
+const HEZZY_PAUSE_MS = 400;
+
 /** A Play with routes always holds the snap picture this long. */
 export const POST_SNAP_FLOOR_MS = 800;
 
@@ -91,13 +94,22 @@ export interface ResolvedPathTiming {
   readonly holdSeconds: number;
 }
 
+/** A stop on the way along a line: how far along it is, and how long it lasts. */
+export interface MovementPause {
+  readonly alongYards: number;
+  readonly pauseMs: number;
+}
+
 export interface PlannedMovement {
   readonly path: MovementPath;
   readonly playerId: string;
   readonly kind: MovementPath["kind"];
   readonly geometry: PathGeometry;
   readonly startMs: number;
+  /** From his first step to the end of the line, with every pause in it. */
   readonly durationMs: number;
+  /** In the order he comes to them. */
+  readonly pauses: readonly MovementPause[];
   readonly holdMs: number;
   readonly delayMs: number;
   readonly ball: boolean;
@@ -607,6 +619,44 @@ function breathBeforeSnap(
   return carriesOn ? 0 : MOTION_GAP_MS;
 }
 
+/** Where his hezzies stop him. Only a route carries them. */
+function pausesOf(
+  path: MovementPath,
+  geometry: PathGeometry,
+): readonly MovementPause[] {
+  if (path.kind !== "route") return [];
+  return path.points.flatMap((point, index) => {
+    if (!point.hezzy || index === 0 || index === path.points.length - 1) {
+      return [];
+    }
+    return [
+      {
+        alongYards: buildPathGeometry({
+          points: path.points.slice(0, index + 1),
+        }).lengthYards,
+        pauseMs: HEZZY_PAUSE_MS,
+      },
+    ].filter(({ alongYards }) => alongYards < geometry.lengthYards);
+  });
+}
+
+const pausedMs = (pauses: readonly MovementPause[]): number =>
+  pauses.reduce((sum, { pauseMs }) => sum + pauseMs, 0);
+
+/** When a man gets this far along his line, before any pause he makes there. */
+export function timeAlongMs(
+  item: Pick<PlannedMovement, "geometry" | "startMs" | "durationMs" | "pauses">,
+  alongYards: number,
+): number {
+  const before = item.pauses.filter((pause) => pause.alongYards < alongYards);
+  const runningMs = item.durationMs - pausedMs(item.pauses);
+  return (
+    item.startMs +
+    (alongYards / item.geometry.lengthYards) * runningMs +
+    pausedMs(before)
+  );
+}
+
 export function planPlay(play: PlayDocument): PlayAnimationPlan {
   const pre: PlannedMovement[] = [];
   const post: PlannedMovement[] = [];
@@ -616,6 +666,7 @@ export function planPlay(play: PlayDocument): PlayAnimationPlan {
     const player = play.players.find(({ id }) => id === path.playerId);
     const timing = resolvePathTiming(path, player);
     const geometry = buildPathGeometry(path);
+    const pauses = pausesOf(path, geometry);
     const item: PlannedMovement = {
       path,
       playerId: path.playerId,
@@ -625,7 +676,8 @@ export function planPlay(play: PlayDocument): PlayAnimationPlan {
           ? clearMotion(geometry, path.playerId, player?.unit, play)
           : geometry,
       startMs: 0,
-      durationMs: timing.durationMs,
+      durationMs: timing.durationMs + pausedMs(pauses),
+      pauses,
       holdMs: timing.holdMs,
       delayMs: timing.delayMs,
       ball: path.kind === "ball",
@@ -721,10 +773,15 @@ export function playIsAnimatable(play: PlayDocument): boolean {
 }
 
 function distanceAlong(item: PlannedMovement, atMs: number): number {
-  const progress = Math.max(
-    0,
-    Math.min(1, (atMs - item.startMs) / item.durationMs),
-  );
+  const runningMs = item.durationMs - pausedMs(item.pauses);
+  // Time spent standing at a hezzy is taken off the clock he runs by.
+  let elapsedMs = atMs - item.startMs;
+  for (const { alongYards, pauseMs } of item.pauses) {
+    const reachedMs = (alongYards / item.geometry.lengthYards) * runningMs;
+    if (elapsedMs <= reachedMs) break;
+    elapsedMs = Math.max(reachedMs, elapsedMs - pauseMs);
+  }
+  const progress = Math.max(0, Math.min(1, elapsedMs / runningMs));
   return progress * item.geometry.lengthYards;
 }
 
@@ -957,10 +1014,7 @@ export function playKeyFrames(
       }
     }
     if (along > 0) {
-      breaks.push(
-        item.startMs +
-          Math.round((along / item.geometry.lengthYards) * item.durationMs),
-      );
+      breaks.push(Math.round(timeAlongMs(item, along)));
     }
   }
   const firstBreakMs = breaks.length

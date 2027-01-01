@@ -355,26 +355,51 @@ export interface SvgTick {
   readonly y2: number;
 }
 
+/**
+ * How far before its break each bar of a hezzy crosses the line, in pixels.
+ * Two bars, so a hezzy is not read as the one tick of a block or a chip.
+ */
+export const HEZZY_BARS_PX = [10, 16] as const;
+
+/** Whether this break is a hezzy to draw: one he goes on from. */
+export const isHezzyAt = (
+  points: readonly Pick<PathPoint, "hezzy">[],
+  index: number,
+): boolean =>
+  index > 0 && index < points.length - 1 && points[index]?.hezzy === true;
+
 function buildTicks(
   points: readonly PathPoint[],
   viewport: SvgProjection,
 ): readonly SvgTick[] {
   return points.flatMap((point, index) => {
-    if (!point.tick || index === 0) return [];
+    const isHezzy = isHezzyAt(points, index);
+    if ((!point.tick && !isHezzy) || index === 0) return [];
 
-    const previous = projectCoordinate(points[index - 1]!, viewport);
     const current = projectCoordinate(point, viewport);
-    const angle = Math.atan2(current.y - previous.y, current.x - previous.x);
-    const perpendicularX = -Math.sin(angle) * 9;
-    const perpendicularY = Math.cos(angle) * 9;
+    const barFrom = (from: Coordinate, backPx: number): SvgTick => {
+      const previous = projectCoordinate(from, viewport);
+      const angle = Math.atan2(current.y - previous.y, current.x - previous.x);
+      const x = current.x - Math.cos(angle) * backPx;
+      const y = current.y - Math.sin(angle) * backPx;
+      const perpendicularX = -Math.sin(angle) * 9;
+      const perpendicularY = Math.cos(angle) * 9;
+      return {
+        x1: x - perpendicularX,
+        y1: y - perpendicularY,
+        x2: x + perpendicularX,
+        y2: y + perpendicularY,
+      };
+    };
 
     return [
-      {
-        x1: current.x - perpendicularX,
-        y1: current.y - perpendicularY,
-        x2: current.x + perpendicularX,
-        y2: current.y + perpendicularY,
-      },
+      ...(point.tick ? [barFrom(points[index - 1]!, 0)] : []),
+      // A bent leg arrives from its control, not from the break before.
+      ...(isHezzy
+        ? HEZZY_BARS_PX.map((back) =>
+            barFrom(point.control ?? points[index - 1]!, back),
+          )
+        : []),
     ];
   });
 }

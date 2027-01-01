@@ -425,6 +425,8 @@ interface RouteInspectorProps {
   onDeselect: () => void;
   onFlip: () => void;
   onKind: (kind: MovementPath["kind"]) => void;
+  /** Puts a hezzy on the picked break, or takes off the one it has. */
+  onHezzy: () => void;
   onRemoveChoice: () => void;
   onStraighten: () => void;
   onStyle: (style: Partial<MovementPath["style"]>) => void;
