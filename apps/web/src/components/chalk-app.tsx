@@ -636,6 +636,9 @@ function fieldDepthWindow(projection: SvgProjection) {
   };
 }
 
+/** The open handle around a mark, clear of the widest one, a "Zone" circle. */
+const MARKED_HANDLE_RADIUS = 11;
+
 /**
  * The handles on the one selected route: a circle on every break, an unseen
  * target in the middle of every segment to bend it, and the zone corner. Their
@@ -691,6 +694,23 @@ function RouteHandles({
       ? (path.coverageArea ?? DEFAULT_ZONE_COVERAGE_RADII)
       : undefined;
   const zoneCenter = branchIndex === undefined ? points.at(-1) : undefined;
+  const lineStyle =
+    (branchIndex === undefined
+      ? undefined
+      : path.branches[branchIndex]?.style) ?? path.style;
+  /**
+   * Whether a mark is drawn at a break, such as an arrow or a dot. Its handle
+   * is then an open ring around the mark. A filled one covers it, and the
+   * Coach cannot see the ending he picked.
+   */
+  const hasMark = (index: number): boolean => {
+    if (coverage || index === 0) return false;
+    const ending =
+      index === points.length - 1
+        ? lineStyle.ending
+        : line[index - offset]?.segmentStyle?.ending;
+    return ending !== undefined && ending !== "none";
+  };
 
   /** The drawn shape of one segment, curve included. */
   const segmentPath = (index: number): string => {
@@ -787,9 +807,10 @@ function RouteHandles({
       {points.map((point, index) => {
         if (branchOrigin && index === 0) return null;
         const active = selectedNodeIndex === index - offset;
+        const marked = hasMark(index);
         return (
           <g key={`node-${index}`}>
-            {active ? (
+            {active && !marked ? (
               <circle
                 cx={point.x}
                 cy={point.y}
@@ -804,11 +825,11 @@ function RouteHandles({
             <circle
               cx={point.x}
               cy={point.y}
-              fill={active ? SELECTION_BLUE : "#FFFFFF"}
+              fill={marked ? "none" : active ? SELECTION_BLUE : "#FFFFFF"}
               pointerEvents="none"
-              r={active ? 6.5 : 5}
+              r={marked ? MARKED_HANDLE_RADIUS : active ? 6.5 : 5}
               stroke={SELECTION_BLUE}
-              strokeWidth={active ? 2 : 1.5}
+              strokeWidth={active ? (marked ? 3 : 2) : 1.5}
             />
             <circle
               className="handle-target"
