@@ -751,6 +751,11 @@ const playbookStructureSchema = z.object({
    * shows together under a name. A Play is in one group at most.
    */
   playGroups: z.optional(z.array(playGroupSchema)),
+  /**
+   * The Plays the Coach put away (ADR 0117). The list of Plays keeps them
+   * under "Archived". They stay in the book and in its Game Plans.
+   */
+  archivedPlayIds: z.optional(z.array(entityIdSchema)),
   /** Put away on the shelf; nothing is removed from the book (issue #166). */
   archivedAtMs: z.optional(z.number().check(z.int(), z.nonnegative())),
   createdAtMs: z.number().check(z.int(), z.nonnegative()),

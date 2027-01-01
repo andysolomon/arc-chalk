@@ -92,6 +92,10 @@ _Avoid_: Selection (a selection is not kept), position group, Unit
 Plays of one Playbook that the list of Plays shows together under a name the Coach gave them. A Play is in one Play group at most, and a Play group with no Play left is gone. The list's menus call it a "group".
 _Avoid_: Package (a Personnel Label names the package a Play uses), folder, Section, Group
 
+**Archived Play**:
+A Play the Coach put away. The list of Plays keeps it under "Archived", at the end. It stays in its Playbook and in any Game Plan that calls it, and "Restore" brings it back to the list.
+_Avoid_: Deleted Play (that one is in the Trash), hidden Play
+
 ### Routes and blocks
 
 **Alternate route**:

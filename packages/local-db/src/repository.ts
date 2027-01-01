@@ -340,6 +340,9 @@ class DexieLocalRepository implements ChalkLocalRepository {
             ? {}
             : { archivedAtMs: playbook.archivedAtMs }),
           ...(playbook.playGroups ? { playGroups: playbook.playGroups } : {}),
+          ...(playbook.archivedPlayIds
+            ? { archivedPlayIds: playbook.archivedPlayIds }
+            : {}),
         };
       }),
     );

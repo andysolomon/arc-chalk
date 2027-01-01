@@ -687,6 +687,10 @@
   grid-column: 1;
   justify-self: center;
 }
+/* A Play the Coach put away (ADR 0117) reads quieter than the rest. */
+.next-play-row[data-archived] .next-play-name {
+  color: var(--color-muted);
+}
 /* A Play group (ADR 0098): a heading at the top of the list, then its
    two-line Plays indented beside a rail that runs down from the chevron. */
 .next-group-head {
@@ -803,12 +807,12 @@
   opacity: 1;
 }
 @media (pointer: fine) {
-  .next-plays-item:hover > .next-row-more {
+  .next-plays-item:hover .next-row-more {
     opacity: 1;
   }
   .next-plays-item:hover .next-play-name,
-  .next-plays-item:has(> .next-row-more:focus-visible) .next-play-name,
-  .next-plays-item:has(> .next-row-more[aria-expanded="true"]) .next-play-name {
+  .next-plays-item:has(.next-row-more:focus-visible) .next-play-name,
+  .next-plays-item:has(.next-row-more[aria-expanded="true"]) .next-play-name {
     padding-right: 22px;
   }
 }
@@ -817,8 +821,11 @@
     top: 0;
     right: 0;
     width: 44px;
-    height: calc(100% - 2px);
+    height: 100%;
     opacity: 1;
+  }
+  .next-group-item > .kit-tile.next-row-more {
+    height: calc(100% - 2px);
   }
   .next-play-row,
   .next-group-head {

@@ -8,7 +8,8 @@ import { backToPlays, phoneBar, phonePlays } from "./next-phone";
  * there under a finger. It starts a group, the heading folds it, and a tap
  * on a Play under the heading opens it as any row does.
  *
- * Ends on phone-play-groups.png, a group of two Plays at 390×844. Every run
+ * Ends on phone-play-groups.png, a group of two Plays at 390×844, and on
+ * phone-add-to-group.png, the dialog that puts a Play in a group. Every run
  * starts from the Stick starter Playbook with the clock pinned.
  */
 test.use({ viewport: { width: 390, height: 844 }, phoneStartsInPlay: false });
@@ -35,18 +36,30 @@ test("groups two Plays on a phone, folds the group, and opens a Play from it", a
   await (
     await more(page, "Four Verticals")
   )
-    .getByRole("menuitem", { name: "New group…" })
+    .getByRole("menuitem", { name: "Add to group…" })
     .tap();
-  const form = page.getByRole("form", { name: "New group" });
-  await form.getByRole("textbox", { name: "New group" }).fill("Red zone");
-  await form.getByRole("button", { name: "Save" }).tap();
+  // With no group to pick, the field has the caret and the keyboard is up.
+  const dialog = page.getByRole("dialog", { name: "Add to group" });
+  const name = dialog.getByRole("textbox", { name: "Group name" });
+  await expect(name).toBeFocused();
+  await name.fill("Red zone");
+  await dialog.getByRole("button", { name: "Create group" }).tap();
   await expect(heading(page)).toHaveAccessibleName("Red zone, group of 1 play");
 
   await (
     await more(page, "Outside Zone — Pull")
   )
-    .getByRole("menuitem", { name: "Red zone", exact: true })
+    .getByRole("menuitem", { name: "Add to group…" })
     .tap();
+  // With a group to pick, the keyboard stays down and off the list.
+  const pick = dialog.getByRole("button", { name: "Red zone", exact: true });
+  await expect(pick).toBeVisible();
+  await expect(name).not.toBeFocused();
+  expect((await pick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.screenshot({
+    path: testInfo.outputPath("phone-add-to-group.png"),
+  });
+  await pick.tap();
   await expect(heading(page)).toHaveAccessibleName(
     "Red zone, group of 2 plays",
   );

@@ -1,0 +1,87 @@
+/* A row a finger swipes to the left (ADR 0117), laid out as T3 Code's is: the
+   row slides off the left edge, and two round buttons with a word under each
+   stand in the room it leaves. */
+.swipe-row {
+  position: relative;
+  height: 100%;
+  /* The list scrolls up and down, and the row takes what goes sideways. */
+  touch-action: pan-y;
+}
+.swipe-row-slide {
+  position: relative;
+  height: 100%;
+  transition: transform 180ms ease-out;
+}
+.swipe-row-slide[data-held] {
+  transition: none;
+}
+/* A tap on an open row puts it back, and opens nothing. */
+.swipe-row-slide[data-open] > * {
+  pointer-events: none;
+}
+.swipe-row-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+}
+.swipe-row-action {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 13px;
+  box-sizing: border-box;
+  cursor: default;
+  transition:
+    width 180ms ease-out,
+    opacity 120ms ease-out;
+}
+.swipe-row-actions[data-held] > .swipe-row-action {
+  transition: opacity 120ms ease-out;
+}
+.swipe-row-pill {
+  width: 100%;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 17px;
+}
+.swipe-row-pill > .nm-icon {
+  color: inherit;
+}
+.swipe-row-action[data-kind="first"] .swipe-row-pill {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.swipe-row-action[data-kind="second"] .swipe-row-pill {
+  width: 34px;
+  background: var(--color-status-error-tint);
+  color: var(--color-status-error);
+}
+/* A full swipe runs the first button, so the second one goes. */
+.swipe-row-actions[data-full] > [data-kind="second"] {
+  opacity: 0;
+}
+.swipe-row-action:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .swipe-row-slide,
+  .swipe-row-action,
+  .swipe-row-actions[data-held] > .swipe-row-action {
+    transition: none;
+  }
+}

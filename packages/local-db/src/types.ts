@@ -183,6 +183,8 @@ export interface PlaybookSummary {
   readonly archivedAtMs?: number;
   /** The book's Play groups, when it has any (ADR 0098). */
   readonly playGroups?: readonly PlayGroup[];
+  /** The Plays the Coach put away, when there are any (ADR 0117). */
+  readonly archivedPlayIds?: readonly string[];
 }
 
 export interface PlayListPage {

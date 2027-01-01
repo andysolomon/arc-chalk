@@ -76,22 +76,29 @@ function duplicatePlayName(
   return `${base} copy ${Date.now()}`;
 }
 
+/** A Play's copy for the same Playbook, under its own name and in no Concept. */
+export function standaloneCopy(
+  play: PlayDocument,
+  takenNames: readonly string[],
+): PlayDocument {
+  const { conceptSource: _detached, ...rest } = play;
+  void _detached;
+  return {
+    ...structuredClone(rest),
+    id: createStableId("play"),
+    name: duplicatePlayName(play.name, takenNames),
+  };
+}
+
 /** Makes a standalone copy of the open Play in the same Playbook and opens it. */
 export async function duplicateLibraryPlay(input: {
   readonly editorStore: EditorStore;
   readonly snapshot: LibrarySnapshot;
 }): Promise<PlayDocument> {
-  const current = input.editorStore.getSnapshot().document;
-  const { conceptSource: _detached, ...rest } = current;
-  void _detached;
-  const copy: PlayDocument = {
-    ...structuredClone(rest),
-    id: createStableId("play"),
-    name: duplicatePlayName(
-      current.name,
-      input.snapshot.members.map(({ name }) => name),
-    ),
-  };
+  const copy = standaloneCopy(
+    input.editorStore.getSnapshot().document,
+    input.snapshot.members.map(({ name }) => name),
+  );
   await input.editorStore.adoptPlay(copy);
   return copy;
 }
@@ -251,7 +258,10 @@ export async function deleteLibraryPlay(input: {
   }
   await library.trashPlay(playId);
   if (currentId === playId) {
-    const next = snapshot.members.find((entry) => entry.playId !== playId);
+    const others = snapshot.members.filter((entry) => entry.playId !== playId);
+    // A Play the Coach put away opens only when nothing else is left.
+    const away = new Set(snapshot.playbook.archivedPlayIds);
+    const next = others.find((entry) => !away.has(entry.playId)) ?? others[0];
     if (next) await openLibraryPlay(library, editorStore, next.playId);
     // The book is empty now: a blank Play that is written only once the
     // Coach draws on it, rather than an untitled one left in it (issue #166).
