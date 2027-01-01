@@ -363,7 +363,11 @@ function LineDetails(props: RoutePanelProps) {
     segmentIndex === undefined ? undefined : line?.[segmentIndex]?.segmentStyle;
   const shown = {
     line: legStyle?.line ?? style.line,
-    ending: legStyle?.ending ?? style.ending,
+    // The last leg ends where the line does, in the line's own ending.
+    ending:
+      (segmentIndex === (line?.length ?? 0) - 1
+        ? undefined
+        : legStyle?.ending) ?? style.ending,
   };
   const fold = (id: string) => ({
     isExpanded: open[id] ?? false,

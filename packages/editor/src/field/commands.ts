@@ -1001,7 +1001,8 @@ function replaceLineStyle(
  * Restyles a route. With a segment picked out it overrides just that piece,
  * the way the original let a Coach dot one leg of an otherwise solid route;
  * otherwise it restyles the whole line and clears the piecemeal overrides,
- * so the line goes back to reading as one thing.
+ * so the line goes back to reading as one thing. The last leg's ending is the
+ * line's own, which is the one drawn there.
  */
 export function setRouteStyleCommand(
   document: PlayDocument,
@@ -1015,11 +1016,14 @@ export function setRouteStyleCommand(
 
   if (scope.segmentIndex !== undefined && line[scope.segmentIndex]) {
     const point = line[scope.segmentIndex]!;
+    const endsLine =
+      style.ending !== undefined && scope.segmentIndex === line.length - 1;
     const segmentStyle = {
       ...point.segmentStyle,
       ...(style.line === undefined ? {} : { line: style.line }),
       ...(style.ending === undefined ? {} : { ending: style.ending }),
     };
+    if (endsLine) delete segmentStyle.ending;
     // Colour has no per-segment form in the contract, so a colour change is
     // always the whole line's — the original behaves the same way.
     if (style.color !== undefined) {
@@ -1032,11 +1036,19 @@ export function setRouteStyleCommand(
         : { kind: "update-path", path: next };
     }
     const points = [...line];
-    points[scope.segmentIndex] = { ...point, segmentStyle };
-    const next = replaceLine(path, scope.branchIndex, points);
-    return canonicalStringify(next) === canonicalStringify(path)
-      ? undefined
-      : { kind: "update-path", path: next };
+    const styled = { ...point, segmentStyle };
+    if (Object.keys(segmentStyle).length === 0) {
+      delete (styled as PathPoint).segmentStyle;
+    }
+    points[scope.segmentIndex] = styled;
+    const pieced = replaceLine(path, scope.branchIndex, points);
+    const next = endsLine
+      ? replaceLineStyle(pieced, scope.branchIndex, {
+          ...styleOfLine(path, scope.branchIndex),
+          ending: style.ending!,
+        })
+      : pieced;
+    return restyled(document, path, next);
   }
 
   const nextStyle = { ...styleOfLine(path, scope.branchIndex), ...style };
@@ -1052,6 +1064,15 @@ export function setRouteStyleCommand(
     scope.branchIndex,
     nextStyle,
   );
+  return restyled(document, path, next);
+}
+
+/** The step from a line to the same line restyled, if it changed at all. */
+function restyled(
+  document: PlayDocument,
+  path: MovementPath,
+  next: MovementPath,
+): PlayCommand | undefined {
   // A defender's zone line is man or a drop by how it ends (ADR 0060), so
   // the ending alone can make it the other one.
   if (isManLine(next) !== isManLine(path)) {
@@ -2022,6 +2043,11 @@ export function applyRoutePresetCommand(
         ...path,
         points: drawn,
         preset: presetKey,
+        // Drawn with the arrow the tree shows, and a new route gets: the
+        // ending was the old line's, and a Go over a landmark kept its square.
+        ...(path.kind === "route"
+          ? { style: { ...path.style, ending: "arrow" as const } }
+          : {}),
         // A fork hangs off a break, and there may be fewer breaks than before.
         branches: path.branches.map((branch) => ({
           ...branch,
