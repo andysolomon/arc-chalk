@@ -19,7 +19,7 @@ export async function queuePlaybookRecordsOnce(
 ): Promise<void> {
   if (await repository.getPreference(PLAYBOOK_RECORDS_QUEUED_KEY)) return;
   for (const { id } of await repository.listPlaybooks()) {
-    const playbook = (await repository.loadPlaybook(id))?.playbook;
+    const playbook = await repository.getPlaybook(id);
     if (playbook === undefined || isUntouchedPlaybook(playbook)) continue;
     if (await repository.hasQueuedSyncMutation("playbook", id)) continue;
     await repository.commitPlaybookRecord(playbook, createId("mutation"));

@@ -7220,7 +7220,7 @@ export function ChalkApp({
         (
           await Promise.all(
             playbookSummaries.map(({ id }) =>
-              runtime.repository.loadPlaybook(id),
+              runtime.repository.loadPlaybookContents(id),
             ),
           )
         ).flatMap((book) => book?.concepts ?? []);

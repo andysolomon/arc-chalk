@@ -1,5 +1,6 @@
 import type {
   BackupPayload,
+  BookContents,
   Concept,
   Formation,
   GamePlan,
@@ -288,9 +289,15 @@ export interface ChalkLocalRepository {
   destroy(): Promise<void>;
 
   savePlaybook(envelope: PlaybookEnvelope): Promise<void>;
+  /** A Playbook's own record: its name, settings, order and groups. */
+  getPlaybook(playbookId: string): Promise<Playbook | undefined>;
+  /** A Playbook with its Concepts and sets, and none of its Plays read. */
+  loadPlaybookContents(playbookId: string): Promise<BookContents | undefined>;
   /**
    * A Playbook with everything in it. A Play that names a Concept, a set or a
-   * Play Type this device lacks comes without that link (ADR 0109).
+   * Play Type this device lacks comes without that link (ADR 0109). It reads
+   * and hashes every Play, and one damaged Play refuses the whole book, so it
+   * is for printing and copying a book, not for asking about one.
    */
   loadPlaybook(playbookId: string): Promise<PlaybookEnvelope | undefined>;
   listPlaybooks(): Promise<readonly PlaybookSummary[]>;

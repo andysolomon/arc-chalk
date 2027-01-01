@@ -32,6 +32,7 @@ import {
   type PlayDocument,
   type PlayRevision,
   type PlaySearchQuery,
+  type BookContents,
   type Playbook,
   type PlaybookEnvelope,
 } from "@chalk/domain";
@@ -75,8 +76,8 @@ export class StaleLocalPlayError extends Error {
 }
 
 export class CorruptLocalDataError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = "CorruptLocalDataError";
   }
 }
@@ -199,6 +200,10 @@ const hashedRecords = <Value>(records: readonly Value[]) =>
     })),
   );
 
+/** The Play schema this device last checked every stored Play against. */
+const PLAYS_CHECKED_PREFERENCE = "upgrade.playsCheckedForSchema";
+/** Typed by the schema, so a new version does not compile until this moves. */
+const PLAY_SCHEMA_VERSION: PlayDocument["schemaVersion"] = 3;
 /** Set once this device has drawn its letter-only defenders as triangles. */
 const DEFENDERS_AS_TRIANGLES_PREFERENCE = "upgrade.defendersAsTriangles";
 const STORAGE_WATCH_FRACTION = 0.8;
@@ -275,39 +280,52 @@ class DexieLocalRepository implements ChalkLocalRepository {
     );
   }
 
-  async loadPlaybook(
+  async getPlaybook(playbookId: string): Promise<Playbook | undefined> {
+    const record = await this.#database.playbooks.get(playbookId);
+    return record ? playbookSchema.parse(record) : undefined;
+  }
+
+  async loadPlaybookContents(
     playbookId: string,
-  ): Promise<PlaybookEnvelope | undefined> {
-    const playbookRecord = await this.#database.playbooks.get(playbookId);
-    if (!playbookRecord) return undefined;
-    const playbook = playbookSchema.parse(playbookRecord);
-    const [conceptRecords, formationRecords, storedPlays] = await Promise.all([
+  ): Promise<BookContents | undefined> {
+    const playbook = await this.getPlaybook(playbookId);
+    if (!playbook) return undefined;
+    const [concepts, formations] = await Promise.all([
       this.#database.concepts.where("playbookId").equals(playbookId).toArray(),
       this.#database.formations
         .where("playbookId")
         .equals(playbookId)
         .toArray(),
-      this.#database.plays.where("playbookId").equals(playbookId).toArray(),
     ]);
+    return {
+      playbook,
+      concepts: concepts.map((value) => conceptSchema.parse(value)),
+      formations: formations.map((value) => formationSchema.parse(value)),
+    };
+  }
+
+  async loadPlaybook(
+    playbookId: string,
+  ): Promise<PlaybookEnvelope | undefined> {
+    const contents = await this.loadPlaybookContents(playbookId);
+    if (!contents) return undefined;
+    const storedPlays = await this.#database.plays
+      .where("playbookId")
+      .equals(playbookId)
+      .toArray();
     const plays = await Promise.all(
       storedPlays
         .filter(({ deletedAtMs }) => deletedAtMs === undefined)
         .map((record) => this.#validatedPlay(record)),
     );
 
-    const concepts = conceptRecords.map((value) => conceptSchema.parse(value));
-    const formations = formationRecords.map((value) =>
-      formationSchema.parse(value),
-    );
     return playbookEnvelopeSchema.parse({
       schemaVersion: 1,
       kind: "chalk-playbook",
-      exportedAtMs: playbook.updatedAtMs,
-      playbook,
-      concepts,
-      formations,
+      exportedAtMs: contents.playbook.updatedAtMs,
+      ...contents,
       plays: plays.map(({ document }) =>
-        withoutMissingLinks(document, { playbook, concepts, formations }),
+        withoutMissingLinks(document, contents),
       ),
     });
   }
@@ -317,23 +335,14 @@ class DexieLocalRepository implements ChalkLocalRepository {
     const summaries = await Promise.all(
       records.map(async (record) => {
         const playbook = playbookSchema.parse(record);
-        const stored = await this.#database.plays
-          .where("playbookId")
-          .equals(playbook.id)
-          .toArray();
-        const live = stored.filter(
-          ({ deletedAtMs }) => deletedAtMs === undefined,
-        );
+        // Counted from the search records, which hold one for each live Play.
+        const live = await this.#listedProjections(playbook.id);
         return {
           id: playbook.id,
           name: playbook.name,
           playCount: live.length,
-          offenseCount: live.filter(
-            ({ document }) => document.unit !== "defense",
-          ).length,
-          defenseCount: live.filter(
-            ({ document }) => document.unit === "defense",
-          ).length,
+          offenseCount: live.filter(({ unit }) => unit !== "defense").length,
+          defenseCount: live.filter(({ unit }) => unit === "defense").length,
           updatedAtMs: playbook.updatedAtMs,
           defaultFieldProfileId: playbook.defaultFieldProfileId,
           ...(playbook.archivedAtMs === undefined
@@ -459,7 +468,15 @@ class DexieLocalRepository implements ChalkLocalRepository {
 
   async getPlay(playId: string): Promise<StoredPlay | undefined> {
     const record = await this.#database.plays.get(playId);
-    return record ? this.#validatedPlay(record) : undefined;
+    if (!record) return undefined;
+    const play = await this.#validatedPlay(record);
+    if (play.documentHash !== record.documentHash) {
+      // An old Play that arrived after this device's check, from a tab still
+      // on an earlier release. Saving compares the stored hash with the one
+      // returned here, so the upgrade is stored before the Play is edited.
+      await this.#storeUpgraded([{ play, previousHash: record.documentHash }]);
+    }
+    return play;
   }
 
   async listPlaySummaries(
@@ -502,16 +519,22 @@ class DexieLocalRepository implements ChalkLocalRepository {
   async rebuildSearchProjections(): Promise<number> {
     const stored = await this.#database.plays.toArray();
     const live = stored.filter(({ deletedAtMs }) => deletedAtMs === undefined);
-    const projections = await Promise.all(
-      live.map(async (record) => {
-        const play = await this.#validatedPlay(record);
-        return projectionFor(
-          play.document,
-          play.documentHash,
-          play.updatedAtMs,
-        );
-      }),
-    );
+    const projections = (
+      await Promise.all(
+        live.map(async (record): Promise<readonly PlaySearchProjection[]> => {
+          const play = await this.#readablePlay(record);
+          if (play) {
+            return [
+              projectionFor(play.document, play.documentHash, play.updatedAtMs),
+            ];
+          }
+          // A damaged Play stays in the list as it was last described, and
+          // opening it is what reports the damage.
+          const kept = await this.#database.searchProjections.get(record.id);
+          return kept ? [kept] : [];
+        }),
+      )
+    ).flat();
     await this.#database.searchProjections.clear();
     await this.#database.searchProjections.bulkPut(projections);
     return projections.length;
@@ -1067,45 +1090,63 @@ class DexieLocalRepository implements ChalkLocalRepository {
   }
 
   /**
-   * Rewrites every Play an earlier release left behind so the upgrade happens
-   * once rather than on each read. Reads tolerate legacy Plays either way, so
-   * a Coach is never blocked on this finishing.
+   * Rewrites every Play an earlier release left behind. It reads every Play,
+   * so it runs once for each Play schema version and not on every launch. An
+   * old Play that arrives later is upgraded when it opens, in `getPlay`.
    */
   async upgradeStoredPlays(): Promise<readonly string[]> {
+    const checked = await this.#database.preferences.get(
+      PLAYS_CHECKED_PREFERENCE,
+    );
+    if (checked?.value === PLAY_SCHEMA_VERSION) return [];
+
     const stored = await this.#database.plays.toArray();
     const legacy = stored.filter(
       (record) => !playDocumentSchema.safeParse(record.document).success,
     );
-    if (legacy.length === 0) return [];
-
     // Migrating and hashing cannot happen inside a Dexie transaction.
-    const upgraded = await Promise.all(
-      legacy.map(async (record) => {
-        const play = await this.#validatedPlay(record);
-        return {
-          play,
-          projection: projectionFor(
-            play.document,
-            play.documentHash,
-            play.updatedAtMs,
-          ),
-          previousHash: record.documentHash,
-        };
-      }),
-    );
+    const upgraded = (
+      await Promise.all(
+        legacy.map(async (record) => {
+          const play = await this.#readablePlay(record);
+          return play ? [{ play, previousHash: record.documentHash }] : [];
+        }),
+      )
+    ).flat();
+    const rewritten = await this.#storeUpgraded(upgraded);
 
+    // A Play this release cannot read is tried again on the next launch.
+    if (upgraded.length === legacy.length) {
+      await this.setPreference({
+        key: PLAYS_CHECKED_PREFERENCE,
+        value: PLAY_SCHEMA_VERSION,
+        updatedAtMs: this.#now(),
+      });
+    }
+    return rewritten;
+  }
+
+  async #storeUpgraded(
+    upgraded: readonly {
+      readonly play: StoredPlay;
+      readonly previousHash: string;
+    }[],
+  ): Promise<readonly string[]> {
+    if (upgraded.length === 0) return [];
     return this.#database.transaction(
       "rw",
       [this.#database.plays, this.#database.searchProjections],
       async () => {
         const rewritten: string[] = [];
-        for (const { play, projection, previousHash } of upgraded) {
+        for (const { play, previousHash } of upgraded) {
           const existing = await this.#database.plays.get(play.id);
           // Another tab may have upgraded or edited it first.
           if (!existing || existing.documentHash !== previousHash) continue;
           await this.#database.plays.put(play);
           if (play.deletedAtMs === undefined) {
-            await this.#database.searchProjections.put(projection);
+            await this.#database.searchProjections.put(
+              projectionFor(play.document, play.documentHash, play.updatedAtMs),
+            );
           }
           rewritten.push(play.id);
         }
@@ -1138,13 +1179,8 @@ class DexieLocalRepository implements ChalkLocalRepository {
     const upgraded = (
       await Promise.all(
         stored.map(async (record) => {
-          let play: StoredPlay;
-          try {
-            play = await this.#validatedPlay(record);
-          } catch (error) {
-            if (error instanceof CorruptLocalDataError) return [];
-            throw error;
-          }
+          const play = await this.#readablePlay(record);
+          if (!play) return [];
           const document = drawLetterOnlyDefendersAsTriangles(play.document);
           if (document === play.document) return [];
           const documentHash = await canonicalSha256(document);
@@ -1356,14 +1392,12 @@ class DexieLocalRepository implements ChalkLocalRepository {
         this.#database.thumbnails,
       ],
       async () => {
+        // The index holds only Plays in the Trash.
         const expired = await this.#database.plays
-          .filter(
-            ({ deletedAtMs }) =>
-              deletedAtMs !== undefined &&
-              deletedAtMs + TRASH_RETENTION_MS <= now,
-          )
-          .toArray();
-        const playIds = expired.map(({ id }) => id).sort();
+          .where("deletedAtMs")
+          .belowOrEqual(now - TRASH_RETENTION_MS)
+          .primaryKeys();
+        const playIds = [...expired].sort();
         for (const playId of playIds) {
           await this.#database.revisions
             .where("playId")
@@ -1986,13 +2020,31 @@ class DexieLocalRepository implements ChalkLocalRepository {
    * was computed for the older shape, so the upgraded Play is rehashed instead
    * of being reported as corrupt.
    */
+  /** The Play, or nothing when the stored record is damaged. */
+  async #readablePlay(record: StoredPlay): Promise<StoredPlay | undefined> {
+    try {
+      return await this.#validatedPlay(record);
+    } catch (error) {
+      if (error instanceof CorruptLocalDataError) return undefined;
+      throw error;
+    }
+  }
+
   async #validatedPlay(record: StoredPlay): Promise<StoredPlay> {
     const current = playDocumentSchema.safeParse(record.document);
     if (!current.success) {
-      const document = migrateStoredPlayDocument(
-        record.document,
-        record.playbookId,
-      );
+      let document: PlayDocument;
+      try {
+        document = migrateStoredPlayDocument(
+          record.document,
+          record.playbookId,
+        );
+      } catch (error) {
+        throw new CorruptLocalDataError(
+          `Stored Play ${record.id} cannot be read.`,
+          { cause: error },
+        );
+      }
       return {
         ...record,
         document,
