@@ -47,17 +47,13 @@ async function clickRoute(page: Page, share: number): Promise<void> {
   await page.mouse.click(at.x, at.y);
 }
 
-/** Picks one leg of F's route, and opens what the panel says of its line. */
-async function pickLeg(page: Page, share: number): Promise<Locator> {
+/** Picks F's route, and opens what the panel says of its line. */
+async function pickRoute(page: Page, share: number): Promise<Locator> {
   await openSeededEditor(page);
   await clickRoute(page, share);
   const panel = linePanel(page);
   await expect(panel).toBeVisible();
   await openFold(panel, "Line");
-  // A quick second click puts a break in. A slower one picks the leg.
-  await page.waitForTimeout(600);
-  await clickRoute(page, share);
-  await expect(page.locator('[data-line-highlight="segment"]')).toHaveCount(1);
   return panel;
 }
 
@@ -69,7 +65,7 @@ test("shows every ending on a route that is still picked", async ({
 }, testInfo) => {
   // The blue handle on the route's end used to cover the mark, so "Dot" and
   // "None" looked the same until the Coach let go of the route.
-  const panel = await pickLeg(page, 0.92);
+  const panel = await pickRoute(page, 0.92);
   const end = await strokes(page)
     .last()
     .evaluate((element) => {
@@ -96,25 +92,8 @@ test("shows every ending on a route that is still picked", async ({
   }
 });
 
-test("marks the end of an earlier leg and leaves the route's ending", async ({
-  page,
-}, testInfo) => {
-  const panel = await pickLeg(page, 0.6);
-  const ending = await markOf(strokes(page).last());
-
-  // A leg that runs into the next one has no mark, and the panel says so.
-  const none = panel.getByRole("button", { name: "None", exact: true });
-  await expect(none).toHaveAttribute("aria-pressed", "true");
-
-  await panel.getByRole("button", { name: "Read", exact: true }).click();
-  await expect.poll(() => markOf(strokes(page).first())).toBe("diamond");
-  await expect.poll(() => markOf(strokes(page).last())).toBe(ending);
-  await expect.poll(async () => (await route(page)).style.ending).toBe(ending);
-  await page.screenshot({ path: testInfo.outputPath("first-leg-read.png") });
-});
-
 test("shows each ending's mark on its button", async ({ page }, testInfo) => {
-  const panel = await pickLeg(page, 0.92);
+  const panel = await pickRoute(page, 0.92);
   for (const [name] of ENDINGS) {
     const button = panel.getByRole("button", { name, exact: true });
     await expect(button.locator("svg")).toBeVisible();
@@ -125,4 +104,34 @@ test("shows each ending's mark on its button", async ({ page }, testInfo) => {
     ).toBe(true);
   }
   await panel.screenshot({ path: testInfo.outputPath("ending-marks.png") });
+});
+
+test.describe("on one leg", () => {
+  // At an iPad's size the handles' targets cover most of these short legs.
+  test.use({ viewport: { width: 1440, height: 960 } });
+
+  test("marks the end of an earlier leg and leaves the route's ending", async ({
+    page,
+  }, testInfo) => {
+    const panel = await pickRoute(page, 0.55);
+    // A quick second click puts a break in. A slower one picks the leg.
+    await page.waitForTimeout(600);
+    await clickRoute(page, 0.55);
+    await expect(page.locator('[data-line-highlight="segment"]')).toHaveCount(
+      1,
+    );
+    const ending = await markOf(strokes(page).last());
+
+    // A leg that runs into the next one has no mark, and the panel says so.
+    const none = panel.getByRole("button", { name: "None", exact: true });
+    await expect(none).toHaveAttribute("aria-pressed", "true");
+
+    await panel.getByRole("button", { name: "Read", exact: true }).click();
+    await expect.poll(() => markOf(strokes(page).first())).toBe("diamond");
+    await expect.poll(() => markOf(strokes(page).last())).toBe(ending);
+    await expect
+      .poll(async () => (await route(page)).style.ending)
+      .toBe(ending);
+    await page.screenshot({ path: testInfo.outputPath("first-leg-read.png") });
+  });
 });
