@@ -51,6 +51,8 @@ export interface SyncOrchestratorOptions {
   readonly onOpenPlayChanged?: (play: PlayDocument) => void;
   /** Another device's record of a Playbook, or a Concept in it, was stored. */
   readonly onPlaybookChanged?: (playbookId: string) => void;
+  /** The Coach kept both versions of a Play, and one is now a Play of its own. */
+  readonly onKeptBoth?: (playId: string, copyId: string) => Promise<void>;
 }
 
 export interface SyncSnapshot {
@@ -592,9 +594,11 @@ export async function createSyncOrchestrator(
       const conflict = conflicts.find((item) => item.id === conflictId);
       if (!conflict) return;
       const device = await ensureDevice();
+      let copyId: string | undefined;
       if (resolution === "keep-both" && conflict.localDocument) {
         const forkedId = resolveOptions?.forkedPlayId ?? createId("play");
         await repository.forkPlay(conflict.localDocument, forkedId);
+        copyId = forkedId;
         await replica.resolveConflict({
           conflictId,
           resolution,
@@ -666,6 +670,7 @@ export async function createSyncOrchestrator(
       });
       await refreshCounts();
       emit();
+      if (copyId) await options.onKeptBoth?.(conflict.playId, copyId);
       await queueDrain();
     },
     async deviceId() {

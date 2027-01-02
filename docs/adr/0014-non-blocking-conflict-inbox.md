@@ -1,5 +1,6 @@
 ---
 status: accepted
+amended_by: 0118-two-kept-versions-share-a-group
 ---
 
 # Resolve synchronization conflicts in a non-blocking visual inbox

@@ -1,8 +1,10 @@
 import { expect, test } from "./fixtures";
+import { showNextSidebar, sidebar } from "./next-chrome";
 import {
   conflictOnSecondDevice,
   inbox,
   inboxPaper,
+  PLAY,
   saveState,
   settleFonts,
   tabBar,
@@ -79,5 +81,54 @@ test("a Play changed on two devices shows in the Conflict Inbox, and keeping one
   await dialog.getByRole("button", { name: "Close" }).first().click();
   await expect(dialog).toBeHidden();
   await expect(saveState(second)).toHaveText("Synced", { timeout: 15_000 });
+  await close();
+});
+
+test("keeping both versions of a grouped Play puts the new one in its group", async ({
+  browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "A desktop layout.");
+  test.setTimeout(120_000);
+  const { second, close } = await conflictOnSecondDevice(browser, {
+    width: 1440,
+    height: 960,
+  });
+  const entry = tabBar(second).getByRole("button", {
+    name: "Conflict Inbox (1)",
+  });
+  await expect(entry).toBeVisible({ timeout: 15_000 });
+
+  // The Coach has the Play in a group of his own before he settles it.
+  await showNextSidebar(second);
+  const row = (name: string) =>
+    sidebar(second).locator(`[data-play][title="${name}"]`);
+  await row(PLAY).hover();
+  await sidebar(second)
+    .getByRole("button", { name: `More for ${PLAY}`, exact: true })
+    .click();
+  await second.getByRole("menuitem", { name: "Add to group…" }).click();
+  const add = second.getByRole("dialog", { name: "Add to group" });
+  await add.getByRole("textbox", { name: "Group name" }).fill("Red zone");
+  await add.getByRole("button", { name: "Create group" }).click();
+  const heading = sidebar(second).locator(".next-group-head");
+  await expect(heading).toHaveAccessibleName("Red zone, group of 1 play");
+
+  await entry.click();
+  const dialog = inbox(second);
+  await dialog
+    .getByRole("button", { name: "Keep both as separate Plays" })
+    .click();
+  await expect(dialog.getByText("No unresolved conflicts.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).first().click();
+
+  // One group still, under the name he gave it, with both Plays in it.
+  await expect(heading).toHaveCount(1);
+  await expect(heading).toHaveAccessibleName("Red zone, group of 2 plays");
+  await expect(row(PLAY)).toHaveAttribute("data-member", "true");
+  await expect(row(`${PLAY} (branch)`)).toHaveAttribute("data-member", "true");
+  await settleFonts(second);
+  await second.screenshot({
+    path: testInfo.outputPath("conflict-keep-both-grouped.png"),
+  });
   await close();
 });

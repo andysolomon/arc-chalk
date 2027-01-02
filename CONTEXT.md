@@ -89,7 +89,7 @@ Players, lines and notes a Coach ties together so that one click picks them all 
 _Avoid_: Selection (a selection is not kept), position group, Unit
 
 **Play group**:
-Plays of one Playbook that the list of Plays shows together under a name the Coach gave them. A Play is in one Play group at most, and a Play group with no Play left is gone. The list's menus call it a "group".
+Plays of one Playbook that the list of Plays shows together under a name the Coach gave them, or under a Play's own name when he kept both versions of it in the Conflict Inbox. A Play is in one Play group at most, and a Play group with no Play left is gone. The list's menus call it a "group".
 _Avoid_: Package (a Personnel Label names the package a Play uses), folder, Section, Group
 
 **Archived Play**:

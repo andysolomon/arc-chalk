@@ -1,9 +1,12 @@
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
 import { backToPlays, phonePlays, closeSheet } from "./next-phone";
 import {
   conflictOnSecondDevice,
   inbox,
   inboxPaper,
+  PLAY,
   saveState,
   settleFonts,
   tabBar,
@@ -16,7 +19,7 @@ const PAPER = "rgb(255, 255, 255)";
  * W-000026 (#300) on a phone: the cloud in a Play's bar, and at the top of
  * the list of Plays (ADR 0096), opens the Conflict Inbox as a full sheet,
  * board 49's iPhone. Keeping both versions as separate Plays settles the
- * conflict and puts both in the list.
+ * conflict and puts both in the list, in a Play group of their own (ADR 0118).
  */
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -85,12 +88,24 @@ test("on a phone the Conflict Inbox is a full sheet, and keeping both versions e
   await expect(dialog).toBeHidden();
   const rows = phonePlays(second).locator("[data-play]");
   await expect(rows).toHaveCount(9);
+  // The two stand together in a new Play group named after the Play.
+  const heading = (page: Page) => phonePlays(page).locator(".next-group-head");
+  const named = `${PLAY}, group of 2 plays`;
+  await expect(heading(second)).toHaveAccessibleName(named);
+  for (const name of [PLAY, `${PLAY} (branch)`]) {
+    await expect(
+      phonePlays(second).locator(`[data-play][title="${name}"]`),
+    ).toHaveAttribute("data-member", "true");
+  }
   // The other device was on its list all along, and the new Play reaches it.
   // The test cloud tells no one of news, so the phone asks when it is looked
   // at again.
   await expect(async () => {
     await first.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(phonePlays(first).locator("[data-play]")).toHaveCount(9, {
+      timeout: 2_000,
+    });
+    await expect(heading(first)).toHaveAccessibleName(named, {
       timeout: 2_000,
     });
   }).toPass({ timeout: 30_000 });
