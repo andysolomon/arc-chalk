@@ -61,6 +61,8 @@ export class CloudService extends Context.Service<
                 );
               },
               onPlaybookChanged: () => runtime.notifyPlaybookChanged(),
+              onKeptBoth: (playId, copyId) =>
+                runtime.groupKeptPlays(playId, copyId),
               ...(cloud.headWatcher ? { headWatcher: cloud.headWatcher } : {}),
             }).then((orchestrator) => {
               if (cancelled) return;

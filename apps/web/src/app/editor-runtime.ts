@@ -437,6 +437,11 @@ export interface ChalkRuntime {
    */
   duplicatePlay(playId: string): Promise<PlayDocument>;
   /**
+   * Shows the two Plays "Keep both as separate Plays" leaves in one Play
+   * group: the one the first is in, or a new group under its name.
+   */
+  groupKeptPlays(playId: string, copyId: string): Promise<void>;
+  /**
    * Copies a whole book under a new name — its Plays, Concepts, saved sets
    * and fronts, install order and Game plans — and returns the copy's id.
    */
@@ -1088,6 +1093,11 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
     );
   };
 
+  const notifyPlaybookChanged = (): void => {
+    readBookNames();
+    for (const listener of playbookChangedListeners) listener();
+  };
+
   const copyPlay = async (
     playId: string,
     target: string,
@@ -1355,6 +1365,21 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       for (const listener of localEditListeners) listener();
       return copy;
     },
+    async groupKeptPlays(playId, copyId) {
+      const stored = await repository.getPlay(playId);
+      if (!stored || stored.deletedAtMs !== undefined) return;
+      await writePlayGroups(stored.playbookId, (book) => {
+        const group = playGroupOf(book, playId);
+        if (group) return putPlayInGroup(book, copyId, group.id);
+        const id = createStableId("group");
+        return putPlayInGroup(
+          startPlayGroup(book, { id, name: stored.document.name }, playId),
+          copyId,
+          id,
+        );
+      });
+      notifyPlaybookChanged();
+    },
     async duplicatePlaybook(id, name) {
       const [envelope, gamePlans] = await Promise.all([
         repository.loadPlaybook(id),
@@ -1543,10 +1568,7 @@ export async function createBrowserRuntime(): Promise<ChalkRuntime> {
       localEditListeners.add(listener);
       return () => localEditListeners.delete(listener);
     },
-    notifyPlaybookChanged() {
-      readBookNames();
-      for (const listener of playbookChangedListeners) listener();
-    },
+    notifyPlaybookChanged,
     subscribePlaybookChanged(listener) {
       playbookChangedListeners.add(listener);
       return () => playbookChangedListeners.delete(listener);
